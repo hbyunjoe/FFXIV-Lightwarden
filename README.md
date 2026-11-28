@@ -58,7 +58,7 @@ For the full step-by-step guide, with pictures and the optional OptiScaler setup
 
 ## How it works
 
-<img src="images/how-it-works-buffers.jpg" alt="One frame from a Lightwarden capture, cut into slanted strips: sun shadows, ambient occlusion, depth, albedo, normals and the final image" width="100%">
+<img src="images/how-it-works-buffers.jpg" alt="One frame from a Lightwarden capture in the Rak'tika Greatwood, cut into slanted strips: ambient occlusion, depth, albedo, normals and the final image" width="100%">
 
 Lightwarden has three parts. Each does a different job, and they talk to each other while the game runs.
 
