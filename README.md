@@ -6,7 +6,7 @@ Originally just a study of tech art, Lightwarden is a graphics overhaul for Fina
 
 Fair warning: it requires capable hardware. For perspective, I've targeted 30 fps on an RTX 4090 at 3440×1440 with DLAA. That being said, turning off/lowering features and using things like DLSS upscaling, you can win back a some performance.
 
-**Status: 90%; feature complete, fixing visual bugs, and deciding how to handle public release.**
+**Status: 90%; feature complete, fixing visual bugs, trying to see if there's any performance to be had, and deciding how to handle public release.**
 
 <p align="center"><a href="#quick-start">Quick start</a> · <a href="INSTALL.md">Full installation guide</a> · <a href="#key-features">Key features</a> · <a href="#more-comparisons">Comparisons</a> · <a href="#known-limitations">Known limitations</a></p>
 
