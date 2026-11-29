@@ -2,7 +2,9 @@
 
 [← Back to the README](README.md)
 
-This guide assumes a clean install of FFXIV. If you're installing on top of an existing setup (other ReShade presets, other mods, whatever you have), please use your best judgement, and check the [conflicts](README.md#conflicts) first.
+How fortuitous, thou hath decided to venture into the great tome of installation.
+
+This guide assumes a clean install of FFXIV. If you're installing on top of an existing setup (other ReShade presets, other mods, whatever you have), please use your best judgement, and check [conflicts](README.md#conflicts) first.
 
 ## Before you start
 
@@ -52,11 +54,11 @@ Start the game, open System Configuration, and in the graphics settings change t
 
 ## 6. Restart the game
 
-ReShade only loads add-ons when the game starts, so restart once after installing. The first start after installing takes longer while the shaders compile.
+ReShade only loads add-ons when the game starts, so restart once after installing. The first start after installing takes longer while the shaders compile. And each start hereafter may still take a while versus vanilla, don't panic.
 
-## 7. Pick a preset
+## 7. Pick a preset or make your own/whatever
 
-Open Lightwarden's window and choose a preset from the dropdown at the top: **Default**, or **Lighter** if your frame rate needs it.
+Open Lightwarden's window and choose a preset from the dropdown at the top: **Default**, or **Lighter** if your frame rate needs it. And deep dove kf you want
 
 ## Optional: OptiScaler, for HDR, DLAA, DLSS upscaling and frame generation
 
