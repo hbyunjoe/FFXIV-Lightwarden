@@ -1,0 +1,98 @@
+# Installing Lightwarden
+
+[← Back to the README](README.md)
+
+How fortuitous, thou hast decided to venture into the great tome of installation.
+
+This guide assumes a clean install of FFXIV. If you're installing on top of an existing setup (other ReShade presets, other mods, whatever you have), please use your best judgement, and check [conflicts](README.md#conflicts) first.
+
+## Before you start
+
+- Check the [requirements](README.md#requirements).
+- Remove anything listed under [conflicts](README.md#conflicts), such as REST, KeepUI, BetterShadows or GShade.
+
+## 1. Install the game and XIVLauncher
+
+1. Install the game as usual.
+2. Install [XIVLauncher](https://goatcorp.github.io/), which comes with Dalamud, and log in through it once so Dalamud sets itself up.
+
+<!-- Screenshot: XIVLauncher -->
+
+## 2. Install ReShade with add-on support
+
+1. Download ReShade **with full add-on support** from [reshade.me](https://reshade.me). Lightwarden is tested with ReShade 6.8.
+2. Run the installer and pick `ffxiv_dx11.exe` in the game folder.
+3. Choose **DirectX 10/11/12**.
+4. You don't need any of the effect packs it offers, so you can skip that page.
+
+If you skipped the effect packs, the game folder may not have a `reshade-shaders\Shaders` folder yet. Create it: `reshade-shaders` goes next to `ffxiv_dx11.exe`, with a `Shaders` folder inside it.
+
+The first time the game starts with ReShade, ReShade may show a warning about using it in online games. That's ReShade's own standard warning.
+
+<!-- Screenshot: the ReShade installer -->
+
+## 3. Copy Lightwarden's ReShade files
+
+1. Copy `Lightwarden.addon64` into the game folder, next to `ffxiv_dx11.exe`.
+2. Copy all the `Lightwarden_*.fx` files into ReShade's `reshade-shaders\Shaders` folder.
+
+<!-- Screenshot: where each file goes -->
+
+## 4. Change the game's graphics settings
+
+Start the game, open System Configuration, and in the graphics settings change these:
+
+- **Shadow Softening: Weak or Strong.** Avoid Strongest: Lightwarden doesn't replace the game's shadows at that setting, so its soft sun shadows, and the light shafts and haze in its fog, switch off.
+- **Ambient Occlusion: GTAO.** Lightwarden replaces the game's GTAO with its own visibility-bitmask AO, which is better, but there's a slider to mix some of the game's GTAO back in for certain scenes. (Mixing AO is always a bad idea, though.)
+- **Depth of Field: on.** Don't worry, the depth of field won't be doubled. Lightwarden needs the game's own depth of field switched on so it can read its focus values.
+- **Real-Time Reflections: on.** Lightwarden's water mirror needs it: without it, the water may not read a reflection at all.
+
+Lightwarden's look is tuned at full resolution (DLAA). The game's own DLSS and its dynamic resolution draw the scene smaller; Lightwarden follows along, but that's less tested.
+
+<!-- Screenshot: the graphics settings -->
+
+## 5. Install the Dalamud plugin
+
+1. Open Dalamud's settings with `/xlsettings`, go to **Experimental**, add Lightwarden's repository URL under custom plugin repositories, and save. Use the repository link given with the release (it ends in `.json`), not this page's address.
+2. Open the plugin installer with `/xlplugins`, search for **Lightwarden** and install it.
+
+<!-- The repository URL goes here once there's a release -->
+<!-- Screenshot: the custom repository setting -->
+
+## 6. Restart the game
+
+ReShade only loads add-ons when the game starts, so restart once after installing. The first start after installing takes longer while the shaders compile. Lightwarden keeps them in a cache next to the game, so later starts are quicker, but each start may still take a while versus vanilla. Don't panic.
+
+## 7. Pick a preset or make your own/whatever
+
+Open Lightwarden's window with `/lightwarden` (or `/lw`) and choose a preset from the dropdown at the top: **Default**, or **Lighter** if your frame rate needs it. Or deep dive if you want: almost every feature has its own switch.
+
+Presets are small files in `%AppData%\XIVLauncher\pluginConfigs\Lightwarden\presets`, and the Presets page can export and import them for sharing.
+
+## Updating
+
+- **The add-on:** close the game first, then replace `Lightwarden.addon64`. It's in use while the game runs.
+- **The effects:** the `.fx` files can be replaced any time; reload ReShade's effects afterwards.
+- **The plugin:** updates through Dalamud like any other plugin.
+
+## Uninstalling
+
+1. Remove the plugin in Dalamud's plugin installer.
+2. With the game closed, delete these from the game folder: `Lightwarden.addon64`, the `Lightwarden-shader-cache` folder, and any other files starting with `Lightwarden-` (`Lightwarden-shader-cache.bin`, `Lightwarden-backbuffer.txt`, `Lightwarden-hex-textures.txt`, and any `Lightwarden-*-errors.txt`).
+3. Delete the `Lightwarden_*.fx` files from `reshade-shaders\Shaders`.
+4. Optionally, delete your settings and presets in `%AppData%\XIVLauncher\pluginConfigs\Lightwarden`.
+
+## If something goes wrong
+
+- **The game won't start:** close it, then rename or remove `Lightwarden.addon64` and start again. If the game starts, the add-on was the cause.
+- **Nothing seems to change:** open ReShade's overlay; its **Add-ons** tab should list Lightwarden. If it doesn't, check that `Lightwarden.addon64` is next to `ffxiv_dx11.exe` and that ReShade is the full add-on version.
+- **Some effects are missing:** check the graphics settings in step 4.
+- ReShade writes `ReShade.log` next to `ffxiv_dx11.exe`, and Lightwarden's add-on writes its own lines there.
+
+As the README says, support is limited, so this is mostly a guide to helping yourself.
+
+## Optional: HDR output
+
+<!-- Coming later: HDR output and the DLSS controls are moving into Lightwarden's own add-on, so this section will cover them
+     without OptiScaler. -->
+HDR output is being built into Lightwarden's add-on itself. Until then, it only works through my own OptiScaler build, which isn't published.
