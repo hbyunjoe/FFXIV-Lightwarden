@@ -2,9 +2,9 @@
 
 # Lightwarden
 
-I hate how bright nights are in FFXIV and didn't like how the shadows don't line up with the sun (yes, the shadows are false in FFXIV). But the project evolved into a full study of tech art and how far I could push the game's engine.
-
 Lightwarden is a graphics overhaul for Final Fantasy XIV. Unlike traditional ReShade shaders and presets, it doesn't just work on the final image. It replaces and extends parts of the game's own rendering pipeline to give it a more modern look, in the spirit of what ENB did for Skyrim, without replacing any of the game's textures or models.
+
+It really only started off because I disliked how bright nights are in FFXIV and didn't like how the shadows don't line up with the sun (when's the first time you ever saw long shadows?). But eventually the project evolved into a full study of tech art and how far I could push the game's engine. Also has minor immersion bits and bobs like foot IK.
 
 Fair warning: it requires capable hardware. For perspective, I've targeted 30 fps on an RTX 4090 at 3440×1440 with DLAA. That being said, turning off/lowering features and using things like DLSS upscaling, you can win back a some performance.
 
