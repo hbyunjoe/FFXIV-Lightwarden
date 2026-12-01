@@ -2,7 +2,7 @@
 
 # Lightwarden
 
-Lightwarden is a graphics overhaul for Final Fantasy XIV. Unlike traditional ReShade shaders and presets, it doesn't just work on the final image. It replaces and extends parts of the game's own rendering pipeline to give it a more modern look, in the spirit of what ENB did for Skyrim, without replacing any of the game's textures or models.
+Lightwarden is a graphics overhaul for Final Fantasy XIV. Unlike traditional ReShade shaders and presets, it doesn't just work on the final image. It replaces and extends parts of the game's own rendering pipeline to give it a more modern look, in the spirit of what ENB did for Skyrim, without replacing any of the game's textures or models. The goal isn't to make FFXIV look like a different game, but to make the world that's already there feel more immersive.
 
 It really only started off because I disliked how bright nights are in FFXIV and didn't like how the shadows don't line up with the sun (when have you ever seen a long shadow in this game?). But eventually the project evolved into a full study of tech art and how far I could push the game's engine. Also has minor immersion bits and bobs like foot IK.
 
@@ -10,7 +10,7 @@ Fair warning: it requires capable hardware. For perspective, I've targeted 30 fp
 
 **Status: 90%; feature complete, fixing visual bugs, trying to see if there's any performance to be had, and deciding how to handle public release.**
 
-<p align="center"><a href="#quick-start">Quick start</a> · <a href="INSTALL.md">Full installation guide</a> · <a href="#key-features">Key features</a> · <a href="FEATURES.md">Every feature</a> · <a href="#more-comparisons">Comparisons</a> · <a href="#known-limitations">Known limitations</a></p>
+<p align="center"><a href="#key-features">Key features</a> · <a href="FEATURES.md">Every feature</a> · <a href="#more-comparisons">Comparisons</a> · <a href="#how-it-works">How it works</a> · <a href="#known-limitations">Known limitations</a> · <a href="#quick-start">Quick start</a> · <a href="INSTALL.md">Full installation guide</a></p>
 
 <!-- Sliders: GitHub strips iframes, so imgsli can't be embedded here. To make a comparison open its full-resolution
      imgsli slider when clicked, wrap its image in a link: <a href="https://imgsli.com/XXXXX"><img src="..." ...></a> -->
@@ -18,30 +18,16 @@ Fair warning: it requires capable hardware. For perspective, I've targeted 30 fp
 
 <p align="center"><sub>Vanilla and Lightwarden. Lightwarden only: no external post-processing or DLSS 5 NR.</sub></p>
 
-## Quick start
-
-1. Check the [requirements](#requirements) and [conflicts](#conflicts) first.
-2. Install [XIVLauncher](https://goatcorp.github.io/) (with Dalamud) and ReShade with full add-on support and its Standard effects, for `ffxiv_dx11.exe`.
-3. With the game closed, copy what's inside the release's `game folder` into your game folder: `Lightwarden.addon64` next to `ffxiv_dx11.exe`, the effects into `reshade-shaders\Shaders` and the LUT picture into `reshade-shaders\Textures`.
-4. In the game's graphics settings: Shadow Softening on **Weak** or **Strong**, Ambient Occlusion on **GTAO**, Depth of Field **on** and Real-Time Reflections **on**.
-5. In Dalamud, add the Lightwarden repository and install the plugin.
-6. Restart the game, open Lightwarden with `/lightwarden` (or `/lw`) and pick a preset.
-
-For the full step-by-step guide, with pictures, updating and uninstalling, see **[INSTALL.md](INSTALL.md)**.
-
 ## Key features
 
-- **Lighting:** soft sun and lamp shadows that sharpen near contact (PCSS, contact shadows), ambient occlusion (visibility bitmask), bounce light (screen-space global illumination with probe-based lamp bounce), lamps that actually light the rooms they're in (baked shadows for every lamp, light from glowing scenery), and overcast skies that trade hard sun shadows for soft shade under trees and roofs
-- **Atmosphere:** volumetric fog and light shafts (froxel-based), ground mist that moves around you and around spells, volumetric clouds with the sun and moon breaking through their gaps, spells that light the fog, sand and snow carried on the wind, dust motes in the light, darker nights
-- **Water:** hybrid planar and screen-space reflections, a simulated sea whose waves follow the weather and wind, wakes, ripples, foam, and caustics above and below the surface
-- **Characters:** older gear's metal (Phong) brought close to Dawntrail's (GGX) metal shading, with screen-space reflections on both; skin with subsurface scattering (Burley diffusion) and light through thin parts like ears; eye shading; softer hair shadows; foot inverse kinematics
-- **Weather:** its own falling rain and snow, wet surfaces and puddles that ripple and splash under your feet, snow on surfaces, sparkle on snow and sand, wind through grass and trees, raindrops on the lens
-- **Surfaces:** hex tiling that hides repeating ground textures, and finer parallax on the scenery
-- **Camera:** a choice of tonemappers (AgX, AgX Punchy, GT7, Gran Turismo (Uchimura), an ACES fit, or your own film LUTs) with auto exposure and HDR10 output, a physically based lens flare that follows the aperture, bloom, halation, diffusion, chromatic aberration, lens dirt, film grain and motion blur
-- **Depth of field and autofocus:** a cinematic autofocus for cutscenes that finds every face in the shot, focuses on the speaker's eye, follows over-the-shoulder shots and the cutscene's own focus pulls, picks an aperture for each shot and racks focus smoothly at cuts. In GPose, click anywhere on the picture to focus there, and/or take a stacked depth-of-field still: accumulation DoF
-- **A clean UI:** every effect is drawn before the game's interface, so the HUD, chat and nameplates stay sharp and untouched. No extra UI-masking add-on or shader is needed (such as REST or KeepUI).
-- **Streaming:** the picture without the UI, sent straight to OBS through Spout2 (needs a Spout2 plugin in OBS)
-- **Presets:** save, share and switch between complete looks
+- **Light that follows the world:** shadows cast from where the sun really is, long at dawn and dusk, sharp where things touch and soft further away. Light bounces off what's around it, and overcast skies trade hard shadows for soft shade under trees and roofs.
+- **Nights that are actually dark:** moonlight, and lamps, lanterns and windows that light the rooms and streets around them, with shadows of their own.
+- **Air you can see:** fog with light shafts through it, mist that rolls in and moves around you and your spells, volumetric clouds, and dust in the light.
+- **Weather you can feel:** its own rain and snow, wet streets and puddles that ripple and splash under your feet, snow that settles, and wind through the grass and trees.
+- **Water that moves:** a sea whose waves follow the weather and the wind, true reflections, wakes, ripples, foam, and caustics above and below the surface.
+- **Characters in the light:** skin that glows where light shines through it, softer hair, eyes that catch the light, older gear's metal shining like Dawntrail's, and feet that land on stairs and slopes.
+- **A real camera:** a cinematic autofocus for cutscenes that finds the speaker's eye, depth of field and lens flare that behave like a real lens, and film-like tonemappers. In GPose, click to focus, or take a stacked depth-of-field still.
+- **Your UI stays sharp:** everything is drawn before the game's interface, so the HUD, chat and nameplates are untouched, with no UI-masking add-on (such as REST or KeepUI) needed. The picture without the UI can also go straight to OBS.
 
 Every page of the plugin and what its options do: **[FEATURES.md](FEATURES.md)**.
 
@@ -69,6 +55,8 @@ Every page of the plugin and what its options do: **[FEATURES.md](FEATURES.md)**
 <img src="images/how-it-works-buffers.jpg" alt="One frame from a Lightwarden capture in the Rak'tika Greatwood, cut into slanted strips: ambient occlusion, depth, albedo, normals and the final image" width="100%">
 
 Lightwarden has three parts. Each does a different job, and they talk to each other while the game runs.
+
+It's split this way because each tool sees a different side of the game. ReShade's add-on API reaches into every step of the game's drawing, but has no idea what's happening in the game. Dalamud knows the game itself: where the sun is, the weather, the cutscene's camera, who's speaking. So the add-on does the drawing, inside the frame where the light is; the effects finish the picture like a camera; and the plugin reads the game every frame and passes it on, with your settings.
 
 <img src="images/how-it-works.svg" alt="One frame, start to finish: the game draws the world; the ReShade add-on replaces the lighting and adds atmosphere and water; the ReShade effects add the camera effects and the tonemap; the game draws its UI on top; the Dalamud plugin feeds them all." width="100%">
 
@@ -126,6 +114,17 @@ Lightwarden works inside a game that wasn't built for any of this, with real-tim
 - **GPose tools** such as Brio and Ktisis haven't been tested with Lightwarden's GPose features.
 - **Game patches** can break parts of Lightwarden until it's updated. At every start, Lightwarden checks the parts of the game each feature relies on and switches off only the features whose parts moved.
 - **Hardware:** developed and tested only on an NVIDIA RTX 4090. All other cards, NVIDIA or otherwise, are untested.
+
+## Quick start
+
+1. Check the [requirements](#requirements) and [conflicts](#conflicts) above first.
+2. Install [XIVLauncher](https://goatcorp.github.io/) (with Dalamud) and ReShade with full add-on support and its Standard effects, for `ffxiv_dx11.exe`.
+3. With the game closed, copy what's inside the release's `game folder` into your game folder: `Lightwarden.addon64` next to `ffxiv_dx11.exe`, the effects into `reshade-shaders\Shaders` and the LUT picture into `reshade-shaders\Textures`.
+4. In the game's graphics settings: Shadow Softening on **Weak** or **Strong**, Ambient Occlusion on **GTAO**, Depth of Field **on** and Real-Time Reflections **on**.
+5. In Dalamud, add the Lightwarden repository and install the plugin.
+6. Restart the game, open Lightwarden with `/lightwarden` (or `/lw`) and pick a preset.
+
+For the full step-by-step guide, with pictures, updating and uninstalling, see **[INSTALL.md](INSTALL.md)**.
 
 ## References
 
@@ -186,7 +185,7 @@ Lightwarden itself: no licence has been chosen yet, so all rights are reserved f
 
 ## AI disclosure
 
-Lightwarden's code was written with the help of AI (Anthropic's Claude). The look, the design decisions, the testing and every judgement about what stays and what goes are mine. No AI-generated art is used anywhere.
+Lightwarden's code was written with the help of AI (Anthropic's Claude). The look, the design decisions, the testing and every judgement about what stays and what goes are mine. No AI image generation is used anywhere: the pictures are captures from the game, and the frame diagram was laid out with Claude from them.
 
 ## Disclaimer
 
