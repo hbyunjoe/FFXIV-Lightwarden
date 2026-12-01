@@ -102,17 +102,17 @@ Lightwarden works inside a game that wasn't built for any of this, with real-tim
 
 ### Compatibility & support
 
-- **Hardware:** developed and tested only on an NVIDIA RTX 4090. All other cards, NVIDIA or otherwise, are untested. If your GPU starts sounding like a jet engine in Gridania, the Lighter preset is your friend.
-- **Upscaling:** Lightwarden's look is tuned at full resolution (DLAA). DLSS upscaling works, but it's less tested, and depth of field edges show the lower resolution most.
+- **Hardware:** developed and tested only on an NVIDIA RTX 4090. All other cards, NVIDIA or otherwise, are untested.
+- **Upscaling:** Lightwarden's look is tuned at full resolution (DLAA). DLSS upscaling works, but it's less tested, and stuff like depth of field edges aren't great at non-native res.
 - **HDR output:** for now only through my own OptiScaler build, which isn't published. HDR output and the DLSS controls (DLAA, the model) are being built into Lightwarden's add-on itself, so the public release won't need OptiScaler; frame generation isn't part of the public release. In HDR, Dalamud's windows sit at the screen's peak brightness, brighter than the game's UI.
-- **GPose tools** such as Brio and Ktisis haven't been tested with Lightwarden's GPose features.
+- **GPose tools** I've tested Brio (just the basics like lights) and Ktisis haven't been tested.
 - **Game patches** can break parts of Lightwarden until it's updated. At every start, Lightwarden checks the parts of the game each feature relies on and switches off only the features whose parts moved.
 
 ### Visual & engine quirks
 
-- **Floating lights and strange lighting:** FFXIV has a lot of hidden lights floating in mid-air throughout the worldspace (Eorzea's true unseen primal), and with Lightwarden these become very noticeable, especially in fog. Until someone creates a mod like Relighting Skyrim, the best I can do is a runtime modification that turns these lights off. Also, some spaces like inns may be too dim for some people's tastes; the lights I've turned off can be turned back on in the plugin's Light & Shadow tab (Lighting, under *What lights this place*).
-- **Certain weather effects:** FFXIV sometimes has weather effects that draw around the player character, usually in a sphere. I hated these, so I disabled them. An unintended side effect may be that some places are missing effects.
-- **Depth of field:** blurred backgrounds can show a faint halo or soft fringe around sharp subjects, most visibly round hair and at the edges of characters. This is the limit of any real-time depth of field that works from the picture; only ray-traced or path-traced depth of field avoids it. For GPose stills, the stacked depth of field gives true lens blur without it.
+- **Floating lights and strange lighting:** FFXIV has a lot of hidden lights floating in mid-air throughout the worldspace (hey, maybe you could consider them little accumulations of aether), and with Lightwarden these become very noticeable, especially in fog. Until someone creates a worldspace replacer mod like Relighting Skyrim, the best I can do is a runtime modification that turns these lights off as you approach them. Also, some spaces like inns may be too dim for some people's tastes; the lights I've turned off can be turned back on in the plugin's Light & Shadow tab (Lighting, under *What lights this place*).
+- **Certain weather effects:** FFXIV sometimes has weather effects that draw around the player character usually in a sphere. I hated these, so I disabled them. An unintended side effect may be that some places are missing effects.
+- **Depth of field:** blurred backgrounds can show a faint halo or soft fringe around sharp subjects, most visibly round hair and at the edges of characters. This is the limit of any real-time depth of field that works from the picture; only ray-traced or path-traced depth of field avoids it. For GPose stills, the accumulation depth of field gives true lens blur without it.
 - **Bounce light is mostly screen-space:** light bounces off what's on screen. Bright surfaces just out of view or behind you don't light the scene, so bounce light can change a little as you turn the camera. Lamps use their own baked bounce, which doesn't have this problem.
 - **Reflections:** screen-space reflections can only show what's on screen. Large water uses a true mirror reflection, but things the game doesn't draw (off-screen, or hidden behind other things) can still be missing and flicker; Lightwarden does its best to fill those gaps from remembered scenery, screen-space reflections and the sky.
 - **Spell effects** are flat glowing images to the game, not lights. They light their surroundings and the fog, but they don't cast proper shadows or shafts through the fog.
@@ -189,10 +189,10 @@ Lightwarden itself: no licence has been chosen yet, so all rights are reserved f
 
 ## AI disclosure
 
-Lightwarden's code was written with the help of AI (Anthropic's Claude). The look, the design decisions, the testing and every judgement about what stays and what goes are mine. No AI image generation is used anywhere: the screenshots and GIFs are captures from the game, and the frame diagram was laid out with Claude from them.
+Lightwarden's code was written with the help of AI (Anthropic's Claude). The overall architecture, look, the design decisions, the testing and every judgement about what stays and what goes are mine. No AI image generation is used anywhere.
 
 ## Disclaimer
 
-Lightwarden is a hobby project, originally made for personal use, so it's shared as is. There'll be limited if any support, and bug reports and requests may not get an answer.
+Lightwarden was originally made for personal use, so it's shared as is. There'll be limited if any support, and bug reports and requests may not get an answer.
 
-Lightwarden is an unofficial, fan-made project. It is not affiliated with or endorsed by Square Enix. Third-party tools are against the game's terms of service; use it at your own risk. It changes only how the game looks on your own screen.
+Lightwarden is an unofficial, fan-made project and is not affiliated with or endorsed by Square Enix. Third-party tools are against the game's terms of service; use it at your own risk. It changes only how the game looks on your own screen.
