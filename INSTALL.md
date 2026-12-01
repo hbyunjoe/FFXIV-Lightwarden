@@ -23,9 +23,7 @@ This guide assumes a clean install of FFXIV. If you're installing on top of an e
 1. Download ReShade **with full add-on support** from [reshade.me](https://reshade.me). Lightwarden is tested with ReShade 6.8.
 2. Run the installer and pick `ffxiv_dx11.exe` in the game folder.
 3. Choose **DirectX 10/11/12**.
-4. You don't need any of the effect packs it offers, so you can skip that page.
-
-If you skipped the effect packs, the game folder may not have a `reshade-shaders\Shaders` folder yet. Create it: `reshade-shaders` goes next to `ffxiv_dx11.exe`, with a `Shaders` folder inside it.
+4. On the page of effect packages, tick only **Standard effects**: Lightwarden's effects need its `ReShade.fxh`. The other packages aren't needed.
 
 The first time the game starts with ReShade, ReShade may show a warning about using it in online games. That's ReShade's own standard warning.
 
@@ -33,8 +31,11 @@ The first time the game starts with ReShade, ReShade may show a warning about us
 
 ## 3. Copy Lightwarden's ReShade files
 
-1. Copy `Lightwarden.addon64` into the game folder, next to `ffxiv_dx11.exe`.
-2. Copy all the `Lightwarden_*.fx` files into ReShade's `reshade-shaders\Shaders` folder.
+With the game closed, open the release's zip and copy everything inside its `game folder` into your game folder (the one with `ffxiv_dx11.exe`), letting it merge with what's there:
+
+- `Lightwarden.addon64` goes next to `ffxiv_dx11.exe`.
+- Lightwarden's effects (`Lightwarden_*.fx`) go into `reshade-shaders\Shaders`.
+- Its LUT picture (`Lightwarden_LUT.png`) goes into `reshade-shaders\Textures`.
 
 <!-- Screenshot: where each file goes -->
 
@@ -72,14 +73,14 @@ Presets are small files in `%AppData%\XIVLauncher\pluginConfigs\Lightwarden\pres
 ## Updating
 
 - **The add-on:** close the game first, then replace `Lightwarden.addon64`. It's in use while the game runs.
-- **The effects:** the `.fx` files can be replaced any time; reload ReShade's effects afterwards.
+- **The effects:** the `.fx` files and the LUT picture can be replaced any time; reload ReShade's effects afterwards.
 - **The plugin:** updates through Dalamud like any other plugin.
 
 ## Uninstalling
 
 1. Remove the plugin in Dalamud's plugin installer.
 2. With the game closed, delete these from the game folder: `Lightwarden.addon64`, the `Lightwarden-shader-cache` folder, and any other files starting with `Lightwarden-` (`Lightwarden-shader-cache.bin`, `Lightwarden-backbuffer.txt`, `Lightwarden-hex-textures.txt`, and any `Lightwarden-*-errors.txt`).
-3. Delete the `Lightwarden_*.fx` files from `reshade-shaders\Shaders`.
+3. Delete the `Lightwarden_*.fx` files from `reshade-shaders\Shaders`, and `Lightwarden_LUT.png` from `reshade-shaders\Textures`.
 4. Optionally, delete your settings and presets in `%AppData%\XIVLauncher\pluginConfigs\Lightwarden`.
 
 ## If something goes wrong
