@@ -10,7 +10,7 @@ Fair warning: it requires capable hardware. For perspective, I've targeted 30 fp
 
 **Status: 90%; feature complete, fixing visual bugs, trying to see if there's any performance to be had, and deciding how to handle public release.**
 
-<p align="center"><a href="#quick-start">Quick start</a> · <a href="INSTALL.md">Full installation guide</a> · <a href="#key-features">Key features</a> · <a href="#more-comparisons">Comparisons</a> · <a href="#known-limitations">Known limitations</a></p>
+<p align="center"><a href="#quick-start">Quick start</a> · <a href="INSTALL.md">Full installation guide</a> · <a href="#key-features">Key features</a> · <a href="FEATURES.md">Every feature</a> · <a href="#more-comparisons">Comparisons</a> · <a href="#known-limitations">Known limitations</a></p>
 
 <!-- Sliders: GitHub strips iframes, so imgsli can't be embedded here. To make a comparison open its full-resolution
      imgsli slider when clicked, wrap its image in a link: <a href="https://imgsli.com/XXXXX"><img src="..." ...></a> -->
@@ -21,8 +21,8 @@ Fair warning: it requires capable hardware. For perspective, I've targeted 30 fp
 ## Quick start
 
 1. Check the [requirements](#requirements) and [conflicts](#conflicts) first.
-2. Install [XIVLauncher](https://goatcorp.github.io/) (with Dalamud) and ReShade with full add-on support, for `ffxiv_dx11.exe`.
-3. Copy `Lightwarden.addon64` next to `ffxiv_dx11.exe`, and the `.fx` files into ReShade's `reshade-shaders\Shaders` folder (create it if it isn't there).
+2. Install [XIVLauncher](https://goatcorp.github.io/) (with Dalamud) and ReShade with full add-on support and its Standard effects, for `ffxiv_dx11.exe`.
+3. With the game closed, copy what's inside the release's `game folder` into your game folder: `Lightwarden.addon64` next to `ffxiv_dx11.exe`, the effects into `reshade-shaders\Shaders` and the LUT picture into `reshade-shaders\Textures`.
 4. In the game's graphics settings: Shadow Softening on **Weak** or **Strong**, Ambient Occlusion on **GTAO**, Depth of Field **on** and Real-Time Reflections **on**.
 5. In Dalamud, add the Lightwarden repository and install the plugin.
 6. Restart the game, open Lightwarden with `/lightwarden` (or `/lw`) and pick a preset.
@@ -42,6 +42,8 @@ For the full step-by-step guide, with pictures, updating and uninstalling, see *
 - **A clean UI:** every effect is drawn before the game's interface, so the HUD, chat and nameplates stay sharp and untouched. No extra UI-masking add-on or shader is needed (such as REST or KeepUI).
 - **Streaming:** the picture without the UI, sent straight to OBS through Spout2 (needs a Spout2 plugin in OBS)
 - **Presets:** save, share and switch between complete looks
+
+Every page of the plugin and what its options do: **[FEATURES.md](FEATURES.md)**.
 
 ## More comparisons
 
@@ -93,7 +95,7 @@ Also, there's everyone's favorite modern AAA feature, SHADER COMPILATION, that g
 ## Requirements
 
 - Windows 10 or 11, and Final Fantasy XIV launched with XIVLauncher and Dalamud
-- ReShade with full add-on support (tested with ReShade 6.8)
+- ReShade with full add-on support and its Standard effects package (tested with ReShade 6.8)
 - A graphics card with Direct3D feature level 11.1. Developed and tested on an RTX 4090 (see [known limitations](#known-limitations))
 - Optional, NVIDIA only: DLSS. Lightwarden's look is tuned at full resolution (DLAA)
 - HDR output: for now only through my own OptiScaler build, which isn't published. HDR output and the DLSS controls (DLAA, the model) are being built into Lightwarden's add-on itself, so the public release won't need OptiScaler. Frame generation isn't part of the public release.
@@ -127,7 +129,7 @@ Lightwarden works inside a game that wasn't built for any of this, with real-tim
 
 ## References
 
-Lightwarden's code is its own, apart from the pieces listed under [licenses](#licenses), and it stands on published work. The main ones:
+Lightwarden's code is its own, apart from the pieces listed under [licenses](#licenses), and it stands on published work. The main ones are below; the full list is in **[REFERENCES.md](REFERENCES.md)**.
 
 - **Tonemapping and colour:** AgX (Troy Sobotka; Blender 4's version, through Benjamin Wrensch's minimal implementation, 2024); the Gran Turismo 7 tonemapper (Polyphony Digital, 2025); HDR Theory and Practice, the Gran Turismo curve (Uchimura, 2017); Stephen Hill's fit of ACES (2016); Oklab (Ottosson, 2020)
 - **Soft shadows:** Percentage-Closer Soft Shadows (Fernando, 2005)
