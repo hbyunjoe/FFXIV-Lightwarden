@@ -6,9 +6,9 @@ Lightwarden is a graphics overhaul for Final Fantasy XIV. Unlike traditional ReS
 
 It really only started off because I disliked how bright nights are in FFXIV and didn't like how the shadows don't line up with the sun (when have you ever seen a long shadow in this game?). But eventually the project evolved into a full study of tech art and how far I could push the game's engine. Also has minor immersion bits and bobs like foot IK.
 
-Fair warning: it requires capable hardware. For perspective, I've targeted 30 fps on an RTX 4090 at 3440×1440 with DLAA. That being said, by turning off or lowering features and using things like DLSS upscaling, you can win back some performance.
+Fair warning: it requires capable hardware, so check [Performance](#performance) before diving in.
 
-**Status: 90%; feature complete, fixing visual bugs, trying to see if there's any performance to be had, and deciding how to handle public release.**
+**Status: 90% (pre-release, not yet publicly downloadable); feature complete, fixing visual bugs, trying to see if there's any performance to be had, and deciding how to handle public release.**
 
 <p align="center"><a href="#key-features">Key features</a> · <a href="FEATURES.md">Every feature</a> · <a href="#more-comparisons">Comparisons</a> · <a href="#how-it-works">How it works</a> · <a href="#known-limitations">Known limitations</a> · <a href="#quick-start">Quick start</a> · <a href="INSTALL.md">Full installation guide</a></p>
 
@@ -16,7 +16,7 @@ Fair warning: it requires capable hardware. For perspective, I've targeted 30 fp
      imgsli slider when clicked, wrap its image in a link: <a href="https://imgsli.com/XXXXX"><img src="..." ...></a> -->
 <img src="images/comparison-costa-del-sol.gif" alt="Vanilla and Lightwarden compared: a character by the sea at Costa del Sol" width="100%">
 
-<p align="center"><sub>Vanilla and Lightwarden. Lightwarden only: no external post-processing or DLSS 5 NR.</sub></p>
+<p align="center"><sub>Vanilla and Lightwarden. Lightwarden only: no external post-processing or DLSS 5 neural rendering.</sub></p>
 
 ## Key features
 
@@ -58,7 +58,7 @@ Lightwarden has three parts. Each does a different job, and they talk to each ot
 
 It's split this way because each tool sees a different side of the game. ReShade's add-on API reaches into every step of the game's drawing, but has no idea what's happening in the game. Dalamud knows the game itself: where the sun is, the weather, the cutscene's camera, who's speaking. So the add-on does the drawing, inside the frame where the light is; the effects finish the picture like a camera; and the plugin reads the game every frame and passes it on, with your settings.
 
-<img src="images/how-it-works.svg" alt="One frame, start to finish: the game draws the world; the ReShade add-on replaces the lighting and adds atmosphere and water; the ReShade effects add the camera effects and the tonemap; the game draws its UI on top; the Dalamud plugin feeds them all." width="100%">
+<img src="images/how-it-works.svg" alt="One frame, start to finish: the game draws the world; the ReShade add-on replaces the lighting and adds atmosphere and water; the ReShade effects add the camera effects and the tonemap; the game draws its UI on top; the Dalamud plugin feeds the add-on and the effects." width="100%">
 
 ### 1. The ReShade add-on: the engine
 
@@ -76,9 +76,9 @@ The plugin holds every setting for the other two parts, and the presets. It also
 
 As I've mentioned above, Lightwarden is a heavy graphics mod. It adds a lot of rendering work on top of the game, and it was built and tuned on an RTX 4090 at 3440×1440 with a goal of 30 fps (FFXIV is my GTA VI). Expect a real cost to your frame rate, more so in busy cities (yes, Limsa AFKers render at a beautiful 25 fps) and other heavy scenes.
 
-Almost every feature is its own option, so you can choose what you pay for, and the plugin's performance readings show where the time goes. Presets make that easier: a preset is one small file holding a complete setup, and Lightwarden ships with a default preset and a lighter one. Presets can be shared, so people with similar hardware can trade settings that suit it, and switching between them takes one click. For crowds, a character budget can keep the full treatment to the characters nearest you.
+Almost every feature is its own option, so you can choose what you pay for, DLSS upscaling can win back more, and the plugin's performance readings show where the time goes. Presets make that easier: a preset is one small file holding a complete setup, and Lightwarden ships with a default preset and a lighter one. Presets can be shared, so people with similar hardware can trade settings that suit it, and switching between them takes one click. For crowds, a character budget can keep the full treatment to the characters nearest you.
 
-Also, there's everyone's favorite modern AAA feature, SHADER COMPILATION, that goes on during game startup and baking right after loading zones, so expect some stutters or extended black screens here and there (should usually only be once per zone load, but always at startup). Lightwarden keeps its compiled shaders in a cache next to the game, so starts after the first one are quicker.
+Also, there's everyone's favorite modern AAA feature, **shader compilation**. It happens at game startup: heaviest on the first launch, then kept in a cache next to the game, so later starts are quicker (though still slower than vanilla). Separately, Lightwarden bakes each zone's lamps and scenery for a moment right after you load into it, so expect a stutter or a longer black screen then too (usually once per zone load).
 
 ## Requirements
 
@@ -86,14 +86,13 @@ Also, there's everyone's favorite modern AAA feature, SHADER COMPILATION, that g
 - ReShade with full add-on support and its Standard effects package (tested with ReShade 6.8)
 - A graphics card with Direct3D feature level 11.1. Developed and tested on an RTX 4090 (see [known limitations](#known-limitations))
 - Optional, NVIDIA only: DLSS. Lightwarden's look is tuned at full resolution (DLAA)
-- HDR output: for now only through my own OptiScaler build, which isn't published. HDR output and the DLSS controls (DLAA, the model) are being built into Lightwarden's add-on itself, so the public release won't need OptiScaler. Frame generation isn't part of the public release.
 
 ## Conflicts
 
 - REST and KeepUI may conflict with what Lightwarden already does. Disable/delete them before installing.
 - BetterShadows conflicts with Lightwarden, so disable/delete it before installing.
-- GShade isn't supported: it was discontinued in 2023. Remove it completely and use ReShade with full add-on support.
-- Mods that replace the game's shader files (some skin, hair and body mods) can stop Lightwarden's features working on what those shaders draw. Texture and model mods are fine.
+- GShade isn't supported: it was discontinued in 2023. Leave it in the Seventh Umbral Era: remove it completely and use ReShade with full add-on support.
+- Mods that replace the game's shader files (some skin, hair and body mods) can stop Lightwarden's features from working on what those shaders draw. Texture and model mods, such as most of what you'd install through Penumbra, are fine.
 - Other HDR, tonemap or upscaler mods that take over the same parts of the frame (such as RenoDX or XIVRender) conflict. Use one or the other.
 - ReShade effects that do their own lighting from depth (GI, AO, bloom, DoF) will double up with Lightwarden's. Turn them off.
 
@@ -101,30 +100,35 @@ Also, there's everyone's favorite modern AAA feature, SHADER COMPILATION, that g
 
 Lightwarden works inside a game that wasn't built for any of this, with real-time techniques that each have their limits. The main ones:
 
-- **Floating lights and strange lighting:** FFXIV has a lot of hidden lights throughout the worldspace, and with Lightwarden these are quite noticeable, especially in fog. Until someone creates a mod like Relighting Skyrim, the best I can do is a runtime modification that turns these lights off. Also, some spaces like inns may be too dim for some people's tastes; the lights I've turned off can be reactivated.
+### Compatibility & support
+
+- **Hardware:** developed and tested only on an NVIDIA RTX 4090. All other cards, NVIDIA or otherwise, are untested. If your GPU starts sounding like a jet engine in Gridania, the Lighter preset is your friend.
+- **Upscaling:** Lightwarden's look is tuned at full resolution (DLAA). DLSS upscaling works, but it's less tested, and depth of field edges show the lower resolution most.
+- **HDR output:** for now only through my own OptiScaler build, which isn't published. HDR output and the DLSS controls (DLAA, the model) are being built into Lightwarden's add-on itself, so the public release won't need OptiScaler; frame generation isn't part of the public release. In HDR, Dalamud's windows sit at the screen's peak brightness, brighter than the game's UI.
+- **GPose tools** such as Brio and Ktisis haven't been tested with Lightwarden's GPose features.
+- **Game patches** can break parts of Lightwarden until it's updated. At every start, Lightwarden checks the parts of the game each feature relies on and switches off only the features whose parts moved.
+
+### Visual & engine quirks
+
+- **Floating lights and strange lighting:** FFXIV has a lot of hidden lights floating in mid-air throughout the worldspace (Eorzea's true unseen primal), and with Lightwarden these become very noticeable, especially in fog. Until someone creates a mod like Relighting Skyrim, the best I can do is a runtime modification that turns these lights off. Also, some spaces like inns may be too dim for some people's tastes; the lights I've turned off can be turned back on in the plugin's Light & Shadow tab (Lighting, under *What lights this place*).
 - **Certain weather effects:** FFXIV sometimes has weather effects that draw around the player character, usually in a sphere. I hated these, so I disabled them. An unintended side effect may be that some places are missing effects.
 - **Depth of field:** blurred backgrounds can show a faint halo or soft fringe around sharp subjects, most visibly round hair and at the edges of characters. This is the limit of any real-time depth of field that works from the picture; only ray-traced or path-traced depth of field avoids it. For GPose stills, the stacked depth of field gives true lens blur without it.
-- **Upscaling:** Lightwarden's look is tuned at full resolution (DLAA). DLSS upscaling works, but it's less tested, and depth of field edges show the lower resolution most.
 - **Bounce light is mostly screen-space:** light bounces off what's on screen. Bright surfaces just out of view or behind you don't light the scene, so bounce light can change a little as you turn the camera. Lamps use their own baked bounce, which doesn't have this problem.
 - **Reflections:** screen-space reflections can only show what's on screen. Large water uses a true mirror reflection, but things the game doesn't draw (off-screen, or hidden behind other things) can still be missing and flicker; Lightwarden does its best to fill those gaps from remembered scenery, screen-space reflections and the sky.
 - **Spell effects** are flat glowing images to the game, not lights. They light their surroundings and the fog, but they don't cast proper shadows or shafts through the fog.
 - **Materials:** the game doesn't say what a surface is made of, so looks tied to a material (velvet, lacquer, brushed metal and so on) are limited.
 - **Rooms inside bigger zones:** inn rooms and other indoor zones switch off the outdoor fog and mist, but a room that's part of a larger outdoor zone may still show some.
-- **HDR output:** for now only through my own OptiScaler build (see [requirements](#requirements)). In HDR, Dalamud's windows sit at the screen's peak brightness, brighter than the game's UI.
-- **GPose tools** such as Brio and Ktisis haven't been tested with Lightwarden's GPose features.
-- **Game patches** can break parts of Lightwarden until it's updated. At every start, Lightwarden checks the parts of the game each feature relies on and switches off only the features whose parts moved.
-- **Hardware:** developed and tested only on an NVIDIA RTX 4090. All other cards, NVIDIA or otherwise, are untested.
 
 ## Quick start
 
 1. Check the [requirements](#requirements) and [conflicts](#conflicts) above first.
 2. Install [XIVLauncher](https://goatcorp.github.io/) (with Dalamud) and ReShade with full add-on support and its Standard effects, for `ffxiv_dx11.exe`.
-3. With the game closed, copy what's inside the release's `game folder` into your game folder: `Lightwarden.addon64` next to `ffxiv_dx11.exe`, the effects into `reshade-shaders\Shaders` and the LUT picture into `reshade-shaders\Textures`.
-4. In the game's graphics settings: Shadow Softening on **Weak** or **Strong**, Ambient Occlusion on **GTAO**, Depth of Field **on** and Real-Time Reflections **on**.
+3. With the game closed, copy what's inside the release's `game folder` into your game folder: `Lightwarden.addon64` next to `ffxiv_dx11.exe`, the effects into `reshade-shaders\Shaders` and the LUT texture into `reshade-shaders\Textures`.
+4. In the game's graphics settings: Shadow Softening on **Weak** or **Strong** (not Strongest), Ambient Occlusion on **GTAO**, Depth of Field **on** and Real-Time Reflections **on**.
 5. In Dalamud, add the Lightwarden repository and install the plugin.
 6. Restart the game, open Lightwarden with `/lightwarden` (or `/lw`) and pick a preset.
 
-For the full step-by-step guide, with pictures, updating and uninstalling, see **[INSTALL.md](INSTALL.md)**.
+For the full step-by-step guide, including updating and uninstalling, see **[INSTALL.md](INSTALL.md)**.
 
 ## References
 
@@ -185,7 +189,7 @@ Lightwarden itself: no licence has been chosen yet, so all rights are reserved f
 
 ## AI disclosure
 
-Lightwarden's code was written with the help of AI (Anthropic's Claude). The look, the design decisions, the testing and every judgement about what stays and what goes are mine. No AI image generation is used anywhere: the pictures are captures from the game, and the frame diagram was laid out with Claude from them.
+Lightwarden's code was written with the help of AI (Anthropic's Claude). The look, the design decisions, the testing and every judgement about what stays and what goes are mine. No AI image generation is used anywhere: the screenshots and GIFs are captures from the game, and the frame diagram was laid out with Claude from them.
 
 ## Disclaimer
 

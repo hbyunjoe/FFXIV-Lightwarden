@@ -29,8 +29,8 @@ Lightwarden's code is its own, apart from the pieces listed under [licenses](REA
 ## Sky, clouds and fog
 
 - Andrew Schneider, *The Real-Time Volumetric Cloudscapes of Horizon Zero Dawn*, SIGGRAPH 2015 *Advances in Real-Time Rendering*; and *Nubis, Evolved*, SIGGRAPH 2022 *Advances in Real-Time Rendering*.
-- Sébastien Hillaire, *Physically Based Sky, Atmosphere and Cloud Rendering in Frostbite*, SIGGRAPH 2016 course; and *A Scalable and Production Ready Sky and Atmosphere Rendering Technique*, EGSR 2020. The clouds' scattering octaves.
-- Magnus Wrenninge, Chris Kulla and Viktor Lundqvist, *Oz: The Great and Volumetric*, SIGGRAPH 2013 talk.
+- Sébastien Hillaire, *Physically Based Sky, Atmosphere and Cloud Rendering in Frostbite*, SIGGRAPH 2016 course; and *A Scalable and Production Ready Sky and Atmosphere Rendering Technique*, EGSR 2020.
+- Magnus Wrenninge, Chris Kulla and Viktor Lundqvist, *Oz: The Great and Volumetric*, SIGGRAPH 2013 talk. The clouds' scattering octaves.
 - Fabian Bauer, *Creating the Atmospheric World of Red Dead Redemption 2*, SIGGRAPH 2019 *Advances in Real-Time Rendering*.
 - AshenOneArt, [HanPi Volume Cloud](https://github.com/AshenOneArt/HPVolumeCloud), 2026. The light inside the clouds (MIT, with attribution).
 - Fritz Kasten and Andrew T. Young, *Revised Optical Air Mass Tables and Approximation Formula*, Applied Optics, 1989. How much air the sun shines through, near the horizon.
