@@ -43,26 +43,24 @@ With the game closed, open the release's zip and copy everything inside its `gam
 
 Start the game, open System Configuration, and in the graphics settings change these:
 
-- **Shadow Softening: Weak or Strong.** Avoid Strongest: Lightwarden doesn't replace the game's shadows at that setting, so its soft sun shadows, and the light shafts and haze in its fog, switch off.
+- **Shadow Softening: Weak or Strong.** Avoid Strongest, FFXIV for some reason uses a lower resolution shadow map at this setting: Lightwarden doesn't replace the game's shadows at that setting, so stuff like soft sun shadows, light shafts, and haze in its fog won't work.
 - **Ambient Occlusion: GTAO.** Lightwarden replaces the game's GTAO with its own visibility-bitmask AO, which is better, but there's a slider to mix some of the game's GTAO back in for certain scenes. (Mixing AO is always a bad idea, though.)
-- **Depth of Field: on.** Don't worry, the depth of field won't be doubled. Lightwarden needs the game's own depth of field switched on so it can read its focus values.
-- **Real-Time Reflections: on.** Lightwarden's water mirror needs it: without it, the water may not read a reflection at all.
+- **Depth of Field: on.** Don't worry, the depth of field won't be doubled. Lightwarden needs the game's own depth of field switched on so it can read its focus and FoV values.
+- **Real-Time Reflections: on.** Lightwarden's water mirror needs it.
 
-Lightwarden's look is tuned at full resolution (DLAA). The game's own DLSS and its dynamic resolution draw the scene smaller; Lightwarden follows along, but that's less tested.
+Lightwarden's look is tuned for native res resolution (DLAA).
 
 <!-- Screenshot: the graphics settings -->
 
-## 5. Install the Dalamud plugin
-
-1. Open Dalamud's settings with `/xlsettings`, go to **Experimental**, add Lightwarden's repository URL under custom plugin repositories, and save. Use the repository link given with the release (it ends in `.json`), not this page's address.
-2. Open the plugin installer with `/xlplugins`, search for **Lightwarden** and install it.
+## 5. Install the Dalamud plugin, open Dalamud's settings with `/xlsettings`, go to **Experimental**, add Lightwarden's repository URL under custom plugin repositories, and save. Use the repository link given with the release (it ends in `.json`), not this page's address.
+2. Open the plugin installer with `/xlplugins`, search for **Lightwarden** and install+enable it.
 
 <!-- The repository URL goes here once there's a release -->
 <!-- Screenshot: the custom repository setting -->
 
 ## 6. Restart the game
 
-ReShade only loads add-ons when the game starts, so restart once after installing. The first start after installing takes longer while the shaders compile. Lightwarden keeps them in a cache next to the game, so later starts are quicker, but each start may still take a while versus vanilla. Don't panic.
+ReShade only loads add-ons when the game starts, so restart once after installing. The first start after installing takes longer while the shaders compile. Lightwarden keeps them in a cache next to the game, so later starts are quicker, but each start will still take a while versus vanilla.
 
 ## 7. Pick a preset or make your own/whatever
 
@@ -73,7 +71,7 @@ Presets are small files in `%AppData%\XIVLauncher\pluginConfigs\Lightwarden\pres
 ## Updating
 
 - **The add-on:** close the game first, then replace `Lightwarden.addon64`. It's in use while the game runs.
-- **The effects:** the `.fx` files and the LUT picture can be replaced any time; reload ReShade's effects afterwards.
+- **The effects:** the `.fx` files and the LUT picture can be replaced any time; reload ReShade's effects afterwards by clicking the Reload button at the bottom.
 - **The plugin:** updates through Dalamud like any other plugin.
 
 ## Uninstalling
@@ -94,6 +92,4 @@ As the README says, support is limited, so this is mostly a guide to helping you
 
 ## Optional: HDR output
 
-<!-- Coming later: HDR output and the DLSS controls are moving into Lightwarden's own add-on, so this section will cover them
-     without OptiScaler. -->
 HDR output is being built into Lightwarden's add-on itself. Until then, it only works through my own OptiScaler build, which isn't published.
