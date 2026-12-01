@@ -2,7 +2,9 @@
 
 [← Back to the README](README.md)
 
-This page goes through the plugin's window the way you'll meet it: tab by tab, page by page, with what the main options do. Almost every feature has its own switch, and hovering over any option in the plugin shows its tooltip, with what it costs. The presets switch most of them on for you, so this is for when you want to know what you're looking at, or to turn things off to win back frame rate.
+<p align="center"><a href="#camera">Camera</a> · <a href="#light--shadow">Light &amp; Shadow</a> · <a href="#sky--weather">Sky &amp; Weather</a> · <a href="#fog">Fog</a> · <a href="#water--surfaces">Water &amp; Surfaces</a> · <a href="#characters">Characters</a> · <a href="#picture">Picture</a> · <a href="#tools">Tools</a></p>
+
+This page goes through the plugin's window the way you'll meet it: tab by tab, page by page, with what the main options do. Almost every feature has its own switch, and hovering over any option in the plugin shows its tooltip, with its performance cost. The presets switch most of them on for you, so this is for when you want to know what you're looking at, or to turn things off to win back frame rate.
 
 A few things hold across the whole window:
 
@@ -58,7 +60,7 @@ A cutscene autofocus that works like a focus puller.
 
 ### Lens
 
-- **Lightwarden Lens:** chromatic aberration, distortion, a fix for the stretched edges of wide angles, vignetting, lens dirt (*Natural*, *Bold*, or your own pictures) and, *(experimental)*, raindrops on the lens in rain.
+- **Lightwarden Lens:** chromatic aberration, distortion, a fix for the stretched edges of wide angles, vignetting, lens dirt (*Natural*, *Bold*, or your own textures) and, *(experimental)*, raindrops on the lens in rain.
 - **Halation:** the red-orange glow film shows round bright lights.
 
 ## Light & Shadow
@@ -69,7 +71,8 @@ A cutscene autofocus that works like a focus puller.
 - **Smooth the sun's movement:** the sun's light glides between the game's steps instead of jumping, with a smooth fade of sun and moon light round dawn and dusk.
 - **Leaves lit through from behind:** trees, bushes and grass glow when the sun is behind them.
 - **Lighting controls:** world ambient, moonlight, the camera light (the soft light the game puts on characters, and the catchlight in their eyes) and night lamps, with separate day and night values.
-- **Lights at 0 are truly off:** a light turned down to 0 loses its shadows too. **What lights this place** lists the game's placed lights round you, with a strength per light kept per zone, and tests that switch one kind of light off at a time, so you can find where a light comes from.
+- **Lights at 0 are truly off:** a light turned down to 0 loses its shadows too.
+- **What lights this place:** lists the game's placed lights round you, with a strength per light kept per zone, and tests that switch one kind of light off at a time, so you can find where a light comes from.
 - **Ease sudden lighting changes.**
 - **Better noise (FAST):** blue noise for Lightwarden's samples, for less grain in reflections, shadows and AO.
 
@@ -109,24 +112,24 @@ A cutscene autofocus that works like a focus puller.
 ### Sky
 
 - **Volumetric clouds:** Lightwarden's own clouds in the game's cloud layer, with a cloud type for each weather, high thin cirrus, middle clouds, banks and gaps, massive clouds rising from below the islands in the sky zones, and moonlight on their edges at night. *(Experimental:* light inside the clouds, and Nubis-style cloud shapes.*)*
-- **Our clouds' shadows on the ground,** following the clouds as they drift. *(Experimental:* shadows that soften under cloud and sharpen in a break, the sun on the ground following the breaks, and god rays out of them.*)*
+- **Cloud shadows on the ground,** following the clouds as they drift. *(Experimental:* shadows that soften under cloud and sharpen in a break, the sun on the ground following the breaks, and god rays out of them.*)*
 - **The sun and moon through gaps in the clouds** *(experimental)*.
-- **Hide the game's own clouds** where ours draw, and ours in the water's mirror too.
+- **Hide the game's own clouds** where Lightwarden's draw, and draw Lightwarden's in the water's mirror too.
 
 ### Weather
 
 - **Weather changes on one ramp:** everything Lightwarden does by the weather changes together.
-- **Overcast light:** under cloud, hard sun shadows give way to soft shade: softer sun shadows, the sun's light into the sky, broad sky occlusion, darker shade under roofs and trees, fainter shafts in the fog, and slightly broader reflections. How overcast it is comes from a value per weather (or *(experimental)* from our clouds' cover), with the moon too at night.
+- **Overcast light:** under cloud, hard sun shadows give way to soft shade: softer sun shadows, the sun's light into the sky, broad sky occlusion, darker shade under roofs and trees, fainter shafts in the fog, and slightly broader reflections. How overcast it is comes from a value per weather (or *(experimental)* from Lightwarden's cloud cover), with the moon too at night.
 - **The weather's layers round you:** lists the effects the game draws round the player in some weathers, and hides the ones you tick.
 
 ### Rain
 
-- **Our own falling rain:** thin streaks lit by the light round them, in the place of the game's. Drops end on characters and things on screen, start rings where they land in puddles, and heavier drips fall from roof edges and awnings.
+- **Falling rain:** thin streaks lit by the light round them, in the place of the game's. Drops end on characters and things on screen, start rings where they land in puddles, and heavier drips fall from roof edges and awnings.
 - **Wet streets:** in rain, surfaces facing up get darker and glossier, with puddles on the flat, following the game's own wetness. The first drops make wet spots before the ground is evenly wet, rings spread where drops land, and your steps ripple and splash in puddles.
 
 ### Snow
 
-- **Our own falling snow:** Lightwarden's flakes in place of the game's: they fall, land on what you can see, stick and melt, and are carried along on you and your mount. Or keep the game's flakes at your own size and amount.
+- **Falling snow:** Lightwarden's flakes in place of the game's: they fall, land on what you can see, stick and melt, and are carried along on you and your mount. Or keep the game's flakes at your own size and amount.
 - **Snow settles** on what faces up over about a minute in Snow and Blizzards, and stays out from under roofs and awnings.
 
 ### Wind & air
@@ -200,7 +203,7 @@ A cutscene autofocus that works like a focus puller.
 
 ### Body
 
-- **Feet on the ground (foot IK):** your feet, and optionally those of the ten characters nearest you, land on stairs, slopes and ledges, standing and walking. *Ground from the screen* finds stair steps the game's collision smooths over. Optional in cutscenes.
+- **Feet on the ground (foot IK):** your feet, and optionally those of the ten characters nearest you, actually land on stairs, slopes and ledges, standing and walking, instead of hovering like a mildly cursed mannequin. *Ground from the screen* finds stair steps the game's collision smooths over. Optional in cutscenes.
 - **Smooth steps:** stepping onto a chair or a ledge, the body eases up or down instead of snapping.
 - **Characters drawn in full:** a budget that keeps Lightwarden's full treatment to the characters nearest you, for crowds.
 
@@ -221,7 +224,7 @@ A cutscene autofocus that works like a focus puller.
 
 The ReShade effects' own settings, without opening ReShade's overlay.
 
-- **Grade:** basic adjustments, a tone curve and a point curve, a colour mixer, colour grading, LUTs (your own `.cube` files, or a picture LUT) and scopes.
+- **Grade:** basic adjustments, a tone curve and a point curve, a colour mixer, colour grading, LUTs (your own `.cube` files, or an image LUT) and scopes.
 - **Finish:** sharpening and film grain, last in the chain.
 - **Light:** exposure, white balance, highlights and shadows, and dehaze, worked out on the game's own light before the tonemap.
 - **Tonemap:** AgX, AgX Punchy, GT7, Gran Turismo (Uchimura) and an ACES fit, or a film LUT with a log input (ARRI LogC3, Sony S-Log3, ACEScct). Auto exposure with a metering range, and local exposure for scenes with deep shade and bright sky.
@@ -251,7 +254,7 @@ The ReShade effects' own settings, without opening ReShade's overlay.
 
 ### Diagnostics
 
-- **Measure what each option costs here:** switches every option off and on in turn and measures what each costs on your machine, in the place you're standing.
+- **Per-feature benchmark** (*Measure what each option costs here*): switches every option off and on in turn and measures what each costs on your machine, in the place you're standing, so you know exactly which cloud or puddle is eating your frame rate.
 - **GPU and CPU meters:** the GPU time of each of Lightwarden's features every frame, and the CPU time of its own code.
 - **Show compare switches.**
 - **What a game patch turned off:** at every start Lightwarden checks the parts of the game each feature relies on, and switches off only the features whose parts moved. This lists them, until Lightwarden is updated.
