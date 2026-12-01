@@ -40,27 +40,22 @@ One camera for the whole game, set like a real one, that switches mode by what y
 A cutscene autofocus that works like a focus puller.
 
 - **Pick the subject and the f-stop like a focus puller:** faces in the frame by size, facing and placement; the speaker; the listener in an over-the-shoulder shot; the cutscene's own focus as a hint.
-- **Over the shoulder:** focus on the listener, or on what a character is holding when they look down at it.
 - **The cutscene's own focus:** used as a hint in cutscenes that have one (Dawntrail's), followed onto things that aren't faces, and used when there's no face in the shot. In older cutscenes, the camera's aim distance is the hint.
-- **Close-ups keep the eye sharp:** in extreme close-ups the focus goes on the nearer eye and the f-stop rises.
 - **Focus on whoever acts:** someone clearly moving their hands or head more than everyone else takes the focus.
 - **Racks along a row of faces** in a held shot where nobody's talking.
-- **Calm focus:** no jumps in the middle of a shot, the aperture moves smoothly, objects take and let go of the focus calmly, and bigger focus changes take longer pulls.
 - **See the scene's depth:** a coarse depth map, so the autofocus knows about objects, what characters hold, and faces hidden behind things.
 
 ### Lens flare
 
-- **Lightwarden lens flare:** in place of the game's flat discs. *Physical* works out the ghosts, halo and streaks from the aperture and the light's real brightness, before the tonemap, so only light far brighter than the picture flares. *Manual* gives you the parts to set by hand.
-- **The brightest lamps** flare too, not only the sun.
+- **Lightwarden lens flare:** in place of the game's flat discs. *Physical* works out the ghosts, halo and streaks from the aperture and the light's real brightness, before the tonemap, so only light far brighter than the picture flares. *Manual* is stylized  and gives you more flexibility to adjust settings.
+- **The lamps** flare too but to a lesser extent and limited to a few (can adjust in settings).
 - **The sun just off screen** still flares, through the game's collision.
 - **Veiling glare:** a faint wash over the frame from the lens's inner reflections.
-- **Clouds dim the sun's flare** by as much light as they block, and **the moon** flares faintly at night.
-- **Lens dirt** lights up round bright lights.
-- **Aetherytes' glow:** dims the glowing column the game draws at aetherytes and aethernet shards, which it doesn't dim at night or in fog.
+- **Lens dirt** similar to Battlefield 3/4; lights up round bright lights.
 
 ### Lens
 
-- **Lightwarden Lens:** chromatic aberration, distortion, a fix for the stretched edges of wide angles, vignetting, lens dirt (*Natural*, *Bold*, or your own textures) and, *(experimental)*, raindrops on the lens in rain.
+- **Lightwarden Lens:** chromatic aberration, distortion, a fix for the stretched edges of wide angles, vignetting, and, *(experimental)*, raindrops on the lens in rain.
 - **Halation:** the red-orange glow film shows round bright lights.
 
 ## Light & Shadow
@@ -73,7 +68,6 @@ A cutscene autofocus that works like a focus puller.
 - **Lighting controls:** world ambient, moonlight, the camera light (the soft light the game puts on characters, and the catchlight in their eyes) and night lamps, with separate day and night values.
 - **Lights at 0 are truly off:** a light turned down to 0 loses its shadows too.
 - **What lights this place:** lists the game's placed lights round you, with a strength per light kept per zone, and tests that switch one kind of light off at a time, so you can find where a light comes from.
-- **Ease sudden lighting changes.**
 - **Better noise (FAST):** blue noise for Lightwarden's samples, for less grain in reflections, shadows and AO.
 
 ### Sun shadows
@@ -92,14 +86,12 @@ A cutscene autofocus that works like a focus puller.
 
 ### AO
 
-- **Lightwarden ambient occlusion:** visibility-bitmask AO in place of the game's GTAO, which you can still mix back in. Smoother on characters, with an edge-aware filter.
+- **Lightwarden ambient occlusion:** advanced AO such as visibility-bitmask AO and hybrid techniques.
 
 ### GI
 
 - **Lightwarden GI:** screen-space bounce light: colour bleeding from what's on screen, and light from glowing surfaces and effects.
-- **The GI replaces the fill light where it sees surfaces:** soft shade under trees, roofs and arches, instead of the game's flat fill. Characters take the same share of sky as the ground at their feet.
-- **Bounce this frame's light:** no lag in the bounce.
-- **Moving characters keep their GI** while you run or ride.
+- **The GI replaces the fill light where it sees surfaces:** soft shade under trees, roofs and arches, instead of the game's flat fill. Characters can take the same share of sky as the ground.
 
 ### GI lamps
 
@@ -114,7 +106,6 @@ A cutscene autofocus that works like a focus puller.
 - **Volumetric clouds:** Lightwarden's own clouds in the game's cloud layer, with a cloud type for each weather, high thin cirrus, middle clouds, banks and gaps, massive clouds rising from below the islands in the sky zones, and moonlight on their edges at night. *(Experimental:* light inside the clouds, and Nubis-style cloud shapes.*)*
 - **Cloud shadows on the ground,** following the clouds as they drift. *(Experimental:* shadows that soften under cloud and sharpen in a break, the sun on the ground following the breaks, and god rays out of them.*)*
 - **The sun and moon through gaps in the clouds** *(experimental)*.
-- **Hide the game's own clouds** where Lightwarden's draw, and draw Lightwarden's in the water's mirror too.
 
 ### Weather
 
@@ -129,14 +120,14 @@ A cutscene autofocus that works like a focus puller.
 
 ### Snow
 
-- **Falling snow:** Lightwarden's flakes in place of the game's: they fall, land on what you can see, stick and melt, and are carried along on you and your mount. Or keep the game's flakes at your own size and amount.
+- **Falling snow:** Lightwarden's flakes in place of the game's: they fall, land on what you can see, stick and melt.
 - **Snow settles** on what faces up over about a minute in Snow and Blizzards, and stays out from under roofs and awnings.
 
 ### Wind & air
 
 - **Trees, grass and hanging things sway more,** with gusts sweeping through the grass, and rain and snow leaning with the wind.
 - **Dust motes in the light:** fine dust seen only where light falls on it, like a sun shaft through a window.
-- **Hide the wind streaks** when flying.
+- **Hide the wind streaks** when flying on mounts.
 
 ## Fog
 
@@ -169,7 +160,7 @@ A cutscene autofocus that works like a focus puller.
 
 ### Water reflections
 
-- **Lightwarden water reflections:** screen-space reflections on water, steady under piers and decks, with the real sky where the screen has nothing to reflect, and remembered sky for what's off screen.
+- **Lightwarden water reflections:** hybrid planar, pixel-projected reflections, screen-space reflections on water, with the real sky where the screen has nothing to reflect, and remembered sky for what's off screen.
 
 ### Waves
 
@@ -180,16 +171,11 @@ A cutscene autofocus that works like a focus puller.
 - **Cinematic water:** light shafts under water, sparkle on the surface, fine detail on the waves, clearer, richer colour and crisper caustics.
 - **Water parallax:** the finer waves get depth at low angles.
 
-### Mirror
-
-- **Planar reflections:** the scenery redrawn from a mirrored camera: a true reflection in the water, with the sky and *(experimental)* glows in it, and far scenery remembered as you turn.
-- **Ripples from characters and rain:** rings, the feathered V of a wake behind swimmers and waders, and bow waves.
-
 ### Reflections
 
 - **Lightwarden reflections:** screen-space reflections on the scenery, reflecting only as much as each material should, with the game's probe where the screen has nothing.
 - **Characters' gear reflects the screen:** armour, weapons and jewellery.
-- **Older gear's metal like newer gear's:** older gear's metal reflects and catches sun, lamp and camera-light highlights the way Dawntrail's does, in the metal's own colour.
+- **Older gear's metal like newer gear's:** older gear's metal reflects and catches sun, lamp and camera-light highlights the way Dawntrail's does.
 
 ### Materials
 
@@ -203,7 +189,7 @@ A cutscene autofocus that works like a focus puller.
 
 ### Body
 
-- **Feet on the ground (foot IK):** your feet, and optionally those of the ten characters nearest you, actually land on stairs, slopes and ledges, standing and walking, instead of hovering like a mildly cursed mannequin. *Ground from the screen* finds stair steps the game's collision smooths over. Optional in cutscenes.
+- **Feet on the ground (foot IK):** your feet, and optionally those of the ten characters nearest you, actually land on stairs, slopes and ledges, standing and walking; only limitation is that this is a screen-space effect so your camera has to see both the character(s) and ground to calculate it. Also stairs in FFXIV are often just slopes. Optional in cutscenes.
 - **Smooth steps:** stepping onto a chair or a ledge, the body eases up or down instead of snapping.
 - **Characters drawn in full:** a budget that keeps Lightwarden's full treatment to the characters nearest you, for crowds.
 
@@ -218,7 +204,7 @@ A cutscene autofocus that works like a focus puller.
 
 - **Light through hair:** backlit strands glow, with soft light scattered through the hair in place of the hard facets of its cards.
 - **Soft shadows inside hair,** lighter hair-on-hair shadows and see-through shadows from thin hair.
-- **Hair edges:** the soft edges take the GI and AO of the hair they grow from, and the hair's shadow, and appear in ReShade's depth for other effects.
+- **Hair edges:** the soft edges take the GI and AO of the hair they grow from, and the hair's shadow, and appear in ReShade's depth for other effects. It's still a bit iffy on the Twins' hair but it's the best that can be done short of replacing their hair.
 
 ## Picture
 
@@ -243,7 +229,7 @@ The ReShade effects' own settings, without opening ReShade's overlay.
 
 ### Upscaling
 
-- **Follow the game's render size:** with the game's DLSS or dynamic resolution, Lightwarden's passes work at the size the game draws at.
+- **Preliminary DLSS upscaling support:** with the game's DLSS or dynamic resolution, Lightwarden's passes work at the size the game draws at.
 - **Steady small lights in the distance** and **longer history at a smaller render size,** against the flicker upscaling brings.
 
 ### Presets
