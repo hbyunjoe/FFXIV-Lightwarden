@@ -4,12 +4,21 @@
 
 How fortuitous, thou hast decided to venture into the great tome of installation.
 
-This guide assumes a clean install of FFXIV. If you're installing on top of an existing setup (other ReShade presets, other mods, whatever you have), please use your best judgement, and check [conflicts](README.md#conflicts) first.
+This guide assumes a clean install of FFXIV. If you're installing on top of an existing setup (other ReShade presets, other mods, whatever you have), please use your best judgement, and check [conflicts](#conflicts) first.
 
 ## Before you start
 
 - Check the [requirements](README.md#requirements).
-- Remove anything listed under [conflicts](README.md#conflicts), such as REST, KeepUI, BetterShadows or GShade.
+- Remove anything listed under [conflicts](#conflicts), such as REST, KeepUI, BetterShadows or GShade.
+
+## Conflicts
+
+- REST and KeepUI may conflict with what Lightwarden already does. Disable/delete them before installing.
+- BetterShadows conflicts with Lightwarden, so disable/delete it before installing.
+- GShade isn't supported: it was discontinued in 2023. Leave it in the Seventh Umbral Era: remove it completely and use ReShade with full add-on support.
+- Mods that replace the game's shader files (some skin, hair and body mods) can stop Lightwarden's features from working on what those shaders draw. Texture and model mods, such as most of what you'd install through Penumbra, are fine.
+- Other HDR, tonemap or upscaler mods that take over the same parts of the frame (such as RenoDX or XIVRender) conflict. Use one or the other.
+- ReShade effects that do their own lighting from depth (GI, AO, bloom, DoF) will double up with Lightwarden's. Turn them off.
 
 ## 1. Install the game and XIVLauncher
 
@@ -64,11 +73,17 @@ Lightwarden's look is tuned for native resolution (DLAA).
 
 ReShade only loads add-ons when the game starts, so restart once after installing. The first start after installing takes longer while the shaders compile: go make a cup of tea, check your retainers, or contemplate the vastness of the cosmos. Don't panic. Lightwarden keeps them in a cache next to the game, so later starts are quicker, but each start will still take a while versus vanilla.
 
-## 7. Pick a preset (or tinker away)
+## 7. Set your quality (or tinker away)
 
-Open Lightwarden's window with `/lightwarden` (or `/lw`) and choose a preset from the dropdown at the top: **Default**, or **Lighter** if your frame rate needs it. Or deep dive if you want: almost every feature has its own switch.
+Open Lightwarden's window with `/lightwarden` (or `/lw`). The first time, it loads the shipped look (**Default**, my own settings) by itself and opens on one simple page:
 
-Presets are small files in `%AppData%\XIVLauncher\pluginConfigs\Lightwarden\presets`, and the Presets page can export and import them for sharing.
+- **Overall quality:** Low to Ultra. Ultra is the look as I made it; each level down leaves more out and runs faster. There's a row for each part (reflections, water, GI, shadows, fog, clouds and so on) if you'd rather choose what you pay for.
+- **Render size:** the size the game draws at before DLSS makes the full picture, which is the largest lever on speed. Needs an NVIDIA RTX card and NVIDIA DLSS picked in the game's Graphics Upscaling setting.
+- **Picture style:** a different grade on the finished picture, without touching anything else.
+
+Or deep dive if you want: tick **Show all settings** and almost every feature has its own switch. [FEATURES.md](FEATURES.md) goes through them all.
+
+Presets are small files in `%AppData%\XIVLauncher\pluginConfigs\Lightwarden\presets`, and the Presets page can export and import them for sharing. Loading one changes the look and leaves your quality levels as you set them.
 
 ## Updating
 
@@ -97,4 +112,11 @@ As the README says, support is limited, so this is mostly a guide to helping you
 
 ## Optional: HDR output
 
-HDR output is being built into Lightwarden's add-on itself. Until then, it only works through my own OptiScaler build, which isn't published.
+HDR output is built into Lightwarden's add-on, so nothing else is needed:
+
+1. Turn on HDR in Windows, and turn off RTX HDR and Auto HDR for the game.
+2. Make sure Lightwarden Tonemap is ticked in ReShade (it is in the shipped look).
+3. On the simple page, under **Screen**, open **HDR output**, tick **HDR output** and the box that lets Lightwarden show HDR itself, then restart the game.
+4. Set **Peak** to the brightest your screen shows (the Windows HDR Calibration tool's number) and **Paper white** to taste.
+
+The line under the sliders says whether it's on. The game's UI and Dalamud's windows keep to the UI brightness you set there.
