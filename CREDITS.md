@@ -1,0 +1,41 @@
+# Credits
+
+[← Back to the README](README.md)
+
+## Acknowledgements
+
+- **Boris Vorontsov**, creator of ENBSeries, which I've used across GTA, Skyrim, Fallout and more, for showing the world what's possible.
+- **l00ping**, for Natural and Atmospheric Tamriel (NAT and NAT.ENB).
+- **NovaKDalton and JawZ**, for Relighting Skyrim.
+- **[SirenBrink](https://github.com/SirenBrink)** (a.k.a. Nickle), whose DLSS and OptiScaler work for FFXIV inspired me and got me to finish this project, and whose FFXIV-NativeDoF showed how to read the game's depth of field.
+- **The creators of Octane Render and Blender**, for starting me on this journey by making fast, GPU-accelerated rendering available to everyone.
+- **Marty McFly**, for constantly pushing the boundaries of screen-space ReShade techniques.
+- **Alexander Sannikov**, for his enthusiasm and knowledge.
+- **Thomas Harle** (tharlevfx), for his YouTube videos.
+- **[Daniel Ilett](https://www.youtube.com/@danielilett)**, for his YouTube videos.
+- **Elliott McSherry** (EMC3D), for his YouTube videos.
+- **[David O'Reilly](https://www.davidoreillygameart.com/)** (Game World Art), for his YouTube videos.
+
+Lightwarden is built on these, and wouldn't exist without them:
+
+- **[ReShade](https://reshade.me)** (crosire), and its add-on API
+- **[XIVLauncher and Dalamud](https://goatcorp.github.io/)** (goatcorp)
+- **[FFXIVClientStructs](https://github.com/aers/FFXIVClientStructs)** (aers and contributors), for the game's structures
+- **[Penumbra](https://github.com/xivdev/Penumbra)**, through which Lightwarden can read mods' file names
+- **[Brio](https://github.com/Etheirys/Brio)**, whose signature for the game's environment update Lightwarden's lighting hook started from
+- **[Spout](https://spout.zeal.co/)** (Lynn Jarvis), whose protocol Lightwarden's OBS sender follows
+
+## Licenses
+
+Lightwarden includes or is based on the following third-party work. Their licence notices are in the [licenses](licenses) folder and ship with every release:
+
+- **ReShade's add-on headers** (Patrick Mours): BSD 3-Clause. [Notice](licenses/THIRD-PARTY-LICENSE-ReShade.md)
+- **The Gran Turismo 7 tonemapper**, after Polyphony Digital's reference code (2025): MIT. [Notice](licenses/THIRD-PARTY-LICENSE-GT7.txt)
+- **The minimal AgX implementation** (Benjamin Wrensch, Missing Deadlines, 2024), whose matrices and curve fit Lightwarden's AgX uses: MIT. [Notice](licenses/THIRD-PARTY-LICENSE-AgX.txt)
+- **Stephen Hill's ACES fit**, as published in BakingLab (MJP and David Neubelt, 2016): MIT. [Notice](licenses/THIRD-PARTY-LICENSE-ACES.txt)
+- **[HanPi Volume Cloud](https://github.com/AshenOneArt/HPVolumeCloud)** (AshenOneArt, 2026), for the clouds' "Light inside the clouds": MIT, with attribution. [Notice](licenses/THIRD-PARTY-LICENSE-HPVolumeCloud.txt)
+- **Hash without Sine** (David Hoskins, 2014), used by the hex tiling: MIT. [Notice](licenses/THIRD-PARTY-LICENSE-HashWithoutSine.txt)
+- **FAST noise textures** (EA SEED, Electronic Arts): BSD 3-Clause. [Notice](licenses/THIRD-PARTY-LICENSE-FastNoise.txt)
+- **FFXIV-NativeDoF** (SirenBrink), whose memory layout Lightwarden uses to read the game's depth of field: MIT. [Notice](licenses/THIRD-PARTY-LICENSE-NativeDoF.txt)
+
+Lightwarden itself: no licence has been chosen yet, so all rights are reserved for now.

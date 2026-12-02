@@ -2,9 +2,9 @@
 
 [← Back to the README](README.md)
 
-<p align="center"><a href="#camera">Camera</a> · <a href="#light--shadow">Light &amp; Shadow</a> · <a href="#sky--weather">Sky &amp; Weather</a> · <a href="#fog">Fog</a> · <a href="#water--surfaces">Water &amp; Surfaces</a> · <a href="#characters">Characters</a> · <a href="#picture">Picture</a> · <a href="#tools">Tools</a></p>
+<p align="center"><a href="#the-simple-page">The simple page</a> · <a href="#camera">Camera</a> · <a href="#light--shadow">Light &amp; Shadow</a> · <a href="#sky--weather">Sky &amp; Weather</a> · <a href="#fog">Fog</a> · <a href="#water--surfaces">Water &amp; Surfaces</a> · <a href="#characters">Characters</a> · <a href="#picture">Picture</a> · <a href="#tools">Tools</a></p>
 
-This page goes through the plugin's window the way you'll meet it: tab by tab, page by page, with what the main options do. Almost every feature has its own switch, and hovering over any option in the plugin shows its tooltip, with its performance cost. The presets switch most of them on for you, so this is for when you want to know what you're looking at, or to turn things off to win back frame rate.
+This page goes through the plugin's window the way you'll meet it: tab by tab, page by page, with what the main options do. Almost every feature has its own switch, and hovering over any option in the plugin shows its tooltip, with its performance cost. The shipped look switches most of them on for you, and the simple page covers the choices most people need, so this is for when you want to know what you're looking at, or to turn things off to win back frame rate.
 
 A few things hold across the whole window:
 
@@ -12,6 +12,19 @@ A few things hold across the whole window:
 - **Compare switches** split the screen, with the option on one half and off on the other. They're hidden until you tick *Show compare switches* on the Diagnostics page.
 - **The preset bar** sits above the tabs on every page.
 - Lightwarden needs the game's own depth of field, real-time reflections and GTAO switched on, and Shadow Softening on Weak or Strong (see [INSTALL.md](INSTALL.md#4-change-the-games-graphics-settings)).
+
+## The simple page
+
+What the window opens on, until you tick *Show all settings*. After that it's the last tab.
+
+- **Overall quality:** Low, Medium, High or Ultra, for everything at once. Ultra is the look as it was made; each level down leaves more out and runs faster.
+- **A level for each part:** reflections, water reflections, water detail, global illumination, sun shadows, lamp shadows, ambient occlusion, fog and light shafts, clouds, and characters. Each can go back to the game's own, or off.
+- **Render size:** the size the game draws at before DLSS makes the full picture (see [Upscaling](#upscaling)).
+- **Choices:** cloud shapes, picture style, motion blur, lens flare and foot IK.
+- **Screen:** HDR output.
+- **Back to the shipped look** loads *Default* again, and shows what will change first.
+
+Quality levels are this machine's, not the look's: loading a preset keeps them.
 
 ## Camera
 
@@ -73,7 +86,7 @@ A cutscene autofocus that works like a focus puller.
 ### Sun shadows
 
 - **Lightwarden sizes the shadow maps:** sharper sun shadows, with a budget that keeps within your video memory.
-- **Soft sun shadows:** contact-hardening (PCSS) shadows, sharp where things touch and softer with distance, with a denoise for the soft edges and *rays towards the sun* for the most accurate softening.
+- **Soft sun shadows:** contact-hardening (PCSS) shadows, sharp where things touch and softer with distance, with a denoise for the soft edges, *rays towards the sun* for the most accurate softening, and *even soft edges* for one even ramp from shadow to sun instead of a dark shadow with a band round it.
 - **Contact shadows:** small sun shadows the shadow map is too coarse for, traced on screen. **Real thickness for characters** draws characters again from behind, so their contact shadows know how thick they are.
 - **Micro-shadowing:** the AO darkens direct sunlight a little in the creases it closes.
 
@@ -115,12 +128,12 @@ A cutscene autofocus that works like a focus puller.
 
 ### Rain
 
-- **Falling rain:** thin streaks lit by the light round them, in the place of the game's. Drops end on characters and things on screen, start rings where they land in puddles, and heavier drips fall from roof edges and awnings.
+- **Falling rain:** thin streaks lit by the light round them, in the place of the game's. Drops end on characters and things on screen, start rings where they land in puddles, and heavier drips fall from roof edges and awnings. A *Visibility* slider sets how much the streaks show.
 - **Wet streets:** in rain, surfaces facing up get darker and glossier, with puddles on the flat, following the game's own wetness. The first drops make wet spots before the ground is evenly wet, rings spread where drops land, and your steps ripple and splash in puddles.
 
 ### Snow
 
-- **Falling snow:** Lightwarden's flakes in place of the game's: they fall, land on what you can see, stick and melt.
+- **Falling snow:** Lightwarden's flakes in place of the game's: they fall, land on what you can see, stick and melt. A *Visibility* slider sets how much the flakes show.
 - **Snow settles** on what faces up over about a minute in Snow and Blizzards, and stays out from under roofs and awnings.
 
 ### Wind & air
@@ -189,7 +202,7 @@ A cutscene autofocus that works like a focus puller.
 
 ### Body
 
-- **Feet on the ground (foot IK):** your feet, and optionally those of the ten characters nearest you, actually land on stairs, slopes and ledges, standing and walking; only limitation is that this is a screen-space effect so your camera has to see both the character(s) and ground to calculate it. Also stairs in FFXIV are often just slopes. Optional in cutscenes.
+- **Foot IK:** your feet, and optionally those of the ten characters nearest you, actually land on stairs, slopes and ledges, standing and walking; only limitation is that this is a screen-space effect so your camera has to see both the character(s) and ground to calculate it. Also stairs in FFXIV are often just slopes. Optional in cutscenes.
 - **Smooth steps:** stepping onto a chair or a ledge, the body eases up or down instead of snapping.
 - **Characters drawn in full:** a budget that keeps Lightwarden's full treatment to the characters nearest you, for crowds.
 
@@ -229,12 +242,20 @@ The ReShade effects' own settings, without opening ReShade's overlay.
 
 ### Upscaling
 
-- **Preliminary DLSS upscaling support:** with the game's DLSS or dynamic resolution, Lightwarden's passes work at the size the game draws at.
+- **DLSS upscaling support:** with the game's DLSS or dynamic resolution, Lightwarden's passes work at the size the game draws at. The look is still tuned at full resolution (DLAA).
+- **DLSS controls:** for the game's own DLSS, Lightwarden can pick which DLSS model runs and the size the game renders at, and change the render size while you play.
 - **Steady small lights in the distance** and **longer history at a smaller render size,** against the flicker upscaling brings.
+- Frame generation and DLSS neural rendering aren't part of Lightwarden.
+
+### HDR
+
+- **HDR output:** Lightwarden's own HDR picture, up to your screen's peak, written as HDR10 by the add-on itself. Needs Windows HDR and Lightwarden Tonemap (see [INSTALL.md](INSTALL.md#optional-hdr-output)).
+- **Peak and paper white** in nits, and a brightness for the game's UI. Dalamud's windows follow it.
 
 ### Presets
 
-- **Presets:** a preset is one small file with a complete look. Lightwarden ships with *Default* and *Lighter* (Default with the costly parts lowered, for a higher frame rate).
+- **Presets:** a preset is one small file with a complete look. Lightwarden ships with *Default*, and a first start loads it by itself. For a higher frame rate, lower the quality on [the simple page](#the-simple-page) rather than changing preset.
+- **Picture styles:** a style holds only how the finished picture is graded (colour, contrast, grain, bloom, diffusion and halation), so you can change the grade and keep everything else. Save one from *Save as* by ticking *A picture style*.
 - **Saving and sharing:** save your own, export them as files or as text to paste, and import other people's. A preset holds the look; this machine's own settings (map sizes and budgets, HDR, hotkeys, folders) come along only if you tick them.
 - **Undo** puts back what a load or a reset changed.
 
