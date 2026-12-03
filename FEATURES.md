@@ -119,8 +119,11 @@ A cutscene autofocus that works like a focus puller.
 - **Volumetric clouds:** Lightwarden's own clouds in the game's cloud layer, with a cloud type for each weather, high thin cirrus, middle clouds, banks and gaps, massive clouds rising from below the islands in the sky zones, and moonlight on their edges at night. *
 - **Light inside the clouds:** adjusts how much light bounces inside the volumes.
 - **Nubis-style cloud shapes:** alternate cloud rendering style similar to Horizon Zero Dawn.
-- **Cloud shadows on the ground,** following the clouds as they drift. *(Experimental:* shadows that soften under cloud and sharpen in a break, the sun on the ground following the breaks, and god rays out of them.*)*
-- **The sun and moon through gaps in the clouds** *(experimental)*.
+- **Cloud shadows on the ground,** following the clouds as they drift.
+- **Shadows that soften under cloud and sharpen in a break**
+- **Sun on the ground following the breaks**
+- **God rays out of the above**
+- **The sun and moon through gaps in the clouds**
 
 ### Weather
 
@@ -181,7 +184,8 @@ A cutscene autofocus that works like a focus puller.
 
 - **Lightwarden's own water shaders:** waves on seas, lakes and rivers by the weather and the wind.
 - **Simulated sea:** seas and lakes worked out from thousands of wind waves (after Tessendorf, with a JONSWAP spectrum), with foam on breaking crests, light through the crests toward a low sun, and a surface that really rises and falls.
-- **Rivers flow round rocks and banks,** with *(experimental)* foam carried on the flow.
+- **Rivers flow round rocks and banks.**
+- **Foam carried on the flow.**
 - **Caustics** from the real waves, above and below the surface, refraction to the real depth and absorption along the path.
 - **Cinematic water:** light shafts under water, sparkle on the surface, fine detail on the waves, clearer, richer colour and crisper caustics.
 - **Water parallax:** the finer waves get depth at low angles.
