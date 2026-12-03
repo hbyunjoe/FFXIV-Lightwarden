@@ -239,7 +239,6 @@ The ReShade effects' own settings, without opening ReShade's overlay.
 - **Draw ReShade's effects before the game's UI:** all your ReShade effects won't affect the UI.
 - **Draw light effects before the game's tonemap:** Lightwarden's ReShade effects work on the game's light rather than the finished picture/tonemapper.
 - **Hand the game's motion to ReShade,** required for things like Lightwarden Motion Blur.
-- **Send the picture without the UI to OBS** through Spout2 (needs a Spout2 plugin in OBS).
 
 ### Upscaling
 
