@@ -7,7 +7,7 @@ Lightwarden works inside a game that wasn't built for any of this, with real-tim
 ## Compatibility & support
 
 - **Hardware:** developed and tested only on an NVIDIA RTX 4090. All other cards, NVIDIA or otherwise, are untested.
-- **Upscaling:** Lightwarden's look is tuned at full resolution (DLAA). DLSS upscaling works, and Lightwarden can pick the DLSS model and the render size itself (and change them while you play), but it's less tested, and stuff like depth of field edges aren't great at non-native res.
+- **Upscaling:** Lightwarden's look is tuned at full resolution (DLAA). DLSS upscaling works, and Lightwarden can pick the DLSS model and the render size itself (and change them while you play), but it's less tested, and stuff like depth of field edges aren't great at non-native res but I've implemented a fix that helps.
 - **HDR output:** built into Lightwarden's add-on, so OptiScaler RenoDX isn't needed. Frame generation and DLSS neural rendering aren't part of Lightwarden.
 - **GPose tools** I've tested Brio (just the basics like lights) and Ktisis hasn't been tested.
 - **Game patches** can break parts of Lightwarden until it's updated. At every start, Lightwarden has its own self-repair tool but most likely memory adressess will have to be refound.
