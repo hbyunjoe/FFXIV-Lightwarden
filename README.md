@@ -8,7 +8,7 @@ It really only started off because I disliked how bright nights are in FFXIV and
 
 Fair warning: it requires capable hardware, so check [Performance](#performance) before diving in.
 
-**Status: 90% (pre-release, not yet publicly downloadable); feature complete, fixing visual bugs, trying to see if there's any performance to be had, and deciding how to handle public release.**
+**Status: 95% (pre-release, not yet publicly downloadable); feature complete, fixing visual bugs, trying to see if there's any performance to be had, and deciding how to handle public release.**
 
 <p align="center"><a href="#key-features">Key features</a> · <a href="FEATURES.md">Every feature</a> · <a href="#more-comparisons">Comparisons</a> · <a href="HOW-IT-WORKS.md">How it works</a> · <a href="LIMITATIONS.md">Known limitations</a> · <a href="#quick-start">Quick start</a> · <a href="INSTALL.md">Full installation guide</a></p>
 
@@ -20,14 +20,15 @@ Fair warning: it requires capable hardware, so check [Performance](#performance)
 
 ## Key features
 
-- **Light that follows the world:** shadows cast from where the sun really is, long at dawn and dusk, sharp where things touch and soft further away. Light bounces off what's around it, and overcast skies trade hard shadows for soft shade under trees and roofs.
-- **Nights that are actually dark:** moonlight, and lamps, lanterns and windows that light the rooms and streets around them, with shadows of their own.
-- **Air you can see:** fog with light shafts through it, mist that rolls in and moves around you and your spells, volumetric clouds, and dust in the light.
-- **Weather you can feel:** its own rain and snow, wet streets and puddles that ripple and splash under your feet, snow that settles, and wind through the grass and trees.
-- **Water that moves:** a sea whose waves follow the weather and the wind, true reflections, wakes, ripples, foam, and caustics above and below the surface.
-- **Characters in the light:** skin that glows where light shines through it, softer hair, eyes that catch the light, older gear's metal shining like Dawntrail's, and feet that land on stairs and slopes.
-- **A real camera:** a cinematic autofocus for cutscenes that finds the speaker's eye, depth of field and lens flare that behave like a real lens, and film-like tonemappers. In GPose, click to focus, or take a stacked depth-of-field still.
-- **Your UI stays sharp:** everything is drawn before the game's interface, so the HUD, chat and nameplates are untouched, with no UI-masking add-on (such as REST or KeepUI) needed. The picture without the UI can also go straight to OBS.
+- **Improved lighting:** shadows cast from where the sun really is, long at dawn and dusk, sharp where things touch and soft further away. Light bounces off what's around it, and overcast skies trade hard shadows for soft shade under trees and roofs.
+- **Nights that are actually dark and are lit by the world:** moonlight, and lamps, lanterns and windows that light the rooms and streets around them, with shadows of their own.
+- **Fantastical volumetrics:** fog with light shafts through it, mist that rolls in and moves around you and your spells, volumetric clouds.
+- **Immersive weather:** new rain and snow, wet streets and puddles that ripple and splash under your feet, snow that settles, and wind through the grass and trees.
+- **Water improvements:** true reflections, wakes, ripples, foam, and caustics above and below the surface.
+- **Characters in the light:** skin that glows where light shines through it, softer hair, eyes that catch the light (pupils react too!), older gear's metal shining like Dawntrail's, and feet that land on stairs and slopes.
+- **A real camera:** a cinematic autofocus for cutscenes that finds the speaker's eye, depth of field and lens flare that behave like a real lens, and tonemappers. GPose, click to focus, or take a stacked depth-of-field still.
+- **Effects separate from DoF:** a common problem with FFXIV Reshade DoF is effects often are excluded from the depth map, Lightwarden avoids this (for the most part - if the effects are too small, they'll still be occluded).
+- **UI stays untouched:** everything is drawn before the game's interface, so the HUD, chat and nameplates are untouched, with no UI-masking add-on (such as REST or KeepUI) needed.
 
 Every page of the plugin and what its options do: **[FEATURES.md](FEATURES.md)**.
 
@@ -54,20 +55,20 @@ Every page of the plugin and what its options do: **[FEATURES.md](FEATURES.md)**
 
 <img src="images/how-it-works-buffers.jpg" alt="One frame from a Lightwarden capture in the Rak'tika Greatwood, cut into slanted strips: ambient occlusion, depth, albedo, normals and the final image" width="100%">
 
-Lightwarden has three parts that talk to each other while the game runs: a ReShade add-on that draws inside the game's frame (the lighting, shadows, fog, clouds and water), ReShade effects that finish the picture like a camera, and a Dalamud plugin that reads the game and holds every setting. The full walk-through, with a diagram of one frame: **[HOW-IT-WORKS.md](HOW-IT-WORKS.md)**.
+Lightwarden has three parts that talk to each other while the game runs: a ReShade add-on that draws inside the game's frame (the lighting, shadows, fog, clouds and water), ReShade effects that finish the picture like a camera, and a Dalamud plugin that reads the game and controls every setting. A visual representation here: **[HOW-IT-WORKS.md](HOW-IT-WORKS.md)**.
 
 ## Performance
 
-As I've mentioned above, Lightwarden is a heavy graphics mod. It adds a lot of rendering work on top of the game, and it was built and tuned on an RTX 4090 at 3440×1440 with a goal of 30 fps (FFXIV is my GTA VI). Expect a real cost to your frame rate, more so in busy cities (yes, Limsa AFKers render at a beautiful 25 fps) and other heavy scenes.
+As I've mentioned above, Lightwarden is a heavy graphics mod. It adds a lot of rendering work on top of the game, and it was built and tuned on an RTX 4090 at 3440×1440 with a goal of 30 fps (FFXIV is my GTA VI). Expect a real cost to your frame rate, more so in busy cities (yes, Limsa AFKers render at a beautiful 27 fps) and other heavy scenes like hunt trains.
 
-The plugin opens on one simple page: an overall quality from Low to Ultra (Ultra is my own settings), a row for each part if you want finer control, and the DLSS render size. Almost every feature is still its own option underneath. Shader compilation, zone loading and the rest: **[LIMITATIONS.md](LIMITATIONS.md#performance-notes)**.
+The plugin opens on one familiar settings page: an overall quality from Low to Ultra (Ultra is my own settings), and the DLSS support built-in. If you want to dive much deeper, there is an option to unveil everything. Limitations: **[LIMITATIONS.md](LIMITATIONS.md#performance-notes)**.
 
 ## Requirements
 
 - Windows 10 or 11, and Final Fantasy XIV launched with XIVLauncher and Dalamud
 - ReShade with full add-on support and its Standard effects package (tested with ReShade 6.8)
 - A graphics card with Direct3D feature level 11.1. Developed and tested on an RTX 4090 (see [known limitations](LIMITATIONS.md))
-- Optional, NVIDIA only: DLSS. Lightwarden's look is tuned at full resolution (DLAA), and it can pick the DLSS model and render size itself
+- NVIDIA card if you want DLSS. Lightwarden's look was tuned and created for full resolution (DLAA).
 
 Remove anything on the [conflicts](INSTALL.md#conflicts) list before installing.
 
@@ -78,7 +79,7 @@ Remove anything on the [conflicts](INSTALL.md#conflicts) list before installing.
 3. With the game closed, copy what's inside the release's `game folder` into your game folder: `Lightwarden.addon64` next to `ffxiv_dx11.exe`, the effects into `reshade-shaders\Shaders` and the LUT texture into `reshade-shaders\Textures`.
 4. In the game's graphics settings: Shadow Softening on **Weak** or **Strong** (not Strongest), Ambient Occlusion on **GTAO**, Depth of Field **on** and Real-Time Reflections **on**.
 5. In Dalamud, add the Lightwarden repository and install the plugin.
-6. Restart the game and open Lightwarden with `/lightwarden` (or `/lw`). The shipped look loads by itself the first time; set the overall quality to suit your card.
+6. Restart the game and open Lightwarden with `/lw` (or `/lightwarden`). The shipped look loads by itself the first time; change the settings to match your specs/performance preference.
 
 For the full step-by-step guide, including updating and uninstalling, see **[INSTALL.md](INSTALL.md)**.
 
