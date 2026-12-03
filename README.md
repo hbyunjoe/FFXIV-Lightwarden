@@ -8,7 +8,7 @@ It really only started off because I disliked how bright nights are in FFXIV and
 
 Fair warning: it requires capable hardware, so check [Performance](#performance) before diving in.
 
-**Status: 95% (pre-release, not yet publicly downloadable); feature complete but fixing visual bugs**
+**Status: 95% (pre-release, not yet publicly downloadable); feature complete but fixing visual and code bugs**
 
 <p align="center"><a href="#key-features">Key features</a> · <a href="FEATURES.md">Every feature</a> · <a href="#more-comparisons">Comparisons</a> · <a href="HOW-IT-WORKS.md">How it works</a> · <a href="LIMITATIONS.md">Known limitations</a> · <a href="#quick-start">Quick start</a> · <a href="INSTALL.md">Full installation guide</a></p>
 
