@@ -17,14 +17,14 @@ A few things hold across the whole window:
 
 What the window opens on, until you tick *Show all settings*. After that it's the last tab.
 
-- **Overall quality:** Low, Medium, High or Ultra, for everything at once. Ultra is the look as it was made; each level down leaves more out and runs faster.
-- **A level for each part:** reflections, water reflections, water detail, global illumination, sun shadows, lamp shadows, ambient occlusion, fog and light shafts, clouds, and characters. Each can go back to the game's own, or off.
+- **Overall quality:** Low, Medium, High or Ultra. Ultra is the look as it was made; each level down leaves more out and runs faster.
+- **A quality level for each part:** reflections, water reflections, water detail, global illumination, sun shadows, lamp shadows, ambient occlusion, fog and light shafts, clouds, and characters. Each can go back to the game's own, or off.
 - **Render size:** the size the game draws at before DLSS makes the full picture (see [Upscaling](#upscaling)).
 - **Choices:** cloud shapes, picture style, motion blur, lens flare and foot IK.
 - **Screen:** HDR output.
 - **Back to the shipped look** loads *Default* again, and shows what will change first.
 
-Quality levels are this machine's, not the look's: loading a preset keeps them.
+Your quality settings belong to your PC, not to a preset. Loading a different preset changes the look but leaves your quality settings as you set them.
 
 ## Camera
 
@@ -36,8 +36,8 @@ One camera for the whole game, set like a real one, that switches mode by what y
   - **Auto** (gameplay by default): the exposure metered smoothly, a steady shutter angle, and little or no depth of field.
   - **Cinema** (cutscenes): the autofocus picks the focus and the f-stop shot by shot, the exposure rides through a shot the way a camera operator would, and settles at each cut.
   - **Manual** (GPose): aperture, shutter and ISO like a photo camera, with a meter. Long exposures blur with the shutter, and ISO adds a digital sensor's noise.
-- **GPose focus:** Lightwarden DoF's focus in GPose, in place of GPose's own: the face autofocus picks the best face and focuses on its nearer eye, or click the picture (or point and press Ctrl+Shift+F10) to focus on something else.
-- **Stacked depth of field (GPose):** for stills, the camera moves across the lens for a couple of seconds and adds the frames up: a real lens's blur, with no halos round sharp edges. Ctrl+Shift+F11 takes one.
+- **GPose focus:** Lightwarden DoF's focus in GPose. The face autofocus picks the best face and focuses on its nearer eye, or use your middle-mouse button (press down on your scroll wheel) click the picture to focus on a point (or use your pointer and press Ctrl+Shift+F10).
+- **Stacked depth of field (GPose):** for stills only, and please freeze all motion if possible. Similar concept to IRL focus stacking, the camera moves across the lens and adds the frames up: reduces haloing and overall creates a more realistic falloff. Hotkey is Ctrl+Shift+F11.
 
 ### Depth of field
 
@@ -116,7 +116,9 @@ A cutscene autofocus that works like a focus puller.
 
 ### Sky
 
-- **Volumetric clouds:** Lightwarden's own clouds in the game's cloud layer, with a cloud type for each weather, high thin cirrus, middle clouds, banks and gaps, massive clouds rising from below the islands in the sky zones, and moonlight on their edges at night. *(Experimental:* light inside the clouds, and Nubis-style cloud shapes.*)*
+- **Volumetric clouds:** Lightwarden's own clouds in the game's cloud layer, with a cloud type for each weather, high thin cirrus, middle clouds, banks and gaps, massive clouds rising from below the islands in the sky zones, and moonlight on their edges at night. *
+- **Light inside the clouds:** adjusts how much light bounces inside the volumes.
+- **Nubis-style cloud shapes:** alternate cloud rendering style similar to Horizon Zero Dawn.
 - **Cloud shadows on the ground,** following the clouds as they drift. *(Experimental:* shadows that soften under cloud and sharpen in a break, the sun on the ground following the breaks, and god rays out of them.*)*
 - **The sun and moon through gaps in the clouds** *(experimental)*.
 
@@ -157,17 +159,17 @@ A cutscene autofocus that works like a focus puller.
 
 ### Lights in fog
 
-- **Lamps light the fog,** with their shadows in the air, using the lamp bake for every lamp near you.
-- **Glows light the fog too:** fires, spells and glowing surfaces, with *(experimental)* shafts from spells and glows.
+- **Lamps light the fog,** self-explanatory.
+- **Glows light the fog too:** fires, spells and glowing surfaces.
 - **Spells light the mist** from where they are, **push the mist away** as you cast, and their heat thins it.
 
 ### Mist
 
 - **The weather's fog, ground mist and drifting fog:** the weather sets the haze and a low ground mist, set per weather.
-- **Rolling mist:** slow, large banks that heave and drift with the wind, gathering in low ground and over water. Its ground comes from the zone's terrain and the game's collision, so it lies on floors and stays out of walls.
-- **The mist moves round you:** the air near the ground moves like a fluid as you walk through it, streaming round walls, trunks and rocks.
+- **Rolling mist:** slow, large banks that heave and drift with the wind, gathering in low ground and over water.
+- **The mist moves round you:** fluid-like physics to ground fog as you walk through it, streaming round objects, and reacting to spells.
 - **Fine ground fog:** the bottom of the mist drawn in fine detail close to you.
-- **Sand and snow on the wind:** Lightwarden's own blowing sand and snow in windy weather, on the ground that suits it.
+- **Sand and snow on the wind:** Lightwarden's own blowing ground sand and snow particles and at your feet.
 
 ## Water & Surfaces
 
@@ -192,19 +194,18 @@ A cutscene autofocus that works like a focus puller.
 
 ### Materials
 
-- **Sparkle on snow and sand:** pin-point glints, fixed in the world, on Lightwarden's snow and on the ground textures you mark.
-- **Specular anti-aliasing:** highlights on detail finer than a pixel don't shimmer, on characters too.
-- **Relief:** the game's parallax on wood, cobbles and brick searched more finely, without layers at low angles.
-- **Hex tiling:** the textures you pick are laid in shifted, blended hexagons, so repeating ground stops looking tiled.
-- *(Experimental:)* **cloth sheen** on cloth and velvet, **clearcoat** on lacquered pieces, and **material tags** for looks tied to a material's name.
+- **Sparkle on snow and sand:** pin-point glints on Lightwarden's snow and on the ground textures you mark (I've marked stuff like sand).
+- **Specular anti-aliasing:** combats shimmering on highlights that are smaller than a pixel.
+- **Relief:** the game's parallax on wood, cobbles and brick searched more finely, with less layers at low angles.
+- **Hex tiling:** the textures you pick are laid in shifted, blended hexagons, so repeating ground tiling looks less obvious (I've picked a few in most zones already).
 
 ## Characters
 
 ### Body
 
-- **Foot IK:** your feet, and optionally those of the ten characters nearest you, actually land on stairs, slopes and ledges, standing and walking; only limitation is that this is a screen-space effect so your camera has to see both the character(s) and ground to calculate it. Also stairs in FFXIV are often just slopes. Optional in cutscenes.
-- **Smooth steps:** stepping onto a chair or a ledge, the body eases up or down instead of snapping.
-- **Characters drawn in full:** a budget that keeps Lightwarden's full treatment to the characters nearest you, for crowds.
+- **Foot IK:** your feet and optionally those of characters nearest you will land on stairs, slopes, and ledges. Works for both standing and movement. The only limitation is that this is a screen-space effect so your camera has to see both the character(s) and ground to calculate it. Also stairs in FFXIV are often just slopes if you look at the collision. Optional in cutscenes.
+- **Smooth steps:** when stepping onto a chair or a ledge, the body eases up or down instead of snapping.
+- **Characters drawn in full:** a budget that keeps Lightwarden's full treatment to the characters nearest you, for crowds (this will save a lot of performance in heavy areas).
 
 ### Skin and eyes
 
@@ -215,48 +216,48 @@ A cutscene autofocus that works like a focus puller.
 
 ### Hair
 
-- **Light through hair:** backlit strands glow, with soft light scattered through the hair in place of the hard facets of its cards.
+- **Light through hair:** backlit strands glow with soft light scattered through the hair in place of the hard facets of its cards.
 - **Soft shadows inside hair,** lighter hair-on-hair shadows and see-through shadows from thin hair.
-- **Hair edges:** the soft edges take the GI and AO of the hair they grow from, and the hair's shadow, and appear in ReShade's depth for other effects. It's still a bit iffy on the Twins' hair but it's the best that can be done short of replacing their hair.
+- **Hair edges:** Basically tries to solve the ends of the strands of fine hair getting weird AO and DoF effects. It's still a bit iffy on the Twins' hair but it's the best that can be done short of replacing their hair.
 
 ## Picture
 
 The ReShade effects' own settings, without opening ReShade's overlay.
 
-- **Grade:** basic adjustments, a tone curve and a point curve, a colour mixer, colour grading, LUTs (your own `.cube` files, or an image LUT) and scopes.
-- **Finish:** sharpening and film grain, last in the chain.
+- **Grade:** a tone curve and a point curve, colour mixer, colour grading, LUTs (your own `.cube` files, or an image LUT), and scopes.
+- **Finish:** sharpening and film grain.
 - **Light:** exposure, white balance, highlights and shadows, and dehaze, worked out on the game's own light before the tonemap.
-- **Tonemap:** AgX, AgX Punchy, GT7, Gran Turismo (Uchimura) and an ACES fit, or a film LUT with a log input (ARRI LogC3, Sony S-Log3, ACEScct). Auto exposure with a metering range, and local exposure for scenes with deep shade and bright sky.
-- **Bloom:** convolution bloom on the scene's true brightness, with the aperture's blades for spikes.
-- **Motion blur:** camera motion blur from the game's own motion vectors.
-- **Diffusion:** a diffusion filter, like a Pro-Mist in front of the lens.
+- **Tonemap:** AgX, AgX Punchy, GT7, Gran Turismo (Uchimura) and a - roughly made - ACES fit, or a film LUT with a log input (ARRI LogC3, Sony S-Log3, ACEScct). Auto exposure with a metering range, and local exposure for scenes with deep shade and bright sky.
+- **Bloom:** convolution bloom.
+- **Motion blur:** camera motion blur from the game's own motion vectors. Keep in mind this is required for Long Exposure and also is affected by your shutter speed.
+- **Diffusion:** a diffusion filter like a Pro-Mist.
 
 ## Tools
 
 ### ReShade
 
-- **Draw ReShade's effects before the game's UI:** all your ReShade effects, in your usual order, right before the game draws its interface, so the HUD stays sharp. No UI-masking add-on is needed.
-- **Draw light effects before the game's tonemap:** the effects made for it (Lightwarden Light and the light versions of bloom, diffusion and halation) work on the game's light rather than the finished picture.
-- **Hand the game's motion to ReShade,** for Lightwarden Motion Blur.
+- **Draw ReShade's effects before the game's UI:** all your ReShade effects won't affect the UI.
+- **Draw light effects before the game's tonemap:** Lightwarden's ReShade effects work on the game's light rather than the finished picture/tonemapper.
+- **Hand the game's motion to ReShade,** required for things like Lightwarden Motion Blur.
 - **Send the picture without the UI to OBS** through Spout2 (needs a Spout2 plugin in OBS).
 
 ### Upscaling
 
-- **DLSS upscaling support:** with the game's DLSS or dynamic resolution, Lightwarden's passes work at the size the game draws at. The look is still tuned at full resolution (DLAA).
-- **DLSS controls:** for the game's own DLSS, Lightwarden can pick which DLSS model runs and the size the game renders at, and change the render size while you play.
-- **Steady small lights in the distance** and **longer history at a smaller render size,** against the flicker upscaling brings.
+- **DLSS upscaling support:** overrides the game's own DLSS. Keep in mind Lightwarden's look is still tuned at full resolution (DLAA) so there may be some edge-case visual bugs while upscaling.
+- **DLSS controls:** Lightwarden can pick which DLSS model runs and the size the game renders at.
+- **Steady small lights in the distance** and **longer history at a smaller render size,** try and combat the small distant lights flickering (has some severe ghosting and trailing so best for still/slow shots).
 - Frame generation and DLSS neural rendering aren't part of Lightwarden.
 
 ### HDR
 
-- **HDR output:** Lightwarden's own HDR picture, up to your screen's peak, written as HDR10 by the add-on itself. Needs Windows HDR and Lightwarden Tonemap (see [INSTALL.md](INSTALL.md#optional-hdr-output)).
-- **Peak and paper white** in nits, and a brightness for the game's UI. Dalamud's windows follow it.
+- **HDR output:** Lightwarden's creates a true HDR picture written as HDR10. Needs Windows HDR enabled and Lightwarden's Tonemap to be enabled as well (see [INSTALL.md](INSTALL.md#optional-hdr-output)).
+- **Peak and paper white:** the brightness for the game's UI. Dalamud's windows also follow it.
 
 ### Presets
 
-- **Presets:** a preset is one small file with a complete look. Lightwarden ships with *Default*, and a first start loads it by itself. For a higher frame rate, lower the quality on [the simple page](#the-simple-page) rather than changing preset.
+- **Presets:** a preset is one small file with a complete look. Lightwarden ships with *Default*. For a higher frame rate, lower the quality on [the simple page](#the-simple-page) or tweak the individual settings deeper rather than changing preset.
 - **Picture styles:** a style holds only how the finished picture is graded (colour, contrast, grain, bloom, diffusion and halation), so you can change the grade and keep everything else. Save one from *Save as* by ticking *A picture style*.
-- **Saving and sharing:** save your own, export them as files or as text to paste, and import other people's. A preset holds the look; this machine's own settings (map sizes and budgets, HDR, hotkeys, folders) come along only if you tick them.
+- **Saving and sharing:** save your own, export them as files or as text to paste, and import other people's. A preset can hold the look but stuff like map sizes and budgets, HDR, hotkeys, folders come along only if you tick them.
 - **Undo** puts back what a load or a reset changed.
 
 ### Diagnostics
