@@ -103,6 +103,16 @@ list doesn't matter. The other six follow ReShade's list. In ReShade's Home tab,
 6. Lightwarden Finish (keep it last)
 
 Any third-party effects can sit in between, but keep anything that changes colour before Lightwarden Grade.
+
+**Needed for the depth of field:** Dawntrail stores its depth in reverse. Open ReShade's overlay with the Home key (or whatever you've set it as), then:
+
+- a. Make sure **Performance Mode**, at the bottom of the tab, is off. The button in the next step only shows when it is.
+- b. Click **Edit global preprocessor definitions**, blue bar between the effect list and the effect settings.
+- c. Set `RESHADE_DEPTH_INPUT_IS_REVERSED` to `1`. If it isn't in the list, click **+**, paste the name in and set it to `1`.
+- d. Click outside the box to close it. ReShade compiles its effects again, which takes a moment.
+
+`RESHADE_DEPTH_INPUT_IS_UPSIDE_DOWN` and `RESHADE_DEPTH_INPUT_IS_LOGARITHMIC` stay at `0`.
+
 ## 8. Set your quality (or tinker away)
 
 Open Lightwarden's window with `/lw` (or `/lightwarden`). The first time, it loads the shipped look (**Default**, my own settings, along with my per-zone light edits: the floating lights I dimmed or turned off, and a few zones' own sun, moon and ambient light) by itself and opens on one simple page:
