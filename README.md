@@ -21,11 +21,11 @@ Fair warning: it requires capable hardware, so check [Performance](#performance)
 ## Key features
 
 - **Improved lighting:** shadows cast from where the sun really is, long at dawn and dusk, sharp where things touch and soft further away. Light bounces off what's around it, and overcast skies trade hard shadows for soft shade under trees and roofs.
-- **Nights that are actually dark and are lit by the world:** moonlight, and lamps, lanterns and windows that light the rooms and streets around them, with shadows of their own.
+- **Nights and lights:** moonlight, and lamps, lanterns and windows that light the world.
 - **Fantastical volumetrics:** fog with light shafts through it, mist that rolls in and moves around you and your spells, volumetric clouds.
 - **Immersive weather:** new rain and snow, wet streets and puddles that ripple and splash under your feet, snow that settles, and wind through the grass and trees.
 - **Water improvements:** true reflections, wakes, ripples, foam, and caustics above and below the surface.
-- **Characters in the light:** skin that glows where light shines through it, softer hair, eyes that catch the light (pupils react too!), older gear's metal shining like Dawntrail's, and feet that land on stairs and slopes.
+- **Character rendering improvements:** skin that glows where light shines through it, softer hair, eyes that catch the light (pupils react too!), older gear's metal shining like Dawntrail's, and feet that land on stairs and slopes.
 - **A real camera:** a cinematic autofocus for cutscenes that finds the speaker's eye, depth of field and lens flare that behave like a real lens, and tonemappers. GPose, click to focus, or take a stacked depth-of-field still.
 - **Effects separate from DoF:** a common problem with FFXIV Reshade DoF is effects often are excluded from the depth map, Lightwarden avoids this (for the most part - if the effects are too small, they'll still be occluded).
 - **UI stays untouched:** everything is drawn before the game's interface, so the HUD, chat and nameplates are untouched, with no UI-masking add-on (such as REST or KeepUI) needed.
