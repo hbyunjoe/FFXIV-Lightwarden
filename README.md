@@ -78,7 +78,7 @@ Remove anything on the [conflicts](INSTALL.md#conflicts) list before installing.
 2. Install [XIVLauncher](https://goatcorp.github.io/) (with Dalamud) and ReShade with full add-on support and its Standard effects, for `ffxiv_dx11.exe`.
 3. With the game closed, copy what's inside the release's `game folder` into your game folder: `Lightwarden.addon64` next to `ffxiv_dx11.exe`, the effects into `reshade-shaders\Shaders` and the LUT texture into `reshade-shaders\Textures`.
 4. In the game's graphics settings: Shadow Softening on **Weak** or **Strong** (not Strongest), Ambient Occlusion on **GTAO**, Depth of Field **on** and Real-Time Reflections **on**.
-5. In Dalamud, add the Lightwarden repository and install the plugin.
+5. In Dalamud, add the Lightwarden repository, install the plugin, and set Dalamud's ReShade handling to **ReShade Addon (reshade_overlay)** so its windows stay sharp.
 6. Restart the game and open Lightwarden with `/lw` (or `/lightwarden`). The shipped look loads by itself the first time; change the settings to match your specs/performance preference.
 
 For the full step-by-step guide, including updating and uninstalling, see **[INSTALL.md](INSTALL.md)**.

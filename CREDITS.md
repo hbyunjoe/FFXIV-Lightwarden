@@ -21,9 +21,7 @@ Lightwarden is built on these, and wouldn't exist without them:
 - **[ReShade](https://reshade.me)** (crosire), and its add-on API
 - **[XIVLauncher and Dalamud](https://goatcorp.github.io/)** (goatcorp)
 - **[FFXIVClientStructs](https://github.com/aers/FFXIVClientStructs)** (aers and contributors), for the game's structures
-- **[Penumbra](https://github.com/xivdev/Penumbra)**, through which Lightwarden can read mods' file names
 - **[Brio](https://github.com/Etheirys/Brio)**, whose signature for the game's environment update Lightwarden's lighting hook started from
-- **[Spout](https://spout.zeal.co/)** (Lynn Jarvis), whose protocol Lightwarden's OBS sender follows
 
 ## Licenses
 
