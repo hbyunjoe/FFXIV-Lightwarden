@@ -39,4 +39,4 @@ Lightwarden includes or is based on the following third-party work. Their licenc
 - **FAST noise textures** (EA SEED, Electronic Arts): BSD 3-Clause. [Notice](licenses/THIRD-PARTY-LICENSE-FastNoise.txt)
 - **FFXIV-NativeDoF** (SirenBrink), whose memory layout Lightwarden uses to read the game's depth of field: MIT. [Notice](licenses/THIRD-PARTY-LICENSE-NativeDoF.txt)
 
-Lightwarden itself: no licence has been chosen yet, so all rights are reserved for now.
+Lightwarden itself: all rights reserved. You're welcome to use it and share what you make with it; see [LICENSE.md](LICENSE.md).
