@@ -2,7 +2,7 @@
 
 [← Back to the README](README.md)
 
-Lightwarden's code is its own, apart from the pieces listed under [licenses](CREDITS.md#licenses), but it's built on a lot of published work. This is the full list, by feature: the papers, talks and books each part follows or borrows an idea from.
+Lightwarden's code is its own, apart from the pieces listed under [licenses](CREDITS.md#licenses), but it's built on a lot of published work. All the amazing papers, talks, and books are listed below.
 
 ## Shadows
 
