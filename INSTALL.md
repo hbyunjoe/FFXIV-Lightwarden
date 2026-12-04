@@ -74,10 +74,26 @@ https://raw.githubusercontent.com/hbyunjoe/FFXIV-Lightwarden/main/repo.json
 
 ReShade only loads add-ons when the game starts, so restart once after installing. The first start after installing takes longer while the shaders compile: go make a cup of tea, check your retainers, or contemplate the vastness of the cosmos. Don't panic. Lightwarden keeps them in a cache next to the game, so later starts are quicker, but each start will still take a while versus vanilla. After an update, only the shaders that changed compile again, in the background from the title screen on, so a feature may take a moment to switch on the first time.
 
-## 7. Enable the ReShade .fx and order the Effects
+## 7. Enable the ReShade effects and put them in order
 
-Light, Bloom, Diffusion, Halation and Tonemap are drawn inside the game's own lighting, so where they sit in ReShade's list doesn't matter. The other six follow ReShade's list. In ReShade's Home tab, drag them
-into this order, top to bottom:
+**Enabling them:** you don't need to tick anything yourself. The first time you open Lightwarden with `/lw`, it loads its
+shipped look and switches its effects on in ReShade. It saves them through ReShade's Auto Save (on unless you turned it
+off; if you did, save your preset in ReShade afterwards).
+
+These should be ticked:
+
+- Lightwarden Light
+- Lightwarden Convolution Bloom (pre-tonemap)
+- Lightwarden Diffusion (pre-tonemap)
+- Lightwarden Halation (pre-tonemap)
+- Lightwarden Tonemap
+- Lightwarden DoF, Motion Blur, Lens Flare, Lens, Grade and Finish
+
+Leave the rest of Lightwarden's entries off: Lightwarden Bloom (pre-tonemap), the versions without "(pre-tonemap)" and
+Lightwarden Grade Scopes. A plain version ticked as well as its "(pre-tonemap)" twin gives you that effect twice.
+
+**Putting them in order:** the first five above are drawn inside the game's own lighting, so where they sit in ReShade's
+list doesn't matter. The other six follow ReShade's list. In ReShade's Home tab, drag them into this order, top to bottom:
 
 1. Lightwarden DoF
 2. Lightwarden Motion Blur
@@ -87,7 +103,6 @@ into this order, top to bottom:
 6. Lightwarden Finish (keep it last)
 
 Any third-party effects can sit in between, but keep anything that changes colour before Lightwarden Grade.
-
 ## 8. Set your quality (or tinker away)
 
 Open Lightwarden's window with `/lw` (or `/lightwarden`). The first time, it loads the shipped look (**Default**, my own settings, along with my per-zone light edits: the floating lights I dimmed or turned off, and a few zones' own sun, moon and ambient light) by itself and opens on one simple page:
