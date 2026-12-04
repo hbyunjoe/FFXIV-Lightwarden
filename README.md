@@ -10,7 +10,7 @@ Fair warning: it requires capable hardware, so check [Performance](#performance)
 
 **Status: initial public release (Dec. 4). Feature complete. Verified and memeory addresses updated for FFXIV 7.58hf1**
 
-<p align="center"><a href="https://www.youtube.com/watch?v=k-BZbfJ0gRQ">Showcase video</a> · <a href="#key-features">Key features</a> · <a href="#key-features">Key features</a> · <a href="FEATURES.md">Every feature</a> · <a href="#more-comparisons">Comparisons</a> · <a href="HOW-IT-WORKS.md">How it works</a> · <a href="LIMITATIONS.md">Known limitations</a> · <a href="#quick-start">Quick start</a> · <a href="INSTALL.md">Full installation guide</a></p>
+<p align="center"><a href="https://www.youtube.com/watch?v=k-BZbfJ0gRQ">Showcase video</a> · <a href="#key-features">Key features</a> · <a href="FEATURES.md">Every feature</a> · <a href="#more-comparisons">Comparisons</a> · <a href="HOW-IT-WORKS.md">How it works</a> · <a href="LIMITATIONS.md">Known limitations</a> · <a href="#quick-start">Quick start</a> · <a href="INSTALL.md">Full installation guide</a></p>
 
 <!-- Sliders: GitHub strips iframes, so imgsli can't be embedded here. To make a comparison open its full-resolution
      imgsli slider when clicked, wrap its image in a link: <a href="https://imgsli.com/XXXXX"><img src="..." ...></a> -->
@@ -97,6 +97,7 @@ For the full step-by-step guide, including updating and uninstalling, see **[INS
 
 - **[FEATURES.md](FEATURES.md):** every page of the plugin and what its options do.
 - **[INSTALL.md](INSTALL.md):** the full installation guide, conflicts, updating and uninstalling.
+- **[TUTORIAL.md](TUTORIAL.md):** a walkthrough of setting it up and using it (coming soon).
 - **[HOW-IT-WORKS.md](HOW-IT-WORKS.md):** the three parts and one frame from start to finish.
 - **[LIMITATIONS.md](LIMITATIONS.md):** known limitations, quirks and performance notes.
 - **[REFERENCES.md](REFERENCES.md):** the papers and talks Lightwarden follows.
