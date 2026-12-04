@@ -16,7 +16,7 @@ A few things hold across the whole window:
 
 ## The simple page
 
-What the window opens on, until you tick *Show all settings*. After that it's the last tab.
+The default page, which is akin to regular game settings menus... until you tick *Show all settings* for a deep dive.
 
 - **Overall quality:** Low, Medium, High or Ultra. Ultra is the look as it was made; each level down leaves more out and runs faster.
 - **A quality level for each part:** reflections, water reflections, water detail, global illumination, sun shadows, lamp shadows, ambient occlusion, fog and light shafts, clouds, and characters. Each can go back to the game's own, or off.
