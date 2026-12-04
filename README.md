@@ -20,7 +20,7 @@ Fair warning: it requires capable hardware, so check [Performance](#performance)
 
 ## Key features
 
-- **Improved lighting:** shadows cast from where the sun really is, long at dawn and dusk, sharp where things touch and soft further away. Light bounces off what's around it, and overcast skies trade hard shadows for soft shade under trees and roofs.
+- **Improved lighting:** shadows cast from where the sun really is and other various improvements to the accuracy and immersion of shadows from sun shadows, characters, to scenery.
 - **Nights and lights:** moonlight, and lamps, lanterns and windows that light the world.
 - **Fantastical volumetrics:** fog with light shafts through it, mist that rolls in and moves around you and your spells, volumetric clouds.
 - **Immersive weather:** new rain and snow, wet streets and puddles that ripple and splash under your feet, snow that settles, and wind through the grass and trees.
