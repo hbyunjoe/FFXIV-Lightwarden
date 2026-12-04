@@ -76,7 +76,7 @@ Lightwarden has three parts that talk to each other while the game runs: a ReSha
 
 ## Performance
 
-As I've mentioned above, Lightwarden is a heavy graphics mod. It adds a lot of rendering work on top of the game, and it was built and tuned on an RTX 4090 at 3440×1440 with a goal of 30 fps (FFXIV is my GTA VI). Expect a real cost to your frame rate, more so in busy cities (yes, Limsa AFKers render at a beautiful 27 fps) and other heavy scenes like hunt trains.
+As I've mentioned above, Lightwarden is a heavy graphics mod. However because it works after the draw calls, it does a lot of duplicate work and doesn't have access to the underlying engine, so it is relatively expensive for what it does. It adds a lot of rendering work on top of the game, and it was built and tuned on an RTX 4090 at 3440×1440 with a goal of 30 fps (FFXIV is my GTA VI). Expect a real cost to your frame rate, more so in busy cities (yes, Limsa AFKers render at a beautiful 27 fps) and other heavy scenes like hunt trains.
 
 The plugin opens on one familiar settings page: an overall quality from Low to Ultra (Ultra is my own settings), and the DLSS support built-in. If you want to dive much deeper, there is an option to unveil everything. Limitations: **[LIMITATIONS.md](LIMITATIONS.md#performance-notes)**.
 
