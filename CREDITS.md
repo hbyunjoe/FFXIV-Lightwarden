@@ -15,6 +15,7 @@
 - **[Daniel Ilett](https://www.youtube.com/@danielilett)**, for his YouTube videos.
 - **Elliott McSherry** (EMC3D), for his YouTube videos.
 - **[David O'Reilly](https://www.davidoreillygameart.com/)** (Game World Art), for his YouTube videos.
+- **John Hable** for his blog, Filmic Worlds
 
 Lightwarden is built on these, and wouldn't exist without them:
 
