@@ -10,7 +10,7 @@ Fair warning: it requires capable hardware, so check [Performance](#performance)
 
 **Status: initial public release (Dec. 4). Feature complete. Verified and memeory addresses updated for FFXIV 7.58hf1**
 
-<p align="center"><a href="#key-features">Key features</a> · <a href="FEATURES.md">Every feature</a> · <a href="#more-comparisons">Comparisons</a> · <a href="HOW-IT-WORKS.md">How it works</a> · <a href="LIMITATIONS.md">Known limitations</a> · <a href="#quick-start">Quick start</a> · <a href="INSTALL.md">Full installation guide</a></p>
+<a href="https://www.youtube.com/watch?v=k-BZbfJ0gRQ">Showcase video</a> · <a href="#key-features">Key features</a> · <p align="center"><a href="#key-features">Key features</a> · <a href="FEATURES.md">Every feature</a> · <a href="#more-comparisons">Comparisons</a> · <a href="HOW-IT-WORKS.md">How it works</a> · <a href="LIMITATIONS.md">Known limitations</a> · <a href="#quick-start">Quick start</a> · <a href="INSTALL.md">Full installation guide</a></p>
 
 <!-- Sliders: GitHub strips iframes, so imgsli can't be embedded here. To make a comparison open its full-resolution
      imgsli slider when clicked, wrap its image in a link: <a href="https://imgsli.com/XXXXX"><img src="..." ...></a> -->
@@ -19,6 +19,13 @@ Fair warning: it requires capable hardware, so check [Performance](#performance)
 <p align="center"><sub>Vanilla and Lightwarden. Lightwarden only: no external post-processing or DLSS 5 neural rendering.</sub></p>
 
 ## Key features
+
+<p align="center">
+  <a href="https://www.youtube.com/watch?v=k-BZbfJ0gRQ">
+    <img src="https://img.youtube.com/vi/k-BZbfJ0gRQ/maxresdefault.jpg" alt="Lightwarden showcase video" width="100%">
+  </a>
+</p>
+<p align="center"><sub>▶ Watch the showcase on YouTube</sub></p>
 
 - **Improved lighting:** shadows cast from where the sun really is and other various improvements to the accuracy and immersion of shadows from sun shadows, characters, to scenery.
 - **Nights and lights:** moonlight, and lamps, lanterns and windows that light the world.
