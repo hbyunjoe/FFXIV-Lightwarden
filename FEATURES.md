@@ -11,6 +11,7 @@ A few things hold across the whole window:
 - **Experimental options** are hidden until you tick *Show experimental options* at the foot of a page. They're marked *(experimental)* below.
 - **Compare switches** split the screen, with the option on one half and off on the other. They're hidden until you tick *Show compare switches* on the Diagnostics page.
 - **The preset bar** sits above the tabs on every page.
+- **Small refinements** (the switches that only fine-tune how a feature works, such as *even soft edges* under soft sun shadows) have no box of their own: they follow the loaded look, and the shipped *Default* sets them the way I use them.
 - Lightwarden needs the game's own depth of field, real-time reflections and GTAO switched on, and Shadow Softening on Weak or Strong (see [INSTALL.md](INSTALL.md#4-change-the-games-graphics-settings)).
 
 ## The simple page
@@ -116,7 +117,7 @@ A cutscene autofocus that works like a focus puller.
 
 ### Sky
 
-- **Volumetric clouds:** Lightwarden's own clouds in the game's cloud layer, with a cloud type for each weather, high thin cirrus, middle clouds, banks and gaps, massive clouds rising from below the islands in the sky zones, and moonlight on their edges at night. *
+- **Volumetric clouds:** Lightwarden's own clouds in the game's cloud layer, with a cloud type for each weather, high thin cirrus, middle clouds, banks and gaps, massive clouds rising from below the islands in the sky zones, and moonlight on their edges at night. They also fill the skies where the game draws only a flat colour or no clouds of its own.
 - **Light inside the clouds:** adjusts how much light bounces inside the volumes.
 - **Nubis-style cloud shapes:** alternate cloud rendering style similar to Horizon Zero Dawn.
 - **Cloud shadows on the ground,** following the clouds as they drift.
@@ -207,7 +208,7 @@ A cutscene autofocus that works like a focus puller.
 
 ### Body
 
-- **Foot IK:** your feet and optionally those of characters nearest you will land on stairs, slopes, and ledges. Works for both standing and movement. The only limitation is that this is a screen-space effect so your camera has to see both the character(s) and ground to calculate it. Also stairs in FFXIV are often just slopes if you look at the collision. Optional in cutscenes.
+- **Foot IK:** your feet and optionally those of characters nearest you will land on stairs, slopes, and ledges. Works for both standing and movement, and in standing emotes too (leaning, reading, a bard playing). Stairs in FFXIV are often just slopes if you look at the collision, so Lightwarden finds the steps in the zone's own models round the characters (so a skirt, a crowd or the camera's angle doesn't hide them), and from the picture where the models have nothing (that part is screen-space, so the camera has to see the ground there). Feet also tilt sideways to lie on a slope, and a leg reaching down eases out at full stretch instead of snapping straight. Optional in cutscenes.
 - **Smooth steps:** when stepping onto a chair or a ledge, the body eases up or down instead of snapping.
 - **Characters drawn in full:** a budget that keeps Lightwarden's full treatment to the characters nearest you, for crowds (this will save a lot of performance in heavy areas).
 

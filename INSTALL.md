@@ -63,17 +63,18 @@ Start the game, open System Configuration, and in the graphics settings change t
 
 1. Open Dalamud's settings with `/xlsettings`, go to **Experimental**, add Lightwarden's repository URL under custom plugin repositories, and save. Use the repository link given with the release (it ends in `.json`), not this page's address.
 2. Open the plugin installer with `/xlplugins`, search for **Lightwarden** and install+enable it.
+3. Back in Dalamud's settings, set its **ReShade handling** to **ReShade Addon (reshade_overlay)**. Dalamud then draws its windows (Lightwarden's included) after ReShade's effects, so the depth of field and the other effects never blur or tint them.
 
 <!-- The repository URL goes here once there's a release -->
 <!-- Screenshot: the custom repository setting -->
 
 ## 6. Restart the game
 
-ReShade only loads add-ons when the game starts, so restart once after installing. The first start after installing takes longer while the shaders compile: go make a cup of tea, check your retainers, or contemplate the vastness of the cosmos. Don't panic. Lightwarden keeps them in a cache next to the game, so later starts are quicker, but each start will still take a while versus vanilla.
+ReShade only loads add-ons when the game starts, so restart once after installing. The first start after installing takes longer while the shaders compile: go make a cup of tea, check your retainers, or contemplate the vastness of the cosmos. Don't panic. Lightwarden keeps them in a cache next to the game, so later starts are quicker, but each start will still take a while versus vanilla. After an update, only the shaders that changed compile again, in the background from the title screen on, so a feature may take a moment to switch on the first time.
 
 ## 7. Set your quality (or tinker away)
 
-Open Lightwarden's window with `/lw` (or `/lightwarden`). The first time, it loads the shipped look (**Default**, my own settings) by itself and opens on one simple page:
+Open Lightwarden's window with `/lw` (or `/lightwarden`). The first time, it loads the shipped look (**Default**, my own settings, along with my per-zone light edits: the floating lights I dimmed or turned off, and a few zones' own sun, moon and ambient light) by itself and opens on one simple page:
 
 - **Overall quality:** Low to Ultra. Ultra is the look as I made it; each level down turns off options and runs faster. There's a row for each part (reflections, water, GI, shadows, fog, clouds and so on) if you'd rather choose what you pay for.
 - **Render size:** the size the game draws at before DLSS makes the full picture, which is the largest lever on speed. Needs an NVIDIA RTX card and NVIDIA DLSS picked in the game's Graphics Upscaling setting.
@@ -94,7 +95,7 @@ Presets are small files in `%AppData%\XIVLauncher\pluginConfigs\Lightwarden\pres
 Shouldst thou wish to return to the vanilla light of the crystal:
 
 1. Remove the plugin in Dalamud's plugin installer.
-2. With the game closed, delete these from the game folder: `Lightwarden.addon64`, the `Lightwarden-shader-cache` folder, and any other files starting with `Lightwarden-` (`Lightwarden-shader-cache.bin`, `Lightwarden-backbuffer.txt`, `Lightwarden-hex-textures.txt`, and any `Lightwarden-*-errors.txt`).
+2. With the game closed, delete these from the game folder: `Lightwarden.addon64`, the `Lightwarden-shader-cache` folder, and any other files starting with `Lightwarden-` (`Lightwarden-shader-cache.bin`, `Lightwarden-backbuffer.txt`, `Lightwarden-dlss-probe.txt`, `Lightwarden-hex-textures.txt`, and any `Lightwarden-*-errors.txt`).
 3. Delete the `Lightwarden_*.fx` files from `reshade-shaders\Shaders`, and `Lightwarden_LUT.png` from `reshade-shaders\Textures`.
 4. Optionally, delete your settings and presets in `%AppData%\XIVLauncher\pluginConfigs\Lightwarden`.
 
@@ -104,6 +105,7 @@ Shouldst thou wish to return to the vanilla light of the crystal:
 - **The game won't start:** close it, then rename or remove `Lightwarden.addon64` and start again. If the game starts, the add-on was the cause.
 - **Nothing seems to change:** open ReShade's overlay; its **Add-ons** tab should list Lightwarden. If it doesn't, check that `Lightwarden.addon64` is next to `ffxiv_dx11.exe` and that ReShade is the full add-on version.
 - **Some effects are missing:** check the graphics settings in step 4.
+- **Dalamud's windows are blurred by the depth of field, or tinted by the effects:** set Dalamud's ReShade handling to ReShade Addon (reshade_overlay), as in step 5.
 - ReShade writes `ReShade.log` next to `ffxiv_dx11.exe`, and Lightwarden's add-on writes its own lines there.
 
 As the README says, support is limited, so this is mostly a guide to helping yourself.
