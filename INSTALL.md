@@ -15,9 +15,9 @@ This guide assumes a clean install of FFXIV. If you're installing on top of an e
 
 - REST and KeepUI may conflict with what Lightwarden already does. Disable/delete them before installing.
 - BetterShadows conflicts with Lightwarden, so disable/delete it before installing.
-- GShade isn't supported: it was discontinued in 2023. Leave it in the Seventh Umbral Era: remove it completely and use ReShade with full add-on support.
-- Mods that replace the game's shader files (some skin, hair and body mods) can stop Lightwarden's features from working on what those shaders draw. Texture and model mods, such as most of what you'd install through Penumbra, are fine.
-- Other HDR, tonemap or upscaler mods that take over the same parts of the frame (such as RenoDX or XIVRender) conflict. Use one or the other.
+- GShade isn't tested or supported. Leave it in the Seventh Umbral Era. I've only tested with ReShade 6.8.0 with full add-on support.
+- Mods that replace the game's shader files (some skin, hair and body mods) can stop Lightwarden's features from working on what those shaders draw. Texture and model mods should be fine.
+- Other HDR, tonemap or upscaler mods that take over the same parts of the frame (such as RenoDX) conflict. Use one or the other.
 - ReShade effects that do their own lighting from depth (GI, AO, bloom, DoF) will double up with Lightwarden's. Turn them off.
 
 ## 1. Install the game and XIVLauncher
