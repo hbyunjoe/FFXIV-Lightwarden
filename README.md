@@ -108,6 +108,7 @@ The plugin opens on one familiar settings page: an overall quality from Low to U
 - **[LIMITATIONS.md](LIMITATIONS.md):** known limitations, quirks and performance notes.
 - **[REFERENCES.md](REFERENCES.md):** the papers and talks Lightwarden follows.
 - **[CREDITS.md](CREDITS.md):** acknowledgements and third-party licenses.
+- **[plugin](plugin):** the Dalamud plugin's source, free software under the GNU AGPL v3 ([LICENSE.md](LICENSE.md) says which part is under which licence).
 
 ## AI disclosure
 

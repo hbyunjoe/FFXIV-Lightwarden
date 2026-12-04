@@ -39,4 +39,4 @@ Lightwarden includes or is based on the following third-party work. Their licenc
 - **FAST noise textures** (EA SEED, Electronic Arts): BSD 3-Clause. [Notice](licenses/THIRD-PARTY-LICENSE-FastNoise.txt)
 - **FFXIV-NativeDoF** (SirenBrink), whose memory layout Lightwarden uses to read the game's depth of field: MIT. [Notice](licenses/THIRD-PARTY-LICENSE-NativeDoF.txt)
 
-Lightwarden itself: all rights reserved. You're welcome to use it and share what you make with it; see [LICENSE.md](LICENSE.md).
+Lightwarden itself: the Dalamud plugin is free software under the GNU AGPL v3 (its source is in the [plugin](plugin) folder); the ReShade add-on and effects are all rights reserved, with permission to use them and share what you make with them. See [LICENSE.md](LICENSE.md).

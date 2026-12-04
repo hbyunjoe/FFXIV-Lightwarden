@@ -1,0 +1,663 @@
+// (plugin 1.116, add-on 1.115) ReShade controls in the plugin: the tabs for Lightwarden's own .fx effects, laid out by hand (his request,
+// Nov 21: "I only open ReShade's overlay for deep dives. The plugin controls Lightwarden's own .fx effects."). Third-party effects stay
+// in ReShade. Each section: the effect's on/off switch (its technique) at the top, "Reset to default", then its controls grouped by
+// their ui_category. The values live in ReShade's runtime (the overlay and these tabs show the same one); the add-on saves the preset
+// through ReShade a second after the last edit here (FxControls.cs, add-on fx_controls.hpp). These are controls, not a look: the tabs
+// are simply there; the hotkeys are unset by default.
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Game.ClientState.Keys;
+
+namespace Lightwarden;
+
+public sealed partial class Plugin
+{
+    internal readonly FxControls fx = new();
+    private int fxFrame = -1;
+    private bool fxScanAsked;
+    private readonly Dictionary<string, string> fxDefineEdits = new(StringComparer.Ordinal);   // "file|NAME" -> the text being edited
+    private readonly bool[] fxKeyWas = new bool[3];
+
+    internal const string FxLens = "Lightwarden_Lens.fx", FxLensFlare = "Lightwarden_LensFlare.fx", FxHalation = "Lightwarden_Halation.fx",
+        FxGrade = "Lightwarden_Grade.fx", FxFinish = "Lightwarden_Finish.fx", FxLight = "Lightwarden_Light.fx", FxTonemap = "Lightwarden_Tonemap.fx",
+        FxBloom = "Lightwarden_Bloom.fx", FxMotion = "Lightwarden_MotionBlur.fx", FxDiffusion = "Lightwarden_Diffusion.fx", FxDof = "Lightwarden_DoF.fx";
+
+    private const string FxCost = "Cost: nothing in the frame. While one of these tabs is open the add-on reads the values about ten times a second "
+        + "(a few microseconds); an edit is applied at the next frame and the preset saved once, a second after the last one (in the "
+        + "diagnostics' CPU parts: \"the plugin's ReShade controls\").";
+
+    // once a frame, from the first controls section drawn: the add-on told the tab is open, what changed read
+    private bool FxFrameStart()
+    {
+        if (AddonMinorNow < FxControls.AddonMinor) return false;
+        var f = ImGui.GetFrameCount();
+        if (f != fxFrame)
+        {
+            fxFrame = f;
+            fx.Watch();
+            fx.SetSaveMode(FxDefaults.AutoSave);
+            fx.Tick();
+        }
+        return true;
+    }
+
+    // the framework update: the hotkeys, and their edits written (they work with no tab open)
+    private void FxUpdate()
+    {
+        try
+        {
+            if (AddonMinorNow < FxControls.AddonMinor) return;
+            FxHotkey(0, config.FxKeyScopes, config.FxKeyScopesMods, () => fx.ToggleTechnique(FxGrade, "Lightwarden_GradeScopes"));
+            FxHotkey(1, config.FxKeyGrain, config.FxKeyGrainMods, () => fx.ToggleUniform(FxFinish, "FinGrain", config.FxGrainOn > 0f ? config.FxGrainOn : 0.3f));
+            FxHotkey(2, config.FxKeyLutBefore, config.FxKeyLutBeforeMods, () => fx.LutBefore = !fx.LutBefore);
+            if (fx.Open) fx.SetSaveMode(FxDefaults.AutoSave);   // (before any edit is written: the add-on saves only as his ReShade does)
+            fx.FlushOnly();
+        }
+        catch (Exception ex) { Log.Warning($"Lightwarden: the ReShade controls' hotkeys: {ex.Message}"); }
+    }
+
+    private void FxHotkey(int i, int key, int mods, Action act)
+    {
+        if (key <= 0) { fxKeyWas[i] = false; return; }
+        var down = Keys[(VirtualKey)key] && Keys[VirtualKey.CONTROL] == ((mods & 1) != 0) && Keys[VirtualKey.SHIFT] == ((mods & 2) != 0)
+                   && Keys[VirtualKey.MENU] == ((mods & 4) != 0);
+        if (down && !fxKeyWas[i]) act();
+        fxKeyWas[i] = down;
+    }
+
+    // ------------------------------------------------------------------ the tabs
+    private static void DrawFxTabNote(Plugin p)
+    {
+        if (p.AddonMinorNow < FxControls.AddonMinor)
+        {
+            WarnText($"These controls need the ReShade add-on 1.115 (this one is {AddonVer(p.AddonMinorNow)}).");
+            return;
+        }
+        var f = p.fx;
+        if (!f.Open || f.AddonSeen < FxControls.AddonMinor) ImGui.TextDisabled("Waiting for the add-on to answer (a second or two after the first tab opens).");
+        else if (!f.HasStructure) ImGui.TextDisabled("Waiting for ReShade's effects (they're loading).");
+        else if ((f.Status & FxControls.StBusy) != 0) ImGui.TextDisabled("ReShade is loading or changing presets: edits wait until it's done.");
+        if (f.Open && (f.Status & FxControls.StTempPreset) != 0)
+        {
+            var tmp = f.Preset;
+            var own = tmp.EndsWith(".lightwarden-load.ini", StringComparison.OrdinalIgnoreCase) ? tmp[..^".lightwarden-load.ini".Length] + ".ini" : "";
+            WarnText($"ReShade is on a temporary preset a test build made ({System.IO.Path.GetFileName(tmp)}). Pick your own preset in ReShade's "
+                + $"overlay: {System.IO.Path.GetFileName(own)}. Then the temporary file can be deleted.");
+        }
+    }
+
+    // the save's lines (one per tab, under its sections): ReShade's Auto Save followed (his ReShade.ini [OVERLAY] AutoSavePreset)
+    private static void DrawFxSaveLine(Plugin p)
+    {
+        var f = p.fx;
+        if (!f.Open || f.AddonSeen < FxControls.AddonMinor) return;
+        var st = f.Status;
+        var preset = f.Preset;
+        var name = preset.Length > 0 ? System.IO.Path.GetFileName(preset) : "(none)";
+        var auto = FxDefaults.AutoSave;
+        ImGui.PushTextWrapPos(0f);
+        ImGui.TextDisabled(auto == null ? "Reading ReShade's Auto Save setting... (nothing is saved until it's known)"
+            : auto.Value ? $"ReShade's Auto Save is on: edits here are saved to {name} a second after the last one."
+            : $"ReShade's Auto Save is off: edits here stay unsaved, like the overlay's, until you press Save preset ({name}).");
+        if (ImGui.IsItemHovered()) Ui.Tip(FxCost + "\nThis follows ReShade's own Auto Save (its settings; ReShade.ini [OVERLAY] AutoSavePreset).");
+        if ((st & FxControls.StCopyFailed) != 0)
+            WarnText($"Not saved: the preset's copy (Lightwarden backups\\{name}.bak) couldn't be made (see ReShade.log). The values stay in ReShade until it closes.");
+        else if (auto == false)
+        {
+            if ((st & FxControls.StRequested) != 0) ImGui.TextDisabled("Saving...");
+            else if ((st & FxControls.StPending) != 0) ImGui.TextColored(WarnColour, "Unsaved changes.");
+            ImGui.SameLine();
+            if (ImGui.SmallButton("Save preset##fxsave")) f.RequestSave();
+            if (ImGui.IsItemHovered())
+                Ui.Tip("Saves the preset as ReShade's Save does, with a backup of the first save of the session.");
+        }
+        else if (auto == true && (st & FxControls.StPending) != 0) ImGui.TextDisabled("Saving in a moment...");
+        if (f.Saves > 0) ImGui.TextDisabled($"Saved {f.Saves} time{(f.Saves == 1 ? "" : "s")} this session; the preset's copy from before the first: Lightwarden backups\\{name}.bak beside it.");
+        ImGui.PopTextWrapPos();
+    }
+
+    private static bool DrawFxGradeTab(Plugin p, Configuration c)
+    {
+        var changed = false;
+        DrawFxTabNote(p);
+        if (ImGui.CollapsingHeader("Lightwarden Grade##fxgrade", ImGuiTreeNodeFlags.DefaultOpen))
+            DrawFxSection(p, FxGrade, "grade", techs: new[] { "Lightwarden_Grade" }, skipCats: new[] { "LUTs", "Scopes" });
+        if (ImGui.CollapsingHeader("Scopes##fxgrade", ImGuiTreeNodeFlags.DefaultOpen))
+            DrawFxSection(p, FxGrade, "scopes", techs: new[] { "Lightwarden_GradeScopes" }, cats: new[] { "Scopes" }, defines: false);
+        if (ImGui.CollapsingHeader("LUT browser##fxgrade", ImGuiTreeNodeFlags.DefaultOpen)) changed |= DrawLutBrowser(p, c);
+        if (ImGui.CollapsingHeader("Hotkeys##fxgrade")) changed |= DrawFxHotkeys(p, c);
+        DrawFxSaveLine(p);
+        return changed;
+    }
+
+    private static bool DrawFxFinishTab(Plugin p, Configuration c)
+    {
+        var changed = false;
+        DrawFxTabNote(p);
+        if (ImGui.CollapsingHeader("Lightwarden Finish: sharpening and grain##fxfin", ImGuiTreeNodeFlags.DefaultOpen))
+            DrawFxSection(p, FxFinish, "finish");
+        if (ImGui.CollapsingHeader("ISO noise##fxfin", ImGuiTreeNodeFlags.DefaultOpen))
+        {
+            Help("A digital sensor's noise for the ISO of Lightwarden's camera (Camera page, Manual: its ISO). Lightwarden Finish draws it, so it "
+                + "needs Finish on. Clean up to about ISO 400. These are the Camera page's own settings, shown here too.");
+            changed |= ImGui.Checkbox("ISO noise##fxfiniso", ref c.CamIsoNoise);
+            if (ImGui.IsItemHovered()) Ui.Tip("The same setting as the Camera page's \"ISO noise\". Costs a fraction of a millisecond (Finish's own pass).");
+            ImGui.BeginDisabled(!c.CamIsoNoise);
+            changed |= ImGui.SliderFloat("Strength##fxfiniso", ref c.CamIsoNoiseStrength, 0f, 3f, "%.2f");
+            ImGui.EndDisabled();
+            if (!(c.Enabled && c.Camera)) ImGui.TextDisabled("Lightwarden's camera is off (Camera page): no ISO, so no ISO noise.");
+        }
+        DrawFxSaveLine(p);
+        return changed;
+    }
+
+    // Light, Tonemap, Bloom, Motion blur, Diffusion: one section each
+    private static bool DrawFxSingleTab(Plugin p, string file, string id, string title, string help)
+    {
+        DrawFxTabNote(p);
+        if (help.Length > 0) Help(help);
+        if (ImGui.CollapsingHeader(title + "##fx" + id, ImGuiTreeNodeFlags.DefaultOpen)) DrawFxSection(p, file, id);
+        DrawFxSaveLine(p);
+        return false;
+    }
+
+    // the Camera tab's part (below the lens flare Lightwarden makes)
+    private static void DrawFxLensSections(Plugin p)
+    {
+        ImGui.Spacing();
+        ImGui.Separator();
+        ImGui.TextUnformatted("ReShade effects (Lightwarden's own)");
+        DrawFxTabNote(p);
+        if (Ui.Pg("lens") && ImGui.CollapsingHeader("Lightwarden Lens: chromatic aberration, distortion, edge stretch, vignetting, lens dirt, raindrops##fxlens", ImGuiTreeNodeFlags.DefaultOpen))
+            DrawFxSection(p, FxLens, "lens");
+        if (Ui.Pg("flare") && ImGui.CollapsingHeader("Lens Flare (Lightwarden_LensFlare.fx)##fxlens", ImGuiTreeNodeFlags.DefaultOpen))
+        {
+            ImGui.TextDisabled("Adds the flare made above where it sits in ReShade's order (with \"Add it: in ReShade\" above).");
+            DrawFxSection(p, FxLensFlare, "lensflare");
+        }
+        if (Ui.Pg("lens") && ImGui.CollapsingHeader("Halation##fxlens", ImGuiTreeNodeFlags.DefaultOpen)) DrawFxSection(p, FxHalation, "halation");
+        DrawFxSaveLine(p);
+    }
+
+    // the Depth of field page's part
+    private static void DrawFxDofSection(Plugin p)
+    {
+        ImGui.Separator();
+        DrawFxTabNote(p);
+        if (ImGui.CollapsingHeader("Lightwarden DoF: the effect's own controls##fxdof", ImGuiTreeNodeFlags.DefaultOpen))
+            DrawFxSection(p, FxDof, "dof");
+        DrawFxSaveLine(p);
+    }
+
+    // ------------------------------------------------------------------ one section
+    private static void DrawFxSection(Plugin p, string file, string id, string[]? techs = null, string[]? cats = null, string[]? skipCats = null,
+                                      bool defines = true)
+    {
+        if (!p.FxFrameStart()) return;
+        var f = p.fx;
+        ImGui.PushID("fxs" + id);
+        try
+        {
+            var e = f.Get(file);
+            if (e == null || !e.Loaded)
+            {
+                DrawFxNotLoaded(p, file, techs, e != null);
+                return;
+            }
+            // the switch(es) at the top
+            var first = true;
+            foreach (var t in e.Techs)
+            {
+                if (t.Hidden || (techs != null && !techs.Contains(t.Name))) continue;
+                if (!first) ImGui.SameLine();
+                first = false;
+                var have = f.TryTech(file, t, out var on);
+                var label = (t.Label.Length > 0 ? t.Label : t.Name) + "##fxt" + t.Name;
+                if (!have) ImGui.BeginDisabled();
+                if (ImGui.Checkbox(label, ref on)) f.SetTechnique(file, t, on);
+                if (!have) ImGui.EndDisabled();
+            }
+            if (!first) ImGui.SameLine();
+            var shown = e.Unis.Where(u => !u.Hidden && InSection(u, cats, skipCats)).ToList();
+            if (ImGui.SmallButton("Reset to default")) ImGui.OpenPopup("fxreset");
+            if (ImGui.BeginPopup("fxreset"))
+            {
+                ImGui.TextUnformatted("Set every control in this section back to the effect's default?");
+                ImGui.TextDisabled("(The switch above stays as it is.)");
+                if (ImGui.Button("Reset")) { FxReset(p, file, shown); ImGui.CloseCurrentPopup(); }
+                ImGui.SameLine();
+                if (ImGui.Button("Cancel")) ImGui.CloseCurrentPopup();
+                ImGui.EndPopup();
+            }
+            if (!f.HaveValues) ImGui.TextDisabled("Reading the values...");
+            // the controls by category, in the file's order (cats: this order)
+            var order = new List<string>();
+            foreach (var u in shown) if (!order.Contains(u.Category)) order.Add(u.Category);
+            if (cats != null) order = cats.Where(order.Contains).ToList();
+            foreach (var cat in order)
+            {
+                var inCat = shown.Where(u => u.Category == cat).ToList();
+                if (inCat.Count == 0) continue;
+                if (cat.Length == 0 || (cats != null && cats.Length == 1))
+                {
+                    foreach (var u in inCat) DrawFxControl(p, file, u);
+                    continue;
+                }
+                var flags = inCat.Any(u => u.CategoryClosed) ? ImGuiTreeNodeFlags.None : ImGuiTreeNodeFlags.DefaultOpen;
+                if (ImGui.TreeNodeEx(cat + "##fxcat" + cat, flags))
+                {
+                    foreach (var u in inCat) DrawFxControl(p, file, u);
+                    ImGui.TreePop();
+                }
+            }
+            if (defines && e.Defines.Count > 0) DrawFxDefines(p, file, e);
+        }
+        finally { ImGui.PopID(); }
+    }
+
+    private static bool InSection(FxControls.Uni u, string[]? cats, string[]? skipCats)
+    {
+        if (cats != null && !cats.Contains(u.Category)) return false;
+        if (skipCats != null && skipCats.Contains(u.Category)) return false;
+        return true;
+    }
+
+    // an effect ReShade hasn't loaded: said so, nothing shown (review: no loading from here; ticking it once in the overlay loads it)
+    private static void DrawFxNotLoaded(Plugin p, string file, string[]? techs, bool listed)
+    {
+        var f = p.fx;
+        if (!f.HasStructure) { ImGui.TextDisabled("Waiting for the add-on's list of effects."); return; }
+        ImGui.PushTextWrapPos(0f);
+        if (FxDefaults.Get(file) == null && FxDefaults.Searched(file))
+            ImGui.TextDisabled($"{file} isn't installed: copy it from the Lightwarden zip's reshade folder into reshade-shaders\\Shaders, then reload ReShade's effects.");
+        else
+            ImGui.TextDisabled($"{file} isn't loaded. ReShade doesn't load an effect that is off when its \"Load only enabled effects\" is on: tick it once "
+                + "in ReShade's overlay and its controls show here. (Or it didn't compile: ReShade.log says.)");
+        ImGui.PopTextWrapPos();
+    }
+
+    // a control by its ui_type, the value from ReShade (or the one just sent)
+    private static void DrawFxControl(Plugin p, string file, FxControls.Uni u)
+    {
+        var f = p.fx;
+        var label = (u.Label.Length > 0 ? u.Label : u.Name) + "##fxu" + u.Name;
+        if (!f.TryValue(file, u, out var v)) { ImGui.TextDisabled((u.Label.Length > 0 ? u.Label : u.Name) + ": ..."); return; }
+        var changed = false;
+        var type = u.UiType;
+        var fmt = FxFormat(u);
+        var lo = u.Min; var hi = u.Max;
+        var ranged = hi > lo;
+        switch (u.Base)
+        {
+            case 3:   // bool
+            {
+                var b = v[0] != 0;
+                if (ImGui.Checkbox(label, ref b)) { v[0] = b ? 1u : 0u; changed = true; }
+                break;
+            }
+            case 1:
+            case 2:   // int, uint
+            {
+                var x = (int)v[0];
+                if ((type == "combo" || type == "list" || type == "radio") && u.Items.Length > 0)
+                {
+                    var sel = Math.Clamp(x, 0, u.Items.Length - 1);
+                    if (ImGui.Combo(label, ref sel, u.Items, u.Items.Length)) { x = sel; changed = true; }
+                }
+                else if (type == "drag" || !ranged)
+                {
+                    if (ImGui.DragInt(label, ref x, Math.Max(u.Step, 0.2f), ranged ? (int)lo : 0, ranged ? (int)hi : 0)) changed = true;
+                }
+                else if (ImGui.SliderInt(label, ref x, (int)lo, (int)hi, "%d")) changed = true;
+                if (changed) { if (u.Base == 2 && x < 0) x = 0; v[0] = (uint)x; }
+                break;
+            }
+            default:  // float
+            {
+                if (type == "color" && u.Comps >= 3)
+                {
+                    if (u.Comps == 3)
+                    {
+                        var col = new Vector3(FxControls.F(v[0]), FxControls.F(v[1]), FxControls.F(v[2]));
+                        if (ImGui.ColorEdit3(label, ref col, ImGuiColorEditFlags.Float)) { v[0] = FxControls.U(col.X); v[1] = FxControls.U(col.Y); v[2] = FxControls.U(col.Z); changed = true; }
+                    }
+                    else
+                    {
+                        var col = new Vector4(FxControls.F(v[0]), FxControls.F(v[1]), FxControls.F(v[2]), FxControls.F(v[3]));
+                        if (ImGui.ColorEdit4(label, ref col, ImGuiColorEditFlags.Float)) { v[0] = FxControls.U(col.X); v[1] = FxControls.U(col.Y); v[2] = FxControls.U(col.Z); v[3] = FxControls.U(col.W); changed = true; }
+                    }
+                    break;
+                }
+                var drag = type == "drag" || !ranged;
+                var speed = u.Step > 0f ? u.Step : (ranged ? (hi - lo) / 200f : 0.01f);
+                switch (u.Comps)
+                {
+                    case 1:
+                    {
+                        var x = FxControls.F(v[0]);
+                        changed = drag ? ImGui.DragFloat(label, ref x, speed, ranged ? lo : 0f, ranged ? hi : 0f, fmt) : ImGui.SliderFloat(label, ref x, lo, hi, fmt);
+                        if (changed) v[0] = FxControls.U(FxSnap(x, u));
+                        break;
+                    }
+                    case 2:
+                    {
+                        var x = new Vector2(FxControls.F(v[0]), FxControls.F(v[1]));
+                        changed = drag ? ImGui.DragFloat2(label, ref x, speed, ranged ? lo : 0f, ranged ? hi : 0f, fmt) : ImGui.SliderFloat2(label, ref x, lo, hi, fmt);
+                        if (changed) { v[0] = FxControls.U(FxSnap(x.X, u)); v[1] = FxControls.U(FxSnap(x.Y, u)); }
+                        break;
+                    }
+                    case 3:
+                    {
+                        var x = new Vector3(FxControls.F(v[0]), FxControls.F(v[1]), FxControls.F(v[2]));
+                        changed = drag ? ImGui.DragFloat3(label, ref x, speed, ranged ? lo : 0f, ranged ? hi : 0f, fmt) : ImGui.SliderFloat3(label, ref x, lo, hi, fmt);
+                        if (changed) { v[0] = FxControls.U(FxSnap(x.X, u)); v[1] = FxControls.U(FxSnap(x.Y, u)); v[2] = FxControls.U(FxSnap(x.Z, u)); }
+                        break;
+                    }
+                    default:
+                    {
+                        var x = new Vector4(FxControls.F(v[0]), FxControls.F(v[1]), FxControls.F(v[2]), FxControls.F(v[3]));
+                        changed = drag ? ImGui.DragFloat4(label, ref x, speed, ranged ? lo : 0f, ranged ? hi : 0f, fmt) : ImGui.SliderFloat4(label, ref x, lo, hi, fmt);
+                        if (changed) { v[0] = FxControls.U(FxSnap(x.X, u)); v[1] = FxControls.U(FxSnap(x.Y, u)); v[2] = FxControls.U(FxSnap(x.Z, u)); v[3] = FxControls.U(FxSnap(x.W, u)); }
+                        break;
+                    }
+                }
+                break;
+            }
+        }
+        var tip = u.Tooltip;
+        var note = FxNote(p, file, u.Name);
+        if (note.always.Length > 0) tip = tip.Length > 0 ? tip + "\n\n" + note.always : note.always;
+        if (tip.Length > 0 && ImGui.IsItemHovered())
+        {
+            ImGui.BeginTooltip();
+            ImGui.PushTextWrapPos(ImGui.GetFontSize() * 34f);
+            ImGui.TextUnformatted(tip);
+            ImGui.PopTextWrapPos();
+            ImGui.EndTooltip();
+        }
+        if (note.now.Length > 0) { ImGui.PushTextWrapPos(0f); ImGui.TextDisabled(note.now); ImGui.PopTextWrapPos(); }
+        if (changed)
+        {
+            f.SetUniform(file, u, v);
+            // (the grain hotkey's "on" value: the last grain above 0 set here)
+            if (file == FxFinish && u.Name == "FinGrain" && FxControls.F(v[0]) > 0f) { p.config.FxGrainOn = FxControls.F(v[0]); p.MarkConfigChanged(); }
+        }
+    }
+
+    // ReShade's own rounding of a slider to its step
+    private static float FxSnap(float x, FxControls.Uni u)
+    {
+        if (u.Step > 0f && u.Max > u.Min) x = u.Min + MathF.Round((x - u.Min) / u.Step) * u.Step;
+        if (u.Max > u.Min) x = Math.Clamp(x, u.Min, u.Max);
+        return x;
+    }
+
+    private static string FxFormat(FxControls.Uni u)
+    {
+        var st = u.Step;
+        var d = st <= 0f ? 2 : st >= 1f ? 0 : Math.Clamp((int)MathF.Ceiling(-MathF.Log10(st) - 1e-4f), 1, 4);
+        var units = u.Units.Replace("%", "%%");
+        return "%." + d + "f" + (units.Length > 0 ? units : "");
+    }
+
+    // where a control overlaps with something the add-on or the plugin drives: (always: added to its tooltip, now: shown under it)
+    private static (string always, string now) FxNote(Plugin p, string file, string name)
+    {
+        var c = p.config;
+        var cam = c.Enabled && c.Camera;
+        switch (file)
+        {
+            case FxDof:
+                if (name == "FNumber")
+                    return ("Lightwarden's camera (Camera page) hands its own f-number to the effect while it runs; this one is used otherwise.",
+                            cam ? "Lightwarden's camera is on: its f-number is used where it runs (Camera page)." : "");
+                if (name is "FocusMode" or "ManualDistance" or "AfCentre" or "AfRadius")
+                    return ("In GPose the Camera page's \"Focus in GPose\" (a point or a distance) and the stacked depth of field's focus are used in place of this.",
+                            c.GposeFocus != 0 ? "In GPose: the Camera page's \"Focus in GPose\" chooses the focus." : "");
+                if (name is "Blades" or "BladeRotation" or "BladeCurve" or "Bubble" or "OnionRings" or "Anamorphic")
+                    return ("The stacked depth of field (Camera page, GPose) reads this for its aperture's shape; the add-on only reads it.", "");
+                break;
+            case FxMotion:
+                if (name is "ShutterMode" or "ShutterAngle" or "ShutterSpeed" or "FrameGen")
+                    return ("Lightwarden's camera (Camera page) hands its own shutter to the effect while it runs; this one is used otherwise.",
+                            cam ? "Lightwarden's camera is on: its shutter is used where it runs." : "");
+                break;
+            case FxTonemap:
+                if (name is "TmExposure" or "TmCentre")
+                    return ("Lightwarden's camera (Camera page) hands its own exposure and metering to the tonemap while it runs; this is used otherwise.",
+                            cam ? "Lightwarden's camera is on: its exposure is used where it runs." : "");
+                break;
+            case FxLight:
+                if (name == "LightExposure")
+                    return ("Lightwarden Tonemap's metering takes this exposure back out, so the meter isn't fooled by it; the add-on only reads it.", "");
+                break;
+            case FxLensFlare:
+                if (name == "LWLF_Strength")
+                    return ("On top of the Camera tab's own Strength above (the flare Lightwarden makes); this one scales it where ReShade adds it.", "");
+                break;
+        }
+        return ("", "");
+    }
+
+    private static void FxReset(Plugin p, string file, List<FxControls.Uni> shown)
+    {
+        var info = FxDefaults.Get(file);
+        var missed = 0;
+        foreach (var u in shown)
+        {
+            if (u.NoReset) continue;
+            if (info == null || !info.Defaults.TryGetValue(u.Name, out var d)) { missed++; continue; }
+            var v = new uint[4];
+            for (var k = 0; k < u.Comps; k++)
+            {
+                var x = k < d.Length ? d[k] : d[^1];
+                v[k] = u.Base switch { 0 => FxControls.U(x), 3 => x != 0f ? 1u : 0u, _ => (uint)(int)MathF.Round(x) };
+            }
+            p.fx.SetUniform(file, u, v);
+        }
+        p.fxResetMissed = missed;
+        p.fxResetFile = file;
+    }
+    internal int fxResetMissed;
+    internal string fxResetFile = "";
+
+    // the compile-time options: edited here, applied together with a button (ReShade saves the preset and recompiles)
+    private static void DrawFxDefines(Plugin p, string file, FxControls.Effect e)
+    {
+        if (p.fxResetFile == file && p.fxResetMissed > 0)
+            ImGui.TextDisabled($"(The last reset left {p.fxResetMissed} control(s) as they were: their defaults couldn't be read from the file.)");
+        if (!ImGui.TreeNodeEx("Compile-time options (recompiles)##fxdefs")) return;
+        var info = FxDefaults.Get(file);
+        var any = false;
+        foreach (var d in e.Defines)
+        {
+            var key = file + "|" + d.Name;
+            var def = info?.Options.FirstOrDefault(o => o.name == d.Name).value ?? "";
+            var cur = d.Scope != 0 ? d.Value : def;
+            if (!p.fxDefineEdits.TryGetValue(key, out var text)) text = cur;
+            if (ImGui.InputText(d.Name + "##fxdef" + d.Name, ref text, 96)) p.fxDefineEdits[key] = text;
+            if (ImGui.IsItemHovered()) Ui.Tip($"The file's default: {(def.Length > 0 ? def : "(none)")}. Now: {(d.Scope == 0 ? "the default" : d.Value)}"
+                + (d.Scope == 1 ? " (set for this effect)" : d.Scope == 2 ? " (set in the preset or ReShade's global list)" : "") + ".");
+            any |= p.fxDefineEdits.TryGetValue(key, out var t2) && t2 != cur;
+        }
+        ImGui.BeginDisabled(!any);
+        if (ImGui.Button("Apply (recompiles)##fxdefapply"))
+        {
+            foreach (var d in e.Defines)
+            {
+                var key = file + "|" + d.Name;
+                var def = info?.Options.FirstOrDefault(o => o.name == d.Name).value ?? "";
+                var cur = d.Scope != 0 ? d.Value : def;
+                if (p.fxDefineEdits.TryGetValue(key, out var t) && t != cur) p.fx.SetDefine(file, d.Name, t.Trim() == def ? "" : t.Trim());
+                p.fxDefineEdits.Remove(key);
+            }
+        }
+        ImGui.EndDisabled();
+        ImGui.SameLine();
+        if (ImGui.Button("Undo edits##fxdefundo")) foreach (var d in e.Defines) p.fxDefineEdits.Remove(file + "|" + d.Name);
+        ImGui.TextDisabled("Apply: ReShade saves the preset and recompiles its effects (a few seconds without them).");
+        ImGui.TreePop();
+    }
+
+    // ------------------------------------------------------------------ the LUT browser (Grade page)
+    private static bool DrawLutBrowser(Plugin p, Configuration c)
+    {
+        var changed = false;
+        if (!p.FxFrameStart()) { WarnText("The LUT browser needs the ReShade add-on 1.115."); return false; }
+        var f = p.fx;
+        Help("LUTs from the game folder's \"Lightwarden LUTs\" folder: PNG strips (width = height x height, e.g. 1024 x 32) "
+            + "and .cube files (up to 65). Click one to use it in Lightwarden Grade; nothing is recompiled. The pick is saved "
+            + "in your preset.\n.cube files can also go into the A and B slots (the buttons on their row): those layer on top "
+            + "and feed Lightwarden Tonemap's film LUT.\nRenaming a file loses the pick.");
+        if (!p.fxScanAsked) { f.RequestScan(); p.fxScanAsked = true; }
+        var grade = f.Get(FxGrade);
+        var gradeOk = grade != null && grade.Loaded && grade.FindUni("LutBrowseFile") != null;
+        if (grade != null && grade.Loaded && !gradeOk)
+            WarnText("This Lightwarden_Grade.fx is older than 1.1.0: copy the new one from the zip's reshade folder (the browser needs it).");
+        else if (!gradeOk) ImGui.TextDisabled("Lightwarden Grade isn't loaded: turn it on above first (the pick is kept with its values).");
+        // what's in use
+        var st = f.BrowseStatus & 0xFFu;
+        var name = f.BrowseName;
+        var now = f.BrowseHash == 0 ? "None." : st switch
+        {
+            1 => $"Loading {name}...",
+            2 => $"In use: {name} ({f.BrowseN}x{f.BrowseN}x{f.BrowseN}).",
+            3 => "The preset's LUT isn't in the folder any more (renamed or removed).",
+            4 => $"{name} couldn't be used: {LutWhy(f.BrowseStatus >> 8)}.",
+            _ => "Loading...",
+        };
+        ImGui.TextUnformatted(now);
+        // strength, before/after
+        if (grade != null && grade.Loaded)
+        {
+            var s = grade.FindUni("LutBrowse");
+            if (s != null) DrawFxControl(p, FxGrade, s);
+        }
+        var before = f.LutBefore;
+        if (ImGui.Checkbox("Show before (the LUT off, not saved)##lutb", ref before)) f.LutBefore = before;
+        if (ImGui.IsItemHovered()) Ui.Tip("Before and after: the picture without the browser's LUT while this is ticked. Not saved; a hotkey can do it (Hotkeys below).");
+        if (ImGui.Button("None##lutb")) f.PickLut("");
+        ImGui.SameLine();
+        if (ImGui.Button("Open the folder##lutb")) LutBridge.OpenFolder();
+        ImGui.SameLine();
+        if (ImGui.Button("Refresh the list##lutb")) f.RequestScan();
+        ImGui.SameLine();
+        if (ImGui.Button("Load it again##lutb")) f.ReloadLut();
+        if (ImGui.IsItemHovered()) Ui.Tip("Reads the file in use again (after you changed it).");
+        // the list
+        var luts = f.Luts;
+        if (luts.Count == 0) ImGui.TextDisabled(f.ScanDone ? "No LUTs in the folder (PNG strips or .cube files)." : "Reading the folder...");
+        else if (ImGui.BeginChild("##lutlist", new Vector2(0f, Math.Min(luts.Count, 10) * (ImGui.GetTextLineHeightWithSpacing() + 6f) + 8f), true))
+        {
+            var dl = ImGui.GetWindowDrawList();
+            foreach (var l in luts)
+            {
+                ImGui.PushID("lut" + l.Name);
+                var pos = ImGui.GetCursorScreenPos();
+                var h = ImGui.GetTextLineHeight();
+                var cell = MathF.Max(4f, h / 2f);
+                // the swatch: two rows of eight
+                for (var k = 0; k < 16; k++)
+                {
+                    var x = pos.X + (k % 8) * cell;
+                    var y = pos.Y + (k / 8) * cell;
+                    var col = l.Status == 0 ? ImGui.GetColorU32(new Vector4(l.Swatch[k * 3] / 255f, l.Swatch[k * 3 + 1] / 255f, l.Swatch[k * 3 + 2] / 255f, 1f))
+                                            : ImGui.GetColorU32(new Vector4(0.3f, 0.3f, 0.3f, 1f));
+                    dl.AddRectFilled(new Vector2(x, y), new Vector2(x + cell, y + cell), col);
+                }
+                ImGui.Dummy(new Vector2(cell * 8f + 6f, cell * 2f));
+                ImGui.SameLine();
+                var picked = f.BrowseHash != 0 && f.BrowseHash == l.Hash;
+                var label = l.Status == 0 ? $"{l.Name}   ({l.N}{(l.Kind == 1 ? ", .cube" : "")})" : $"{l.Name}   ({LutWhy(l.Status)})";
+                ImGui.BeginDisabled(l.Status != 0 || !gradeOk);
+                if (ImGui.Selectable(label, picked, ImGuiSelectableFlags.None, new Vector2(ImGui.GetContentRegionAvail().X - (l.Kind == 1 ? 70f : 0f), 0f)))
+                    f.PickLut(l.Name);
+                ImGui.EndDisabled();
+                if (l.Kind == 1)
+                {
+                    ImGui.SameLine();
+                    if (ImGui.SmallButton(c.LutA == l.Name ? "[A]" : "A")) { c.LutA = c.LutA == l.Name ? "" : l.Name; p.luts.Load(0, c.LutA); changed = true; }
+                    if (ImGui.IsItemHovered()) Ui.Tip("Slot A (layered on top; also Lightwarden Tonemap's film LUT A). Again: empties it.");
+                    ImGui.SameLine();
+                    if (ImGui.SmallButton(c.LutB == l.Name ? "[B]" : "B")) { c.LutB = c.LutB == l.Name ? "" : l.Name; p.luts.Load(1, c.LutB); changed = true; }
+                    if (ImGui.IsItemHovered()) Ui.Tip("Slot B (layered on top; also Lightwarden Tonemap's film LUT B). Again: empties it.");
+                }
+                ImGui.PopID();
+            }
+            ImGui.EndChild();
+        }
+        // the .cube slots and Grade's LUT settings
+        ImGui.TextDisabled(LutStatusText(p, c, p.bridge));
+        if (grade != null && grade.Loaded)
+            foreach (var u in grade.Unis)
+                if (!u.Hidden && u.Category == "LUTs" && u.Name != "LutBrowse") DrawFxControl(p, FxGrade, u);
+        return changed;
+    }
+
+    private static string LutWhy(uint s) => s switch
+    {
+        1 => "couldn't be read",
+        2 => "not a strip: width must be height x height",
+        3 => "not a 3D .cube it can read",
+        4 => "larger than 65",
+        5 => "Windows' image decoder isn't available",
+        _ => "couldn't be read",
+    };
+
+    // ------------------------------------------------------------------ the hotkeys (unset by default)
+    private static readonly (string name, int key)[] FxKeyList = BuildFxKeys();
+    private static (string, int)[] BuildFxKeys()
+    {
+        var l = new List<(string, int)> { ("(none)", 0) };
+        for (var i = 1; i <= 12; i++) l.Add(($"F{i}", (int)VirtualKey.F1 + i - 1));
+        for (var i = 0; i <= 9; i++) l.Add(($"Numpad {i}", (int)VirtualKey.NUMPAD0 + i));
+        l.Add(("Insert", (int)VirtualKey.INSERT)); l.Add(("Delete", (int)VirtualKey.DELETE)); l.Add(("Home", (int)VirtualKey.HOME));
+        l.Add(("End", (int)VirtualKey.END)); l.Add(("Page Up", (int)VirtualKey.PRIOR)); l.Add(("Page Down", (int)VirtualKey.NEXT));
+        for (var ch = 'A'; ch <= 'Z'; ch++) l.Add((ch.ToString(), ch));
+        for (var ch = '0'; ch <= '9'; ch++) l.Add((ch.ToString(), ch));
+        return l.ToArray();
+    }
+
+    private static bool DrawFxHotkeys(Plugin p, Configuration c)
+    {
+        var changed = false;
+        Help("Keys for quick looks, unset at first. Each works with no tab open. Pick a key and the modifiers that must be held with it "
+            + "(only those: Ctrl+F5 doesn't fire with Ctrl+Shift held). Keys pressed while typing in the chat count too, so a modifier is wise.");
+        changed |= FxKeyRow("Grade scopes on/off", ref c.FxKeyScopes, ref c.FxKeyScopesMods, "Lightwarden Grade Scopes (its histogram, waveform and vectorscope) on and off.");
+        changed |= FxKeyRow("Grain on/off", ref c.FxKeyGrain, ref c.FxKeyGrainMods,
+            $"Lightwarden Finish's grain to 0 and back (to {c.FxGrainOn:0.00}, the last grain set here). Saved with the preset like an edit.");
+        changed |= FxKeyRow("LUT before/after", ref c.FxKeyLutBefore, ref c.FxKeyLutBeforeMods, "The browser's LUT off and on (not saved).");
+        return changed;
+    }
+
+    private static bool FxKeyRow(string what, ref int key, ref int mods, string tip)
+    {
+        var changed = false;
+        ImGui.PushID("fxkey" + what);
+        var cur = key;
+        var idx = Array.FindIndex(FxKeyList, k => k.key == cur);
+        if (idx < 0) idx = 0;
+        ImGui.SetNextItemWidth(ImGui.GetFontSize() * 8f);
+        if (ImGui.BeginCombo(what, FxKeyList[idx].name))
+        {
+            for (var i = 0; i < FxKeyList.Length; i++)
+                if (ImGui.Selectable(FxKeyList[i].name, i == idx)) { key = FxKeyList[i].key; changed = true; }
+            ImGui.EndCombo();
+        }
+        if (ImGui.IsItemHovered()) Ui.Tip(tip);
+        if (key != 0)
+        {
+            bool ctrl = (mods & 1) != 0, shift = (mods & 2) != 0, alt = (mods & 4) != 0;
+            ImGui.SameLine(); if (ImGui.Checkbox("Ctrl", ref ctrl)) changed = true;
+            ImGui.SameLine(); if (ImGui.Checkbox("Shift", ref shift)) changed = true;
+            ImGui.SameLine(); if (ImGui.Checkbox("Alt", ref alt)) changed = true;
+            mods = (ctrl ? 1 : 0) | (shift ? 2 : 0) | (alt ? 4 : 0);
+        }
+        ImGui.PopID();
+        return changed;
+    }
+
+}
