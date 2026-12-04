@@ -88,7 +88,7 @@ into this order, top to bottom:
 
 Any third-party effects can sit in between, but keep anything that changes colour before Lightwarden Grade.
 
-## 7. Set your quality (or tinker away)
+## 8. Set your quality (or tinker away)
 
 Open Lightwarden's window with `/lw` (or `/lightwarden`). The first time, it loads the shipped look (**Default**, my own settings, along with my per-zone light edits: the floating lights I dimmed or turned off, and a few zones' own sun, moon and ambient light) by itself and opens on one simple page:
 
@@ -102,7 +102,7 @@ Presets are small files in `%AppData%\XIVLauncher\pluginConfigs\Lightwarden\pres
 
 ## Updating
 
-- **The add-on:** close the game first, then replace `Lightwarden.addon64`. It's in use while the game runs.
+- **The add-on:** close the game first, then replace `Lightwarden.addon64`. It's in use while the game runs and cannot be reloaded by clicking Reload in ReShade.
 - **The effects:** the `.fx` files and the LUT texture can be replaced any time; reload ReShade's effects afterwards by clicking the Reload button at the bottom.
 - **The plugin:** updates through Dalamud like any other plugin.
 
