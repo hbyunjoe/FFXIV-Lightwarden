@@ -65,7 +65,9 @@ Start the game, open System Configuration, and in the graphics settings change t
 2. Open the plugin installer with `/xlplugins`, search for **Lightwarden** and install+enable it.
 3. Back in Dalamud's settings, set its **ReShade handling** to **ReShade Addon (reshade_overlay)**. Dalamud then draws its windows (Lightwarden's included) after ReShade's effects, so the depth of field and the other effects never blur or tint them.
 
-<!-- The repository URL goes here once there's a release -->
+```
+https://raw.githubusercontent.com/hbyunjoe/FFXIV-Lightwarden/main/repo.json
+```
 <!-- Screenshot: the custom repository setting -->
 
 ## 6. Restart the game
