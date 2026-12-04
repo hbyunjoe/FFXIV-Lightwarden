@@ -142,6 +142,7 @@ Shouldst thou wish to return to the vanilla light of the crystal:
 
 ## If something goes wrong (WHERE ARE THE HEALS!?)
 
+- **The depth of field blurs the wrong things (or everything):** check that `RESHADE_DEPTH_INPUT_IS_REVERSED` is `1`, as in step 7.
 - **Black screen or hang on launch or zone load:** everyone's favorite shaders compiling! This is normal on the first launch, or after an update, and hitches will also happen after newly loading into a zone while Lightwarden bakes its lamps and scenery. Give it a minute.
 - **The game won't start:** close it, then rename or remove `Lightwarden.addon64` and start again. If the game starts, the add-on was the cause.
 - **Nothing seems to change:** open ReShade's overlay; its **Add-ons** tab should list Lightwarden. If it doesn't, check that `Lightwarden.addon64` is next to `ffxiv_dx11.exe` and that ReShade is the full add-on version.
