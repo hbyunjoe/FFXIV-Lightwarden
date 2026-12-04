@@ -1,0 +1,547 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+
+namespace Lightwarden;
+
+// (plugin 1.135) Presets, the part with no game in it: what a preset holds, how it is written and read, what loading one would
+// change, applying it, and the one step of undo. Nothing here touches ImGui, Dalamud or the add-on, so it is tested on its own
+// (tests/presets). The window and the ReShade side are in PresetPlugin.cs.
+//
+// A .lwpreset file is a zip: "preset.json" (readable; only the settings that differ from the defaults) and, under "pictures/", the
+// LUT and lens dirt pictures the preset uses. As text (the clipboard) it is the same JSON without the pictures, packed.
+//
+// A setting is found by its name in the settings class. One this version doesn't know is skipped with a note; one the preset doesn't
+// name stays at its default. So a preset from an older or a newer Lightwarden loads without error.
+
+internal sealed class PresetException : Exception
+{
+    public PresetException(string message) : base(message) { }
+}
+
+internal sealed class PresetPicture
+{
+    public string Name = "";        // the file's name, no folders
+    public string Where = "";       // "textures" (ReShade's Textures folder) or "luts" (the "Lightwarden LUTs" folder)
+    public long Bytes;
+    public string Sha256 = "";
+    [JsonIgnore] public byte[]? Data;   // null: named only (a pasted preset, or a shipped one)
+}
+
+internal sealed class Preset
+{
+    public const int FormatNow = 1;
+    public int Format = FormatNow;
+    public string Name = "", Description = "", WrittenBy = "";
+    public bool Performance;
+    public bool PictureOnly;                // (1.176) a picture style: only the Picture part (PictureStyles.cs); never loaded as a look
+    public JObject Settings = new();        // the look: name -> value, only what differs from the defaults
+    public JObject Machine = new();         // "this machine": the same, kept apart
+    public JObject? Zones;                  // per-zone settings and light edits, when asked for
+    public JObject? Reshade;                // our ReShade effects: "techniques", "values", "defines", "lutPick"
+    public List<PresetPicture> Pictures = new();
+}
+
+// one "this machine" setting a preset would change, for the summary's ticks
+internal sealed class PresetMachineItem
+{
+    public string Name = "";
+    public PresetFields.Kind Kind;
+    public string Now = "", Then = "";
+    public bool Tick;
+}
+
+internal sealed class PresetPlan
+{
+    public Preset Preset = new();
+    public int LookChanges;                                  // how many look settings would get a new value
+    public readonly List<string> LookNames = new();          // which
+    public readonly List<PresetMachineItem> Machine = new(); // those that differ from what is set now
+    public int MachineSame;                                  // in the file, already as set here
+    public bool HasZones;
+    public int ZoneEntries;
+    public bool ZonesTick;
+    public readonly List<string> Notes = new();              // skipped settings and the like
+}
+
+internal static class PresetCore
+{
+    public const string Extension = ".lwpreset";
+    public const string JsonEntry = "preset.json";
+    public const string TextPrefix = "LWPRESET1:";
+    private const long MaxJsonBytes = 32L << 20, MaxPictureBytes = 64L << 20;
+    private const int MaxPictures = 16;
+    private static readonly string[] PictureTypes = { ".png", ".jpg", ".jpeg", ".bmp", ".dds", ".cube" };
+
+    private static readonly JsonSerializer Ser = JsonSerializer.Create(new JsonSerializerSettings
+    {
+        Culture = CultureInfo.InvariantCulture,
+        FloatFormatHandling = FloatFormatHandling.String,
+        ObjectCreationHandling = ObjectCreationHandling.Replace,
+    });
+
+    // ---------------------------------------------------------------------------------------- the settings class, by name
+    public static IEnumerable<FieldInfo> Fields(object cfg) =>
+        cfg.GetType().GetFields(BindingFlags.Public | BindingFlags.Instance).Where(f => !f.IsInitOnly && !f.IsLiteral);
+
+    private static JToken ToToken(object? v) => v == null ? JValue.CreateNull() : JToken.FromObject(v, Ser);
+
+    /// <summary>Every setting as it is now, by name (state included: the caller picks by kind).</summary>
+    public static JObject Snapshot(object cfg)
+    {
+        var o = new JObject();
+        foreach (var f in Fields(cfg)) o[f.Name] = ToToken(f.GetValue(cfg));
+        return o;
+    }
+
+    private static bool Same(JToken? a, JToken? b) => JToken.DeepEquals(a ?? JValue.CreateNull(), b ?? JValue.CreateNull());
+
+    // A value read from text, as the setting's own type would hold it (0.8 read as a double isn't the float 0.8 until it is one):
+    // what a comparison with the setting's value now has to use. A value that can't be read comes back as it is, so it counts as different.
+    private static JToken Norm(FieldInfo f, JToken? t)
+    {
+        if (t == null || t.Type == JTokenType.Null) return JValue.CreateNull();
+        try { return ToToken(t.ToObject(f.FieldType, Ser)); } catch { return t; }
+    }
+
+    private static bool TrySet(object cfg, FieldInfo f, JToken value, out string why)
+    {
+        why = "";
+        try
+        {
+            var v = value.Type == JTokenType.Null ? null : value.ToObject(f.FieldType, Ser);
+            if (v == null && f.FieldType.IsValueType) { why = "no value"; return false; }
+            // a table, list or row is filled in place where it can be: other parts of the plugin may be holding the one there is
+            var cur = f.GetValue(cfg);
+            if (v is Array na && cur is Array ca && na.Length == ca.Length && !ReferenceEquals(na, ca)) { Array.Copy(na, ca, na.Length); return true; }
+            if (v is System.Collections.IDictionary nd && cur is System.Collections.IDictionary cd && !cd.IsReadOnly && !ReferenceEquals(nd, cd))
+            {
+                cd.Clear();
+                foreach (System.Collections.DictionaryEntry e in nd) cd[e.Key] = e.Value;
+                return true;
+            }
+            if (v is System.Collections.IList nl && cur is System.Collections.IList cl && !cl.IsFixedSize && !cl.IsReadOnly && !ReferenceEquals(nl, cl))
+            {
+                cl.Clear();
+                foreach (var x in nl) cl.Add(x);
+                return true;
+            }
+            f.SetValue(cfg, v);
+            return true;
+        }
+        catch (Exception e) { why = e.GetType().Name; return false; }
+    }
+
+    // ---------------------------------------------------------------------------------------- making a preset
+    /// <summary>A preset of what <paramref name="cfg"/> holds: the look and the machine's settings that differ from
+    /// <paramref name="defaults"/> (its map sizes, budgets and caps all of them), and the zone edits when asked for.</summary>
+    public static Preset Capture(object cfg, object defaults, string name, string description, bool performance, bool zones, string writtenBy)
+    {
+        var p = new Preset { Name = name, Description = description, Performance = performance, WrittenBy = writtenBy };
+        if (zones) p.Zones = new JObject();
+        var def = Snapshot(defaults);
+        foreach (var f in Fields(cfg).OrderBy(x => x.Name, StringComparer.Ordinal))
+        {
+            var kind = PresetFields.Of(f.Name);
+            if (kind == PresetFields.Kind.State) continue;
+            var now = ToToken(f.GetValue(cfg));
+            // (map sizes, budgets and caps are written whole: a performance preset has to be able to say "back to the default" too)
+            if (Same(now, def[f.Name]) && kind != PresetFields.Kind.Perf) continue;
+            if (kind == PresetFields.Kind.Zone) { if (zones) p.Zones![f.Name] = now; }
+            else if (PresetFields.IsMachine(kind)) p.Machine[f.Name] = now;
+            else p.Settings[f.Name] = now;
+        }
+        return p;
+    }
+
+    // ---------------------------------------------------------------------------------------- text
+    public static string ToJson(Preset p, bool indented = true)
+    {
+        var o = new JObject
+        {
+            ["lightwardenPreset"] = p.Format,
+            ["name"] = p.Name,
+            ["description"] = p.Description,
+            ["performance"] = p.Performance,
+            ["pictureOnly"] = p.PictureOnly,
+            ["writtenBy"] = p.WrittenBy,
+            ["settings"] = p.Settings,
+            ["thisMachine"] = p.Machine,
+        };
+        if (p.Zones != null) o["zoneEdits"] = p.Zones;
+        if (p.Reshade != null) o["reshade"] = p.Reshade;
+        var pics = new JArray();
+        foreach (var x in p.Pictures)
+            pics.Add(new JObject { ["name"] = x.Name, ["where"] = x.Where, ["bytes"] = x.Bytes, ["sha256"] = x.Sha256 });
+        o["pictures"] = pics;
+        return o.ToString(indented ? Formatting.Indented : Formatting.None);
+    }
+
+    /// <summary>Reads a preset's JSON. Throws <see cref="PresetException"/> with a message for the user when it isn't one.</summary>
+    public static Preset FromJson(string json)
+    {
+        JObject o;
+        try
+        {
+            using var r = new JsonTextReader(new StringReader(json)) { DateParseHandling = DateParseHandling.None, MaxDepth = 32 };
+            o = JObject.Load(r);
+            while (r.Read()) if (r.TokenType != JsonToken.Comment) throw new PresetException("The file has text after the preset's end.");
+        }
+        catch (PresetException) { throw; }
+        catch (Exception) { throw new PresetException("The preset's text is damaged (it isn't complete JSON)."); }
+
+        var fmt = o["lightwardenPreset"];
+        if (fmt == null || fmt.Type != JTokenType.Integer) throw new PresetException("This isn't a Lightwarden preset (no \"lightwardenPreset\" line).");
+        var p = new Preset { Format = fmt.Value<int>() };
+        if (p.Format < 1) throw new PresetException("This isn't a Lightwarden preset (its format number is " + p.Format + ").");
+        p.Name = Str(o, "name");
+        p.Description = Str(o, "description");
+        p.WrittenBy = Str(o, "writtenBy");
+        p.Performance = o["performance"] is JValue { Type: JTokenType.Boolean } b && b.Value<bool>();
+        p.PictureOnly = o["pictureOnly"] is JValue { Type: JTokenType.Boolean } po && po.Value<bool>();
+        p.Settings = Obj(o, "settings", true)!;
+        p.Machine = Obj(o, "thisMachine", false) ?? new JObject();
+        p.Zones = Obj(o, "zoneEdits", false);
+        p.Reshade = Obj(o, "reshade", false);
+        if (o["pictures"] is JArray a)
+        {
+            if (a.Count > MaxPictures) throw new PresetException("The preset names too many pictures (" + a.Count + ").");
+            foreach (var t in a)
+            {
+                if (t is not JObject j) throw new PresetException("The preset's list of pictures is damaged.");
+                var pic = new PresetPicture { Name = Str(j, "name"), Where = Str(j, "where"), Sha256 = Str(j, "sha256").ToLowerInvariant() };
+                pic.Bytes = j["bytes"] is JValue { Type: JTokenType.Integer } n ? n.Value<long>() : 0;
+                if (!GoodPictureName(pic.Name) || (pic.Where != "textures" && pic.Where != "luts") || pic.Bytes < 0 || pic.Bytes > MaxPictureBytes)
+                    throw new PresetException("The preset names a picture this version won't take (\"" + Short(pic.Name) + "\").");
+                p.Pictures.Add(pic);
+            }
+        }
+        else if (o["pictures"] != null) throw new PresetException("The preset's list of pictures is damaged.");
+        return p;
+
+        static string Str(JObject j, string k) => j[k] is JValue { Type: JTokenType.String } v ? v.Value<string>() ?? "" : "";
+        static JObject? Obj(JObject j, string k, bool needed)
+        {
+            var t = j[k];
+            if (t is JObject x) return x;
+            if (t != null && t.Type != JTokenType.Null) throw new PresetException("The preset's \"" + k + "\" part is damaged.");
+            if (needed) throw new PresetException("The preset has no \"" + k + "\" part.");
+            return null;
+        }
+    }
+
+    private static string Short(string s) => s.Length <= 60 ? s : s[..60] + "...";
+
+    /// <summary>A picture's name as a preset may carry it: a plain file name of a kind we use, nothing that leaves the folder.</summary>
+    public static bool GoodPictureName(string n)
+    {
+        if (string.IsNullOrWhiteSpace(n) || n.Length > 120 || n != n.Trim() || n.EndsWith('.')) return false;
+        if (n.IndexOfAny(new[] { '/', '\\', ':', '*', '?', '"', '<', '>', '|' }) >= 0 || n.Contains("..") || n.Any(ch => ch < 32)) return false;
+        var ext = Path.GetExtension(n).ToLowerInvariant();
+        return PictureTypes.Contains(ext);
+    }
+
+    public static string Sha256Of(byte[] data) => Convert.ToHexString(SHA256.HashData(data)).ToLowerInvariant();
+
+    // the clipboard's form: the JSON without the pictures' data, deflated, in base64, after a prefix
+    public static string ToText(Preset p)
+    {
+        var raw = Encoding.UTF8.GetBytes(ToJson(p, false));
+        using var ms = new MemoryStream();
+        using (var z = new DeflateStream(ms, CompressionLevel.Optimal, true)) z.Write(raw, 0, raw.Length);
+        return TextPrefix + Convert.ToBase64String(ms.ToArray());
+    }
+
+    public static Preset FromText(string text)
+    {
+        var t = (text ?? "").Trim();
+        if (t.Length == 0) throw new PresetException("The clipboard is empty.");
+        if (t.StartsWith('{')) return Named(FromJson(t));
+        if (!t.StartsWith(TextPrefix, StringComparison.Ordinal)) throw new PresetException("The clipboard doesn't hold a Lightwarden preset.");
+        byte[] raw;
+        try
+        {
+            var packed = Convert.FromBase64String(new string(t[TextPrefix.Length..].Where(ch => !char.IsWhiteSpace(ch)).ToArray()));
+            using var z = new DeflateStream(new MemoryStream(packed), CompressionMode.Decompress);
+            using var outp = new MemoryStream();
+            var buf = new byte[65536];
+            int n;
+            while ((n = z.Read(buf, 0, buf.Length)) > 0)
+            {
+                outp.Write(buf, 0, n);
+                if (outp.Length > MaxJsonBytes) throw new PresetException("The pasted preset is too large.");
+            }
+            raw = outp.ToArray();
+        }
+        catch (PresetException) { throw; }
+        catch (Exception) { throw new PresetException("The pasted preset is damaged (part of it is missing?)."); }
+        return Named(FromJson(Encoding.UTF8.GetString(raw)));
+
+        static Preset Named(Preset p) { foreach (var x in p.Pictures) x.Data = null; return p; }
+    }
+
+    // ---------------------------------------------------------------------------------------- files
+    /// <summary>Writes the preset to <paramref name="path"/> (through a temporary file beside it, so a failed write leaves the
+    /// old file as it was).</summary>
+    public static void WriteFile(string path, Preset p)
+    {
+        foreach (var x in p.Pictures)
+        {
+            if (!GoodPictureName(x.Name)) throw new PresetException("A picture's name can't go into a preset (\"" + Short(x.Name) + "\").");
+            if (x.Data != null) { x.Bytes = x.Data.Length; x.Sha256 = Sha256Of(x.Data); }
+        }
+        var tmp = path + ".tmp";
+        try
+        {
+            using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
+            using (var zip = new ZipArchive(fs, ZipArchiveMode.Create))
+            {
+                var e = zip.CreateEntry(JsonEntry, CompressionLevel.Optimal);
+                using (var w = new StreamWriter(e.Open(), new UTF8Encoding(false))) w.Write(ToJson(p));
+                foreach (var x in p.Pictures)
+                {
+                    if (x.Data == null) continue;
+                    var pe = zip.CreateEntry("pictures/" + x.Where + "/" + x.Name, CompressionLevel.Optimal);
+                    using var s = pe.Open();
+                    s.Write(x.Data, 0, x.Data.Length);
+                }
+            }
+            File.Move(tmp, path, true);
+        }
+        catch
+        {
+            try { if (File.Exists(tmp)) File.Delete(tmp); } catch { /* left behind */ }
+            throw;
+        }
+    }
+
+    /// <summary>Reads a .lwpreset file whole, pictures included, checking every picture against the size and hash the preset
+    /// names. Throws <see cref="PresetException"/> when the file is damaged or isn't a preset; nothing is changed by reading.</summary>
+    public static Preset ReadFile(string path, bool withPictures = true)
+    {
+        try
+        {
+            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            return ReadStream(fs, withPictures);
+        }
+        catch (PresetException) { throw; }
+        catch (InvalidDataException) { throw new PresetException("The file is damaged (it isn't a complete preset file)."); }
+        catch (IOException e) { throw new PresetException("The file can't be read (" + e.GetType().Name + ")."); }
+        catch (UnauthorizedAccessException) { throw new PresetException("The file can't be read (no permission)."); }
+    }
+
+    public static Preset ReadStream(Stream fs, bool withPictures = true)
+    {
+        try
+        {
+            using var zip = new ZipArchive(fs, ZipArchiveMode.Read, true);
+            var je = zip.GetEntry(JsonEntry) ?? throw new PresetException("This isn't a Lightwarden preset (no preset.json inside).");
+            if (je.Length > MaxJsonBytes) throw new PresetException("The preset's settings part is too large.");
+            var p = FromJson(Encoding.UTF8.GetString(ReadAll(je, MaxJsonBytes)));
+            foreach (var x in p.Pictures)
+            {
+                var pe = zip.GetEntry("pictures/" + x.Where + "/" + x.Name);
+                if (pe == null) { x.Data = null; continue; }   // named only: the summary says it is expected here
+                if (pe.Length != x.Bytes) throw new PresetException("The file is damaged (the picture \"" + Short(x.Name) + "\" has the wrong size).");
+                if (!withPictures) continue;
+                var data = ReadAll(pe, MaxPictureBytes);
+                if (data.Length != x.Bytes || Sha256Of(data) != x.Sha256)
+                    throw new PresetException("The file is damaged (the picture \"" + Short(x.Name) + "\" doesn't match what the preset names).");
+                x.Data = data;
+            }
+            return p;
+        }
+        catch (PresetException) { throw; }
+        catch (InvalidDataException) { throw new PresetException("The file is damaged (it isn't a complete preset file)."); }
+    }
+
+    private static byte[] ReadAll(ZipArchiveEntry e, long max)
+    {
+        using var s = e.Open();
+        using var ms = new MemoryStream();
+        var buf = new byte[65536];
+        int n;
+        while ((n = s.Read(buf, 0, buf.Length)) > 0)
+        {
+            ms.Write(buf, 0, n);
+            if (ms.Length > max) throw new PresetException("The file is damaged (a part of it is larger than it says).");
+        }
+        return ms.ToArray();
+    }
+
+    /// <summary>A name safe as a file's: the preset's name with what Windows won't take removed.</summary>
+    public static string FileNameFor(string name)
+    {
+        var sb = new StringBuilder();
+        foreach (var ch in (name ?? "").Trim())
+            sb.Append(ch < 32 || "/\\:*?\"<>|".IndexOf(ch) >= 0 ? '_' : ch);
+        var s = sb.ToString().Trim().TrimEnd('.');
+        if (s.Length > 80) s = s[..80].Trim();
+        if (s.Length == 0) s = "Preset";
+        string[] reserved = { "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "LPT1", "LPT2", "LPT3" };
+        if (reserved.Contains(s.ToUpperInvariant())) s = "_" + s;
+        return s;
+    }
+
+    // ---------------------------------------------------------------------------------------- loading
+    private static string Show(JToken? t)
+    {
+        if (t == null || t.Type == JTokenType.Null) return "none";
+        if (t is JValue v)
+        {
+            if (v.Type == JTokenType.Boolean) return v.Value<bool>() ? "on" : "off";
+            if (v.Type == JTokenType.Float) return Convert.ToDouble(v.Value, CultureInfo.InvariantCulture).ToString("0.###", CultureInfo.InvariantCulture);
+            var s = v.ToString(CultureInfo.InvariantCulture);
+            return s.Length > 40 ? s[..40] + "..." : s;
+        }
+        return t is JContainer c ? c.Count + " entries" : t.ToString();
+    }
+
+    /// <summary>What loading <paramref name="p"/> would do to <paramref name="cfg"/>. Changes nothing.</summary>
+    public static PresetPlan Plan(Preset p, object cfg, object defaults)
+    {
+        var plan = new PresetPlan { Preset = p };
+        if (p.Format > Preset.FormatNow)
+            plan.Notes.Add("Written by a newer Lightwarden (" + (p.WrittenBy.Length > 0 ? p.WrittenBy : "format " + p.Format) + "): what this version doesn't know is skipped.");
+        var fields = Fields(cfg).ToDictionary(f => f.Name, StringComparer.Ordinal);
+        var def = Snapshot(defaults);
+        var unknown = new List<string>();
+
+        // the look: every look setting goes to the preset's value, or to its default when the preset doesn't name it
+        foreach (var f in fields.Values.OrderBy(x => x.Name, StringComparer.Ordinal))
+        {
+            if (PresetFields.Of(f.Name) != PresetFields.Kind.Look) continue;
+            var target = p.Settings[f.Name] != null ? Norm(f, p.Settings[f.Name]) : def[f.Name];
+            if (!Same(ToToken(f.GetValue(cfg)), target)) { plan.LookChanges++; plan.LookNames.Add(f.Name); }
+        }
+        foreach (var kv in p.Settings)
+        {
+            if (!fields.ContainsKey(kv.Key)) unknown.Add(kv.Key);
+            else if (PresetFields.Of(kv.Key) is not (PresetFields.Kind.Look or PresetFields.Kind.State))   // (1.169) state: skipped quietly
+                plan.Notes.Add("\"" + kv.Key + "\" is a setting of this machine here: left as it is.");
+        }
+
+        // this machine: only what differs from what is set now is listed, each with its tick
+        foreach (var kv in p.Machine)
+        {
+            if (!fields.TryGetValue(kv.Key, out var f)) { unknown.Add(kv.Key); continue; }
+            var kind = PresetFields.Of(kv.Key);
+            if (kind == PresetFields.Kind.State || kind == PresetFields.Kind.Zone) continue;
+            if (kind == PresetFields.Kind.Look) kind = PresetFields.Kind.Debug;   // a preset calls it the machine's: never without a tick
+            var now = ToToken(f.GetValue(cfg));
+            if (Same(now, Norm(f, kv.Value))) { plan.MachineSame++; continue; }
+            plan.Machine.Add(new PresetMachineItem
+            {
+                Name = kv.Key, Kind = kind, Now = Show(now), Then = Show(kv.Value),
+                Tick = p.Performance && kind == PresetFields.Kind.Perf,
+            });
+        }
+        plan.Machine.Sort((a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind) : string.CompareOrdinal(a.Name, b.Name));
+
+        if (p.Zones != null)
+        {
+            foreach (var kv in p.Zones)
+            {
+                if (!fields.ContainsKey(kv.Key)) { unknown.Add(kv.Key); continue; }
+                if (PresetFields.Of(kv.Key) != PresetFields.Kind.Zone) continue;
+                plan.HasZones = true;
+                plan.ZoneEntries += kv.Value is JContainer c ? c.Count : 1;
+            }
+        }
+        if (unknown.Count > 0)
+            // (1.205) without their names: a preset made in the full build names settings the public build leaves out
+            plan.Notes.Add(unknown.Count + " setting(s) from another version of Lightwarden skipped.");
+        return plan;
+    }
+
+    /// <summary>Applies the plan to <paramref name="cfg"/>: the look whole, the machine's settings that are ticked, the zone edits
+    /// when ticked (added to the ones here; one for the same zone or light is replaced). Returns notes on anything that couldn't
+    /// be set. The caller takes the undo copy first.</summary>
+    public static List<string> Apply(PresetPlan plan, object cfg, object defaults)
+    {
+        var notes = new List<string>();
+        var p = plan.Preset;
+        var fields = Fields(cfg).ToDictionary(f => f.Name, StringComparer.Ordinal);
+        var def = Snapshot(defaults);
+        foreach (var f in fields.Values)
+        {
+            if (PresetFields.Of(f.Name) != PresetFields.Kind.Look) continue;
+            var target = p.Settings[f.Name];
+            if (target != null && TrySet(cfg, f, target, out _)) continue;
+            if (target != null) notes.Add("\"" + f.Name + "\" couldn't be read from the preset: set to its default.");
+            TrySet(cfg, f, def[f.Name]!, out _);
+        }
+        foreach (var m in plan.Machine)
+        {
+            if (!m.Tick || !fields.TryGetValue(m.Name, out var f)) continue;
+            var kind = PresetFields.Of(m.Name);
+            if (kind == PresetFields.Kind.State || kind == PresetFields.Kind.Zone) continue;
+            if (!TrySet(cfg, f, p.Machine[m.Name]!, out _)) notes.Add("\"" + m.Name + "\" couldn't be read from the preset: left as it is.");
+        }
+        if (plan.ZonesTick && p.Zones != null)
+        {
+            foreach (var kv in p.Zones)
+            {
+                if (!fields.TryGetValue(kv.Key, out var f) || PresetFields.Of(kv.Key) != PresetFields.Kind.Zone) continue;
+                var merged = ToToken(f.GetValue(cfg));
+                if (merged is JObject mo && kv.Value is JObject po) { foreach (var e in po) mo[e.Key] = e.Value?.DeepClone(); }
+                else merged = kv.Value!.DeepClone();
+                if (!TrySet(cfg, f, merged, out _)) notes.Add("\"" + kv.Key + "\" couldn't be read from the preset: left as it is.");
+            }
+        }
+        return notes;
+    }
+
+    /// <summary>The look back to its defaults (as loading an empty preset): the machine's settings and zone edits stay.</summary>
+    public static PresetPlan PlanDefaults(object cfg, object defaults) =>
+        Plan(new Preset { Name = "Lightwarden's defaults", WrittenBy = "" }, cfg, defaults);
+
+    // ---------------------------------------------------------------------------------------- the mark and the undo
+    /// <summary>A short hash of the look as it is now: the "changed since loading" mark compares it with the one kept at the load.</summary>
+    /// <remarks>(1.176) <paramref name="instead"/>: the look's own values of the settings a quality level has lowered (QualityLevels.cs),
+    /// so a level picked on top of the look doesn't count as a change to it.</remarks>
+    public static string LookHash(object cfg, IReadOnlyDictionary<string, double>? instead = null)
+    {
+        var o = new JObject();
+        foreach (var f in Fields(cfg).OrderBy(x => x.Name, StringComparer.Ordinal))
+        {
+            if (PresetFields.Of(f.Name) != PresetFields.Kind.Look) continue;
+            var v = f.GetValue(cfg);
+            if (instead != null && instead.TryGetValue(f.Name, out var d) && double.IsFinite(d))
+                v = f.FieldType == typeof(bool) ? (object)(d >= 0.5) : f.FieldType == typeof(int) ? (object)(int)Math.Round(d)
+                    : f.FieldType == typeof(float) ? (object)(float)d : v;
+            o[f.Name] = ToToken(v);
+        }
+        return Sha256Of(Encoding.UTF8.GetBytes(o.ToString(Formatting.None)))[..16];
+    }
+
+    /// <summary>Everything a load, a reset or an undo can change, as it is now (state left out), for the undo file.</summary>
+    public static JObject UndoCopy(object cfg)
+    {
+        var o = new JObject();
+        foreach (var f in Fields(cfg).OrderBy(x => x.Name, StringComparer.Ordinal))
+            if (PresetFields.Of(f.Name) != PresetFields.Kind.State) o[f.Name] = ToToken(f.GetValue(cfg));
+        return o;
+    }
+
+    /// <summary>Puts back an undo copy. A setting the copy doesn't name, or one this version doesn't know, is left alone.</summary>
+    public static List<string> Restore(JObject copy, object cfg)
+    {
+        var notes = new List<string>();
+        var fields = Fields(cfg).ToDictionary(f => f.Name, StringComparer.Ordinal);
+        foreach (var kv in copy)
+        {
+            if (!fields.TryGetValue(kv.Key, out var f) || PresetFields.Of(kv.Key) == PresetFields.Kind.State) continue;
+            if (!TrySet(cfg, f, kv.Value ?? JValue.CreateNull(), out _)) notes.Add("\"" + kv.Key + "\" couldn't be put back.");
+        }
+        return notes;
+    }
+}

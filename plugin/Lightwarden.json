@@ -1,0 +1,19 @@
+{
+  "Author": "hbyunjoe",
+  "Name": "Lightwarden",
+  "InternalName": "Lightwarden",
+  "AssemblyVersion": "1.205.1",
+  "Description": "Lighting, shadows, reflections, lens effects and cutscene focus for FFXIV, through its ReShade add-on. Use /lightwarden or /lw.",
+  "Punchline": "Command the light: focus, sun and shadow.",
+  "ApplicableVersion": "any",
+  "DalamudApiLevel": 15,
+  "LoadRequiredState": 0,
+  "LoadSync": false,
+  "Tags": [
+    "camera",
+    "dof",
+    "lighting",
+    "shadows",
+    "reshade"
+  ]
+}
