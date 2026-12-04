@@ -8,7 +8,7 @@ It really only started off because I disliked how bright nights are in FFXIV and
 
 Fair warning: it requires capable hardware, so check [Performance](#performance) before diving in.
 
-**Status: initial public release (Dec. 4). Feature complete. Verified and memeory addresses updated for FFXIV 7.58hf1**
+**Status: initial public release (Dec. 4). Feature complete. Verified and memeory addresses updated for FFXIV 7.58hf1. Expect bugs and crashes and please provide as much information as possible.**
 
 <p align="center"><a href="https://www.youtube.com/watch?v=k-BZbfJ0gRQ">Showcase video</a> · <a href="#key-features">Key features</a> · <a href="FEATURES.md">Every feature</a> · <a href="#more-comparisons">Comparisons</a> · <a href="HOW-IT-WORKS.md">How it works</a> · <a href="LIMITATIONS.md">Known limitations</a> · <a href="#quick-start">Quick start</a> · <a href="INSTALL.md">Full installation guide</a></p>
 
