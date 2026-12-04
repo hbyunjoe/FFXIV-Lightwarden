@@ -92,14 +92,13 @@ https://raw.githubusercontent.com/hbyunjoe/FFXIV-Lightwarden/main/repo.json
 6. Restart the game and open Lightwarden with `/lw` (or `/lightwarden`). The shipped look loads by itself the first time,
    and Lightwarden switches its effects on in ReShade. Then, in ReShade's Home tab, drag these six into this order:
    Lightwarden DoF, Motion Blur, Lens Flare, Lens, Grade, Finish ([why](INSTALL.md#7-enable-the-reshade-effects-and-put-them-in-order)).
-   **Depth first (needed for the depth of field):** since Dawntrail the game stores its depth the other way round, and
-ReShade has to be told, or Lightwarden's depth of field (and any other effect that reads depth) gets every distance
-wrong. Open ReShade's overlay with the Home key, then on its Home tab:
+   
+**Needed for the depth of field:** Dawntrail stores its depth in reverse. Open ReShade's overlay with the Home key (or whatever you've set it as), then:
 
-1. Make sure **Performance Mode**, at the bottom of the tab, is off. The button in the next step only shows when it is.
-2. Click **Edit global preprocessor definitions**, blue bar between the effect list and the effect settings.
-3. Set `RESHADE_DEPTH_INPUT_IS_REVERSED` to `1`. If it isn't in the list, click **+**, paste the name in and set it to `1`.
-4. Click outside the box to close it. ReShade compiles its effects again, which takes a moment.
+a. Make sure **Performance Mode**, at the bottom of the tab, is off. The button in the next step only shows when it is.
+b. Click **Edit global preprocessor definitions**, blue bar between the effect list and the effect settings.
+c. Set `RESHADE_DEPTH_INPUT_IS_REVERSED` to `1`. If it isn't in the list, click **+**, paste the name in and set it to `1`.
+d. Click outside the box to close it. ReShade compiles its effects again, which takes a moment.
 
 `RESHADE_DEPTH_INPUT_IS_UPSIDE_DOWN` and `RESHADE_DEPTH_INPUT_IS_LOGARITHMIC` stay at `0`.
    The Dalamud plugin controls ReShade so no need to menu dive there.
