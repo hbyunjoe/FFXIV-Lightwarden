@@ -23,6 +23,7 @@ Lightwarden is built on these, and wouldn't exist without them:
 - **[XIVLauncher and Dalamud](https://goatcorp.github.io/)** (goatcorp)
 - **[FFXIVClientStructs](https://github.com/aers/FFXIVClientStructs)** (aers and contributors), for the game's structures
 - **[Brio](https://github.com/Etheirys/Brio)**, whose signature for the game's environment update Lightwarden's lighting hook started from
+- **[BetterShadows](https://github.com/Drahsid/bettershadows)** (Drahsid), whose shadow-map size hooks and dynamic cascade rule Lightwarden's shadow-map sizing follows (written fresh from reading its source)
 
 ## Licenses
 
@@ -33,6 +34,7 @@ Lightwarden includes or is based on the following third-party work. Their licenc
 - **The minimal AgX implementation** (Benjamin Wrensch, Missing Deadlines, 2024), whose matrices and curve fit Lightwarden's AgX uses: MIT. [Notice](licenses/THIRD-PARTY-LICENSE-AgX.txt)
 - **Stephen Hill's ACES fit**, as published in BakingLab (MJP and David Neubelt, 2016): MIT. [Notice](licenses/THIRD-PARTY-LICENSE-ACES.txt)
 - **[HanPi Volume Cloud](https://github.com/AshenOneArt/HPVolumeCloud)** (AshenOneArt, 2026), for the clouds' "Light inside the clouds": MIT, with attribution. [Notice](licenses/THIRD-PARTY-LICENSE-HPVolumeCloud.txt)
+- **MinGW-w64 runtime** (winpthreads and the C runtime), built into the add-on: MIT, BSD 3-Clause and ZPL 2.1. [Notice](licenses/THIRD-PARTY-LICENSE-MinGW-w64.md)
 - **Hash without Sine** (David Hoskins, 2014), used by the hex tiling: MIT. [Notice](licenses/THIRD-PARTY-LICENSE-HashWithoutSine.txt)
 - **FAST noise textures** (EA SEED, Electronic Arts): BSD 3-Clause. [Notice](licenses/THIRD-PARTY-LICENSE-FastNoise.txt)
 - **FFXIV-NativeDoF** (SirenBrink), whose memory layout Lightwarden uses to read the game's depth of field: MIT. [Notice](licenses/THIRD-PARTY-LICENSE-NativeDoF.txt)
