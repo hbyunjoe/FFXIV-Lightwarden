@@ -10,7 +10,7 @@ Fair warning: it requires capable hardware, so check [Performance](#performance)
 
 **Status: initial public release (Dec. 4). Feature complete. Verified and memeory addresses updated for FFXIV 7.58hf1**
 
-<a href="https://www.youtube.com/watch?v=k-BZbfJ0gRQ">Showcase video</a> · <a href="#key-features">Key features</a> · <p align="center"><a href="#key-features">Key features</a> · <a href="FEATURES.md">Every feature</a> · <a href="#more-comparisons">Comparisons</a> · <a href="HOW-IT-WORKS.md">How it works</a> · <a href="LIMITATIONS.md">Known limitations</a> · <a href="#quick-start">Quick start</a> · <a href="INSTALL.md">Full installation guide</a></p>
+<p align="center"><a href="https://www.youtube.com/watch?v=k-BZbfJ0gRQ">Showcase video</a> · <a href="#key-features">Key features</a> · <a href="#key-features">Key features</a> · <a href="FEATURES.md">Every feature</a> · <a href="#more-comparisons">Comparisons</a> · <a href="HOW-IT-WORKS.md">How it works</a> · <a href="LIMITATIONS.md">Known limitations</a> · <a href="#quick-start">Quick start</a> · <a href="INSTALL.md">Full installation guide</a></p>
 
 <!-- Sliders: GitHub strips iframes, so imgsli can't be embedded here. To make a comparison open its full-resolution
      imgsli slider when clicked, wrap its image in a link: <a href="https://imgsli.com/XXXXX"><img src="..." ...></a> -->
