@@ -39,37 +39,6 @@ Fair warning: it requires capable hardware, so check [Performance](#performance)
 
 Every page of the plugin and what its options do: **[FEATURES.md](FEATURES.md)**.
 
-## More comparisons
-
-<details>
-<summary><b>Show more comparisons</b> (about 50 MB of GIFs)</summary>
-
-<img src="images/comparison-gridania-house.gif" alt="Vanilla and Lightwarden compared: a house in the Black Shroud" width="100%" loading="lazy">
-
-<img src="images/comparison-kugane-sunset.gif" alt="Vanilla and Lightwarden compared: a group of characters on a dock at sunset" width="100%" loading="lazy">
-
-<img src="images/comparison-night-street.gif" alt="Vanilla and Lightwarden compared: a city street at night lit by lanterns" width="100%" loading="lazy">
-
-<img src="images/comparison-plaza-snow.gif" alt="Vanilla and Lightwarden compared: a character in a stone plaza in light snow" width="100%" loading="lazy">
-
-<img src="images/comparison-close-up.gif" alt="Vanilla and Lightwarden compared: a character close-up" width="100%" loading="lazy">
-
-<img src="images/comparison-interior-close-up.gif" alt="Vanilla and Lightwarden compared: a character close-up indoors by a window" width="100%" loading="lazy">
-
-</details>
-
-## How it works
-
-<img src="images/how-it-works-buffers.jpg" alt="One frame from a Lightwarden capture in the Rak'tika Greatwood, cut into slanted strips: ambient occlusion, depth, albedo, normals and the final image" width="100%">
-
-Lightwarden has three parts that talk to each other while the game runs: a ReShade add-on that draws inside the game's frame (the lighting, shadows, fog, clouds and water), ReShade effects that finish the picture like a camera, and a Dalamud plugin that reads the game and controls every setting. A visual representation here: **[HOW-IT-WORKS.md](HOW-IT-WORKS.md)**.
-
-## Performance
-
-As I've mentioned above, Lightwarden is a heavy graphics mod. It adds a lot of rendering work on top of the game, and it was built and tuned on an RTX 4090 at 3440×1440 with a goal of 30 fps (FFXIV is my GTA VI). Expect a real cost to your frame rate, more so in busy cities (yes, Limsa AFKers render at a beautiful 27 fps) and other heavy scenes like hunt trains.
-
-The plugin opens on one familiar settings page: an overall quality from Low to Ultra (Ultra is my own settings), and the DLSS support built-in. If you want to dive much deeper, there is an option to unveil everything. Limitations: **[LIMITATIONS.md](LIMITATIONS.md#performance-notes)**.
-
 ## Requirements
 
 - Windows 10 or 11, and Final Fantasy XIV launched with XIVLauncher and Dalamud
@@ -99,7 +68,38 @@ https://raw.githubusercontent.com/hbyunjoe/FFXIV-Lightwarden/main/repo.json
    
 For the full step-by-step guide, including updating and uninstalling, see **[INSTALL.md](INSTALL.md)**.
 
-## More
+## How it works
+
+<img src="images/how-it-works-buffers.jpg" alt="One frame from a Lightwarden capture in the Rak'tika Greatwood, cut into slanted strips: ambient occlusion, depth, albedo, normals and the final image" width="100%">
+
+Lightwarden has three parts that talk to each other while the game runs: a ReShade add-on that draws inside the game's frame (the lighting, shadows, fog, clouds and water), ReShade effects that finish the picture like a camera, and a Dalamud plugin that reads the game and controls every setting. A visual representation here: **[HOW-IT-WORKS.md](HOW-IT-WORKS.md)**.
+
+## Performance
+
+As I've mentioned above, Lightwarden is a heavy graphics mod. It adds a lot of rendering work on top of the game, and it was built and tuned on an RTX 4090 at 3440×1440 with a goal of 30 fps (FFXIV is my GTA VI). Expect a real cost to your frame rate, more so in busy cities (yes, Limsa AFKers render at a beautiful 27 fps) and other heavy scenes like hunt trains.
+
+The plugin opens on one familiar settings page: an overall quality from Low to Ultra (Ultra is my own settings), and the DLSS support built-in. If you want to dive much deeper, there is an option to unveil everything. Limitations: **[LIMITATIONS.md](LIMITATIONS.md#performance-notes)**.
+
+## More comparisons
+
+<details>
+<summary><b>Show more comparisons</b> (about 50 MB of GIFs)</summary>
+
+<img src="images/comparison-gridania-house.gif" alt="Vanilla and Lightwarden compared: a house in the Black Shroud" width="100%" loading="lazy">
+
+<img src="images/comparison-kugane-sunset.gif" alt="Vanilla and Lightwarden compared: a group of characters on a dock at sunset" width="100%" loading="lazy">
+
+<img src="images/comparison-night-street.gif" alt="Vanilla and Lightwarden compared: a city street at night lit by lanterns" width="100%" loading="lazy">
+
+<img src="images/comparison-plaza-snow.gif" alt="Vanilla and Lightwarden compared: a character in a stone plaza in light snow" width="100%" loading="lazy">
+
+<img src="images/comparison-close-up.gif" alt="Vanilla and Lightwarden compared: a character close-up" width="100%" loading="lazy">
+
+<img src="images/comparison-interior-close-up.gif" alt="Vanilla and Lightwarden compared: a character close-up indoors by a window" width="100%" loading="lazy">
+
+</details>
+
+## Docs
 
 - **[FEATURES.md](FEATURES.md):** every page of the plugin and what its options do.
 - **[INSTALL.md](INSTALL.md):** the full installation guide, conflicts, updating and uninstalling.
