@@ -20,8 +20,8 @@ public sealed class Configuration : IPluginConfiguration
     // out in front of the camera" (with A11, off), and his per-zone and per-light edits (data, not settings). A comment's "on/off by
     // default" below describes the default when that option was added (round doc: round-1.24.0-defaults-2026-11-10.md).
     // (plugin 1.27.2) 2: the saved file has had UpdateSaved's changes (below). A new settings file starts at the latest, so they don't
-    // run on it. ((1.205.2) 3: "Follow the game's render size" on)
-    public int Version { get; set; } = 3;
+    // run on it. ((1.205.2) 3: "Follow the game's render size" on; (1.205.4) 4: "Show all settings" on in the public build)
+    public int Version { get; set; } = 4;
     public bool Enabled = true;
     public bool HoldThroughFade = true;   // (1.103) effects kept on through the fade at a teleport, a duty's entry, a zone line (a fix: on)
     public bool HideInCutscenes = true;
@@ -718,7 +718,7 @@ public sealed class Configuration : IPluginConfiguration
     public int CharaBudget = 0;                   // (1.52) "Characters drawn in full": 0 All (as before), 1-12 the player and the nearest
     // (1.176) the simple page (SimplePage.cs), quality levels (QualityLevels.cs) and picture styles (PictureStyles.cs): Lightwarden's
     // own state, never in a preset
-    public bool ShowAllSettings = !Plugin.PublicBuild;   // off: the window is the one simple page (the public build's default)
+    public bool ShowAllSettings = true;   // ((1.205.4) on in the public build too, the simple page its first tab) off: the one simple page
     public int FirstLook = 0;                     // (1.183.3) a first start's look (FirstLook.cs): 1 owed, 2 its ReShade side owed, 0 nothing
     public Dictionary<string, int> QualityPicked = new();      // row -> the level picked (0 Off, 1 Low, 2 Medium, 3 High; not named: Ultra)
     public Dictionary<string, double> QualityLook = new();     // setting -> its value in the look, for the rows with a level picked
@@ -1178,13 +1178,15 @@ public sealed class Configuration : IPluginConfiguration
     /// <summary>(plugin 1.27.2) One-time changes to a saved settings file, by Version; true when something changed (the caller saves).
     /// 1 -> 2: "Fast swings and zooms aren't cuts" back on. The user, 2026-11-10: "back on by default and in my settings" (he had
     /// turned it off for missed cuts; the Nov 7-9 clips showed the floors missed them, not this rule, which now runs with the finer
-    /// cutscene floors: every cut caught, 21 false ones against 788). 2 -> 3 (1.205.2): "Follow the game's render size" on.</summary>
+    /// cutscene floors: every cut caught, 21 false ones against 788). 2 -> 3 (1.205.2): "Follow the game's render size" on.
+    /// 3 -> 4 (1.205.4): "Show all settings" on in the public build (its default was off; the simple page is now the first tab).</summary>
     internal bool UpdateSaved()
     {
-        if (Version >= 3) return false;
+        if (Version >= 4) return false;
         if (Version < 2) CutSwingsNotCuts = true;
-        FollowSceneSize = true;   // (1.205.2) 2 -> 3: "Follow the game's render size" on (see the field)
-        Version = 3;
+        if (Version < 3) FollowSceneSize = true;   // (1.205.2) 2 -> 3: "Follow the game's render size" on (see the field)
+        if (Plugin.PublicBuild) ShowAllSettings = true;   // (1.205.4) 3 -> 4
+        Version = 4;
         return true;
     }
 }
@@ -1753,7 +1755,8 @@ public sealed partial class Plugin : IDalamudPlugin
         // (plugin 1.27.2) the saved file's one-time changes (Configuration.UpdateSaved)
         if (config.UpdateSaved())
         {
-            Log.Information("Lightwarden: settings updated to version 3 (\"Follow the game's render size\" on for DLSS and FSR upscaling).");
+            Log.Information("Lightwarden: settings updated to version 4 (\"Follow the game's render size\" on for DLSS and FSR upscaling if it "
+                + "wasn't yet; \"Show all settings\" on in the public build).");
             try { PluginInterface.SavePluginConfig(config); } catch { /* saved later */ }
         }
         try { if (config.LutA.Length > 0) luts.Load(0, config.LutA); if (config.LutB.Length > 0) luts.Load(1, config.LutB); }
@@ -10030,11 +10033,16 @@ public sealed partial class Plugin : IDalamudPlugin
             // hidden while off (Ui.Exp) unless "Show experimental options" at a page's foot is ticked.)
             Ui.ShowExp = c.ShowExperimental;
             Ui.Page = "";
-            // ((1.183) "Show all settings" off: the one simple page (SimplePage.cs; the public build's default). On: the tabs as before,
-            // with that page as their last tab)
+            // ((1.183) "Show all settings" off: the one simple page (SimplePage.cs). On: the tabs as before, with that page as their last
+            // tab; (1.205.4) in the public build as their first, so the window opens on it, and on by default there too)
             if (!c.ShowAllSettings) changed |= DrawSimplePage(p, c);
             else if (ImGui.BeginTabBar("LightwardenTabs"))
             {
+                if (Plugin.PublicBuild && ImGui.BeginTabItem("Simple"))   // (1.205.4) first: the tab the window opens on
+                {
+                    changed |= DrawSimplePage(p, c);
+                    ImGui.EndTabItem();
+                }
                 if (ImGui.BeginTabItem("Camera"))
                 {
                     if (ImGui.BeginTabBar("lwcam", ImGuiTabBarFlags.FittingPolicyScroll))
@@ -10192,7 +10200,7 @@ public sealed partial class Plugin : IDalamudPlugin
                     }
                     ImGui.EndTabItem();
                 }
-                if (ImGui.BeginTabItem("Simple"))   // (1.183) the public build's one page, to look at and use from here too
+                if (!Plugin.PublicBuild && ImGui.BeginTabItem("Simple"))   // (1.183) the public build's one page, to look at and use from here too
                 {
                     changed |= DrawSimplePage(p, c);
                     ImGui.EndTabItem();

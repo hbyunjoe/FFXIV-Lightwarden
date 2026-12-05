@@ -115,7 +115,7 @@ public sealed partial class Plugin
             ImGui.SameLine();
             changed |= ImGui.Checkbox("Show all settings##simple", ref c.ShowAllSettings);
             if (ImGui.IsItemHovered())
-                Ui.Tip("On: every setting, in tabs, with this page as the last tab. Off: this one page.\nCost: none.");
+                Ui.Tip("On (the default): every setting, in tabs, with this page as one of them. Off: only this page.\nCost: none.");
             return changed;
         }
 
