@@ -19,9 +19,9 @@
     "LoadRequiredState": 0,
     "LoadSync": false,
     "AcceptsFeedback": false,
-    "DownloadLinkInstall": "https://github.com/hbyunjoe/FFXIV-Lightwarden/releases/download/v1.205.3/latest.zip",
-    "DownloadLinkUpdate": "https://github.com/hbyunjoe/FFXIV-Lightwarden/releases/download/v1.205.3/latest.zip",
-    "DownloadLinkTesting": "https://github.com/hbyunjoe/FFXIV-Lightwarden/releases/download/v1.205.3/latest.zip",
+    "DownloadLinkInstall": "https://github.com/hbyunjoe/FFXIV-Lightwarden/releases/download/v1.205.4/latest.zip",
+    "DownloadLinkUpdate": "https://github.com/hbyunjoe/FFXIV-Lightwarden/releases/download/v1.205.4/latest.zip",
+    "DownloadLinkTesting": "https://github.com/hbyunjoe/FFXIV-Lightwarden/releases/download/v1.205.4/latest.zip",
     "LastUpdate": 1796434470
   }
 ]
