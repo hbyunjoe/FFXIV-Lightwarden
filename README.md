@@ -64,8 +64,8 @@ https://raw.githubusercontent.com/hbyunjoe/FFXIV-Lightwarden/main/repo.json
    and Lightwarden switches its effects on in ReShade. Then, in ReShade's Home tab, drag these six into this order:
    Lightwarden DoF, Motion Blur, Lens Flare, Lens, Grade, Finish ([why](INSTALL.md#7-enable-the-reshade-effects-and-put-them-in-order)).
    
-7. Set `RESHADE_DEPTH_INPUT_IS_REVERSED` to `1`. If it isn't in the list, click **+**, paste the name in and set it to `1`. `RESHADE_DEPTH_INPUT_IS_UPSIDE_DOWN` and `RESHADE_DEPTH_INPUT_IS_LOGARITHMIC` stay at `0`.
-
+7. Set `RESHADE_DEPTH_INPUT_IS_REVERSED` to `1`. If it isn't in the list, click **+**, paste the name in and set it to `1`. `RESHADE_DEPTH_INPUT_IS_UPSIDE_DOWN` and `RESHADE_DEPTH_INPUT_IS_LOGARITHMIC` stay at `0`. Also check ReShade's Add-ons tab: Generic Depth must stay on. Lightwarden builds on it (its depth of field and the soft hair edges in the depth use it). Effect Runtime Sync doesn't matter either way.
+8. 
    You should be set!
    
 For the full step-by-step guide, including updating and uninstalling, see **[INSTALL.md](INSTALL.md)**.
