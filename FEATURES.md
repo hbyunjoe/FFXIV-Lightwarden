@@ -2,6 +2,8 @@
 
 [← Back to the README](README.md)
 
+<!-- Add video overview link here -->
+
 <p align="center"><a href="#the-simple-page">The simple page</a> · <a href="#camera">Camera</a> · <a href="#light--shadow">Light &amp; Shadow</a> · <a href="#sky--weather">Sky &amp; Weather</a> · <a href="#fog">Fog</a> · <a href="#water--surfaces">Water &amp; Surfaces</a> · <a href="#characters">Characters</a> · <a href="#picture">Picture</a> · <a href="#tools">Tools</a></p>
 
 This page goes through the plugin's window the way you'll meet it: tab by tab, page by page, with what the main options do. Almost every feature has its own switch, and hovering over any option in the plugin shows its tooltip, with its performance cost. The shipped look switches most of them on for you, and the simple page covers the choices most people need, so this is for when you want to know what you're looking at, or to turn things off to win back frame rate.
