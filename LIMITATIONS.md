@@ -6,7 +6,7 @@ Lightwarden works inside a game that wasn't built for any of this, with real-tim
 
 ## Compatibility & support
 
-- **Hardware:** developed and tested only on an NVIDIA RTX 4090. All other cards, NVIDIA or otherwise, are untested by myself. Have had positive results from folks with 30, 40, and 50 series cards and AMD RX 6000 and 7000 cards. RX 9000 currently has a driver level bug that I need more pinpointing or a workaround for.
+- **Hardware:** developed and tested only on an NVIDIA RTX 4090. All other cards, NVIDIA or otherwise, are untested by myself. Have had positive results from folks with 30, 40, and 50 series cards and AMD RX 6000 and 7000 cards. RX 9000 currently has a driver level bug with the water reflection march that I need a workaround for. So with an RX 9000 series it'll run, but you'll have no water reflections.
 - **Upscaling:** Lightwarden's look is tuned at full resolution (DLAA). DLSS upscaling works, and Lightwarden can pick the DLSS model and the render size itself (and change them while you play), but it's less tested, and stuff like depth of field edges aren't great at non-native res but I've implemented a fix that helps.
 - **HDR output:** built into Lightwarden's add-on, so OptiScaler RenoDX isn't needed and may conflict - untested. Frame generation and DLSS neural rendering aren't part of Lightwarden.
 - **GPose tools** I've tested Brio (just the basics like lights and environment) and Ktisis hasn't been tested.
