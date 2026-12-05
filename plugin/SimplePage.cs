@@ -137,6 +137,8 @@ public sealed partial class Plugin
                     c.DlssSize = SimpleSizeValues[i];
                     c.DlssSizeCustom = false;
                     if (SimpleSizeValues[i] != 0) { c.DlssControls = true; c.DlssSizeLive = true; }
+                    // (1.205.3) a size below 100%: the passes must follow it, or the reflections lean and the AO, GI and fog sit wrong
+                    if (SimpleSizeValues[i] is > 0 and < 100) c.FollowSceneSize = true;
                     changed = true;
                 }
                 ImGui.EndCombo();
