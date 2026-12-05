@@ -46,7 +46,7 @@ Every page of the plugin and what its options do: **[FEATURES.md](FEATURES.md)**
 - Windows 10 or 11, and Final Fantasy XIV launched with XIVLauncher and Dalamud
 - ReShade with full add-on support and its Standard effects package (tested with ReShade 6.8)
 - A graphics card with Direct3D feature level 11.1. Developed and tested on an RTX 4090 (see [known limitations](LIMITATIONS.md))
-- NVIDIA card if you want DLSS. Lightwarden's look was tuned and created for full resolution (DLAA).
+- NVIDIA card if you want DLSS. Lightwarden's look was tuned and created for full resolution (DLAA). I have not tested this any other card. So far confirmed working with someone else's 4090 as well.
 
 Remove anything on the [conflicts](INSTALL.md#conflicts) list before installing.
 
