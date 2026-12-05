@@ -4,6 +4,13 @@
 
 **Coming soon.** Walkthrough(s) of setting Lightwarden up.
 
+GPose Video (Assume Brio usage)
+- Camera tab overview
+- Mention weather
+- Lights demo
+- Grading
+- Accumulation DoF
+
 Until then:
 
 - [INSTALL.md](INSTALL.md) covers installing it step by step.
