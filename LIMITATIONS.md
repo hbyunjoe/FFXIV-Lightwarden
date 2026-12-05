@@ -6,7 +6,7 @@ Lightwarden works inside a game that wasn't built for any of this, with real-tim
 
 ## Compatibility & support
 
-- **Hardware:** developed and tested only on an NVIDIA RTX 4090. All other cards, NVIDIA or otherwise, are untested.
+- **Hardware:** developed and tested only on an NVIDIA RTX 4090. All other cards, NVIDIA or otherwise, are untested by myself. Have had positive results from folks with 30, 40, and 50 series cards and AMD RX 6000 and 7000 cards. RX 9000 currently has a driver level bug that I need more pinpointing or a workaround for.
 - **Upscaling:** Lightwarden's look is tuned at full resolution (DLAA). DLSS upscaling works, and Lightwarden can pick the DLSS model and the render size itself (and change them while you play), but it's less tested, and stuff like depth of field edges aren't great at non-native res but I've implemented a fix that helps.
 - **HDR output:** built into Lightwarden's add-on, so OptiScaler RenoDX isn't needed and may conflict - untested. Frame generation and DLSS neural rendering aren't part of Lightwarden.
 - **GPose tools** I've tested Brio (just the basics like lights and environment) and Ktisis hasn't been tested.
@@ -29,4 +29,4 @@ Lightwarden works inside a game that wasn't built for any of this, with real-tim
 
 DLSS upscaling can win back some frames but keep in mind FFXIV is CPU limited in most heavy scenes. The simple page is like a regular game settings menu: one overall quality from Low to Ultra, or a levels for each part (reflections, water, GI, shadows, fog, clouds and so on). Presets are separate from that: a preset is one small file holding a complete look, and Lightwarden ships with mine as the default. Presets can be shared, and your quality levels stay as you set them when you load one.
 
-Also, there's everyone's favorite modern AAA feature, **shader compilation**. It happens at game startup: heaviest on the first launch, then kept in a cache next to the game, so later starts are quicker (though still slower than vanilla). After an update, only the shaders that changed compile again, in the background from the title screen on. Separately, Lightwarden bakes each zone's lamps and scenery for a moment right after you load into it, so expect stutters or a longer black screen then as well (usually once per zone load).
+Also, there's everyone's favorite modern AAA feature, shader compilation. It happens at game startup: heaviest on the first launch (Lightwarden compiles the Default look's shaders in the background from the title screen on), then kept in a cache in %LOCALAPPDATA%\Lightwarden, so later starts are quicker (though still slower than vanilla).
