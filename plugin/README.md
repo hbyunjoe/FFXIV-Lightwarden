@@ -1,6 +1,6 @@
 # Lightwarden's Dalamud plugin: source
 
-The source of Lightwarden's Dalamud plugin, version 1.205.1, as its public release is built. The plugin does most of its work
+The source of Lightwarden's Dalamud plugin, version 1.205.2, as its public release is built. The plugin does most of its work
 through Lightwarden's ReShade add-on and effects, which aren't part of this source or of this licence (see LICENSE.md one
 folder up).
 

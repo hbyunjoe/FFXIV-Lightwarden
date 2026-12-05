@@ -2505,7 +2505,7 @@ internal static class ShippedPresets
       "Lightwarden_Lens.fx": {
         "LensCA": 0.75,
         "LensDirt": 0.1,
-        "LensDirtLook": 2,
+        "LensDirtLook": 1,
         "LensDirtOwnColour": 0.25,
         "LensDirtPicture": 0.15,
         "LensDirtReach": 0.45,
@@ -2564,7 +2564,7 @@ internal static class ShippedPresets
     },
     "defines": {
       "Lightwarden_Lens.fx": {
-        "LW_LENS_DIRT_IMAGE": "1"
+        "LW_LENS_DIRT_IMAGE": "0"
       }
     },
     "lutPick": "",

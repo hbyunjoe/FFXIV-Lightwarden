@@ -19,8 +19,9 @@ public sealed class Configuration : IPluginConfiguration
     // boxes and the autofocus clip tools (off), "Bounce this frame's light" (A3, off), ISO noise (A16, on), "Also what the game left
     // out in front of the camera" (with A11, off), and his per-zone and per-light edits (data, not settings). A comment's "on/off by
     // default" below describes the default when that option was added (round doc: round-1.24.0-defaults-2026-11-10.md).
-    // (plugin 1.27.2) 2: the saved file has had UpdateSaved's changes (below). A new settings file starts at 2, so they don't run on it.
-    public int Version { get; set; } = 2;
+    // (plugin 1.27.2) 2: the saved file has had UpdateSaved's changes (below). A new settings file starts at the latest, so they don't
+    // run on it. ((1.205.2) 3: "Follow the game's render size" on)
+    public int Version { get; set; } = 3;
     public bool Enabled = true;
     public bool HoldThroughFade = true;   // (1.103) effects kept on through the fade at a teleport, a duty's entry, a zone line (a fix: on)
     public bool HideInCutscenes = true;
@@ -590,9 +591,11 @@ public sealed class Configuration : IPluginConfiguration
     public bool PostKeepAlpha = true;             // ... the picture's alpha kept (as the toggler's group did)
     public bool PostMotion = true;                // ... the game's motion for ReShade (Lightwarden Motion Blur; only while an effect reads it)
     public bool PostScene = true;                // (0.85) ReShade's effects on the game's light, before its tonemap (Lightwarden Light)
-    // (1.136, add-on 1.131) DLSS and FSR upscaling: the add-on's passes follow the scene's size inside the game's buffers. Off by
-    // default. Step 1: the AO. A setting of this machine (how the game is upscaled), not of the look.
-    public bool FollowSceneSize = false;
+    // (1.136, add-on 1.131) DLSS and FSR upscaling: the add-on's passes follow the scene's size inside the game's buffers. A setting of
+    // this machine (how the game is upscaled), not of the look. ((1.205.2) on by default, and turned on once in saved settings by
+    // UpdateSaved: off, every pass below 100% render size took the scene as filling the buffers, so the water's reflections leaned and
+    // the AO, GI and fog sat wrong for new players with DLSS or FSR. At full size it changes nothing.)
+    public bool FollowSceneSize = true;
     // (plugin 1.141, add-on 1.136) "Steady small lights in the distance": lamps smaller than a pixel of the scene blink under an upscaler;
     // their light is replaced by its mean over the last frames, before the fog pass. Off by default (a new feature). Its strength, and
     // from how far (m) it acts. They ride in the shared block's scene_flags (bit 1, bits 8-15, bits 16-23).
@@ -1175,12 +1178,13 @@ public sealed class Configuration : IPluginConfiguration
     /// <summary>(plugin 1.27.2) One-time changes to a saved settings file, by Version; true when something changed (the caller saves).
     /// 1 -> 2: "Fast swings and zooms aren't cuts" back on. The user, 2026-11-10: "back on by default and in my settings" (he had
     /// turned it off for missed cuts; the Nov 7-9 clips showed the floors missed them, not this rule, which now runs with the finer
-    /// cutscene floors: every cut caught, 21 false ones against 788).</summary>
+    /// cutscene floors: every cut caught, 21 false ones against 788). 2 -> 3 (1.205.2): "Follow the game's render size" on.</summary>
     internal bool UpdateSaved()
     {
-        if (Version >= 2) return false;
-        CutSwingsNotCuts = true;
-        Version = 2;
+        if (Version >= 3) return false;
+        if (Version < 2) CutSwingsNotCuts = true;
+        FollowSceneSize = true;   // (1.205.2) 2 -> 3: "Follow the game's render size" on (see the field)
+        Version = 3;
         return true;
     }
 }
@@ -1749,7 +1753,7 @@ public sealed partial class Plugin : IDalamudPlugin
         // (plugin 1.27.2) the saved file's one-time changes (Configuration.UpdateSaved)
         if (config.UpdateSaved())
         {
-            Log.Information("Lightwarden: settings updated to version 2 (\"Fast swings and zooms aren't cuts\" on again).");
+            Log.Information("Lightwarden: settings updated to version 3 (\"Follow the game's render size\" on for DLSS and FSR upscaling).");
             try { PluginInterface.SavePluginConfig(config); } catch { /* saved later */ }
         }
         try { if (config.LutA.Length > 0) luts.Load(0, config.LutA); if (config.LutB.Length > 0) luts.Load(1, config.LutB); }
