@@ -19,6 +19,7 @@ This guide assumes a clean install of FFXIV. If you're installing on top of an e
 - Mods that replace the game's shader files (some skin, hair and body mods) might prevent Lightwarden's features from working on said mods. "Regular" texture and model mods should be fine.
 - Other HDR, tonemap or upscaler mods that take over the same parts of the frame (such as RenoDX) conflict.
 - ReShade effects that do their own lighting from depth (GI, AO, bloom, DoF) will double up with Lightwarden's. Turn them off.
+- Title screen mods that swap in a different zone as the background (such as Title Edit) make Lightwarden set up a new scene each time it changes, so expect a freeze or hitch on every change or broken shaders. Just turn them off if the shader compilation hitches bother you.
 
 ## 1. Install the game and XIVLauncher
 
