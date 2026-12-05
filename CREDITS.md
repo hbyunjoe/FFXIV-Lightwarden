@@ -25,6 +25,13 @@ Lightwarden is built on these, and wouldn't exist without them:
 - **[Brio](https://github.com/Etheirys/Brio)**, whose signature for the game's environment update Lightwarden's lighting hook started from
 - **[BetterShadows](https://github.com/Drahsid/bettershadows)** (Drahsid), whose shadow-map size hooks and dynamic cascade rule Lightwarden's shadow-map sizing follows (written fresh from reading its source)
 
+Thanks to those who reported issues and helped me:
+
+- **Golgoth** who helped me identify an issue where a critical scaling setting wasn't working in DLSS upscaling (1.205.1)
+- **berryblueblu** who helped me identify that the game will not save the shader cache if installed in C:\Program Files (1.205.4)
+- **Ramj** who helped me identify that WaterCS will not compile on AMD RX 9000 series (1.205.4) [Ongoing Bug]
+- **Jayzon** who helped identify that the Reshade initial settings were not loading on first start (1.205.5)
+
 ## Licenses
 
 Lightwarden includes or is based on the following third-party work. Their licence notices are in the [licenses](licenses) folder and ship with every release:
