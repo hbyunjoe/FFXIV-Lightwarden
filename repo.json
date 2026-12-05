@@ -3,7 +3,7 @@
     "Author": "hbyunjoe",
     "Name": "Lightwarden",
     "InternalName": "Lightwarden",
-    "AssemblyVersion": "1.205.1",
+    "AssemblyVersion": "1.205.2",
     "Punchline": "Command the light: focus, sun and shadow.",
     "Description": "Lighting, shadows, reflections, lens effects and cutscene focus for FFXIV, through its ReShade add-on. Use /lightwarden or /lw.",
     "RepoUrl": "https://github.com/hbyunjoe/FFXIV-Lightwarden",
@@ -19,9 +19,9 @@
     "LoadRequiredState": 0,
     "LoadSync": false,
     "AcceptsFeedback": false,
-    "DownloadLinkInstall": "https://github.com/hbyunjoe/FFXIV-Lightwarden/releases/download/v1.205.1/latest.zip",
-    "DownloadLinkUpdate": "https://github.com/hbyunjoe/FFXIV-Lightwarden/releases/download/v1.205.1/latest.zip",
-    "DownloadLinkTesting": "https://github.com/hbyunjoe/FFXIV-Lightwarden/releases/download/v1.205.1/latest.zip",
-    "LastUpdate": 1796425804
+    "DownloadLinkInstall": "https://github.com/hbyunjoe/FFXIV-Lightwarden/releases/download/v1.205.2/latest.zip",
+    "DownloadLinkUpdate": "https://github.com/hbyunjoe/FFXIV-Lightwarden/releases/download/v1.205.2/latest.zip",
+    "DownloadLinkTesting": "https://github.com/hbyunjoe/FFXIV-Lightwarden/releases/download/v1.205.2/latest.zip",
+    "LastUpdate": 1796430654
   }
 ]
