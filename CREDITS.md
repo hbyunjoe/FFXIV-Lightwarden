@@ -27,7 +27,7 @@ Lightwarden is built on these, and wouldn't exist without them:
 
 Thanks to those who reported issues and helped me:
 
-- **Golgoth** who helped me identify an issue where a critical scaling setting wasn't working in DLSS upscaling (1.205.1)
+- **Golgoth** who helped me identify an issue where a the plugin would crash due to how it handles ReShade preset loading and a critical scaling setting wasn't enabled when using DLSS upscaling by default (1.205.1)
 - **berryblueblu** who helped me identify that the game will not save the shader cache if installed in C:\Program Files (1.205.4)
 - **Ramj** who helped me identify that WaterCS will not compile on AMD RX 9000 series (1.205.4) [Ongoing Bug]
 - **Jayzon** who helped identify that the Reshade initial settings were not loading on first start (1.205.5)
