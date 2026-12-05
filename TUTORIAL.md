@@ -2,7 +2,7 @@
 
 [← Back to the README](README.md)
 
-**Coming soon.** Walkthrough(s) of setting Lightwarden up.
+**Coming soon.** Walkthrough(s) of setting Lightwarden up for specific use cases.
 
 GPose Video (Assume Brio usage)
 - Camera tab overview
