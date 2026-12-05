@@ -73,7 +73,7 @@ https://raw.githubusercontent.com/hbyunjoe/FFXIV-Lightwarden/main/repo.json
 
 ## 6. Restart the game
 
-ReShade only loads add-ons when the game starts, so restart once after installing. The first start after installing takes longer while the shaders compile: go make a cup of tea, check your retainers, or contemplate the vastness of the cosmos. Don't panic. Lightwarden keeps them in a cache next to the game, so later starts are quicker, but each start will still take a while versus vanilla. After an update, only the shaders that changed compile again, in the background from the title screen on, so a feature may take a moment to switch on the first time.
+ReShade only loads add-ons when the game starts, so restart once after installing. The first start after installing takes longer while the shaders compile: go make a cup of tea, check your retainers, or contemplate the vastness of the cosmos. Don't panic. Lightwarden starts compiling them in the background from the title screen on, so waiting at the title screen for half a minute helps. It keeps them in a cache in %LOCALAPPDATA%\Lightwarden, so later starts are quicker, but each start will still take a while versus vanilla. After an update, only the shaders that changed compile again, in the background from the title screen on, so a feature may take a moment to switch on the first time.
 
 ## 7. Enable the ReShade effects and put them in order
 
