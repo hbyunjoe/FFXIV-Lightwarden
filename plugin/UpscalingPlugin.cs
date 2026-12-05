@@ -58,7 +58,9 @@ public sealed partial class Plugin
         changed |= ImGui.Checkbox("Follow the game's render size##upscaling", ref c.FollowSceneSize);
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-            Ui.Tip("Passes work at the game's render size instead of the full buffer, so they're cheaper with DLSS. Needs add-on 1.131.");
+            Ui.Tip("Passes work at the game's render size instead of the full buffer, so they line up with the picture and cost less with "
+                + "DLSS or FSR. Keep it on whenever the game draws below 100%: off, the water's reflections lean and the AO, GI and fog sit "
+                + "wrong. At full size (DLAA, native) it changes nothing. Needs add-on 1.131.");
         ImGui.TextWrapped("Now: " + SceneSizeText(p) + ".");
         ImGui.Separator();
         // (plugin 1.141, add-on 1.136) steady small lights
