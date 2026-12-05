@@ -113,6 +113,8 @@ Any third-party effects can sit in between, but keep anything that changes colou
 
 `RESHADE_DEPTH_INPUT_IS_UPSIDE_DOWN` and `RESHADE_DEPTH_INPUT_IS_LOGARITHMIC` stay at `0`.
 
+Also check ReShade's **Add-ons** tab: **Generic Depth** must stay **on**. Lightwarden builds on it (its depth of field and the soft hair edges in the depth use it). **Effect Runtime Sync** doesn't matter either way.
+
 ## 8. Set your quality (or tinker away)
 
 Open Lightwarden's window with `/lw` (or `/lightwarden`). The first time, it loads the shipped look (**Default**, my own settings, along with my per-zone light edits: the floating lights I dimmed or turned off, and a few zones' own sun, moon and ambient light) by itself and opens on one simple page:
@@ -142,7 +144,7 @@ Shouldst thou wish to return to the vanilla light of the crystal:
 
 ## If something goes wrong (WHERE ARE THE HEALS!?)
 
-- **The depth of field blurs the wrong things (or everything):** check that `RESHADE_DEPTH_INPUT_IS_REVERSED` is `1`, as in step 7.
+- **The depth of field blurs the wrong things (or everything):** check that `RESHADE_DEPTH_INPUT_IS_REVERSED` is `1` and that Generic Depth is on in ReShade's Add-ons tab, as in step 7.
 - **Black screen or hang on launch or zone load:** everyone's favorite shaders compiling! This is normal on the first launch, or after an update, and hitches will also happen after newly loading into a zone while Lightwarden bakes its lamps and scenery. Give it a minute.
 - **The game won't start:** close it, then rename or remove `Lightwarden.addon64` and start again. If the game starts, the add-on was the cause.
 - **Nothing seems to change:** open ReShade's overlay; its **Add-ons** tab should list Lightwarden. If it doesn't, check that `Lightwarden.addon64` is next to `ffxiv_dx11.exe` and that ReShade is the full add-on version.
