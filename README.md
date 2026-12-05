@@ -1,6 +1,6 @@
 <p align="center"><img src="images/banner.gif" alt="FFXIV Lightwarden" width="100%"></p>
 
-As of right now, only tested on my 4090 and confirmed working on other nVidia cards, from 30, 40 and 50 series. But open to people testing, please don't feel bad about opening an issue tracker/dming/commenting, etc. I will try to get back to you.
+As of right now confirmed working on nVidia cards from 30, 40, and 50 series and AMD RX 7000 series. But open to more people testing, please don't feel bad about opening an issue tracker/dming/commenting, etc. I will try to get back to you.
 
 # Lightwarden
 
