@@ -5,6 +5,8 @@ namespace Lightwarden;
 // and ReShade preset of 2026-11-26; not edited by hand.
 // Read-only in the window; a plugin update may replace it. Pictures are named, not carried. A first start loads it (FirstLook.cs).
 // (1.205) The public build's copy is the same look without the settings only the full build has (PublicBuild.cs).
+// (1.205.5) It names no lens dirt pictures (DirtA.png, DirtOVB.png): the public package has none, and its LW_LENS_DIRT_IMAGE 0 never
+// reads them (a load's summary listed them as missing).
 internal static class ShippedPresets
 {
     public static readonly (string name, string json)[] All = { ("Default", DefaultJson) };
@@ -2576,18 +2578,6 @@ internal static class ShippedPresets
     }
   },
   "pictures": [
-    {
-      "name": "DirtA.png",
-      "where": "textures",
-      "bytes": 893938,
-      "sha256": "577f08c4bfdb213f98722e7bef9de032369f4d69c196e13b0f2a10a52c19a84d"
-    },
-    {
-      "name": "DirtOVB.png",
-      "where": "textures",
-      "bytes": 2536351,
-      "sha256": "00cb3ac320a6f3bbecbd739e3d4806c850cab688a4ed3210e2be8394181d5e4b"
-    },
     {
       "name": "Lightwarden_LUT.png",
       "where": "textures",

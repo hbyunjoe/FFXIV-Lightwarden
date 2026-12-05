@@ -20,8 +20,9 @@ public sealed class Configuration : IPluginConfiguration
     // out in front of the camera" (with A11, off), and his per-zone and per-light edits (data, not settings). A comment's "on/off by
     // default" below describes the default when that option was added (round doc: round-1.24.0-defaults-2026-11-10.md).
     // (plugin 1.27.2) 2: the saved file has had UpdateSaved's changes (below). A new settings file starts at the latest, so they don't
-    // run on it. ((1.205.2) 3: "Follow the game's render size" on; (1.205.4) 4: "Show all settings" on in the public build)
-    public int Version { get; set; } = 4;
+    // run on it. ((1.205.2) 3: "Follow the game's render size" on; (1.205.4) 4: "Show all settings" on in the public build; (1.205.5) 5:
+    // the notice about the Default look's picture owed in the public build, PictureNotice.cs)
+    public int Version { get; set; } = 5;
     public bool Enabled = true;
     public bool HoldThroughFade = true;   // (1.103) effects kept on through the fade at a teleport, a duty's entry, a zone line (a fix: on)
     public bool HideInCutscenes = true;
@@ -720,6 +721,9 @@ public sealed class Configuration : IPluginConfiguration
     // own state, never in a preset
     public bool ShowAllSettings = true;   // ((1.205.4) on in the public build too, the simple page its first tab) off: the one simple page
     public int FirstLook = 0;                     // (1.183.3) a first start's look (FirstLook.cs): 1 owed, 2 its ReShade side owed, 0 nothing
+    public bool PictureNoticeOwed;                // (1.205.5) the notice about 1.205.0-1.205.4's picture still to be shown (PictureNotice.cs)
+    public int FirstLookStarts;                   // (1.205.5) starts a first start's Picture side has been tried at (given up after two)
+    public bool PictureRepairHidden;              // (1.205.5) the preset bar's "old built-in values" line hidden by the player
     public Dictionary<string, int> QualityPicked = new();      // row -> the level picked (0 Off, 1 Low, 2 Medium, 3 High; not named: Ultra)
     public Dictionary<string, double> QualityLook = new();     // setting -> its value in the look, for the rows with a level picked
     public string PictureStyle = "";              // the picture style picked ("": the look's own)
@@ -1179,14 +1183,16 @@ public sealed class Configuration : IPluginConfiguration
     /// 1 -> 2: "Fast swings and zooms aren't cuts" back on. The user, 2026-11-10: "back on by default and in my settings" (he had
     /// turned it off for missed cuts; the Nov 7-9 clips showed the floors missed them, not this rule, which now runs with the finer
     /// cutscene floors: every cut caught, 21 false ones against 788). 2 -> 3 (1.205.2): "Follow the game's render size" on.
-    /// 3 -> 4 (1.205.4): "Show all settings" on in the public build (its default was off; the simple page is now the first tab).</summary>
+    /// 3 -> 4 (1.205.4): "Show all settings" on in the public build (its default was off; the simple page is now the first tab).
+    /// 4 -> 5 (1.205.5): in the public build, the notice about the Default look's picture (PictureNotice.cs) owed once.</summary>
     internal bool UpdateSaved()
     {
-        if (Version >= 4) return false;
+        if (Version >= 5) return false;
         if (Version < 2) CutSwingsNotCuts = true;
         if (Version < 3) FollowSceneSize = true;   // (1.205.2) 2 -> 3: "Follow the game's render size" on (see the field)
-        if (Plugin.PublicBuild) ShowAllSettings = true;   // (1.205.4) 3 -> 4
-        Version = 4;
+        if (Version < 4 && Plugin.PublicBuild) ShowAllSettings = true;   // (1.205.4) 3 -> 4
+        if (Plugin.PublicBuild) PictureNoticeOwed = true;   // (1.205.5) 4 -> 5
+        Version = 5;
         return true;
     }
 }
@@ -1755,8 +1761,8 @@ public sealed partial class Plugin : IDalamudPlugin
         // (plugin 1.27.2) the saved file's one-time changes (Configuration.UpdateSaved)
         if (config.UpdateSaved())
         {
-            Log.Information("Lightwarden: settings updated to version 4 (\"Follow the game's render size\" on for DLSS and FSR upscaling if it "
-                + "wasn't yet; \"Show all settings\" on in the public build).");
+            Log.Information("Lightwarden: settings updated to version 5 (\"Follow the game's render size\" on for DLSS and FSR upscaling if it "
+                + "wasn't yet; \"Show all settings\" on in the public build; the notice about the Default look's picture owed in the public build).");
             try { PluginInterface.SavePluginConfig(config); } catch { /* saved later */ }
         }
         try { if (config.LutA.Length > 0) luts.Load(0, config.LutA); if (config.LutB.Length > 0) luts.Load(1, config.LutB); }
@@ -2255,6 +2261,7 @@ public sealed partial class Plugin : IDalamudPlugin
     private void UpdateFrame(IFramework framework)
     {
         FirstLookTick();   // (1.183.3) a first start's look (FirstLook.cs); nothing otherwise
+        PictureNoticeTick();   // (1.205.5) the notice about the Default look's picture, once (PictureNotice.cs)
         try { LightingFrameStart(); }
         catch (Exception ex) { Log.Error(ex, "Lightwarden: lighting frame start failed."); }
         state = CurrentState();

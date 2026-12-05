@@ -78,6 +78,7 @@ public sealed partial class Plugin
             part["only"] = new JArray(PresetFxFiles.Where(StyleFiles.Contains).Cast<object>().ToArray());
             part.Remove("machine");
             presetFxPending = null; presetFxPendingTicks = null; presetFxAgain = null;
+            PictureDrop();   // (1.205.5) a picture being set for the Default look stops: the style stands
             var n = PresetFxApply(part, false, false, notes);
             if (p.Settings["LutA"] is JValue { Type: JTokenType.String } a) config.LutA = a.Value<string>() ?? "";
             if (p.Settings["LutB"] is JValue { Type: JTokenType.String } b) config.LutB = b.Value<string>() ?? "";
@@ -112,6 +113,7 @@ public sealed partial class Plugin
             {
                 part["only"] = new JArray(PresetFxFiles.Where(StyleFiles.Contains).Cast<object>().ToArray());
                 presetFxPending = null; presetFxPendingTicks = null; presetFxAgain = null;
+                PictureDrop();   // (1.205.5)
                 n = PresetFxApply(part, true, false, notes);
             }
             if (o["LutA"] is JValue { Type: JTokenType.String } a) config.LutA = a.Value<string>() ?? "";

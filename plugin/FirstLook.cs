@@ -17,10 +17,16 @@ namespace Lightwarden;
 //   - Default's ReShade side (the Picture effects' values and switches) waits the way a load's does while ReShade isn't answering:
 //     it is set the first time the Lightwarden window is open with ReShade ready (PresetFxTick). Until then FirstLook stays 2 in
 //     the settings file, so a later start asks again.
+//   - (1.205.5) and it is seen through (PresetPlugin.cs PictureFirstTick, PictureOwe): once ReShade has taken it, the look's switches
+//     and the values whose defaults moved are checked, set again up to three times if one isn't, and ReShade's preset is then saved
+//     once, even with its Auto Save off, the save seen to happen. FirstLook goes to 0 only then. Not finished: tried again at the next
+//     start, gently (only what is still wrong); after two starts given up (Configuration.FirstLookStarts). Before, the first start counted as done as soon as the values were handed over: an effect ReShade had
+//     skipped, or still compiling after a minute, never got them, and with Auto Save off none were kept past that start. The player
+//     was left on the effect files' old defaults (AgX, no limit on the metering): the "weird look" of 1.205.0-1.205.4.
 // A settings file that exists is never touched by this: FirstLook is 0 there and stays 0.
 public sealed partial class Plugin
 {
-    private bool firstLookQueued;
+    private bool firstLookQueued;   // (this start) the Picture side decided once (PictureFirstTick)
 
     /// <summary>Each frame update. Nothing unless a first start is still owed its look (Configuration.FirstLook 1 or 2).</summary>
     private void FirstLookTick()
@@ -61,26 +67,7 @@ public sealed partial class Plugin
                     + (notes.Count > 0 ? " " + string.Join(" ", notes.Take(4)) : ""));
                 PresetSay("Welcome: the shipped look \"Default\" is loaded.");
             }
-            if (c.FirstLook == 2)
-            {
-                if (!firstLookQueued)
-                {
-                    // (a look loaded by hand meanwhile has its own ReShade side: that one stands)
-                    if (presetFxPending == null && presetFxAgain == null && string.Equals(c.PresetLoaded, "Default", StringComparison.Ordinal) && c.PresetLoadedShipped)
-                    {
-                        var p = PresetCore.FromJson(ShippedPresets.All.First(x => x.name == "Default").json);
-                        if (p.Reshade != null) { presetFxPending = p.Reshade; presetFxPendingExact = false; presetFxPendingTicks = null; firstLookQueued = true; }
-                    }
-                    if (!firstLookQueued) { c.FirstLook = 0; MarkConfigChanged(); }
-                }
-                else if (presetFxPending == null)
-                {
-                    // taken: set by PresetFxTick, or dropped by a load made by hand
-                    c.FirstLook = 0;
-                    MarkConfigChanged();
-                    Log.Information("Lightwarden: a first start: the shipped look's Picture side is done.");
-                }
-            }
+            // (1.205.5) FirstLook 2, the Picture side: PresetPlugin.cs PictureFirstTick, on the window's draw thread once ReShade answers
         }
         catch (Exception e)
         {

@@ -76,7 +76,8 @@ internal static class PresetFields
             "Enabled", "OvercastLearned", "PresetLoaded", "PresetLoadedHash", "PresetLoadedShipped", "Retired1105",
             "ShowCompareSwitches", "ShowExperimental", "Version",
             "ShowAllSettings", "QualityPicked", "QualityLook", "PictureStyle", "PictureStyleOwn",   // (1.176)
-            "FirstLook");   // (1.183.3)
+            "FirstLook",   // (1.183.3)
+            "PictureNoticeOwed", "FirstLookStarts", "PictureRepairHidden");   // (1.205.5)
         return m;
     }
 

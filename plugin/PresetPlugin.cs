@@ -65,6 +65,20 @@ public sealed partial class Plugin
     private readonly List<string> presetFxNotLoaded = new();   // the last preset capture: our effects that weren't loaded (no values read)
     private JObject? presetFxPending;
     private bool presetFxPendingExact;
+    // (1.205.5) the Default look's picture owed to ReShade (the first start, FirstLook 2, or the repair line's and the notice's
+    // button): set, then checked once ReShade has taken it (the look's technique switches and the values whose defaults moved), set
+    // again up to three times if not, then ReShade's preset saved once, even with its Auto Save off, and the save seen to happen (the
+    // player asked for this look; without a save it was gone at the next start). All on the window's draw thread.
+    private JObject? pictureOwed;          // the part being set
+    private JObject? pictureCheck;         // what "set" is checked against (PictureFixPart)
+    private bool pictureOwedExact, pictureFromFirst, pictureWaiting, pictureSaving;
+    private int pictureTries, pictureSaveTries;
+    private long pictureCheckAt;
+    private uint pictureSavesBefore;
+    private string pictureSkipped = "";   // the effects ReShade hadn't loaded, for the message
+    private string pictureLoadedAs = "";
+    private long pictureOldTick;   // the repair line's check: at most every 2 s
+    private bool pictureOld, pictureOldKnown;   // ... its answer, and whether it was made with ReShade answering
     private HashSet<string>? presetFxPendingTicks;
     private string presetHash = "";
     private long presetHashTick;
@@ -276,7 +290,8 @@ public sealed partial class Plugin
                     jm[u.Name] = FxToken(u, v);
                     continue;
                 }
-                if (onlyDiff && info != null && info.Defaults.TryGetValue(u.Name, out var d) && FxSame(u, v, FxDefault(u, d))) continue;
+                // ((1.205.5) a value whose default moved is always named: the part then means the same whatever the files' defaults)
+                if (onlyDiff && !FxShift.Has(file, u.Name) && info != null && info.Defaults.TryGetValue(u.Name, out var d) && FxSame(u, v, FxDefault(u, d))) continue;
                 jv[u.Name] = FxToken(u, v);
             }
             if (jv.Count > 0 || !onlyDiff) vals[file] = jv;
@@ -288,6 +303,7 @@ public sealed partial class Plugin
             if (jd.Count > 0) defs[file] = jd;
         }
         var part = new JObject { ["techniques"] = techs, ["values"] = vals, ["defines"] = defs, ["lutPick"] = fx.BrowseName };
+        if (onlyDiff) part["fxDefaults"] = FxShift.PartVersion;   // (1.205.5) written with the new defaults (FxShift.cs)
         if (mach.Count > 0) part["machine"] = mach;
         // (1.176) a part for some of the effects only says which: applying it leaves the others alone (the browsed LUT is Grade's)
         if (only != null)
@@ -310,6 +326,8 @@ public sealed partial class Plugin
         var defines = new List<(string file, string name, string value)>();
         // (a part that isn't a table, in a preset someone edited by hand, is read as not there)
         JObject? allT = part["techniques"] as JObject, allV = part["values"] as JObject, allD = part["defines"] as JObject, allM = part["machine"] as JObject;
+        // (1.205.5) a part written before the effects' defaults moved (no "fxDefaults": 2) means the old default where it names nothing
+        var oldPart = !(part["fxDefaults"] is JValue { Type: JTokenType.Integer } pv && pv.Value<int>() >= FxShift.PartVersion);
         // (1.176) a part that names its effects ("only": a picture style) touches no other effect
         HashSet<string>? onlyFiles = part["only"] is JArray oa
             ? new HashSet<string>(oa.Where(x => x.Type == JTokenType.String).Select(x => x.Value<string>() ?? ""), StringComparer.Ordinal) : null;
@@ -355,6 +373,7 @@ public sealed partial class Plugin
                         if (tok == null || !FxFromToken(u, tok, out want)) continue;
                     }
                     else if (tok != null) { if (!FxFromToken(u, tok, out want)) continue; }
+                    else if (!exact && !u.NoReset && FxShift.TryGet(file, u.Name, oldPart, out var sd)) want = FxDefault(u, sd);   // (1.205.5)
                     else if (!exact && !u.NoReset && info != null && info.Defaults.TryGetValue(u.Name, out var d)) want = FxDefault(u, d);
                     else continue;
                     if (FxSame(u, cur, want)) continue;
@@ -445,6 +464,236 @@ public sealed partial class Plugin
             Log.Error(ex, "Lightwarden: a preset's ReShade side couldn't be set.");
             PresetSay(presetMsg + " ReShade's side wasn't set (" + ex.GetType().Name + "): see the Dalamud log.", true);
         }
+    }
+
+    // ------------------------------------------------------------------------------------------ (1.205.5) the Default look's picture
+    /// <summary>The shipped Default look's ReShade part (null if this build has none).</summary>
+    private static JObject? DefaultPicturePart()
+    {
+        var d = ShippedPresets.All.FirstOrDefault(x => x.name == "Default");
+        return d.json == null ? null : PresetCore.FromJson(d.json).Reshade;
+    }
+
+    /// <summary>The gentle part, applied exact: the Default look's technique switches and its values whose built-in defaults moved
+    /// (FxShift), nothing else (the browsed LUT, the compile-time options and every other value left as they are).</summary>
+    private static JObject? PictureFixPart()
+    {
+        var d = DefaultPicturePart();
+        if (d == null) return null;
+        var vals = new JObject();
+        if (d["values"] is JObject dv)
+            foreach (var f in dv.Properties())
+            {
+                if (f.Value is not JObject fv) continue;
+                var keep = new JObject();
+                foreach (var k in fv.Properties()) if (FxShift.Has(f.Name, k.Name)) keep[k.Name] = k.Value.DeepClone();
+                if (keep.Count > 0) vals[f.Name] = keep;
+            }
+        return new JObject { ["techniques"] = d["techniques"]?.DeepClone() ?? new JObject(), ["values"] = vals, ["fxDefaults"] = FxShift.PartVersion };
+    }
+
+    /// <summary>Sets <paramref name="part"/> and sees it through: checked, set again if needed, then ReShade's preset saved.</summary>
+    private void PictureOwe(JObject part, bool exact, bool fromFirst)
+    {
+        pictureCheck = PictureFixPart();
+        if (pictureCheck == null) return;
+        pictureOwedExact = exact;
+        pictureFromFirst = fromFirst;
+        pictureTries = 1;
+        pictureWaiting = true;
+        pictureSaving = false;
+        pictureLoadedAs = config.PresetLoaded + "|" + config.PresetLoadedShipped;
+        presetFxPending = part; presetFxPendingExact = exact; presetFxPendingTicks = null;
+        pictureOwed = part;
+    }
+
+    /// <summary>Something else took over the picture (a load, an undo, a reset, a picture style): it stands, nothing more is set.</summary>
+    private void PictureDrop()
+    {
+        if (pictureOwed == null) return;
+        pictureOwed = null;
+        if (pictureFromFirst) { config.FirstLook = 0; MarkConfigChanged(); }
+    }
+
+    /// <summary>How many of <paramref name="check"/>'s technique switches and values ReShade doesn't have yet, among our effects it has
+    /// loaded (one it skipped has no techniques the plugin could switch); hidden values (the add-on refuses edits to them) left out.
+    /// -1 while ReShade isn't answering. <paramref name="skipped"/>: the effects it hasn't loaded.</summary>
+    private int PictureLeft(JObject check, List<string>? skipped = null)
+    {
+        if (!PresetFxReady) return -1;
+        var n = 0;
+        foreach (var file in PresetFxFiles)
+        {
+            var e = fx.Get(file);
+            if (e == null) continue;
+            if (!e.Loaded) { skipped?.Add(file); continue; }
+            if (check["techniques"]?[file] is JObject wt)
+                foreach (var t in e.Techs)
+                {
+                    if (FxTechIsTest(t.Name) || wt[t.Name] is not JValue { Type: JTokenType.Boolean } w) continue;
+                    if (fx.TryTech(file, t, out var on) && on != w.Value<bool>()) n++;
+                }
+            if (check["values"]?[file] is JObject wv)
+                foreach (var u in e.Unis)
+                {
+                    if (u.Hidden || u.NoSave || wv[u.Name] is not JToken tok) continue;
+                    if (!fx.TryValue(file, u, out var cur) || !FxFromToken(u, tok, out var want)) continue;
+                    if (!FxSame(u, cur, want)) n++;
+                }
+        }
+        return n;
+    }
+
+    // once a frame while the window is open, after PresetFxTick
+    private void PictureOwedTick()
+    {
+        var part = pictureOwed;
+        if (part == null) { PictureFirstTick(); return; }
+        var c = config;
+        var now = Environment.TickCount64;
+        // a look loaded by hand meanwhile (or an undo): that one stands
+        if (pictureLoadedAs != c.PresetLoaded + "|" + c.PresetLoadedShipped) { PictureDrop(); return; }
+        if (pictureSaving)
+        {
+            if (fx.Saves != pictureSavesBefore)
+            {
+                pictureOwed = null;
+                if (pictureFromFirst) { c.FirstLook = 0; MarkConfigChanged(); }
+                Log.Information("Lightwarden: the Default look's picture is set in ReShade and its preset saved (" + (pictureFromFirst ? "the first start" : "the repair") + ").");
+                PresetSay("The Default look's picture is set, and ReShade's preset saved." + pictureSkipped, pictureSkipped.Length > 0);
+                return;
+            }
+            if (now < pictureCheckAt) return;
+            if (pictureSaveTries < 3) { pictureSaveTries++; fx.RequestSave(); pictureCheckAt = now + 8000; return; }
+            pictureOwed = null;   // (the first start's stays owed: FirstLook 2, tried again at the next start)
+            Log.Warning("Lightwarden: the Default look's picture is set, but ReShade's preset wasn't saved after 3 requests.");
+            PresetSay("The Default look's picture is set, but ReShade's preset couldn't be saved: click Save in ReShade's window "
+                + "(or turn its Auto Save on), or it's gone at the next start.", true);
+            return;
+        }
+        // still being set: waiting for ReShade, for an effect to compile, or for the add-on to take the values
+        if (presetFxPending != null || presetFxAgain != null || fx.QueueWaiting > 0 || !PresetFxReady) return;
+        if (pictureWaiting) { pictureWaiting = false; pictureCheckAt = now + 4000; return; }   // (the values read back a moment later)
+        if (now < pictureCheckAt || pictureCheck == null) return;
+        var skipped = new List<string>();
+        var left = PictureLeft(pictureCheck, skipped);
+        if (left < 0) return;
+        if (left == 0)
+        {
+            pictureSkipped = skipped.Count > 0
+                ? " Not loaded in ReShade, so left as they are: " + string.Join(", ", skipped) + " (tick them in ReShade's window; with ReShade's "
+                  + "\"Load only enabled effects\" on, they load once ticked)."
+                : "";
+            if (skipped.Count > 0) Log.Information("Lightwarden: the Default look's picture: not loaded in ReShade, so left alone: " + string.Join(", ", skipped) + ".");
+            pictureSaving = true;
+            pictureSaveTries = 1;
+            pictureSavesBefore = fx.Saves;
+            fx.RequestSave();   // once, whatever ReShade's Auto Save says
+            pictureCheckAt = now + 8000;
+            return;
+        }
+        if (pictureTries < 4)
+        {
+            pictureTries++;
+            pictureWaiting = true;
+            presetFxPending = part; presetFxPendingExact = pictureOwedExact; presetFxPendingTicks = null;
+            Log.Information("Lightwarden: the Default look's picture: " + left + " thing(s) in ReShade not set yet; set again (try " + pictureTries + ").");
+            return;
+        }
+        pictureOwed = null;   // (the first start's stays owed: FirstLook 2, tried again at the next start)
+        Log.Warning("Lightwarden: the Default look's picture: " + left + " thing(s) in ReShade still not set after 4 tries"
+            + (pictureFromFirst ? "; tried again at the next start." : "."));
+        PresetSay("ReShade didn't take all of the Default look's picture (" + left + " thing(s)). "
+            + (pictureFromFirst ? "It's tried again at the next start." : "Check that Lightwarden's effects are ticked in ReShade's window, then try again."), true);
+    }
+
+    /// <summary>A first start's picture (FirstLook 2), decided here on the draw thread once ReShade answers: the whole Default part at
+    /// the first try; at a later start (it wasn't finished) only what is still wrong, gently; after two starts it gives up (the repair
+    /// line can still set it).</summary>
+    private void PictureFirstTick()
+    {
+        var c = config;
+        if (c.FirstLook != 2 || firstLookQueued) return;
+        if (!string.Equals(c.PresetLoaded, "Default", StringComparison.Ordinal) || !c.PresetLoadedShipped)
+        {
+            // (a look loaded by hand meanwhile has its own ReShade side: that one stands)
+            if (presetFxPending == null && presetFxAgain == null) { firstLookQueued = true; c.FirstLook = 0; MarkConfigChanged(); }
+            return;
+        }
+        if (!PresetFxReady || presetFxPending != null || presetFxAgain != null) return;
+        firstLookQueued = true;
+        var full = DefaultPicturePart();
+        var check = PictureFixPart();
+        if (full == null || check == null || c.FirstLookStarts >= 2)
+        {
+            c.FirstLook = 0; MarkConfigChanged();
+            if (c.FirstLookStarts >= 2) Log.Warning("Lightwarden: a first start: the shipped look's Picture side wasn't finished in two starts; "
+                + "given up (the preset bar's repair line can still set it).");
+            return;
+        }
+        var retry = c.FirstLookStarts >= 1;
+        c.FirstLookStarts++;
+        MarkConfigChanged();
+        if (retry && PictureLeft(check) == 0)
+        {
+            c.FirstLook = 0;   // (ReShade has it from its own preset file: it was saved)
+            Log.Information("Lightwarden: a first start: the shipped look's Picture side is in ReShade's preset.");
+            return;
+        }
+        if (retry) PictureOwe(check, true, true);   // only what is still wrong; nothing else touched
+        else PictureOwe(full, false, true);
+        Log.Information("Lightwarden: a first start: the shipped look's Picture side is being set in ReShade" + (retry ? " (again, at a later start)." : "."));
+    }
+
+    /// <summary>Our effects still on the old built-in values (before 1.205.5) in most of what moved. At most every 2 s, while the
+    /// window is open.</summary>
+    private bool PictureOnOldDefaults()
+    {
+        var now = Environment.TickCount64;
+        if (now - pictureOldTick < 2000) return pictureOld;
+        pictureOldTick = now;
+        var total = 0; var same = 0;
+        if (PresetFxReady)
+            foreach (var ((file, name), (old, _)) in FxShift.Table)
+            {
+                var e = fx.Get(file);
+                if (e == null || !e.Loaded) continue;
+                var u = e.FindUni(name);
+                if (u == null || !fx.TryValue(file, u, out var v)) continue;
+                total++;
+                if (FxSame(u, v, FxDefault(u, old))) same++;
+            }
+        pictureOld = total >= 10 && same * 5 >= total * 4;
+        pictureOldKnown = total >= 10;
+        return pictureOld;
+    }
+
+    /// <summary>The repair: the gentle part (PictureFixPart), with an undo first.</summary>
+    private void PictureRepair()
+    {
+        var part = PictureFixPart();
+        if (part == null) return;
+        try { PresetWriteUndo("setting the Default look's picture"); } catch { /* the undo is a convenience: the picture is set anyway */ }
+        PictureOwe(part, true, false);
+        PresetSay("Setting the Default look's picture in ReShade...");
+    }
+
+    private static void DrawPictureRepair(Plugin p, Configuration c)
+    {
+        if (p.pictureOwed != null || c.FirstLook != 0 || c.PictureNoticeOwed || c.PictureRepairHidden) return;
+        // (only on the Default look, or none: a preset of the player's own may mean those values)
+        if (c.PresetLoaded.Length > 0 && !(c.PresetLoadedShipped && string.Equals(c.PresetLoaded, "Default", StringComparison.Ordinal))) return;
+        if (!p.PictureOnOldDefaults()) return;
+        ImGui.PushTextWrapPos(0f);
+        ImGui.TextColored(WarnColour, "Lightwarden's picture effects are on their old built-in values (from before 1.205.5), not the Default "
+            + "look's: the picture can look washed out or too bright.");
+        ImGui.PopTextWrapPos();
+        if (ImGui.Button("Set the Default look's picture##lwpicfix")) p.PictureRepair();
+        if (ImGui.IsItemHovered()) Ui.Tip("Switches Lightwarden's ReShade effects on as the Default look has them and sets the values that "
+            + "changed in 1.205.5 to the look's (nothing else), then saves ReShade's preset. Undo puts it back as it was.");
+        ImGui.SameLine();
+        if (ImGui.SmallButton("Hide##lwpicfix")) { c.PictureRepairHidden = true; p.MarkConfigChanged(); }
+        if (ImGui.IsItemHovered()) Ui.Tip("I mean these values: don't show this again.");
     }
 
     // ------------------------------------------------------------------------------------------ pictures
@@ -604,7 +853,7 @@ public sealed partial class Plugin
         try
         {
             // (-1: ReShade isn't answering, or the preset has no ReShade part; the summary says which)
-            presetPlanFx = p.Reshade != null ? PresetFxApply(p.Reshade, kind == "undo", true) : kind == "reset" ? PresetFxApply(new JObject(), false, true) : -1;
+            presetPlanFx = p.Reshade != null ? PresetFxApply(p.Reshade, kind == "undo", true) : kind == "reset" ? PresetFxApply(new JObject { ["fxDefaults"] = FxShift.PartVersion }, false, true) : -1;
             presetPlanFxDefines = presetFxDefines;
             PresetPlanPictures(p);
         }
@@ -665,6 +914,7 @@ public sealed partial class Plugin
                 presetFxPending = null;   // (a load's ReShade side still waiting is dropped with the load)
                 presetFxPendingTicks = null;
                 presetFxAgain = null;
+                PictureDrop();   // (1.205.5)
                 if (presetPlanUndo["reshade"] is JObject fxBack) PresetFxQueue(fxBack, true, notes);
                 try { File.Delete(PresetUndoFile); } catch { /* it would only offer the same undo again */ }
                 PresetSay("Back to before " + (presetPlanUndo["what"]?.Value<string>() ?? "the last load") + "." + Tail(notes));
@@ -673,6 +923,7 @@ public sealed partial class Plugin
             {
                 // the undo's copy first: without it nothing is changed
                 presetFxPending = null; presetFxPendingTicks = null; presetFxAgain = null;   // (an earlier load's ReShade side still waiting goes with it)
+                PictureDrop();   // (1.205.5)
                 PresetWriteUndo(presetPlanKind == "reset" ? "the reset to defaults" : "loading \"" + p.Name + "\"");
                 var copied = 0;
                 foreach (var (pic, state, dest) in presetPlanPics)
@@ -691,7 +942,7 @@ public sealed partial class Plugin
                 config.PictureStyle = ""; config.PictureStyleOwn = "";
                 var fxTicks = new HashSet<string>(plan.Machine.Where(m => m.Tick && m.Name.StartsWith("fx:", StringComparison.Ordinal)).Select(m => m.Name));
                 if (p.Reshade != null) PresetFxQueue(p.Reshade, false, notes, fxTicks);
-                else if (presetPlanKind == "reset") PresetFxQueue(new JObject(), false, notes);
+                else if (presetPlanKind == "reset") PresetFxQueue(new JObject { ["fxDefaults"] = FxShift.PartVersion }, false, notes);   // ((1.205.5) the files' new defaults)
                 if (presetPlanKind == "reset") { config.PresetLoaded = ""; config.PresetLoadedHash = ""; config.PresetLoadedShipped = false; }
                 else
                 {
@@ -813,12 +1064,21 @@ public sealed partial class Plugin
         var kept = new List<string>();
         foreach (var f in notLoaded)
         {
+            // ((1.205.5) a part from before 1.205.5: its unnamed moved values meant the old defaults, an effect with none named too)
+            var oldMeaning = !(old.Reshade["fxDefaults"] is JValue { Type: JTokenType.Integer } ov && ov.Value<int>() >= FxShift.PartVersion);
             foreach (var key in new[] { "values", "defines" })
             {
-                if ((old.Reshade[key] as JObject)?[f] is not JObject had || had.Count == 0) continue;
+                var had = (old.Reshade[key] as JObject)?[f] as JObject;
+                if (key == "values" && oldMeaning && (had == null || had.Count == 0) && FxShift.Table.Keys.Any(k => k.file == f)) had = new JObject();
+                else if (had == null || had.Count == 0) continue;
                 if (p.Reshade[key] is not JObject now) p.Reshade[key] = now = new JObject();
                 if (now[f] is JObject) continue;
-                now[f] = had.DeepClone();
+                var copy = (JObject)had.DeepClone();
+                // ((1.205.5) the new part is read with the new defaults: an old part's unnamed moved values meant the old ones)
+                if (key == "values" && oldMeaning)
+                    foreach (var ((sf, sn), (sold, _)) in FxShift.Table)
+                        if (sf == f && copy[sn] == null) copy[sn] = sold.Length == 1 ? new JValue(sold[0]) : new JArray(sold.Select(x => (object)x).ToArray());
+                now[f] = copy;
                 if (!kept.Contains(f)) kept.Add(f);
             }
         }
@@ -901,6 +1161,8 @@ public sealed partial class Plugin
         if (!p.presetScanned) p.PresetScan();
         p.FxFrameStart();          // the add-on keeps our effects' values fresh while this window is open (a few microseconds)
         p.PresetFxTick();
+        try { p.PictureOwedTick(); }   // (1.205.5) the Default look's picture seen through (and a first start's decided)
+        catch (Exception ex) { p.pictureOwed = null; Log.Error(ex, "Lightwarden: the Default look's picture couldn't be seen through."); }
         var changed = p.PresetChanged(c);
         var shown = c.PresetLoaded.Length == 0 ? "(none loaded)" : c.PresetLoaded + (changed ? " *" : "");
         ImGui.AlignTextToFramePadding();
@@ -950,6 +1212,8 @@ public sealed partial class Plugin
             if (p.presetMsgBad) ImGui.TextColored(WarnColour, p.presetMsg); else ImGui.TextDisabled(p.presetMsg);
             ImGui.PopTextWrapPos();
         }
+        DrawPictureRepair(p, c);   // (1.205.5)
+        DrawPictureNotice(p, c);   // (1.205.5) PictureNotice.cs
         DrawPresetPopups(p, c);
         p.presetDialogs.Draw();
         ImGui.Separator();
