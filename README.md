@@ -1,5 +1,7 @@
 <p align="center"><img src="images/banner.gif" alt="FFXIV Lightwarden" width="100%"></p>
 
+As of right now, only tested on my 4090, but open to people testing, please don't feel bad about opening an issue tracker/dming/commenting, etc.
+
 # Lightwarden
 
 Lightwarden is a graphics overhaul for Final Fantasy XIV. Unlike traditional ReShade shaders and presets, it doesn't just work on the final image. It replaces and extends parts of the game's own rendering pipeline to give it a more modern look, in the spirit of what ENB did for Skyrim, without replacing any of the game's textures or models. The goal isn't to make FFXIV look like a different game, but to make the world that's already there feel more immersive.
