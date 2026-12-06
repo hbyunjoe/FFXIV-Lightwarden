@@ -19,3 +19,5 @@ Please don't reupload them or reuse their code without asking.
 
 Some parts are other people's work under their own licences. Their notices are in the licenses folder, and they cover only
 those parts.
+
+TL;DR: Just ask and I'll probably say sure!
