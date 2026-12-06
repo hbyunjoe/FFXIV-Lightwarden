@@ -140,7 +140,7 @@ Shouldst thou wish to return to the vanilla light of the crystal:
 
 1. Remove the plugin in Dalamud's plugin installer.
 2. With the game closed, delete Lightwarden.addon64 from the game folder and the %LOCALAPPDATA%\Lightwarden folder (the shader cache). Also delete any other files in the game folder starting with Lightwarden- (Lightwarden-backbuffer.txt, Lightwarden-dlss-probe.txt, Lightwarden-hex-textures.txt, any Lightwarden-*-errors.txt, and from versions before 1.205.4, the Lightwarden-shader-cache folder and Lightwarden-shader-cache.bin).
-3. Delete the `Lightwarden_*.fx` files from `reshade-shaders\Shaders`, and `Lightwarden_LUT.png` from `reshade-shaders\Textures`.
+3. Delete the `Lightwarden_*.fx` files from `reshade-shaders\Shaders`, and `Lightwarden_LUT.png` and `Lightwarden_LensDirt.png` from `reshade-shaders\Textures`.
 4. Optionally, delete your settings and presets in `%AppData%\XIVLauncher\pluginConfigs\Lightwarden`.
 
 ## If something goes wrong (WHERE ARE THE HEALS!?)
