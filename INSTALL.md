@@ -34,14 +34,13 @@ This guide assumes a clean install of FFXIV. If you're installing on top of an e
 2. Run the installer and pick `ffxiv_dx11.exe` in the game folder.
 3. Choose **DirectX 10/11/12**.
 4. On the page of effect packages, tick at least **Standard effects**: Lightwarden's effects need its `ReShade.fxh`. The other packages aren't needed but it's up to you.
-
-The first time the game starts with ReShade, ReShade may show a warning about using it in online games. That's ReShade's own standard warning.
+5. On the addon page, do not click Reshade Effect Shader Toggler (REST), having both this and Lightwarden will crash your game.
 
 <!-- Screenshot: the ReShade installer -->
 
 ## 3. Copy Lightwarden's ReShade files
 
-With the game closed, open the release's zip and copy everything inside its `game folder` into your game folder (the one with `ffxiv_dx11.exe`), letting it merge with what's there:
+Open the release's zip and copy everything inside its `game folder` into your game folder (the one with `ffxiv_dx11.exe`), letting it merge with what's there:
 
 - `Lightwarden.addon64` goes next to `ffxiv_dx11.exe`.
 - Lightwarden's effects (`Lightwarden_*.fx`) go into `reshade-shaders\Shaders`.
