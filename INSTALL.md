@@ -45,7 +45,7 @@ With the game closed, open the release's zip and copy everything inside its `gam
 
 - `Lightwarden.addon64` goes next to `ffxiv_dx11.exe`.
 - Lightwarden's effects (`Lightwarden_*.fx`) go into `reshade-shaders\Shaders`.
-- Its LUT texture (`Lightwarden_LUT.png`) goes into `reshade-shaders\Textures`.
+- Its LUT and lens dirt textures (`Lightwarden_LUT.png`, `Lightwarden_LensDirt.png`) go into `reshade-shaders\Textures`.
 
 <!-- Screenshot: where each file goes -->
 
