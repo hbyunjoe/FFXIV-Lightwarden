@@ -67,7 +67,7 @@ A cutscene autofocus that works like a focus puller.
 - **The lamps** flare too but to a lesser extent and limited to a few (can adjust in settings).
 - **The sun just off screen** still flares, through the game's collision.
 - **Veiling glare:** a faint wash over the frame from the lens's inner reflections.
-- **Lens dirt** similar to Battlefield 3/4; lights up round bright lights.
+- **Lens dirt:** a hand-made dirt picture on the front glass, lit where bright light falls on the lens (and by the Physical flare's sun and ghosts). Very subtle by default; you can use your own picture.
 
 ### Lens
 
