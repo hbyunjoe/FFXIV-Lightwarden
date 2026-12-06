@@ -21,8 +21,9 @@ public sealed class Configuration : IPluginConfiguration
     // default" below describes the default when that option was added (round doc: round-1.24.0-defaults-2026-11-10.md).
     // (plugin 1.27.2) 2: the saved file has had UpdateSaved's changes (below). A new settings file starts at the latest, so they don't
     // run on it. ((1.205.2) 3: "Follow the game's render size" on; (1.205.4) 4: "Show all settings" on in the public build; (1.205.5) 5:
-    // the notice about the Default look's picture owed in the public build, PictureNotice.cs)
-    public int Version { get; set; } = 5;
+    // the notice about the Default look's picture owed in the public build, PictureNotice.cs; (1.207) 6: "Lens dirt" at the old 0.1
+    // moved to 0.05 once, FxTabs.cs LensDirtNudgeTick)
+    public int Version { get; set; } = 6;
     public bool Enabled = true;
     public bool HoldThroughFade = true;   // (1.103) effects kept on through the fade at a teleport, a duty's entry, a zone line (a fix: on)
     public bool HideInCutscenes = true;
@@ -724,6 +725,7 @@ public sealed class Configuration : IPluginConfiguration
     public bool PictureNoticeOwed;                // (1.205.5) the notice about 1.205.0-1.205.4's picture still to be shown (PictureNotice.cs)
     public int FirstLookStarts;                   // (1.205.5) starts a first start's Picture side has been tried at (given up after two)
     public bool PictureRepairHidden;              // (1.205.5) the preset bar's "old built-in values" line hidden by the player
+    public bool LensDirtNudgeOwed;                // (1.207) "Lens dirt" still at the old Default's 0.1 to be moved to 0.05 (FxTabs.cs)
     public Dictionary<string, int> QualityPicked = new();      // row -> the level picked (0 Off, 1 Low, 2 Medium, 3 High; not named: Ultra)
     public Dictionary<string, double> QualityLook = new();     // setting -> its value in the look, for the rows with a level picked
     public string PictureStyle = "";              // the picture style picked ("": the look's own)
@@ -1184,15 +1186,18 @@ public sealed class Configuration : IPluginConfiguration
     /// turned it off for missed cuts; the Nov 7-9 clips showed the floors missed them, not this rule, which now runs with the finer
     /// cutscene floors: every cut caught, 21 false ones against 788). 2 -> 3 (1.205.2): "Follow the game's render size" on.
     /// 3 -> 4 (1.205.4): "Show all settings" on in the public build (its default was off; the simple page is now the first tab).
-    /// 4 -> 5 (1.205.5): in the public build, the notice about the Default look's picture (PictureNotice.cs) owed once.</summary>
+    /// 4 -> 5 (1.205.5): in the public build, the notice about the Default look's picture (PictureNotice.cs) owed once.
+    /// 5 -> 6 (1.207): "Lens dirt" moved from the old Default's 0.1 to 0.05 once the new Lens is in ReShade (FxTabs.cs
+    /// LensDirtNudgeTick), in both builds.</summary>
     internal bool UpdateSaved()
     {
-        if (Version >= 5) return false;
+        if (Version >= 6) return false;
         if (Version < 2) CutSwingsNotCuts = true;
         if (Version < 3) FollowSceneSize = true;   // (1.205.2) 2 -> 3: "Follow the game's render size" on (see the field)
         if (Version < 4 && Plugin.PublicBuild) ShowAllSettings = true;   // (1.205.4) 3 -> 4
-        if (Plugin.PublicBuild) PictureNoticeOwed = true;   // (1.205.5) 4 -> 5
-        Version = 5;
+        if (Version < 5 && Plugin.PublicBuild) PictureNoticeOwed = true;   // (1.205.5) 4 -> 5 ((1.207) only from before 5)
+        LensDirtNudgeOwed = true;   // (1.207) 5 -> 6
+        Version = 6;
         return true;
     }
 }
@@ -1761,8 +1766,9 @@ public sealed partial class Plugin : IDalamudPlugin
         // (plugin 1.27.2) the saved file's one-time changes (Configuration.UpdateSaved)
         if (config.UpdateSaved())
         {
-            Log.Information("Lightwarden: settings updated to version 5 (\"Follow the game's render size\" on for DLSS and FSR upscaling if it "
-                + "wasn't yet; \"Show all settings\" on in the public build; the notice about the Default look's picture owed in the public build).");
+            Log.Information("Lightwarden: settings updated to version 6 (\"Follow the game's render size\" on for DLSS and FSR upscaling if it "
+                + "wasn't yet; \"Show all settings\" on in the public build; the notice about the Default look's picture owed in the public build; "
+                + "(1.207) \"Lens dirt\" at the old 0.1 to move to 0.05 once the new Lens is in ReShade).");
             try { PluginInterface.SavePluginConfig(config); } catch { /* saved later */ }
         }
         try { if (config.LutA.Length > 0) luts.Load(0, config.LutA); if (config.LutB.Length > 0) luts.Load(1, config.LutB); }

@@ -8,6 +8,7 @@ namespace Lightwarden;
 //   - Quality: an overall level and one row per part (QualityLevels.cs: each level is a bundle of settings that exist already), with
 //     the DLSS render size first (the largest lever: nearly all of Lightwarden's cost is paid per pixel).
 //   - Choices: taste, not quality: the clouds' shapes, the picture style (PictureStyles.cs), motion blur, the lens flare, Foot IK.
+//     ((1.207) and "Lens dirt", Lightwarden Lens's one dirt amount: the same value as the Camera tab's)
 //     ((1.183.1) "Depth of field in cutscenes" taken off the page at his word; it stays in the full tabs.)
 //   - Screen: HDR output (the full tabs' own section, as it is).
 //   - What a game patch turned off, the add-on's state, "Back to the shipped look", and "Show all settings".
@@ -89,6 +90,9 @@ public sealed partial class Plugin
             DrawSimpleStyle(p, c);
             SimpleFxSwitch(p, FxMotion, "Motion blur", "Fast movement blurs the way a film camera's shutter does.\nCost: one pass over the picture.");
             SimpleFxSwitch(p, FxLensFlare, "Lens flare", "Bright lights make flares and ghosts in the lens.\nCost: small.");
+            SimpleFxValue(p, FxLens, "LensDirt", "Lens dirt");   // (1.207) the one dirt amount, here as in the Camera tab
+            if (p.fx.Get(FxLens) is { Loaded: true } lens && lens.FindUni("LensDirtLook") != null)
+                WarnText("Your Lightwarden_Lens.fx is older than 1.7.0: copy the new one and Lightwarden_LensDirt.png from the zip's game folder.");
             changed |= ImGui.Checkbox("Foot IK##simple", ref c.FootIk);   // ((1.183.1) his name for it)
             if (ImGui.IsItemHovered()) Ui.Tip("Your character's feet follow slopes and steps while standing.\nCost: a little CPU time.");
 
@@ -181,6 +185,27 @@ public sealed partial class Plugin
                     + "nothing else; \"The look's own\" puts the picture back as it was. To make one: Tools > Presets > Save as, and tick "
                     + "\"A picture style\". It is a file in the presets folder, so it can be shared.\n"
                     + "Cost: none of its own.");
+        }
+
+        /// <summary>(1.207) One of Lightwarden's ReShade effects' values, drawn as its own tab draws it: the same value, so the two
+        /// always agree. Greyed while ReShade isn't answering or the effect isn't loaded.</summary>
+        private static void SimpleFxValue(Plugin p, string file, string name, string label)
+        {
+            var e = p.FxFrameStart() ? p.fx.Get(file) : null;
+            var u = e != null && e.Loaded ? e.FindUni(name) : null;
+            ImGui.PushID("simplefxv" + file + name);
+            ImGui.SetNextItemWidth(SimpleWidth);
+            if (u != null) DrawFxControl(p, file, u);
+            else
+            {
+                var zero = 0f;
+                ImGui.BeginDisabled();
+                ImGui.SliderFloat(label + "##off", ref zero, 0f, 1f, "-");
+                ImGui.EndDisabled();
+                if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+                    Ui.Tip("Not available now: ReShade isn't answering, or this effect isn't loaded in ReShade.");
+            }
+            ImGui.PopID();
         }
 
         /// <summary>One of Lightwarden's ReShade effects, on or off (its first switch, as its own tab has it).</summary>

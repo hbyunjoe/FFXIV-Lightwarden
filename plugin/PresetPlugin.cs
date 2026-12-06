@@ -758,7 +758,7 @@ public sealed partial class Plugin
     private static string Unquote(string s) => s.Trim().Trim('"');
 
     // the pictures the settings as they are now use: the two .cube slots and the browsed LUT (the "Lightwarden LUTs" folder), the
-    // PNG LUT while its strength is above 0 and the lens dirt pair while "your pictures" is compiled in (ReShade's Textures folder)
+    // PNG LUT while its strength is above 0 and the lens dirt picture (and wash) while it's in use (ReShade's Textures folder)
     private List<PresetPicture> PresetPicturesNow(JObject? fxAll, List<string> notes)
     {
         var want = new List<(string name, string where)>();
@@ -771,12 +771,15 @@ public sealed partial class Plugin
             var png = fxAll["values"]?[FxGrade]?["LutPng"];
             if (png != null && png.Type is JTokenType.Float or JTokenType.Integer && png.Value<double>() > 0)
                 Add(fxAll["defines"]?[FxGrade]?["LWG_LUT_FILE"]?.Value<string>() ?? "", "textures");
-            var dirt = fxAll["defines"]?[FxLens]?["LW_LENS_DIRT_IMAGE"]?.Value<string>() ?? "0";
-            if (dirt.Trim() != "0" && dirt.Trim().Length > 0)
-            {
-                Add(fxAll["defines"]?[FxLens]?["LW_LENS_DIRT_FILE"]?.Value<string>() ?? "", "textures");
-                Add(fxAll["defines"]?[FxLens]?["LW_LENS_DIRT_WASH_FILE"]?.Value<string>() ?? "", "textures");
-            }
+            // the lens dirt picture when one is named, not Lightwarden's own (Lens 1.7.0: Lightwarden_LensDirt.png, in every
+            // package); Lens 1.7.0 always shows it (no Look list), an older Lens (or 1.7.0 with its patterns) only with
+            // LW_LENS_DIRT_IMAGE on, and then the named colour wash too
+            var dirt = Unquote(fxAll["defines"]?[FxLens]?["LW_LENS_DIRT_IMAGE"]?.Value<string>() ?? "0");
+            var dirtOn = dirt != "0" && dirt.Length > 0;
+            var dirtOnly = fxAll["values"]?[FxLens] is JObject lensVals && lensVals["LensDirtLook"] == null;
+            var dirtFile = Unquote(fxAll["defines"]?[FxLens]?["LW_LENS_DIRT_FILE"]?.Value<string>() ?? "");
+            if ((dirtOn || dirtOnly) && !string.Equals(dirtFile, LensDirtOwn, StringComparison.OrdinalIgnoreCase)) Add(dirtFile, "textures");
+            if (dirtOn && !dirtOnly) Add(fxAll["defines"]?[FxLens]?["LW_LENS_DIRT_WASH_FILE"]?.Value<string>() ?? "", "textures");
         }
         var list = new List<PresetPicture>();
         foreach (var (name, where) in want)
@@ -1163,6 +1166,8 @@ public sealed partial class Plugin
         p.PresetFxTick();
         try { p.PictureOwedTick(); }   // (1.205.5) the Default look's picture seen through (and a first start's decided)
         catch (Exception ex) { p.pictureOwed = null; Log.Error(ex, "Lightwarden: the Default look's picture couldn't be seen through."); }
+        try { p.LensDirtNudgeTick(); }   // (1.207) "Lens dirt" from the old Default's 0.1 to 0.05, once
+        catch (Exception ex) { p.config.LensDirtNudgeOwed = false; Log.Error(ex, "Lightwarden: \"Lens dirt\" couldn't be moved to 0.05."); }
         var changed = p.PresetChanged(c);
         var shown = c.PresetLoaded.Length == 0 ? "(none loaded)" : c.PresetLoaded + (changed ? " *" : "");
         ImGui.AlignTextToFramePadding();

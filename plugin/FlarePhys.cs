@@ -6,6 +6,10 @@
 // (plugin 1.119, add-on 1.118) Stage 2: the sun just off the screen (the game's collision ray from the camera toward the sun, a few
 // times a second, timed and capped: UpdateFlareSunRay), the sun's direction sent again through the DoF bridge (Plugin.cs Publish), the
 // sun and the brightest lamps, the veiling glare; the anamorphic's streak comes from its own lens (no slider). Each off by default.
+// (plugin 1.207) Stage 3's "Dirtiness" slider is a switch, "Flare lights the lens dirt": how much dirt is the Lens effect's "Lens dirt"
+// alone (Lightwarden_Lens.fx 1.7.0), the one place for it (two sliders for one thing, one of which did nothing, confused). Its value
+// still goes to the add-on as before: Lens 1.7.0 reads it only as on or off; an older Lens (1.5-1.6.2) still takes it as the amount,
+// so ticking it sets the Default's 0.05 and a value someone had stays.
 using System;
 using System.Globalization;
 using Dalamud.Bindings.ImGui;
@@ -279,9 +283,7 @@ public sealed partial class Plugin
             c.FlarePhysReach = Defaults.FlarePhysReach;
             changed = true;
         }
-        ImGui.Spacing();
-        ImGui.TextDisabled("Dirtiness: stage 3.");
-        return changed;
+        return changed;   // ((plugin 1.207) the "Dirtiness: stage 3." note under it gone: it's the switch above)
     }
 
     /// <summary>(plugin 1.119) Stage 2's rows: the sources, the sun just off screen, the veiling glare (each off by default).</summary>
@@ -360,11 +362,19 @@ public sealed partial class Plugin
                 Ui.Tip("1: the real sun's brightness from the model. Lower for a sun that doesn't clip as hard in HDR. Cost: none.");
         }
         ImGui.EndDisabled();
-        // (plugin 1.120) stage 3: the lens's dirt joined to the flare (Lightwarden_Lens.fx 1.5)
+        // (plugin 1.120) stage 3: the lens's dirt joined to the flare (Lightwarden_Lens.fx 1.5); (plugin 1.207) a switch: how much dirt
+        // is the Lens effect's "Lens dirt"
         ImGui.BeginDisabled(p.AddonMinorNow < FlarePhys.AddonMinor3);
-        changed |= ImGui.SliderFloat("Dirtiness##fphys", ref c.FlarePhysDirt, 0f, 2f, c.FlarePhysDirt <= 0f ? "off" : "%.2f");
+        var dirtLit = c.FlarePhysDirt > 0f;
+        if (ImGui.Checkbox("Flare lights the lens dirt##fphys", ref dirtLit))
+        {
+            c.FlarePhysDirt = dirtLit ? 0.05f : 0f;
+            changed = true;
+        }
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-            Ui.Tip("Lens dirt lit as a real front element: spots near the sun and under the ghosts glow. Needs Lightwarden_Lens.fx 1.5.\n" + "Cost: about 0.02 ms." + (p.AddonMinorNow < FlarePhys.AddonMinor3 ? "\nNeeds add-on 1.119." : ""));
+            Ui.Tip("The lens dirt lit as a real front element: spots near the sun and under the ghosts glow. How much dirt: \"Lens dirt\" "
+                + "in Lightwarden Lens (below, under Lens dirt). Needs Lightwarden_Lens.fx 1.5.\n" + "Cost: about 0.02 ms."
+                + (p.AddonMinorNow < FlarePhys.AddonMinor3 ? "\nNeeds add-on 1.119." : ""));
         ImGui.EndDisabled();
         ImGui.EndDisabled();
         return changed;

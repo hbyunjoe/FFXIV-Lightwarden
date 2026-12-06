@@ -7,6 +7,11 @@ namespace Lightwarden;
 // (1.205) The public build's copy is the same look without the settings only the full build has (PublicBuild.cs).
 // (1.205.5) It names no lens dirt pictures (DirtA.png, DirtOVB.png): the public package has none, and its LW_LENS_DIRT_IMAGE 0 never
 // reads them (a load's summary listed them as missing).
+// (1.207) Lens 1.7.0's dirt is his picture, Lightwarden_LensDirt.png (in both packages, named here as the LUT is: if it changes, its
+// bytes and sha256 here change with it). Its strength is "Lens dirt" alone, 0.1 -> 0.05 (his pick: subtle; the Physical flare's
+// Dirtiness now only says whether the flare lights the dirt); LensDirtLook, LensDirtPicture and LensDirtSeed are kept for an
+// older Lens. The LW_LENS_DIRT_IMAGE 0 define (no longer read) left out; DirtA.png and DirtOVB.png out of the full build's
+// list. Edited by hand.
 internal static class ShippedPresets
 {
     public static readonly (string name, string json)[] All = { ("Default", DefaultJson) };
@@ -2506,7 +2511,7 @@ internal static class ShippedPresets
       },
       "Lightwarden_Lens.fx": {
         "LensCA": 0.75,
-        "LensDirt": 0.1,
+        "LensDirt": 0.05,
         "LensDirtLook": 1,
         "LensDirtOwnColour": 0.25,
         "LensDirtPicture": 0.15,
@@ -2564,11 +2569,7 @@ internal static class ShippedPresets
         "FinSharp": 0.4
       }
     },
-    "defines": {
-      "Lightwarden_Lens.fx": {
-        "LW_LENS_DIRT_IMAGE": "0"
-      }
-    },
+    "defines": {},
     "lutPick": "",
     "machine": {
       "Lightwarden_Tonemap.fx": {
@@ -2578,6 +2579,12 @@ internal static class ShippedPresets
     }
   },
   "pictures": [
+    {
+      "name": "Lightwarden_LensDirt.png",
+      "where": "textures",
+      "bytes": 3394242,
+      "sha256": "18e832051ef7b41c2b4e320ed1fcdad1fb4e088308e730ee4c4e09e97565677e"
+    },
     {
       "name": "Lightwarden_LUT.png",
       "where": "textures",

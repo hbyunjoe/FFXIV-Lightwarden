@@ -13,6 +13,9 @@ namespace Lightwarden;
 // before 1.205.5: presets, picture styles) takes the old one, a newer part the new one, whatever the effect files on the disk say (a
 // player may have the new plugin with the old files, or the other way round). New parts list these values always, so they never
 // depend on the files at all. Written by the generator from the effect files of 1.205.4 and 1.205.5; not edited by hand.
+// (1.207) Edited by hand: LensDirt's new default 0.1 -> 0.05, Lens 1.7.0's and the Default look's (his pick: subtle). "Reset to
+// default" and a part that names none get 0.05; parts since 1.205.5 always name it, so they keep their number (a player's own
+// "Lens dirt" still at the old 0.1 is moved once: FxTabs.cs LensDirtNudgeTick).
 internal static class FxShift
 {
     public const int PartVersion = 2;   // "fxDefaults" in a ReShade part written by 1.205.5 or later
@@ -61,7 +64,7 @@ internal static class FxShift
         [("Lightwarden_Halation.fx", "HalResponse")] = (new[] { 0.5f }, new[] { 0.28f }),
         [("Lightwarden_Halation.fx", "HalSize")] = (new[] { 0.75f }, new[] { 0.55f }),
         [("Lightwarden_Lens.fx", "LensCA")] = (new[] { 0.0f }, new[] { 0.75f }),
-        [("Lightwarden_Lens.fx", "LensDirt")] = (new[] { 0.0f }, new[] { 0.1f }),
+        [("Lightwarden_Lens.fx", "LensDirt")] = (new[] { 0.0f }, new[] { 0.05f }),   // (1.207: was 0.1)
         [("Lightwarden_Lens.fx", "LensDirtLook")] = (new[] { 0.0f }, new[] { 1.0f }),
         [("Lightwarden_Lens.fx", "LensDirtOwnColour")] = (new[] { 1.0f }, new[] { 0.25f }),
         [("Lightwarden_Lens.fx", "LensDirtPicture")] = (new[] { 1.0f }, new[] { 0.15f }),

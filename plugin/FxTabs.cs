@@ -6,6 +6,8 @@
 // are simply there; the hotkeys are unset by default.
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
@@ -172,7 +174,7 @@ public sealed partial class Plugin
         ImGui.TextUnformatted("ReShade effects (Lightwarden's own)");
         DrawFxTabNote(p);
         if (Ui.Pg("lens") && ImGui.CollapsingHeader("Lightwarden Lens: chromatic aberration, distortion, edge stretch, vignetting, lens dirt, raindrops##fxlens", ImGuiTreeNodeFlags.DefaultOpen))
-            DrawFxSection(p, FxLens, "lens");
+            DrawFxSection(p, FxLens, "lens", atCat: cat => { if (cat == "Lens dirt") DrawLensDirtPicker(p); });   // (1.207) the picker in its group
         if (Ui.Pg("flare") && ImGui.CollapsingHeader("Lens Flare (Lightwarden_LensFlare.fx)##fxlens", ImGuiTreeNodeFlags.DefaultOpen))
         {
             ImGui.TextDisabled("Adds the flare made above where it sits in ReShade's order (with \"Add it: in ReShade\" above).");
@@ -193,8 +195,9 @@ public sealed partial class Plugin
     }
 
     // ------------------------------------------------------------------ one section
+    // ((1.207) atCat: drawn at the top of each category's group, before its controls: the lens dirt picker in "Lens dirt")
     private static void DrawFxSection(Plugin p, string file, string id, string[]? techs = null, string[]? cats = null, string[]? skipCats = null,
-                                      bool defines = true)
+                                      bool defines = true, Action<string>? atCat = null)
     {
         if (!p.FxFrameStart()) return;
         var f = p.fx;
@@ -243,12 +246,14 @@ public sealed partial class Plugin
                 if (inCat.Count == 0) continue;
                 if (cat.Length == 0 || (cats != null && cats.Length == 1))
                 {
+                    atCat?.Invoke(cat);
                     foreach (var u in inCat) DrawFxControl(p, file, u);
                     continue;
                 }
                 var flags = inCat.Any(u => u.CategoryClosed) ? ImGuiTreeNodeFlags.None : ImGuiTreeNodeFlags.DefaultOpen;
                 if (ImGui.TreeNodeEx(cat + "##fxcat" + cat, flags))
                 {
+                    atCat?.Invoke(cat);
                     foreach (var u in inCat) DrawFxControl(p, file, u);
                     ImGui.TreePop();
                 }
@@ -464,6 +469,11 @@ public sealed partial class Plugin
     internal int fxResetMissed;
     internal string fxResetFile = "";
 
+    // (1.207) an option the effect no longer reads, not listed: Lens 1.7.0 (no Look list) always shows the dirt picture, without a
+    // colour wash, so LW_LENS_DIRT_IMAGE and LW_LENS_DIRT_WASH_FILE do nothing there (the picker above the Lens section sets the file)
+    private static bool FxDefineDead(string file, FxControls.Effect e, string name) =>
+        file == FxLens && (name is "LW_LENS_DIRT_IMAGE" or "LW_LENS_DIRT_WASH_FILE") && e.FindUni("LensDirtLook") == null;
+
     // the compile-time options: edited here, applied together with a button (ReShade saves the preset and recompiles)
     private static void DrawFxDefines(Plugin p, string file, FxControls.Effect e)
     {
@@ -474,6 +484,7 @@ public sealed partial class Plugin
         var any = false;
         foreach (var d in e.Defines)
         {
+            if (FxDefineDead(file, e, d.Name)) continue;
             var key = file + "|" + d.Name;
             var def = info?.Options.FirstOrDefault(o => o.name == d.Name).value ?? "";
             var cur = d.Scope != 0 ? d.Value : def;
@@ -500,6 +511,148 @@ public sealed partial class Plugin
         if (ImGui.Button("Undo edits##fxdefundo")) foreach (var d in e.Defines) p.fxDefineEdits.Remove(file + "|" + d.Name);
         ImGui.TextDisabled("Apply: ReShade saves the preset and recompiles its effects (a few seconds without them).");
         ImGui.TreePop();
+    }
+
+    // ------------------------------------------------------------ (1.207) the lens dirt picture (Camera tab: Lens, its "Lens dirt" group)
+    // The Lens effect's dirt (1.7.0) is a picture of a dirty lens from ReShade's Textures folders: Lightwarden's own,
+    // Lightwarden_LensDirt.png (in the package), unless another is picked here. A pick sets the effect's compile-time option
+    // LW_LENS_DIRT_FILE (the default's name clears it); ReShade saves the preset and recompiles its effects. An older Lens
+    // (1.3-1.6.2), or 1.7.0 built with its old patterns (LW_LENS_DIRT_PATTERNS 1), has a Look list: a pick then also sets it to
+    // "Your pictures" and LW_LENS_DIRT_IMAGE to 1, as before. The list: the pictures in the folders ReShade looks for textures in
+    // (ReShade.ini's TextureSearchPaths, as presets find their pictures), those with "dirt" in the name unless "Every picture" is
+    // ticked; read off the draw thread when first shown, on Refresh, and when the picture or the tick changes.
+    internal const string LensDirtOwn = "Lightwarden_LensDirt.png";
+    private List<string> lensDirtList = new();
+    private bool lensDirtAll;
+    private (bool all, string file)? lensDirtKey;   // what the last read was for (null: read again)
+    private System.Threading.Tasks.Task<(List<string> list, bool here)>? lensDirtRead;
+    private bool lensDirtHere = true;               // the picture in use was found (taken as found until read)
+
+    private static void DrawLensDirtPicker(Plugin p)
+    {
+        if (!p.FxFrameStart()) return;
+        var e = p.fx.Get(FxLens);
+        if (e == null || !e.Loaded || !e.Defines.Any(d => d.Name == "LW_LENS_DIRT_FILE")) return;
+        var look = e.FindUni("LensDirtLook");   // null: Lens 1.7.0, the dirt is always the picture
+        var info = FxDefaults.Get(FxLens);
+        string Def(string n) => Unquote(info?.Options.FirstOrDefault(o => o.name == n).value ?? "");
+        string Now(string n) { var d = e.Defines.FirstOrDefault(x => x.Name == n); return d != null && d.Scope != 0 ? Unquote(d.Value) : Def(n); }
+        var fileDef = Def("LW_LENS_DIRT_FILE");
+        var file = Now("LW_LENS_DIRT_FILE");
+        var image = Now("LW_LENS_DIRT_IMAGE");
+        var imageOn = image.Length > 0 && image != "0";
+        var lookNow = look != null && p.fx.TryValue(FxLens, look, out var lv) ? (int)lv[0] : -1;
+        // the folders read off the draw thread (a deep folder can take a moment): the list, and whether the picture in use is there
+        if (p.lensDirtRead is { IsCompleted: true } done)
+        {
+            if (done.IsCompletedSuccessfully) (p.lensDirtList, p.lensDirtHere) = done.Result;
+            p.lensDirtRead = null;
+        }
+        if (p.lensDirtRead == null && p.lensDirtKey != (p.lensDirtAll, file))
+        {
+            p.lensDirtKey = (p.lensDirtAll, file);
+            var (all, f) = (p.lensDirtAll, file);
+            p.lensDirtRead = System.Threading.Tasks.Task.Run(() => (LensDirtPictures(all), f.Length > 0 && PictureFind(f, "textures") != null));
+        }
+        var reading = p.lensDirtRead != null;
+        ImGui.PushID("lensdirtpick");
+        ImGui.TextUnformatted("Dirt picture");
+        ImGui.SameLine();
+        if (look != null && !(imageOn && lookNow == 2))
+            ImGui.TextDisabled(lookNow == 2 ? "(not loaded yet: pick one below)" : "(the Look below isn't \"Your pictures\": pick one below)");
+        else if (reading) ImGui.TextDisabled("(reading the Textures folders...)");
+        else if (!p.lensDirtHere) WarnText("(not found in ReShade's Textures folders: no dirt shows)");
+        else ImGui.TextDisabled("(in use; \"Lens dirt\" below sets how much)");
+        if (look != null)   // (an older Lens, or 1.7.0 built with its old patterns)
+            WarnText("This Lightwarden_Lens.fx has the old dirt looks: copy the new one (1.7.0) and Lightwarden_LensDirt.png from the zip's "
+                + "game folder for the new dirt.");
+        var label = file.Length > 0 ? file + (string.Equals(file, LensDirtOwn, StringComparison.OrdinalIgnoreCase) ? " (Lightwarden's)" : "") : "(none)";
+        ImGui.SetNextItemWidth(ImGui.GetFontSize() * 18f);
+        if (ImGui.BeginCombo("Picture", label))
+        {
+            if (p.lensDirtList.Count == 0)
+                ImGui.TextDisabled(reading ? "Reading the Textures folders..." : "No pictures with \"dirt\" in the name: tick \"Every picture\", or Refresh.");
+            foreach (var n in p.lensDirtList)
+            {
+                var mine = string.Equals(n, LensDirtOwn, StringComparison.OrdinalIgnoreCase);
+                if (!ImGui.Selectable((mine ? n + " (Lightwarden's)" : n) + "##ld" + n, string.Equals(n, file, StringComparison.OrdinalIgnoreCase))) continue;
+                // an older Lens: the look first (saved with the preset ReShade writes before it recompiles); then the file, so the
+                // recompile that turns the picture on already has it (the default's name clears the option); then the switch if off
+                if (look != null && lookNow != 2) p.fx.SetUniform(FxLens, look, new uint[] { 2u, 0u, 0u, 0u });
+                if (!string.Equals(n, file, StringComparison.OrdinalIgnoreCase))
+                    p.fx.SetDefine(FxLens, "LW_LENS_DIRT_FILE", string.Equals(n, fileDef, StringComparison.OrdinalIgnoreCase) ? "" : "\"" + n + "\"");
+                if (look != null && !imageOn) p.fx.SetDefine(FxLens, "LW_LENS_DIRT_IMAGE", "1");
+            }
+            ImGui.EndCombo();
+        }
+        if (ImGui.IsItemHovered())
+            Ui.Tip("A picture of a dirty lens, lit where bright light falls on the lens: white is the densest dirt, black clean glass. "
+                + "Picking one makes ReShade recompile its effects (a few seconds without them). Lightwarden's own is "
+                + LensDirtOwn + ".");
+        ImGui.SameLine();
+        ImGui.Checkbox("Every picture", ref p.lensDirtAll);   // (read again above, next frame)
+        if (ImGui.IsItemHovered()) Ui.Tip("List every picture in ReShade's Textures folders, not only those with \"dirt\" in the name.");
+        ImGui.SameLine();
+        if (ImGui.SmallButton("Refresh")) p.lensDirtKey = null;
+        ImGui.SameLine();
+        if (ImGui.SmallButton("Open the Textures folder"))
+        {
+            try { var d = TexturesDir; Directory.CreateDirectory(d); Process.Start(new ProcessStartInfo("explorer.exe", $"\"{d}\"") { UseShellExecute = true }); }
+            catch { /* nothing to do */ }
+        }
+        ImGui.TextDisabled("Your own: a 16:9 picture (1920 x 1080 or larger, PNG or JPG; white the dirt, black clean glass) in "
+            + "reshade-shaders\\Textures, then Refresh and pick it. A preset you export carries it.");
+        ImGui.PopID();
+        ImGui.Spacing();
+    }
+
+    // ------------------------------------------------------------ (1.207) "Lens dirt" moved once from the old Default's 0.1 to 0.05
+    // A settings file from before 1.207 owes it (Configuration.Version 5 -> 6). Once the new Lens (1.7.0: no Look list) is in ReShade
+    // with its values read, a "Lens dirt" still at exactly the old Default's 0.1 goes to the new one, 0.05 (his pick: subtle); any
+    // other number was chosen and stays. An older Lens, or one not loaded, keeps it owed. Each frame while the window is open (the
+    // preset bar), after a first start's look or a look being set has finished.
+    private void LensDirtNudgeTick()
+    {
+        var c = config;
+        if (!c.LensDirtNudgeOwed || c.FirstLook != 0 || pictureOwed != null || presetFxPending != null || presetFxAgain != null
+            || !PresetFxReady) return;
+        var e = fx.Get(FxLens);
+        if (e == null || !e.Loaded || e.FindUni("LensDirtLook") != null) return;
+        var u = e.FindUni("LensDirt");
+        uint[] v = Array.Empty<uint>();
+        if (u != null && !fx.TryValue(FxLens, u, out v)) return;   // (not read yet: next frame)
+        c.LensDirtNudgeOwed = false;
+        MarkConfigChanged();
+        if (u == null || MathF.Abs(FxControls.F(v[0]) - 0.1f) > 0.0005f) return;
+        fx.SetUniform(FxLens, u, FxDefault(u, new[] { 0.05f }));
+        Log.Information("Lightwarden: \"Lens dirt\" moved from the old Default's 0.1 to the new 0.05 (Lens 1.7.0).");
+    }
+
+    // the pictures in ReShade's texture folders (deep where the path ends in **), by name, each once; names ReShade's list of
+    // compile-time options can't hold (a comma or an equals sign) left out
+    private static List<string> LensDirtPictures(bool all)
+    {
+        var names = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (dir, deep) in TextureSearchPaths())
+        {
+            try
+            {
+                if (!Directory.Exists(dir)) continue;
+                var opt = new EnumerationOptions { RecurseSubdirectories = deep, MaxRecursionDepth = 6, IgnoreInaccessible = true };
+                foreach (var f in Directory.EnumerateFiles(dir, "*", opt))
+                {
+                    var n = Path.GetFileName(f);
+                    if (n.EndsWith(".cube", StringComparison.OrdinalIgnoreCase) || !PresetCore.GoodPictureName(n) || n.IndexOfAny(new[] { ',', '=' }) >= 0) continue;
+                    if (!all && n.IndexOf("dirt", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    if (seen.Add(n)) names.Add(n);
+                    if (names.Count >= 1000) break;
+                }
+            }
+            catch { /* that folder left out */ }
+        }
+        names.Sort(StringComparer.OrdinalIgnoreCase);
+        return names;
     }
 
     // ------------------------------------------------------------------ the LUT browser (Grade page)
