@@ -52,6 +52,8 @@ Remove anything on the [conflicts](INSTALL.md#conflicts) list before installing.
 
 ## Quick start
 
+Video guide here: [Installing Lightwarden from scratch](https://www.youtube.com/watch?v=xdgKnypPvN8). The full written guide is [INSTALL.md](INSTALL.md).
+
 1. Check the [requirements](#requirements) above and the [conflicts](INSTALL.md#conflicts) first.
 2. Install [XIVLauncher](https://goatcorp.github.io/) (with Dalamud) and ReShade with full add-on support and its Standard effects, for `ffxiv_dx11.exe`.
 3. With the game closed, copy what's inside the release's `game folder` into your game folder: `Lightwarden.addon64` next to `ffxiv_dx11.exe`, the effects into `reshade-shaders\Shaders` and the LUT texture into `reshade-shaders\Textures`.
