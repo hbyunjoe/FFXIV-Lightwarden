@@ -10,7 +10,7 @@ Video guide here for a clean install: [video guide](https://www.youtube.com/watc
 
 ## Before you start
 
-- **If you're already using a configuration you like with Reshade, backup your Reshade.ini at least.**
+- **If you're already using a configuration you like with Reshade, backup your Reshade.ini and your preset(s) at least.**
 - Check the [requirements](README.md#requirements).
 - Remove anything listed under [conflicts](#conflicts), such as REST, KeepUI, BetterShadows or GShade.
 
