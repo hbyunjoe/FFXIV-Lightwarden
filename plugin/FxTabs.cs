@@ -628,6 +628,92 @@ public sealed partial class Plugin
         Log.Information("Lightwarden: \"Lens dirt\" moved from the old Default's 0.1 to the new 0.05 (Lens 1.7.0).");
     }
 
+    // ------------------------------------------------------------ (1.207.1) our six effects in their drawing order
+    // DoF, Motion Blur, Lens Flare, Lens, Grade and Finish are drawn in ReShade's list order, which a clean install leaves
+    // alphabetical (Finish before Grade, Motion Blur last). Owed (Configuration.EffectOrderOwed) at a first start, by a settings
+    // file from before 1.207.1, and when a shipped look is loaded ("Back to the shipped look"): the add-on (1.207.1) puts the six
+    // in that order in the places they already hold, every other effect where it is. An older add-on keeps it owed. Each frame
+    // while the window is open (the preset bar). After that, a line there says when they are out of order, with a button.
+    // Seen through like the first start's picture (the review of Dec 6): it waits until a look's ReShade side is finished (an
+    // option set after it would make ReShade recompile and sort the list from its preset file again), until at least two of the
+    // six are loaded and the add-on has checked their order; then the order, then ReShade's preset saved once (even with its Auto
+    // Save off), the save seen to happen. Owed stays set until then, so a start that ends first tries again.
+    private static readonly (string file, string tech)[] OrderedSix =
+    {
+        ("Lightwarden_DoF.fx", "Lightwarden_DoF"), ("Lightwarden_MotionBlur.fx", "Lightwarden_MotionBlur"), (FxLensFlare, "LW_LensFlare"),
+        (FxLens, "Lightwarden_Lens"), ("Lightwarden_Grade.fx", "Lightwarden_Grade"), ("Lightwarden_Finish.fx", "Lightwarden_Finish"),
+    };
+    private long effectOrderAskedAt = long.MinValue / 2;
+    private int effectOrderStep;          // 0 not started, 1 the order queued, 2 the save asked for
+    private long effectOrderCheckAt;
+    private int effectOrderSaveTries;
+    private uint effectOrderSavesBefore;
+
+    private void EffectOrderTick()
+    {
+        var c = config;
+        if (!c.EffectOrderOwed) { effectOrderStep = 0; return; }
+        if (c.FirstLook != 0 || pictureOwed != null || presetFxPending != null || presetFxAgain != null || fx.QueueWaiting > 0
+            || !PresetFxReady || fx.AddonSeen < FxControls.OrderMinor) return;
+        var now = Environment.TickCount64;
+        switch (effectOrderStep)
+        {
+            case 0:
+                if (OrderedSix.Count(x => fx.Get(x.file)?.FindTech(x.tech) != null) < 2) return;   // (not loaded: still owed)
+                if (fx.OrderRight) { EffectOrderDone("already in order"); return; }
+                if (!fx.OrderWrong) return;   // (the add-on hasn't checked yet: next frame)
+                EffectOrderNow("automatically");
+                effectOrderStep = 1;
+                return;
+            case 1:   // the queue is empty: the order applied
+                effectOrderStep = 2;
+                effectOrderSaveTries = 1;
+                effectOrderSavesBefore = fx.Saves;
+                fx.RequestSave();   // once, whatever ReShade's Auto Save says
+                effectOrderCheckAt = now + 8000;
+                return;
+            default:
+                if (fx.Saves != effectOrderSavesBefore) { EffectOrderDone("and ReShade's preset saved"); return; }
+                if (now < effectOrderCheckAt) return;
+                if (effectOrderSaveTries < 3) { effectOrderSaveTries++; fx.RequestSave(); effectOrderCheckAt = now + 8000; return; }
+                effectOrderStep = 0;   // (given up: the line under the preset bar shows if the order is lost)
+                c.EffectOrderOwed = false;
+                MarkConfigChanged();
+                Log.Warning("Lightwarden: the effects are in order, but ReShade's preset wasn't saved after 3 requests.");
+                PresetSay("Lightwarden's effects are in order, but ReShade's preset couldn't be saved: click Save in ReShade's window "
+                    + "(or turn its Auto Save on), or the order is gone at the next start.", true);
+                return;
+        }
+    }
+
+    private void EffectOrderDone(string how)
+    {
+        effectOrderStep = 0;
+        config.EffectOrderOwed = false;
+        MarkConfigChanged();
+        Log.Information("Lightwarden: the effects' order is done (" + how + ").");
+    }
+
+    private void EffectOrderNow(string how)
+    {
+        fx.OrderEffects();
+        effectOrderAskedAt = Environment.TickCount64;
+        Log.Information("Lightwarden: Lightwarden's effects put in their drawing order in ReShade's list (" + how + "): DoF, Motion Blur, "
+            + "Lens Flare, Lens, Grade, Finish.");
+    }
+
+    private static void DrawEffectOrder(Plugin p, Configuration c)
+    {
+        if (c.EffectOrderOwed || !p.fx.OrderWrong || p.fx.QueueWaiting > 0 || Environment.TickCount64 - p.effectOrderAskedAt < 3000) return;
+        ImGui.PushTextWrapPos(0f);
+        ImGui.TextColored(WarnColour, "Lightwarden's DoF, Motion Blur, Lens Flare, Lens, Grade and Finish are out of order in ReShade's "
+            + "list, so they don't draw as they should.");
+        ImGui.PopTextWrapPos();
+        if (ImGui.Button("Put them in order##lworder")) p.EffectOrderNow("the button");
+        if (ImGui.IsItemHovered()) Ui.Tip("Puts the six in that order, top to bottom, in the places they already hold in ReShade's list. "
+            + "Every other effect stays where it is. ReShade's preset is saved as for any change (with its Auto Save off, save it in ReShade).");
+    }
+
     // the pictures in ReShade's texture folders (deep where the path ends in **), by name, each once; names ReShade's list of
     // compile-time options can't hold (a comma or an equals sign) left out
     private static List<string> LensDirtPictures(bool all)

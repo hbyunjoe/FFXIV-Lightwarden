@@ -22,6 +22,7 @@ internal sealed unsafe class FxControls : IDisposable
     public const uint Magic = 0x4346574C;   // 'LWFC'
     public const uint Version = 1;
     public const uint AddonMinor = 215;     // the add-on that knows it (1.115)
+    public const uint OrderMinor = 216;     // (1.207.1) the add-on that puts our six effects in order (QOrder) and says whether they are
     private const int QueueOff = 4096, QueueN = 256, EntryBytes = 256;
     private const int LutOff = QueueOff + QueueN * EntryBytes, LutN = 256, LutEntry = 176;
     private const int ValOff = LutOff + LutN * LutEntry, ValBytes = 65536;
@@ -36,8 +37,9 @@ internal sealed unsafe class FxControls : IDisposable
 
     public const uint StRuntime = 1, StRead = 2, StBusy = 4, StPending = 8, StWatch = 16, StBackup = 32, StCopyFailed = 64, StGaveUp = 128,
         StLutWorker = 256, StTempPreset = 512,   // 512: ReShade is on a .lightwarden-load.ini (a test build's)
-        StManual = 1024, StRequested = 2048;      // ReShade's Auto Save off (as handed over); a "Save preset" click waiting
-    private const uint QUniform = 1, QTechnique = 2, QDefine = 3, QBrowsePick = 4, QBrowseReload = 6, QToggleTech = 7, QToggleUniform = 8;
+        StManual = 1024, StRequested = 2048,      // ReShade's Auto Save off (as handed over); a "Save preset" click waiting
+        StOrderWrong = 4096, StOrderKnown = 8192; // (1.207.1) our six out of their drawing order; at least two of them there (a tab open)
+    private const uint QUniform = 1, QTechnique = 2, QDefine = 3, QBrowsePick = 4, QBrowseReload = 6, QToggleTech = 7, QToggleUniform = 8, QOrder = 9;
 
     public sealed class Tech { public string Name = "", Label = ""; public int Slot; public bool Hidden; }
     public sealed class Uni
@@ -113,7 +115,11 @@ internal sealed unsafe class FxControls : IDisposable
 
     // ------------------------------------------------------------------ what the add-on reports
     public uint Status => ptr != null ? R(HStatus) : 0;
-    public uint AddonSeen => ptr != null ? R(HAddonMinor) : 0;   // 215 once the add-on opened the mapping
+    public uint AddonSeen => ptr != null ? R(HAddonMinor) : 0;   // 215 once the add-on opened the mapping ((1.207.1) 216: QOrder)
+    /// <summary>(1.207.1) Our six effects drawn after the game's light are out of their drawing order in ReShade's list (checked by
+    /// the add-on about once a second while a tab is open).</summary>
+    public bool OrderWrong => ptr != null && R(HAddonMinor) >= OrderMinor && (R(HStatus) & (StOrderWrong | StOrderKnown)) == (StOrderWrong | StOrderKnown);
+    public bool OrderRight => ptr != null && R(HAddonMinor) >= OrderMinor && (R(HStatus) & (StOrderWrong | StOrderKnown)) == StOrderKnown;
     public uint Saves => ptr != null ? R(HSaves) : 0;
     public uint LastSaveTick => ptr != null ? R(HLastSave) : 0;
     public uint Backups => ptr != null ? R(HBackups) : 0;
@@ -335,6 +341,9 @@ internal sealed unsafe class FxControls : IDisposable
     public void SetDefine(string fx, string name, string value) => Queue(Key(fx, "!" + name), QDefine, fx, name, value, new uint[4], 0, false);
     public void PickLut(string name) => Queue("lut|pick", QBrowsePick, "", "", name, new[] { name.Length == 0 ? 0u : NameHash(name), 0u, 0u, 0u }, 1, false);
     public void ReloadLut() => Queue("lut|reload", QBrowseReload, "", "", "", new uint[4], 0, false);
+    // (1.207.1) DoF, Motion Blur, Lens Flare, Lens, Grade and Finish put in that order, in the places they hold in ReShade's list
+    // (fx_controls.hpp kQOrder); every other effect stays where it is. A preset save follows as for any edit.
+    public void OrderEffects() => Queue("order", QOrder, "", "", "", new uint[4], 0, false);
     public void ToggleTechnique(string fx, string tech) => Queue(Key(fx, "^" + tech), QToggleTech, fx, tech, "", new uint[4], 0, false);
     public void ToggleUniform(string fx, string name, float onValue)
         => Queue(Key(fx, "^" + name), QToggleUniform, fx, name, "", new[] { BitConverter.SingleToUInt32Bits(onValue), 0u, 0u, 0u }, 1, false);

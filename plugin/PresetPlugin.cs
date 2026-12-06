@@ -946,6 +946,7 @@ public sealed partial class Plugin
                 var fxTicks = new HashSet<string>(plan.Machine.Where(m => m.Tick && m.Name.StartsWith("fx:", StringComparison.Ordinal)).Select(m => m.Name));
                 if (p.Reshade != null) PresetFxQueue(p.Reshade, false, notes, fxTicks);
                 else if (presetPlanKind == "reset") PresetFxQueue(new JObject { ["fxDefaults"] = FxShift.PartVersion }, false, notes);   // ((1.205.5) the files' new defaults)
+                if (p.Reshade != null && presetPlanShipped && presetPlanKind == "load") config.EffectOrderOwed = true;   // ((1.207.1) and in order)
                 if (presetPlanKind == "reset") { config.PresetLoaded = ""; config.PresetLoadedHash = ""; config.PresetLoadedShipped = false; }
                 else
                 {
@@ -1168,6 +1169,8 @@ public sealed partial class Plugin
         catch (Exception ex) { p.pictureOwed = null; Log.Error(ex, "Lightwarden: the Default look's picture couldn't be seen through."); }
         try { p.LensDirtNudgeTick(); }   // (1.207) "Lens dirt" from the old Default's 0.1 to 0.05, once
         catch (Exception ex) { p.config.LensDirtNudgeOwed = false; Log.Error(ex, "Lightwarden: \"Lens dirt\" couldn't be moved to 0.05."); }
+        try { p.EffectOrderTick(); }   // (1.207.1) our six effects in their drawing order, when owed
+        catch (Exception ex) { p.config.EffectOrderOwed = false; Log.Error(ex, "Lightwarden: the effects couldn't be put in order."); }
         var changed = p.PresetChanged(c);
         var shown = c.PresetLoaded.Length == 0 ? "(none loaded)" : c.PresetLoaded + (changed ? " *" : "");
         ImGui.AlignTextToFramePadding();
@@ -1218,6 +1221,7 @@ public sealed partial class Plugin
             ImGui.PopTextWrapPos();
         }
         DrawPictureRepair(p, c);   // (1.205.5)
+        DrawEffectOrder(p, c);     // (1.207.1) FxTabs.cs
         DrawPictureNotice(p, c);   // (1.205.5) PictureNotice.cs
         DrawPresetPopups(p, c);
         p.presetDialogs.Draw();

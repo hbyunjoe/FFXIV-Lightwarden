@@ -22,8 +22,9 @@ public sealed class Configuration : IPluginConfiguration
     // (plugin 1.27.2) 2: the saved file has had UpdateSaved's changes (below). A new settings file starts at the latest, so they don't
     // run on it. ((1.205.2) 3: "Follow the game's render size" on; (1.205.4) 4: "Show all settings" on in the public build; (1.205.5) 5:
     // the notice about the Default look's picture owed in the public build, PictureNotice.cs; (1.207) 6: "Lens dirt" at the old 0.1
-    // moved to 0.05 once, FxTabs.cs LensDirtNudgeTick)
-    public int Version { get; set; } = 6;
+    // moved to 0.05 once, FxTabs.cs LensDirtNudgeTick; (1.207.1) 7: Lightwarden's six effects put in their drawing order once,
+    // FxTabs.cs EffectOrderTick)
+    public int Version { get; set; } = 7;
     public bool Enabled = true;
     public bool HoldThroughFade = true;   // (1.103) effects kept on through the fade at a teleport, a duty's entry, a zone line (a fix: on)
     public bool HideInCutscenes = true;
@@ -726,6 +727,8 @@ public sealed class Configuration : IPluginConfiguration
     public int FirstLookStarts;                   // (1.205.5) starts a first start's Picture side has been tried at (given up after two)
     public bool PictureRepairHidden;              // (1.205.5) the preset bar's "old built-in values" line hidden by the player
     public bool LensDirtNudgeOwed;                // (1.207) "Lens dirt" still at the old Default's 0.1 to be moved to 0.05 (FxTabs.cs)
+    public bool EffectOrderOwed = true;           // (1.207.1) our six effects to be put in their drawing order in ReShade's list (FxTabs.cs):
+                                                  // a first start, a settings file from before 1.207.1, a shipped look loaded
     public Dictionary<string, int> QualityPicked = new();      // row -> the level picked (0 Off, 1 Low, 2 Medium, 3 High; not named: Ultra)
     public Dictionary<string, double> QualityLook = new();     // setting -> its value in the look, for the rows with a level picked
     public string PictureStyle = "";              // the picture style picked ("": the look's own)
@@ -1188,16 +1191,18 @@ public sealed class Configuration : IPluginConfiguration
     /// 3 -> 4 (1.205.4): "Show all settings" on in the public build (its default was off; the simple page is now the first tab).
     /// 4 -> 5 (1.205.5): in the public build, the notice about the Default look's picture (PictureNotice.cs) owed once.
     /// 5 -> 6 (1.207): "Lens dirt" moved from the old Default's 0.1 to 0.05 once the new Lens is in ReShade (FxTabs.cs
-    /// LensDirtNudgeTick), in both builds.</summary>
+    /// LensDirtNudgeTick), in both builds. 6 -> 7 (1.207.1): Lightwarden's six effects put in their drawing order once (FxTabs.cs
+    /// EffectOrderTick), in both builds.</summary>
     internal bool UpdateSaved()
     {
-        if (Version >= 6) return false;
+        if (Version >= 7) return false;
         if (Version < 2) CutSwingsNotCuts = true;
         if (Version < 3) FollowSceneSize = true;   // (1.205.2) 2 -> 3: "Follow the game's render size" on (see the field)
         if (Version < 4 && Plugin.PublicBuild) ShowAllSettings = true;   // (1.205.4) 3 -> 4
         if (Version < 5 && Plugin.PublicBuild) PictureNoticeOwed = true;   // (1.205.5) 4 -> 5 ((1.207) only from before 5)
-        LensDirtNudgeOwed = true;   // (1.207) 5 -> 6
-        Version = 6;
+        if (Version < 6) LensDirtNudgeOwed = true;   // (1.207) 5 -> 6 ((1.207.1) only from before 6)
+        EffectOrderOwed = true;   // (1.207.1) 6 -> 7
+        Version = 7;
         return true;
     }
 }

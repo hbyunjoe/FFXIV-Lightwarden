@@ -78,7 +78,8 @@ internal static class PresetFields
             "ShowAllSettings", "QualityPicked", "QualityLook", "PictureStyle", "PictureStyleOwn",   // (1.176)
             "FirstLook",   // (1.183.3)
             "PictureNoticeOwed", "FirstLookStarts", "PictureRepairHidden",   // (1.205.5)
-            "LensDirtNudgeOwed");   // (1.207)
+            "LensDirtNudgeOwed",   // (1.207)
+            "EffectOrderOwed");    // (1.207.1)
         return m;
     }
 
