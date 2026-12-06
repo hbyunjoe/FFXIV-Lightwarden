@@ -6,6 +6,8 @@ How fortuitous, thou hast decided to venture into the great tome of installation
 
 This guide assumes a clean install of FFXIV. If you're installing on top of an existing setup (other ReShade presets, other mods, whatever you have), please use your best judgement, and check [conflicts](#conflicts) first.
 
+Video guide here for a clean install: [video guide](https://www.youtube.com/watch?v=xdgKnypPvN8)
+
 ## Before you start
 
 - Check the [requirements](README.md#requirements).
