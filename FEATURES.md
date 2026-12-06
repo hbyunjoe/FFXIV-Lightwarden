@@ -23,7 +23,7 @@ The default page, which is akin to regular game settings menus... until you tick
 - **Overall quality:** Low, Medium, High or Ultra. Ultra is the look as it was made; each level down leaves more out and runs faster.
 - **A quality level for each part:** reflections, water reflections, water detail, global illumination, sun shadows, lamp shadows, ambient occlusion, fog and light shafts, clouds, and characters. Each can go back to the game's own, or off.
 - **Render size:** the size the game draws at before DLSS makes the full picture (see [Upscaling](#upscaling)).
-- **Choices:** cloud shapes, picture style, motion blur, lens flare and foot IK.
+- **Choices:** cloud shapes, picture style, motion blur, lens flare, lens dirt and foot IK.
 - **Screen:** HDR output.
 - **Back to the shipped look** loads *Default* again, and shows what will change first.
 
