@@ -14,8 +14,9 @@ namespace Lightwarden;
 //     "reflect what the camera doesn't see" (PlanarRemember).
 // (plugin 1.133) The third tidy (Nov 25, "another spring cleanup"), hidden and kept off the same way:
 //   - "Water swallows colour with distance" (UnderwaterColour), "Skip the effects' fix-ups in thin fog" (FogThinSkip), the AO's
-//     "Steadier over time" (AoTemporal), the lamps' character shadows' "Even steps on screen" (GiLampsCharaEven), the fog's "Your
-//     own wind" (FogOwnWind), hex tiling's "Also tile what looks like natural ground (automatic)" (HexTilingAuto);
+//     "Steadier over time" (AoTemporal), the lamps' character shadows' "Even steps on screen" (GiLampsCharaEven; back in 1.207.2,
+//     his call of Dec 8: it finds the far end of a long shadow that the plain steps miss), the fog's "Your own wind" (FogOwnWind),
+//     hex tiling's "Also tile what looks like natural ground (automatic)" (HexTilingAuto);
 //   - the two tests that switch back to old behaviour ("Test: thickness as before", "Test: these shadows as before").
 // Removed from the plugin altogether in 1.133: the three old ways of the ground mist (FogPoolsOldWay, FogPoolsOneWater,
 // FogPoolsFarOld) and PlanarRememberAcross (never built). The add-on's side of all of these is still there.
@@ -64,10 +65,17 @@ public sealed partial class Plugin
             c.SnowOnWhite = false; c.WorldGi = false; c.GiLampsBounce = false; c.PlanarRemember = false;
             c.Retired1105 = true;
         }
+        // (1.207.2) "Shadow maps of characters for the nearest lamps" off once for everyone (his call of Dec 8: in a crowd its long shadows
+        // still jumped between lamps). Its box stays: anyone can turn it back on, and this doesn't run again
+        if (!c.CharaMapsOff1207)
+        {
+            c.GiLampsCharaMaps = false;
+            c.CharaMapsOff1207 = true;
+        }
         // (1.133) the third tidy (his list of Nov 25): hidden and kept off for as long as they're hidden
         if (!ShowRetired)
         {
-            c.UnderwaterColour = false; c.FogThinSkip = false; c.AoTemporal = false; c.GiLampsCharaEven = false; c.FogOwnWind = false;
+            c.UnderwaterColour = false; c.FogThinSkip = false; c.AoTemporal = false; c.FogOwnWind = false;
             c.HexTilingAuto = false;
         }
         if (!c.ShowCompareSwitches) CompareOff(c, null);

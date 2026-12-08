@@ -737,6 +737,7 @@ public sealed class Configuration : IPluginConfiguration
     public bool ShowCompareSwitches = false;      // (1.105) Diagnostics: the "Compare (left half ...)" boxes shown under their options (off: hidden,
                                                   //   and every compare off)
     public bool Retired1105 = false;              // (1.105) the options hidden in 1.105 were set once to what they stay at (Retired.cs)
+    public bool CharaMapsOff1207 = false;         // (1.207.2) "Shadow maps of characters for the nearest lamps" switched off once (Retired.cs)
     public int CharaBudgetThick = 0;              // (1.105) ... real thickness's own number (add-on 1.104): 0 All, 1-12; CharaBudget is now
                                                   //   the gear reflections' (older gear's metal and the lamps' character maps go by it)
                                                   //   others keep the extra draws of gear reflections, older gear's metal, real thickness and
@@ -1672,7 +1673,13 @@ public sealed partial class Plugin : IDalamudPlugin
         "ReShade effects end", "Devices created (DX12 bridge)", "ReShade runtime created", "Buffer region copies" };
     // (1.0) the add-on's version as it reports it: 0.<n> before 1.0, then 100 + n for 1.n ("0.100" would read wrong)
     // ((1.101) the add-on 1.100 writes 200: 1.<minor - 100> from 200 on)
-    internal static string AddonVer(uint minor) => minor >= 200 ? $"1.{minor - 100}" : minor >= 100 ? $"{minor / 100}.{minor % 100}" : $"0.{minor}";
+    internal static string AddonVer(uint minor) => minor >= FullVersionFrom ? $"1.{minor / 100 - 100}.{minor % 100}"
+        : minor >= 200 ? $"1.{minor - 100}" : minor >= 100 ? $"{minor / 100}.{minor % 100}" : $"0.{minor}";
+    // (1.207.2) the add-on reports its full version from 1.207.2 on (100 x (100 + minor) + patch: 30702 = 1.207.2; the add-on's
+    // lightwarden_addon.cpp, blk->addon_minor); before, 294 or less. MadeForAddon: the release of the add-on this plugin was made for,
+    // raised with every release that changes the add-on (the plugin updates itself through Dalamud, the add-on is copied by hand)
+    internal const uint FullVersionFrom = 10000;
+    internal const uint MadeForAddon = 30702;
     // (plugin 1.12.1) the add-on's version for the features from 1.9 on: the atmosphere memory's (byte 128) has said 103 since add-on 1.3
     // (the fog's own call writes a fixed number), so 1.11's cut-outs and 1.12's lamps were never sent; the shadows block's (byte 1244)
     // is the add-on's real one. The larger of the two
@@ -3011,7 +3018,8 @@ public sealed partial class Plugin : IDalamudPlugin
             config.LampBakeView, config.LampBakeCompare, lampBake.Seq, lampBake.Slot, ZoneNow,
             config.LampBakeFace, LampBake.MaxCubes, config.Enabled ? config.LampSoftNearest : 0, config.LampBakeBias,
             AddonMinorNow >= LampBake.PoolAddonMinor ? GiLampsFaceOf(config.GiLampsFace) : 0,
-            config.LampBakeCloser && AddonMinorNow >= LookStackAddonMinor ? config.LampBakeCloserStrength : 0f, lampCloserCompare);   // (1.195)
+            config.LampBakeCloser && AddonMinorNow >= LookStackAddonMinor ? config.LampBakeCloserStrength : 0f, lampCloserCompare,   // (1.195)
+            inData: lampBake.PublishedInData);   // (1.207.2) the file in Lightwarden's data folder (LampBake.cs)
         // (plugin 1.12, add-on 1.12) the lamps' own light and lights at 0 truly off (bytes 2048-2559): outdoors (towns, the open world,
         // housing wards) its strength follows the night when asked
         {
@@ -4344,7 +4352,7 @@ public sealed partial class Plugin : IDalamudPlugin
     private readonly CloudCoverLog cloudCoverLog = new();
     private readonly Dictionary<int, string> weatherNames = new();
     internal bool CloudCoverOn => config.Enabled && config.CloudsReadGame && AddonMinorNow >= CloudCover.AddonMinor && !cloudsBroken && !cloudCoverBroken;
-    internal static string CloudCoverPath => Path.Combine(GameDir.Folder, "Lightwarden-captures", CloudCover.FileName);
+    internal static string CloudCoverPath => Path.Combine(LwData.Reports, CloudCover.FileName);   // ((1.207.2) the data folder's reports)
 
     /// <summary>(1.56 C) Each frame after UpdateClouds: the add-on's report read (decoded when its bytes change), and a log line when the
     /// rules in CloudCoverLog say one is due (in the world, the weather read).</summary>
@@ -4751,6 +4759,9 @@ public sealed partial class Plugin : IDalamudPlugin
                     lampBake.ViewFov = haveSnapshot ? current.FoV : 0f;
                     lampBake.ViewAspect = haveSnapshot ? current.AspectRatio : 0f;
                     lampBake.Relaxed = !window.IsOpen && !config.LampBakeShow;   // (plugin 1.104.3) no list or overlay to keep fresh
+                    // (1.207.2) the file goes to Lightwarden's data folder while the add-on says it reads it there (its status bit 9, with
+                    // bit 6: it's running); as it was on a frame its status can't be read (one write would go next to the game otherwise)
+                    if (atmos.TryReadLampBake(out var lbData)) lampBake.AddonReadsData = (lbData.Status & 576u) == 576u;
                     lampBake.Frame(inWorld && Gm(GameFeature.LampBake), lightZone, cam, player, Data, lampBakeOverrideOf ??= new Func<string, int>(LampBakeOverrideOf));
                 }
                 catch (Exception ex) { lampBakeBroken = true; Log.Error(ex, "Lightwarden: the lamp bake failed; turned off."); }
@@ -5335,20 +5346,20 @@ public sealed partial class Plugin : IDalamudPlugin
         if (!c.Enabled || !c.Gi) return "Needs Lightwarden GI on (above).";
         if (!p.atmos.TryReadGiFill(out var r) || (r.Status & 128u) == 0) return "The add-on hasn't answered yet.";
         if ((r.Status & 1u) == 0) return "Waiting for the add-on to see it.";
-        if ((r.Status & 32u) != 0) return "Its shaders failed to compile (Lightwarden-GI-1.20-errors.txt or Lightwarden-Ambient-errors.txt next to the game): the fill light stays the game's.";
+        if ((r.Status & 32u) != 0) return "Its shaders failed to compile (Lightwarden-GI-1.20-errors.txt or Lightwarden-Ambient-errors.txt in " + LwData.ShownOrGame + "): the fill light stays the game's.";
         if ((r.Status & 16u) != 0) return "Its textures couldn't be made (out of video memory?): the fill light stays the game's.";
         if ((r.Status & 64u) != 0) return "Waiting for the GI to run (keep the game's Screen Space Ambient Occlusion on GTAO).";
         var sky = (r.Status & 32768u) != 0 ? ", Sky light in it" : "";
         var warn = (r.Status & 8192u) != 0 ? " Some of the scenery missed its Sky light last frame (an ambient draw Lightwarden couldn't take)." : "";
         // ((1.20 review) the reflections' probe for their misses gone with this on: its ambient-pass variant with the fill failed)
-        if ((r.Status & 65536u) != 0) warn += " The reflections' \"Where the screen has nothing: the game's probe\" is off while this is on: its shader with the fill failed (Lightwarden-Ambient-errors.txt next to the game).";
+        if ((r.Status & 65536u) != 0) warn += " The reflections' \"Where the screen has nothing: the game's probe\" is off while this is on: its shader with the fill failed (Lightwarden-Ambient-errors.txt in " + LwData.ShownOrGame + ").";
         if (r.Drawn > 0) return $"In use: the scenery's fill light from the GI ({r.Drawn} ambient-pass draw(s) last frame{sky}; near radius {r.NearUsed:0.00} m).{warn}";
         if (r.Seen == 0) return "Waiting for the game's ambient pass (it draws the scenery's fill light).";
         // the add-on's reasons (bent.hpp): 1 no far visibility this frame, 2 the ambient pass's variant failed, 3 / 4 / 7 a draw it doesn't handle
         return r.Why switch
         {
             1u => "Waiting for the GI's far visibility this frame (the GI must run at the scene's size).",
-            2u => "The ambient pass's shader for it failed (Lightwarden-Ambient-errors.txt next to the game): the game's is used.",
+            2u => "The ambient pass's shader for it failed (Lightwarden-Ambient-errors.txt in " + LwData.ShownOrGame + "): the game's is used.",
             3u or 4u or 7u => "The ambient pass drawn somewhere Lightwarden doesn't handle: the game's fill light is used there.",
             _ => "Waiting.",
         } + warn;
@@ -5415,7 +5426,7 @@ public sealed partial class Plugin : IDalamudPlugin
         if (!c.GiLamps) return "Needs \"Lamps light the room from their glow (baked)\" on (its shapes are the cache's world).";
         if (!p.atmos.TryReadWorldGi(out var r)) return "The add-on hasn't answered yet (it needs the ReShade add-on 1.48).";
         if ((r.Status & 2u) == 0) return "Waiting for the add-on to see it.";
-        if ((r.Status & 8u) != 0) return "Its shaders failed to compile (Lightwarden-WorldCache-errors.txt next to the game): the GI as before.";
+        if ((r.Status & 8u) != 0) return "Its shaders failed to compile (Lightwarden-WorldCache-errors.txt in " + LwData.ShownOrGame + "): the GI as before.";
         if ((r.Status & 16u) != 0) return "Its buffer couldn't be made (out of video memory?): the GI as before.";
         if ((r.Status & 32u) != 0) return "Waiting for the shapes round you (the lamps' own light's file and its trees): the GI as before meanwhile.";
         if ((r.Status & 64u) != 0) return "Waiting for the GI to run.";
@@ -5430,7 +5441,7 @@ public sealed partial class Plugin : IDalamudPlugin
         if (!c.Enabled || !c.Gi) return "Needs Lightwarden GI on (above).";
         if (!p.atmos.TryReadGiFill(out var r) || (r.Status & 128u) == 0) return "The add-on hasn't answered yet.";
         if ((r.Status & 256u) == 0) return "Waiting for the add-on to see it.";
-        if ((r.Status & 16384u) != 0) return "Its shader failed to compile (Lightwarden-GI-1.20-errors.txt next to the game): last frame's picture still bounces.";
+        if ((r.Status & 16384u) != 0) return "Its shader failed to compile (Lightwarden-GI-1.20-errors.txt in " + LwData.ShownOrGame + "): last frame's picture still bounces.";
         if ((r.Status & 512u) != 0) return "In use: this frame's light bounces" + ((r.Status & 2048u) != 0 ? ", with the game's fill light." : ".");
         if ((r.Status & 1024u) != 0)
         {
@@ -5787,8 +5798,8 @@ public sealed partial class Plugin : IDalamudPlugin
     {
         changed |= ImGui.Checkbox("Shadow maps of characters for the nearest lamps##gilampscharamaps", ref c.GiLampsCharaMaps);
         if (ImGui.IsItemHovered()) Ui.Tip("The lamps lighting you and nearby characters most get a real shadow map of the characters, instead of a spotty guess "
-            + "from the screen. Away from you, and while a lamp is taken up or let go, the guess from the screen fills in, blended.\n"
-            + "Cost: about 0.3-0.8 ms with two lamps, more in a crowd.");
+            + "from the screen. Away from you, and while a lamp is taken up or let go, the guess from the screen fills in, blended. Off by default: "
+            + "in a crowd a long shadow can still jump between two lamps.\nCost: about 0.3-0.8 ms with two lamps, more in a crowd.");
         if (!c.GiLampsCharaMaps) return;
         ImGui.Indent();
         ImGui.PushTextWrapPos(0f);
@@ -6050,11 +6061,11 @@ public sealed partial class Plugin : IDalamudPlugin
                 if (ImGui.IsItemHovered()) Ui.Tip("A character's shadow in lamp light fades over the back half of its thickness, softening the rim and keeping closer to "
                     + "the outline. No cost to speak of.");
             }
-            if (ShowRetired)   // (1.133) hidden: retired, stays off
+            if (ShowRefinements)   // ((1.207.2) back from the 1.133 tidy, his call of Dec 8; the public build follows the look)
             {
                 changed |= ImGui.Checkbox("Even steps on screen##gilampscharaeven", ref c.GiLampsCharaEven);
-                if (ImGui.IsItemHovered()) Ui.Tip("Spreads the steps toward the lamp evenly on screen, so shadow edges don't break into thin strokes.\nCost: about "
-                    + "0.2-0.5 ms where lamps light characters.");
+                if (ImGui.IsItemHovered()) Ui.Tip("Spreads the steps toward the lamp evenly on screen, so a long shadow's far end isn't missed and "
+                    + "its edges don't break into thin strokes.\nCost: about 0.2-0.5 ms where lamps light characters.");
             }
             if ((c.GiLampsCharaSoft || c.GiLampsCharaEven) && !knows)
                 ImGui.TextDisabled($"These two need the ReShade add-on 1.35 (this one is 1.{p.AddonMinorNow % 100:00}): the shadows are as before.");
@@ -6357,7 +6368,7 @@ public sealed partial class Plugin : IDalamudPlugin
     {
         if (!p.atmos.TryReadLeaves(out var r) || p.atmos.AddonMinor < 99)
             return "Waiting for the ReShade add-on (0.99 or later).";
-        if ((r.Status & 2u) != 0) return "The shader failed to compile (see Lightwarden-Foliage-errors.txt next to the game).";
+        if ((r.Status & 2u) != 0) return "The shader failed to compile (see Lightwarden-Foliage-errors.txt in " + LwData.ShownOrGame + ").";
         if ((r.Status & 4u) != 0) return "The add-on couldn't make its resources (see ReShade.log).";
         var text = r.Why switch
         {
@@ -6937,7 +6948,7 @@ public sealed partial class Plugin : IDalamudPlugin
             2 => "Waiting: no ReShade effect reads the depth buffer (or ReShade hasn't found it).",
             3 => "Not merging: the hair edges and ReShade's depth differ in size (an upscaler setting?). See ReShade.log.",
             4 => "Active; no soft edges on screen last frame.",
-            5 => "Failed: see ReShade.log and Lightwarden-Hair-errors.txt (next to the game).",
+            5 => "Failed: see ReShade.log and Lightwarden-Hair-errors.txt (in " + LwData.ShownOrGame + ").",
             6 => "Not available: ReShade's effects run on another graphics API here (frame generation?).",
             _ => "Starting.",
         };
@@ -8557,13 +8568,15 @@ public sealed partial class Plugin : IDalamudPlugin
         uint w = b.PostTarget & 0xFFFFu, h = b.PostTarget >> 16, tf = b.PostFormats & 0xFFFFu, sf = b.PostFormats >> 16;
         return (st & 0xFFu) switch
         {
-            1 => $"Drawn before the UI (pixel shader 0x{b.PostCrc:X8}) into the {w}x{h} screen{((st & 0x100u) != 0 ? ", its alpha kept" : "")}.",
+            1 => $"Drawn before the UI (pixel shader 0x{b.PostCrc:X8}) into the {w}x{h} screen{((st & 0x100u) != 0 ? ", its alpha kept" : "")}"
+                 + ((st & 0x400u) != 0 ? ", in the game's picture before its Gamma/colour filter pass." : "."),
             2 => "On. No UI was drawn last frame, so ReShade drew its effects at the end of the frame.",
             3 => "Waiting: the effect toggler (REST) is still loaded, so it stays in charge. Quit the game and rename ReshadeEffectShaderToggler.addon64.",
             4 => "Waiting: no ReShade effect runtime for the game window.",
             5 => $"Waiting: the UI's first target isn't the screen ({w}x{h}, format {tf}; the screen's format {sf}).",
             6 => "Waiting: the UI is drawn on another context.",
             7 => "Not used: frame generation's own swap chain has a ReShade runtime that draws the effects (they'd be drawn twice).",
+            8 => "At the end of the frame: the game's Gamma/colour filter pass covers the screen and its picture couldn't be used (see ReShade.log). Set Gamma to 50.",
             _ => "Off.",
         };
     }
@@ -8583,6 +8596,7 @@ public sealed partial class Plugin : IDalamudPlugin
             3 => "Hand-off to OptiScaler: it didn't take the frame. Turn on \"External HUD-less\" in its menu (Frame Generation), or ExternalHudless=true under [FrameGen] in OptiScaler.ini.",
             4 => "Hand-off to OptiScaler: nothing to hand over last frame (the effects weren't drawn before the UI, see above).",
             5 => "Hand-off to OptiScaler: Lightwarden's copy of the frame couldn't be made (see ReShade.log).",
+            6 => "Hand-off to OptiScaler: not with the game's Gamma away from 50 or a colour filter on (the frame before the UI isn't the screen's yet).",
             _ => "Hand-off to OptiScaler: off.",
         };
     }
@@ -9455,7 +9469,7 @@ public sealed partial class Plugin : IDalamudPlugin
         if (a.AddonMinor < 95) return "Needs add-on 0.95 (restart the game after installing it).";
         var st = a.FogStatus;
         if ((st & 1u) == 0) return "Starting...";
-        if ((st & 4u) != 0) return "The fog's shaders failed to compile (Lightwarden-Fog-errors.txt next to the game): the game's fog is used.";
+        if ((st & 4u) != 0) return "The fog's shaders failed to compile (Lightwarden-Fog-errors.txt in " + LwData.ShownOrGame + "): the game's fog is used.";
         if ((st & 16u) != 0) return "The fog's volume couldn't be created at this quality (out of video memory?): try a lower quality.";
         var size = a.FogSize;
         uint w = size & 0x3FFu, h = (size >> 10) & 0x3FFu, d = (size >> 20) & 0x3FFu;
@@ -10032,6 +10046,20 @@ public sealed partial class Plugin : IDalamudPlugin
                 WarnText((minor > 0 ? $"The ReShade add-on is {AddonVer(minor)}" : "The ReShade add-on is older than 0.38")
                     + $"; this plugin needs {AddonVer(RequiredAddonMinor)}. "
                     + "Until you copy the new Lightwarden.addon64 next to the game (and restart it), the add-on ignores these settings.");
+            // (1.207.2) an add-on older than the one this plugin was made for: it works, but without the fixes and features since
+            else if (addon != 0 && minor < MadeForAddon)
+            {
+                WarnText($"This plugin was made for the ReShade add-on {AddonVer(MadeForAddon)}"
+                    + (minor >= FullVersionFrom ? $" (yours is {AddonVer(minor)})" : " (yours is older)")
+                    + $". Please download add-on {AddonVer(MadeForAddon)} from the GitHub releases and copy Lightwarden.addon64 next to "
+                    + "the game (with the game closed), or you may be missing fixes and features.");
+                if (ImGui.SmallButton("Open the GitHub releases##addonold"))
+                {
+                    try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = "https://github.com/hbyunjoe/FFXIV-Lightwarden/releases", UseShellExecute = true }); }
+                    catch (Exception ex) { Plugin.Log.Warning(ex, "Lightwarden: the releases page couldn't be opened."); }
+                }
+            }
+            DrawPresetWriteWarning(p);   // (1.207.2) a ReShade preset or ReShade.ini Windows won't let the game write (FxTabs.cs)
             var tests = p.TestsOnText();
             if (tests.Length > 0)
             {
@@ -10689,7 +10717,7 @@ public sealed partial class Plugin : IDalamudPlugin
         // guard bits (10 tripped, 13 the file can't be written, 16-23 the start's decision)
         private static string HdrOwnStatusText(Configuration c, uint s, uint bb, float nits)
         {
-            if ((bb & (1u << 13)) != 0) return "Lightwarden-backbuffer.txt in the game folder can't be written, so this can't be switched (it needs its start guard).";
+            if ((bb & (1u << 13)) != 0) return "Lightwarden-backbuffer.txt can't be written (in " + LwData.Shown + ", or next to the game), so this can't be switched (it needs its start guard).";
             if ((s & 2u) != 0)
             {
                 var t = "This start: the game's picture is Lightwarden's own (10-bit, flip-model)";
@@ -10733,7 +10761,7 @@ public sealed partial class Plugin : IDalamudPlugin
         {
             var bits = s & 0xFFu;
             var now = bits == 10u ? "The game's picture is 10-bit now" : bits == 8u ? "The game's picture is 8-bit now" : "The game's picture: not seen yet";
-            if ((s & (1u << 13)) != 0) return now + ". Lightwarden-backbuffer.txt in the game folder can't be written, so 10-bit isn't asked for (it needs its start guard).";
+            if ((s & (1u << 13)) != 0) return now + ". Lightwarden-backbuffer.txt can't be written (in " + LwData.Shown + ", or next to the game), so 10-bit isn't asked for (it needs its start guard).";
             // (1.174) this start's picture is Lightwarden's own (the box above): 10-bit comes with it, whatever this box says
             if ((own & 2u) != 0) return now + ": Lightwarden's own HDR output asked for it at this start (the box above). This box is for OptiScaler's setup.";
             if (!c.HdrDeepBackBuffer && (((s >> 16) & 0xFFu) == 2u || (s & (1u << 10)) != 0)) return now + ".";   // (the guard's lines are the box above's then)
@@ -12906,7 +12934,7 @@ public sealed partial class Plugin : IDalamudPlugin
             if (b.AddonMinor < 43) return "Needs the ReShade add-on.";
             if (!c.Enabled || !(c.SoftLampShadows || c.LampShadows)) return "Off: the game draws its lamps.";
             var st = b.LampStatus;
-            if ((st & 2) != 0) return "Lightwarden's lamp shader failed to compile: see Lightwarden-Lamp-errors.txt next to the game.";
+            if ((st & 2) != 0) return "Lightwarden's lamp shader failed to compile: see Lightwarden-Lamp-errors.txt in " + LwData.ShownOrGame + ".";
             if ((st & 4) != 0) return "Couldn't create the textures for it (see ReShade.log).";
             uint n = b.LampRerun, k = b.LampSkipped, m = b.LampMaskRerun;
             var text = $"Last frame: {n} lamp draw(s) drawn by Lightwarden" + (m > 0 ? $" ({m} of them into the game's shadow masks)" : "");
@@ -13002,7 +13030,7 @@ public sealed partial class Plugin : IDalamudPlugin
             var changed = false;
             ImGui.TextUnformatted("CPU time and the frame");
             changed |= ImGui.Checkbox("Measure##cpumeter", ref c.CpuMeter);
-            if (ImGui.IsItemHovered()) Ui.Tip("Times Lightwarden's handlers and writes Lightwarden-perf.txt entries for slow seconds. Untick it once the frame drops "
+            if (ImGui.IsItemHovered()) Ui.Tip("Times Lightwarden's handlers and writes Lightwarden-perf.txt entries for slow seconds (in " + LwData.ShownOrGame + "). Untick it once the frame drops "
                 + "are found.\nThe timing has a cost of its own on the game's drawing thread: two clock reads at each of some 34,000 handler calls a frame, "
                 + "about half a millisecond to a millisecond (estimated). With add-on 1.181 and this off, the handlers keep no notes at all.");   // (1.190)
             var b = p.bridge;

@@ -1,11 +1,12 @@
 // Lightwarden (plugin 1.43) - hex tiling's texture picker.
 //
 // The add-on judges and remembers the scenery's textures; it can't show them. On request (a counter in the performance region) it
-// writes two files next to the game: Lightwarden-hex-pick.bmp, a sheet of 64 x 64 thumbnails of the textures drawn lately (16
+// writes two files ((1.207.2) in Lightwarden's data folder, %LOCALAPPDATA%\Lightwarden; next to the game before, and still with an
+// add-on before 1.207.2): Lightwarden-hex-pick.bmp, a sheet of 64 x 64 thumbnails of the textures drawn lately (16
 // across, no gaps), and Lightwarden-hex-pick.txt, one line per thumbnail (its place in the add-on's table, its id's low bits, its
 // pick, the judge's answer, its size and scores). This class asks for the sheet, loads it as one texture, draws the thumbnails
 // as a grid and sends a pick back (another counter and a word) when one is clicked. The add-on keeps the picks (by the texture's
-// content, in Lightwarden-hex-textures.txt next to the game): nothing of them is in the plugin's settings.
+// content, in Lightwarden-hex-textures.txt in the same folder): nothing of them is in the plugin's settings.
 // (plugin 1.82 SS) A second mark, "sparkles" (Sparkle on snow and sand): the same picker opened from the sparkle's options draws in its
 // sparkle mode, where a click marks or unmarks a texture to sparkle (gold border; the word: bit 14 set, bit 12 on). The add-on's list
 // has an 11th column for it (0 or 1; older add-ons write ten).
@@ -89,8 +90,23 @@ internal sealed class HexPicker : IDisposable
     {
         try
         {
-            var dir = GameDir.Folder;
-            var text = File.ReadAllText(Path.Combine(dir, "Lightwarden-hex-pick.txt"));
+            // (1.207.2) the data folder's list (an add-on 1.207.2 writes it there) or the game folder's (an older add-on's, or one whose
+            // data folder couldn't be written): of those whose first line names this sheet, the newest, else the newest found (the
+            // add-on's sheets count from 1 again each session, so an old list in the other folder can name this one too)
+            string? dir = null, text = null;
+            var bestNamed = false;
+            var bestAt = DateTime.MinValue;
+            foreach (var d in new[] { LwData.Folder, GameDir.Folder })
+            {
+                if (d.Length == 0) continue;
+                var p = Path.Combine(d, "Lightwarden-hex-pick.txt");
+                if (!File.Exists(p)) continue;
+                var t = File.ReadAllText(p);
+                var named = t.StartsWith($"sheet {serial} ", StringComparison.Ordinal);
+                var at = File.GetLastWriteTimeUtc(p);
+                if (dir == null || (named && !bestNamed) || (named == bestNamed && at > bestAt)) { dir = d; text = t; bestNamed = named; bestAt = at; }
+            }
+            if (dir == null || text == null) { error = "The add-on's list wasn't found (in " + LwData.Shown + " or next to the game)."; return; }
             if (!Parse(text, out var list, out var c, out var s)) { error = "The add-on's list couldn't be read."; return; }
             var rgba = BmpToRgba(File.ReadAllBytes(Path.Combine(dir, "Lightwarden-hex-pick.bmp")), out var w, out var h);
             if (rgba == null) { error = "The add-on's sheet of thumbnails couldn't be read."; return; }

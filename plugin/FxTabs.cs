@@ -92,6 +92,153 @@ public sealed partial class Plugin
     }
 
     // the save's lines (one per tab, under its sections): ReShade's Auto Save followed (his ReShade.ini [OVERLAY] AutoSavePreset)
+    // ---- (1.207.2) a ReShade preset, or ReShade.ini, Windows won't let the game write (copied into Program Files by hand): ReShade
+    // can't save it, so every change to its effects, his and Lightwarden's, is lost when the game closes. Looked at when the preset
+    // changes and when the window opens: the file opened for writing and closed at once, nothing written, never on a timer (Dalamud
+    // draws on the render thread, where ReShade writes its files: this can't get in the way of its save). The warning offers a copy
+    // ReShade can save (made by the add-on in %LOCALAPPDATA%\Lightwarden\presets, never over a file, the original left as it is) and the
+    // other fix: untick Read-only, or Modify rights on the folder. With ReShade.ini refused too, no copy: ReShade couldn't remember the
+    // switch. (Review) after the switch, a line says ReShade's one red "can't save" line is its last try at the old file, and whether its
+    // Start-up preset would load the old one again.
+    private string presetWriteChecked = "";
+    private bool? presetWritable, reshadeIniWritable;
+    private bool presetReadOnlyMark, presetInGameFolder = true;
+    private string presetStartup = "";   // ReShade's "Start-up preset" (ReShade.ini [GENERAL] StartupPresetPath); "" none
+    private int presetWarnFrame = -10;
+    private uint? presetCopyWait;        // the add-on's answer count at his click (null: none waited for)
+    private long presetCopyAt;
+    private uint presetCopyAnswer;       // the answer to his last click (FxControls.CopyResult), 0 none to show
+    private bool presetSwitched, presetSwitchedHidden;
+
+    /// <summary>(1.207.2) Can the game's process write this file? Opened for writing and closed at once (nothing written). null: not
+    /// known (not there, or busy).</summary>
+    internal static bool? CanWrite(string path)
+    {
+        try
+        {
+            if (path.Length == 0 || !File.Exists(path)) return null;
+            using (new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete)) { }
+            return true;
+        }
+        catch (UnauthorizedAccessException) { return false; }
+        catch (Exception) { return null; }   // (busy: another program's)
+    }
+
+    private void CheckPresetWrite(string preset)
+    {
+        presetWriteChecked = preset;
+        var path = Path.IsPathRooted(preset) ? preset : Path.Combine(GameDir.Folder, preset);
+        presetWritable = CanWrite(path);
+        try { presetReadOnlyMark = File.Exists(path) && File.GetAttributes(path).HasFlag(FileAttributes.ReadOnly); }
+        catch { presetReadOnlyMark = false; }
+        try
+        {
+            var dir = Path.GetDirectoryName(Path.GetFullPath(path)) ?? "";
+            presetInGameFolder = string.Equals(dir.TrimEnd('\\', '/'), Path.GetFullPath(GameDir.Folder).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase);
+        }
+        catch { presetInGameFolder = true; }
+        var ini = Path.Combine(GameDir.Folder, "ReShade.ini");
+        reshadeIniWritable = CanWrite(ini);
+        presetStartup = StartupPreset(ini);
+    }
+
+    // ReShade's "Start-up preset" (ReShade.ini [GENERAL] StartupPresetPath): loaded at every start instead of the one it was on
+    private static string StartupPreset(string ini)
+    {
+        try
+        {
+            if (!File.Exists(ini)) return "";
+            var general = false;
+            foreach (var raw in FxDefaults.ReadShared(ini).Split('\n'))
+            {
+                var line = raw.Trim();
+                if (line.StartsWith('[')) { general = string.Equals(line, "[GENERAL]", StringComparison.OrdinalIgnoreCase); continue; }
+                if (general && line.StartsWith("StartupPresetPath=", StringComparison.OrdinalIgnoreCase)) return line["StartupPresetPath=".Length..].Trim();
+            }
+        }
+        catch { /* not known: nothing said */ }
+        return "";
+    }
+
+    // at the top of the window (BridgeWindow.Draw)
+    private static void DrawPresetWriteWarning(Plugin p)
+    {
+        var f = p.fx;
+        if (!f.Open || f.AddonSeen < FxControls.AddonMinor) return;
+        var preset = f.Preset;
+        if (preset.Length == 0) return;
+        var frame = ImGui.GetFrameCount();
+        var otherPreset = !string.Equals(preset, p.presetWriteChecked, StringComparison.OrdinalIgnoreCase);
+        if (otherPreset || frame != p.presetWarnFrame + 1)
+        {
+            if (otherPreset && p.presetCopyAnswer != 1) p.presetCopyAnswer = 0;   // (an old answer isn't this preset's)
+            p.CheckPresetWrite(preset);
+        }
+        p.presetWarnFrame = frame;
+        // the add-on's answer to his click (its count moved), or none in 15 s: the button back
+        if (p.presetCopyWait is { } w && f.CopySerial != w)
+        {
+            p.presetCopyWait = null;
+            p.presetCopyAnswer = f.CopyResult;
+            if (p.presetCopyAnswer == 1) { p.presetSwitched = true; p.presetSwitchedHidden = false; }
+            p.CheckPresetWrite(preset);
+        }
+        else if (p.presetCopyWait != null && Environment.TickCount64 - p.presetCopyAt > 15000) p.presetCopyWait = null;
+        var note = p.presetSwitched && !p.presetSwitchedHidden;
+        if (!note && p.presetWritable != false && p.reshadeIniWritable != false) return;
+        ImGui.PushTextWrapPos(0f);
+        if (note)
+        {
+            ImGui.TextDisabled($"ReShade is on a copy of your preset now, in {LwData.Shown}\\presets, and can save it. If ReShade shows a red line that it "
+                + "can't save, that was its last try at the old file: it's gone at the next start."
+                + (p.presetStartup.Length > 0 ? $" Its Start-up preset (ReShade's settings) still loads {Path.GetFileName(p.presetStartup)} at every "
+                    + "start: point it at the copy, or clear it." : ""));
+            ImGui.SameLine();
+            if (ImGui.SmallButton("Hide##presetcopynote")) p.presetSwitchedHidden = true;
+        }
+        if (p.presetWritable == false)
+        {
+            var name = Path.GetFileName(preset);
+            ImGui.TextColored(WarnColour, $"ReShade can't save its preset: Windows won't let the game write {name} ({Path.GetDirectoryName(preset)}). "
+                + "Changes to ReShade's effects, yours and Lightwarden's, are lost when the game closes.");
+            if (p.reshadeIniWritable != false && f.AddonSeen >= FxControls.UseCopyMinor)
+            {
+                if (p.presetCopyWait != null) ImGui.TextDisabled("Making the copy...");
+                else
+                {
+                    if (ImGui.SmallButton("Use a copy ReShade can save##presetcopy"))
+                    {
+                        p.presetCopyWait = f.CopySerial;
+                        p.presetCopyAt = Environment.TickCount64;
+                        p.presetCopyAnswer = 0;
+                        f.UseWritableCopy();
+                    }
+                    if (ImGui.IsItemHovered())
+                        Ui.Tip($"Copies {name} into {LwData.Shown}\\presets (your original stays as it is, and a copy already there is never "
+                            + "replaced) and switches ReShade to the copy, which it can save. ReShade loads the copy as the file has it: changes "
+                            + "made since the game started aren't in it. ReShade's preset arrows and + button then work in that folder.");
+                }
+                ImGui.SameLine();
+            }
+            ImGui.TextDisabled(p.presetReadOnlyMark ? "Or untick Read-only in the file's Properties."
+                : $"Or give your Windows user Modify rights on {(p.presetInGameFolder ? "the game folder" : "its folder")} (its Properties, Security tab).");
+            if (p.presetCopyAnswer >= 2)
+                ImGui.TextColored(WarnColour, p.presetCopyAnswer switch
+                {
+                    2 => "The copy couldn't be made: Lightwarden's data folder couldn't be made (see ReShade.log).",
+                    4 => "ReShade has no preset file to copy.",
+                    5 => "The preset can be written now: nothing was copied.",
+                    6 => "ReShade didn't take the copy (see ReShade.log).",
+                    _ => "The copy couldn't be made (see ReShade.log).",
+                });
+        }
+        if (p.reshadeIniWritable == false)
+            ImGui.TextColored(WarnColour, (p.presetWritable == false ? "ReShade can't save its own settings either" : "ReShade can't save its own settings")
+                + " (ReShade.ini next to the game), so it forgets the preset you pick when the game closes. Give your Windows user Modify "
+                + "rights on the game folder, or move the game out of Program Files.");
+        ImGui.PopTextWrapPos();
+    }
+
     private static void DrawFxSaveLine(Plugin p)
     {
         var f = p.fx;
@@ -106,7 +253,7 @@ public sealed partial class Plugin
             : $"ReShade's Auto Save is off: edits here stay unsaved, like the overlay's, until you press Save preset ({name}).");
         if (ImGui.IsItemHovered()) Ui.Tip(FxCost + "\nThis follows ReShade's own Auto Save (its settings; ReShade.ini [OVERLAY] AutoSavePreset).");
         if ((st & FxControls.StCopyFailed) != 0)
-            WarnText($"Not saved: the preset's copy (Lightwarden backups\\{name}.bak) couldn't be made (see ReShade.log). The values stay in ReShade until it closes.");
+            WarnText("Not saved: the preset's safety copy couldn't be made (see ReShade.log). The values stay in ReShade until it closes.");
         else if (auto == false)
         {
             if ((st & FxControls.StRequested) != 0) ImGui.TextDisabled("Saving...");
@@ -117,7 +264,11 @@ public sealed partial class Plugin
                 Ui.Tip("Saves the preset as ReShade's Save does, with a backup of the first save of the session.");
         }
         else if (auto == true && (st & FxControls.StPending) != 0) ImGui.TextDisabled("Saving in a moment...");
-        if (f.Saves > 0) ImGui.TextDisabled($"Saved {f.Saves} time{(f.Saves == 1 ? "" : "s")} this session; the preset's copy from before the first: Lightwarden backups\\{name}.bak beside it.");
+        if (f.Saves > 0 && p.presetWritable == false)   // ((1.207.2 review) asked of ReShade, which couldn't write it)
+            ImGui.TextColored(WarnColour, "ReShade was asked to save, but Windows won't let it write the preset (the warning at the top of the window).");
+        else if (f.Saves > 0)   // ((1.207.2) the copy in the data folder, or beside the preset as before)
+            ImGui.TextDisabled($"Saved {f.Saves} time{(f.Saves == 1 ? "" : "s")} this session; the preset's copy from before the first: "
+                + (f.BackupInData ? $"in {LwData.Shown}\\preset-backups." : $"Lightwarden backups\\{name}.bak beside it."));
         ImGui.PopTextWrapPos();
     }
 

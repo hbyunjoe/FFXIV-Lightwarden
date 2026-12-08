@@ -22,6 +22,8 @@ internal sealed unsafe class FxControls : IDisposable
     public const uint Magic = 0x4346574C;   // 'LWFC'
     public const uint Version = 1;
     public const uint AddonMinor = 215;     // the add-on that knows it (1.115)
+    public const uint BackupMinor = 217;    // (1.207.2) the add-on that keeps the preset's safety copy in %LOCALAPPDATA%\Lightwarden
+    public const uint UseCopyMinor = 217;   // (1.207.2) the add-on that copies a preset ReShade can't write and switches to the copy (QUseCopy)
     public const uint OrderMinor = 216;     // (1.207.1) the add-on that puts our six effects in order (QOrder) and says whether they are
     private const int QueueOff = 4096, QueueN = 256, EntryBytes = 256;
     private const int LutOff = QueueOff + QueueN * EntryBytes, LutN = 256, LutEntry = 176;
@@ -33,13 +35,14 @@ internal sealed unsafe class FxControls : IDisposable
     private const int HStructSeq = 8, HStructBytes = 12, HValSeq = 16, HValCount = 20, HValStruct = 24, HStatus = 28, HSaves = 32, HLastSave = 36,
         HQDone = 40, HQHead = 44, HWatch = 48, HFlags = 52, HScanReq = 56, HScanDone = 60, HLutSeq = 64, HLutCount = 68, HBrowseStatus = 72,
         HBrowseN = 76, HBrowseHash = 80, HSaveReq = 84, HEvents = 88, HAddonMinor = 92, HBackups = 96, HDropped = 100, HRefused = 104,
-        HSerialDone = 112, HBrowseName = 128, HPreset = 384;
+        HSerialDone = 112, HCopyResult = 116, HCopySerial = 120, HBrowseName = 128, HPreset = 384;
 
     public const uint StRuntime = 1, StRead = 2, StBusy = 4, StPending = 8, StWatch = 16, StBackup = 32, StCopyFailed = 64, StGaveUp = 128,
         StLutWorker = 256, StTempPreset = 512,   // 512: ReShade is on a .lightwarden-load.ini (a test build's)
         StManual = 1024, StRequested = 2048,      // ReShade's Auto Save off (as handed over); a "Save preset" click waiting
-        StOrderWrong = 4096, StOrderKnown = 8192; // (1.207.1) our six out of their drawing order; at least two of them there (a tab open)
-    private const uint QUniform = 1, QTechnique = 2, QDefine = 3, QBrowsePick = 4, QBrowseReload = 6, QToggleTech = 7, QToggleUniform = 8, QOrder = 9;
+        StOrderWrong = 4096, StOrderKnown = 8192, // (1.207.1) our six out of their drawing order; at least two of them there (a tab open)
+        StBeside = 16384;                         // (1.207.2) the session's safety copy is beside the preset: the data folder refused it
+    private const uint QUniform = 1, QTechnique = 2, QDefine = 3, QBrowsePick = 4, QBrowseReload = 6, QToggleTech = 7, QToggleUniform = 8, QOrder = 9, QUseCopy = 10;
 
     public sealed class Tech { public string Name = "", Label = ""; public int Slot; public bool Hidden; }
     public sealed class Uni
@@ -115,7 +118,10 @@ internal sealed unsafe class FxControls : IDisposable
 
     // ------------------------------------------------------------------ what the add-on reports
     public uint Status => ptr != null ? R(HStatus) : 0;
-    public uint AddonSeen => ptr != null ? R(HAddonMinor) : 0;   // 215 once the add-on opened the mapping ((1.207.1) 216: QOrder)
+    public uint AddonSeen => ptr != null ? R(HAddonMinor) : 0;   // 215 once the add-on opened the mapping ((1.207.1) 216: QOrder; (1.207.2) 217: BackupInData)
+    /// <summary>(1.207.2) The session's safety copy is in %LOCALAPPDATA%\Lightwarden\preset-backups (an older add-on, or one the data
+    /// folder refused, keeps it in "Lightwarden backups" beside the preset).</summary>
+    public bool BackupInData => ptr != null && R(HAddonMinor) >= BackupMinor && (R(HStatus) & StBeside) == 0;
     /// <summary>(1.207.1) Our six effects drawn after the game's light are out of their drawing order in ReShade's list (checked by
     /// the add-on about once a second while a tab is open).</summary>
     public bool OrderWrong => ptr != null && R(HAddonMinor) >= OrderMinor && (R(HStatus) & (StOrderWrong | StOrderKnown)) == (StOrderWrong | StOrderKnown);
@@ -130,6 +136,11 @@ internal sealed unsafe class FxControls : IDisposable
     public uint BrowseHash => ptr != null ? R(HBrowseHash) : 0;
     public string BrowseName => ptr != null ? Str(HBrowseName, 256) : "";
     public string Preset => ptr != null ? Str(HPreset, 512) : "";
+    /// <summary>(1.207.2) The add-on's last "use a copy": 0 none yet, 1 switched to the copy, 2 no data folder, 3 the copy failed, 4 no
+    /// preset, 5 the preset can be written now (nothing done), 6 ReShade didn't take the copy (deleted again).</summary>
+    public uint CopyResult => ptr != null ? R(HCopyResult) : 0;
+    /// <summary>(1.207.2) + 1 at each answer to a "use a copy" (a click's answer: this changing).</summary>
+    public uint CopySerial => ptr != null ? R(HCopySerial) : 0;
     public uint Events => ptr != null ? R(HEvents) : 0;
     public bool ScanDone => ptr != null && R(HScanDone) == R(HScanReq);
     public int QueueWaiting => ptr != null ? (int)(R(HQHead) - R(HQDone)) + pending.Count : pending.Count;
@@ -344,6 +355,9 @@ internal sealed unsafe class FxControls : IDisposable
     // (1.207.1) DoF, Motion Blur, Lens Flare, Lens, Grade and Finish put in that order, in the places they hold in ReShade's list
     // (fx_controls.hpp kQOrder); every other effect stays where it is. A preset save follows as for any edit.
     public void OrderEffects() => Queue("order", QOrder, "", "", "", new uint[4], 0, false);
+    // (1.207.2) ReShade's preset, which Windows won't let the game write, copied into %LOCALAPPDATA%\Lightwarden\presets (never over a
+    // file; the original left as it is) and ReShade switched to the copy (fx_controls.hpp kQUseCopy). His click only.
+    public void UseWritableCopy() => Queue("usecopy", QUseCopy, "", "", "", new uint[4], 0, false);
     public void ToggleTechnique(string fx, string tech) => Queue(Key(fx, "^" + tech), QToggleTech, fx, tech, "", new uint[4], 0, false);
     public void ToggleUniform(string fx, string name, float onValue)
         => Queue(Key(fx, "^" + name), QToggleUniform, fx, name, "", new[] { BitConverter.SingleToUInt32Bits(onValue), 0u, 0u, 0u }, 1, false);

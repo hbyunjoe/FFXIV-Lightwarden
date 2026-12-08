@@ -192,7 +192,7 @@ internal static class ShippedPresets
     "GiGlowShadowThick": 0.55,
     "GiIntensity": 2.0,
     "GiLampsCharaMapOwnSize": true,
-    "GiLampsCharaMaps": true,
+    "GiLampsCharaMaps": false,
     "GiLampsCharaRealThickness": true,
     "GiLampsCharaSoft": true,
     "GiLampsCharaThickness": 0.88,

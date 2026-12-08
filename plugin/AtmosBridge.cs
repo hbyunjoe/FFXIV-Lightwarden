@@ -695,7 +695,8 @@ internal sealed unsafe class AtmosBridge : IDisposable
     // (plugin 1.8, add-on 1.8) baked lamp shadows (LampBake.cs; the add-on's lamp_bake.hpp), bytes 1536-2047 (must match the add-on), with
     // their own sequences. The plugin's half: 1536 sequence (odd while written), 1540 version 1, 1544 the plugin's tick (0 when it closed),
     // 1552 flags (bit 0 on, 1 soft (Lamp size), 2 the test view: each baked lamp's visibility alone, grey, 3 compare (left half without the
-    // bake)), 1556 the file's sequence (0: none yet), 1560 which file (0 bake-A.bin, 1 bake-B.bin, in <game>\Lightwarden-lampbake),
+    // bake)), 1556 the file's sequence (0: none yet), 1560 which file (0 bake-A.bin, 1 bake-B.bin, in <game>\Lightwarden-lampbake; flags
+    // bit 16: in %LOCALAPPDATA%\Lightwarden\lampbake),
     // 1564 the territory, 1568 a cube face's size (texels), 1572 the most cube maps kept, 1576 soft lookups for this many lamp draws
     // nearest the camera (0 every one; the cost limit, the game's shadowed lamps too), 1580 the bias (texels). The add-on's half (1792-2047):
     // 1792 sequence, 1796 status (bit 0 asked for, 1 the file read, 2 baking, 3 the file couldn't be read, 4 the GPU's resources couldn't
@@ -704,7 +705,7 @@ internal sealed unsafe class AtmosBridge : IDisposable
     // last frame, 1820 of them the game drew without shadows, 1824 lamp draws with no bake for them, 1828 cube maps' MB,
     // 1832 triangles read, 1836 instances read, 1840 soft lookups' draws last frame, 1844 cheap lookups' draws last frame (the cost limit).
     public void PublishLampBake(bool on, bool soft, bool view, bool compare, uint fileSeq, int slot, uint territory, int face, int maxCubes,
-                                int softNearest, float bias, int glowFace = 0, float closer = 0f, bool closerCompare = false)
+                                int softNearest, float bias, int glowFace = 0, float closer = 0f, bool closerCompare = false, bool inData = false)
     {
         if (!Ensure()) return;
         var seqPtr = (uint*)(ptr + AtmosLayout.LampBake.Seq);
@@ -716,8 +717,10 @@ internal sealed unsafe class AtmosBridge : IDisposable
         *(ulong*)(ptr + AtmosLayout.LampBake.PluginTick) = (ulong)Environment.TickCount64;
         // ((1.195, add-on 1.186) bit 4 the baked shadows closer to their casters, how much x 100 in bits 8-15, bit 5 its compare)
         var closerQ = float.IsFinite(closer) ? (uint)Math.Clamp(MathF.Round(closer * 100f), 0f, 100f) : 0u;
+        // ((1.207.2, add-on 1.207.2) bit 16: the file is in Lightwarden's data folder, %LOCALAPPDATA%\Lightwarden\lampbake (LampBake.cs
+        // PublishedInData; set only while the add-on's status bit 9 says it reads it there))
         *(uint*)(ptr + AtmosLayout.LampBake.Flags) = (on ? 1u : 0u) | (soft ? 2u : 0u) | (view ? 4u : 0u) | (compare ? 8u : 0u)
-            | (closerQ != 0u ? 16u | (closerQ << 8) | (closerCompare ? 32u : 0u) : 0u);
+            | (closerQ != 0u ? 16u | (closerQ << 8) | (closerCompare ? 32u : 0u) : 0u) | (inData ? 0x10000u : 0u);
         *(uint*)(ptr + AtmosLayout.LampBake.FileSeq) = fileSeq;
         *(uint*)(ptr + AtmosLayout.LampBake.Slot) = (uint)Math.Clamp(slot, 0, 1);
         *(uint*)(ptr + AtmosLayout.LampBake.Territory) = territory;

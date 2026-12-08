@@ -73,7 +73,7 @@ internal static class PresetFields
         Add(Kind.Zone,
             "AreaLights", "GlowLampStrength", "LampBakeOverride", "LightStrength", "OutdoorAirZones");
         Add(Kind.State,
-            "Enabled", "OvercastLearned", "PresetLoaded", "PresetLoadedHash", "PresetLoadedShipped", "Retired1105",
+            "Enabled", "OvercastLearned", "PresetLoaded", "PresetLoadedHash", "PresetLoadedShipped", "Retired1105", "CharaMapsOff1207",
             "ShowCompareSwitches", "ShowExperimental", "Version",
             "ShowAllSettings", "QualityPicked", "QualityLook", "PictureStyle", "PictureStyleOwn",   // (1.176)
             "FirstLook",   // (1.183.3)

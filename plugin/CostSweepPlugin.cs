@@ -197,18 +197,30 @@ public sealed partial class Plugin
             + (same ? " Every setting is as before." : res.Kept.Count > 0 ? " Every setting is as before but " + string.Join(", ", res.Kept) + " (changed during it)."
                 : " Your settings differ from before: see the file.");
         if (!same && res.Kept.Count == 0) Log.Error("Lightwarden: after the cost sweep the settings differ from before: " + string.Join(", ", sweep!.DifferencesFromHis()));
-        try
+        // (1.207.2) in Lightwarden's data folder's reports (LwData.Reports: %LOCALAPPDATA%\Lightwarden\reports), no longer the game
+        // folder's Lightwarden-captures (a game folder in Program Files can refuse new files without admin); there when that fails
+        var name = string.Format(CultureInfo.InvariantCulture, "Lightwarden-sweep-{0:yyyyMMdd-HHmmss}-zone{1}.txt", sweepStarted, sweepZone);
+        var text = SweepFileText(res, same, after);
+        // ((review) both refused: the data folder's reason first, the game folder's after it)
+        Exception? failed = null, failedToo = null;
+        string? written = null;
+        foreach (var root in new[] { LwData.Reports, Path.Combine(GameDir.Folder, "Lightwarden-captures") }.Distinct())
         {
-            var root = Path.Combine(GameDir.Folder, "Lightwarden-captures");
-            Directory.CreateDirectory(root);
-            var path = Path.Combine(root, string.Format(CultureInfo.InvariantCulture, "Lightwarden-sweep-{0:yyyyMMdd-HHmmss}-zone{1}.txt", sweepStarted, sweepZone));
-            File.WriteAllText(path, SweepFileText(res, same, after));
-            SweepFile = path;
+            try
+            {
+                Directory.CreateDirectory(root);
+                var path = Path.Combine(root, name);
+                File.WriteAllText(path, text);
+                written = path;
+                break;
+            }
+            catch (Exception ex) { if (failed == null) failed = ex; else failedToo = ex; }
         }
-        catch (Exception ex)
+        if (written != null) SweepFile = written;
+        else if (failed != null)
         {
-            SweepStatus += " The file couldn't be written: " + ex.Message;
-            Log.Error(ex, "Lightwarden: the cost sweep's file couldn't be written.");
+            SweepStatus += " The file couldn't be written: " + failed.Message + (failedToo != null ? " (and next to the game: " + failedToo.Message + ")" : "");
+            Log.Error(failed, "Lightwarden: the cost sweep's file couldn't be written.");
         }
         Log.Information("Lightwarden: cost sweep " + SweepStatus);
     }
@@ -299,7 +311,7 @@ public sealed partial class Plugin
                 ImGui.PushTextWrapPos(0f);
                 ImGui.TextDisabled($"Turns each option you have on off in turn ({n} tests here, at least {t / 60.0:0.0} minutes; longer where things "
                     + "rebuild), with your settings measured before and after each, then puts every setting back and saves a table to "
-                    + "Lightwarden-captures. Stand somewhere the scene is steady (a crowd walking about is noise: the noise column shows it), leave "
+                    + LwData.Shown + "\\reports. Stand somewhere the scene is steady (a crowd walking about is noise: the noise column shows it), leave "
                     + "the camera alone, keep the game in focus (its frame limit in the background would count as a cost) and keep this window as it is. Moving the camera, a cutscene, the zone or any setting changing stops "
                     + "it; your settings are never saved while it runs.");
                 ImGui.PopTextWrapPos();

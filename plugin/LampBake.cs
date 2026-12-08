@@ -43,9 +43,10 @@ namespace Lightwarden;
 //   a lamp built into a wall): no baked shadows unless "Lights without a lamp too". Fill lights (longer range than Lamp
 //   shadows' limit) are left out. A per-light override (auto / on / off) per zone.
 // - The bake set (lights within Reach, kept until KeepExtra farther; at most MaxBakes, nearest first) and the shapes reaching
-//   them, written on a worker into <game>\Lightwarden-lampbake\bake-A.bin or bake-B.bin (taking turns), and its sequence in the
-//   atmosphere memory for the add-on (bytes 1536-2047, AtmosBridge.PublishLampBake). The add-on reads it, bakes each lamp
-//   (a cube map of distances), and draws every matching lamp with them.
+//   them, written on a worker into bake-A.bin or bake-B.bin (taking turns; (1.207.2) in %LOCALAPPDATA%\Lightwarden\lampbake while
+//   the add-on reads them there, else <game>\Lightwarden-lampbake), and its sequence in the atmosphere memory for the add-on
+//   (bytes 1536-2047, AtmosBridge.PublishLampBake). The add-on reads it, bakes each lamp (a cube map of distances), and draws
+//   every matching lamp with them.
 internal sealed unsafe class LampBake
 {
     public const float SmallPart = 1.2f, FixtureGap = 0.35f, LampSearch = 2.5f, BesideLamp = 1.5f;
@@ -193,6 +194,12 @@ internal sealed unsafe class LampBake
     public uint Seq { get; private set; }
     public int Slot { get; private set; }   // the published file: 0 = bake-A.bin, 1 = bake-B.bin (review: set once its write is done)
     public bool Published { get; private set; }
+    // (1.207.2) Lightwarden's data folder (LwData: %LOCALAPPDATA%\Lightwarden\lampbake), no longer next to the game: a game folder in
+    // Program Files can refuse new files without admin, and then no lamp was ever baked. Used while the add-on says it reads the file
+    // there (its status bit 9, add-on 1.207.2: AddonReadsData, set by the plugin each frame); next to the game as before otherwise, and
+    // when the data folder can't be written. PublishedInData: where the published file is (the add-on is told: flags bit 16).
+    public bool AddonReadsData;
+    public bool PublishedInData { get; private set; }
     public int Waiting;   // lamps waiting for their models (the last scan)
     public int Moving;    // (review) lights that moved this visit: never baked (a carried torch, a light on a moving ship)
     public int MovingParts;   // (1.12.2) parts near you seen moving (turning, swinging) within MovingSettleMs: no baked shadows from them
@@ -442,6 +449,8 @@ internal sealed unsafe class LampBake
     private volatile int gen;
     private volatile bool stopping;
     private int writeSlot;
+    private volatile bool writeInData;   // (1.207.2) the write under way went to the data folder (set by its task)
+    private bool writeTriedData;         // (1.207.2) the write under way tries the data folder first (the add-on reads it there)
     private long lastWrite;
     // (review) lights by object, where they were at the last scan; those seen moving this visit
     private readonly Dictionary<nint, Vector3> lastPos = new();
@@ -473,6 +482,7 @@ internal sealed unsafe class LampBake
     private readonly HashSet<string> current = new(StringComparer.Ordinal);   // the keys in the published file
     private long lastScan;
     private Task<string>? writing;
+    private bool dataRefusedLogged;   // (1.207.2) the data folder refused a write: said once
     private string? gameDir;
     private readonly object overlayLock = new();
     private readonly List<(Vector3 Pos, Kind Kind, bool Baked, int Override, Vector3 O0, Vector3 O1, int Origins, string Key)> overlay = new();
@@ -503,9 +513,13 @@ internal sealed unsafe class LampBake
             if (w.IsFaulted || w.Result.Length > 0)
             {
                 Status = "Couldn't write the bake file: " + (w.IsFaulted ? w.Exception?.GetBaseException().Message : w.Result);
+                // (1.207.2) an add-on before 1.207.2 reads the file only next to the game (no status bit 9): what would fix it
+                if (!writeTriedData && LwData.Folder.Length > 0)
+                    Status += " A game folder in Program Files can refuse new files: the ReShade add-on 1.207.2 or later has this file kept in "
+                              + LwData.Shown + " instead. Update the add-on.";
                 current.Clear();
             }
-            else { Seq++; Slot = writeSlot; Published = true; lastWrite = Environment.TickCount64; }
+            else { Seq++; Slot = writeSlot; PublishedInData = writeInData; Published = true; lastWrite = Environment.TickCount64; }
         }
         // the models: what the worker read taken in, the worker started for what's left
         TakeRead();
@@ -561,7 +575,7 @@ internal sealed unsafe class LampBake
         terrainTried = false; terrainPlates.Clear(); terrainHalf = 0f; TerrainPlates = TerrainNear = TerrainRead = 0; TerrainOff = 0f; TerrainStatus = "";   // (1.37)
         lampLess = new HashSet<string>(StringComparer.Ordinal);
         zone = uint.MaxValue; lastScan = 0; steady = false;
-        Published = false;
+        Published = false; PublishedInData = false;
         slowLogged = false;
         lock (overlayLock) overlay.Clear();
     }
@@ -977,7 +991,13 @@ internal sealed unsafe class LampBake
         // (review) never the published file's slot (the add-on may be reading it); Slot itself changes once this write is done
         var slot = Published ? 1 - Slot : 0;
         writeSlot = slot;
-        var path = Path.Combine(gameDir, "Lightwarden-lampbake", slot == 0 ? "bake-A.bin" : "bake-B.bin");
+        var file = slot == 0 ? "bake-A.bin" : "bake-B.bin";
+        var path = Path.Combine(gameDir, "Lightwarden-lampbake", file);
+        // (1.207.2) the data folder first while the add-on reads it there; next to the game if it can't be written there
+        var data = AddonReadsData ? LwData.Folder : "";
+        var dataPath = data.Length > 0 ? Path.Combine(data, "lampbake", file) : "";
+        writeInData = false;
+        writeTriedData = dataPath.Length > 0;
         var seq = Seq + 1;
         var territory = zone;
         writing = Task.Run(() =>
@@ -994,6 +1014,15 @@ internal sealed unsafe class LampBake
             GlowClosedIn = gc;
             var gi = 0; foreach (var l in bake.Lamps) if (l.Kind == Kind.Glow) gi++;
             GlowInFile = gi;
+            if (dataPath.Length > 0)
+            {
+                var e = Write(dataPath, bake, territory, seq, version);
+                if (e.Length == 0) { writeInData = true; return ""; }
+                if (!dataRefusedLogged) { dataRefusedLogged = true; Plugin.Log.Warning($"Lightwarden: the lamp bake's file couldn't be written in {dataPath} ({e}): next to the game instead."); }
+                // ((1.207.2 review) both refused: the data folder's reason first, the game folder's after it)
+                var g = Write(path, bake, territory, seq, version);
+                return g.Length == 0 ? "" : e + " (and next to the game: " + g + ")";
+            }
             return Write(path, bake, territory, seq, version);
         });
         Status = $"Writing {cands.Count} lamp(s) for the add-on..." + reading;
