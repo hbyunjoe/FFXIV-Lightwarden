@@ -161,12 +161,15 @@ internal sealed unsafe class StepSmoother : IDisposable
             states[key] = new StepState(x, y, z, o->DrawOffset.Y) { EntityId = o->EntityId, Index = o->ObjectIndex };
             return;
         }
-        s.TakeBase(o->DrawOffset.Y);
+        s.TakeBase(o->DrawOffset.Y, frame);
         switch (s.Look(x, y, z, frameDt, maxStep, frame, out var dy))
         {
             case StepState.Change.Jump: s.Drop(); break;   // a teleport or a drop: at once
             case StepState.Change.Continuous: if (s.X != 0f) JumpsLetGo++; s.Drop(); break;   // a jump, fall or slope going on
             case StepState.Change.Candidate:
+                // (1.207.2) a seat's raise the game has just cancelled in its own offset (StepState's header): nothing to take out.
+                // (When the game cancels it only after this, TakeBase sees its write next time and ours goes.)
+                if (s.GameCancels(dy, frame)) break;
                 if (smooth && (smoothOthers || o == player) && Grounded(o))
                 {
                     s.Step(dy, clock, frame, maxStep);
@@ -253,11 +256,11 @@ internal sealed unsafe class StepSmoother : IDisposable
                 if (o == null || (nint)o != key || o->EntityId != s.EntityId) { drop.Add(key); continue; }
                 if (!others && o != player)
                 {
-                    if (s.Have) { s.Drop(); s.TakeBase(o->DrawOffset.Y); Put(o, s); }
+                    if (s.Have) { s.Drop(); s.TakeBase(o->DrawOffset.Y, frame); Put(o, s); }
                     drop.Add(key);
                     continue;
                 }
-                s.TakeBase(o->DrawOffset.Y);
+                s.TakeBase(o->DrawOffset.Y, frame);
                 if (s.X != 0f && !(smooth && (smoothOthers || o == player))) s.Drop();   // (the smoothing off for it: the game's height)
                 if (s.Advance(o->Position.Y, clock, frame, dt, omega, maxStep)) JumpsLetGo++;
                 if (s.X != 0f || s.IkDrop != 0f || s.Have)

@@ -151,7 +151,8 @@ public sealed partial class Plugin
     }
     // (1.173, add-on 1.163) the DLSS controls (D2 of the DLSS and HDR report): the model preset and the render size of the game's own
     // DLSS, without OptiScaler. The add-on steps into the game's calls to NVIDIA's DLSS (ngx_probe.hpp): its box counts from the next
-    // game start (the file beside the game's exe), the preset and the size from the game's next set-up of DLSS
+    // game start (the file in Lightwarden's data folder since 1.207.2, beside the game's exe before), the preset and the size from the
+    // game's next set-up of DLSS
     private static readonly string[] DlssPresetNames =
     {
         "The game's own", "K: first transformer model (DLSS's usual pick)", "J: first transformer model, a little sharper",
@@ -275,7 +276,7 @@ public sealed partial class Plugin
         bool tripped = (bb & (1u << 26)) != 0, cantWrite = (bb & (1u << 30)) != 0, noImport = (bb & (1u << 31)) != 0, wrappedAny = (bb & (1u << 28)) != 0;
         bool installed = (st & 1u) != 0, sizeHook = (st & 2u) != 0, presetSet = (st & 4u) != 0, sizeGiven = (st & 8u) != 0, asked = (st & 16u) != 0;
         bool inFile = (st & 32u) != 0;
-        if (cantWrite) return "Lightwarden-dlss-probe.txt (beside the game's exe) couldn't be written: the controls can't be switched";
+        if (cantWrite) return "Lightwarden-dlss-probe.txt (in " + LwData.Shown + ", or next to the game) couldn't be written: the controls can't be switched";
         if (!installed)
         {
             if (!c.DlssControls) return "off";

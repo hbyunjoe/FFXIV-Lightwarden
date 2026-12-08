@@ -7,9 +7,17 @@ namespace Lightwarden;
 // one update) is taken out at once (X -= dy: the drawn height doesn't move), then X eases back to 0 on a critically damped spring
 // (no overshoot), around the drift that the pace of steps one after another calls for (Feed: so the body rises with stairs
 // instead of lagging behind them).
+//
+// (1.207.2) A seat's raise (a sauna bench or a chair with /sit, Empyreum, a community report with frame logs): the game moves the
+// character 0.5 m up in one frame and cancels it in its own DrawOffset.Y (-0.5 m), so the model doesn't move; on standing, the
+// other way. Taken out as a step too, it was cancelled twice, and the game's write equalled ours to the bit, so it was taken for
+// ours: on standing the stale base (-0.5) was written back once the spring settled and the body stayed half a metre in the floor
+// until the next seat. Now our writes carry Sig (0.3 mm, unseen), so the game writing the very value ours would have is still
+// seen as the game's (TakeBase: its base, ours dropped); and a move the game has just cancelled in its own offset is not a step.
 internal sealed class StepState
 {
     public const float MinStep = 0.1f, MaxSideways = 4f, StairsWindow = 0.35f, FeedTau = 0.3f;
+    public const float Sig = 3e-4f;     // (1.207.2) added to what we write, so a write of the game's own is told from ours
 
     public uint EntityId;
     public ushort Index;
@@ -29,6 +37,8 @@ internal sealed class StepState
     public bool StepCounted;
     public double Interval = 1.0;       // between the last two steps one after another
     public float IkDrop;                // (0.99.3) the foot IK's lowering of the body (m, <= 0: FootIk.cs), written with X
+    public float GameMoved;             // (1.207.2) the game's own DrawOffset.Y changes not yet matched to a move (TakeBase)
+    public long GameMovedFrame = -100;  // ... the frame of the last of them
 
     public StepState(float x, float y, float z, float baseY)
     {
@@ -124,10 +134,28 @@ internal sealed class StepState
 
     /// <summary>The game's own offset (cur: DrawOffset.Y now): while ours isn't in, whatever is there; while it is, a change since
     /// our write is someone else's (the game's own use, another plugin): theirs becomes the base and ours is dropped.</summary>
-    public void TakeBase(float cur)
+    public void TakeBase(float cur, long frame)
     {
-        if (!Have) Base = cur;
-        else if (MathF.Abs(cur - Written) > 1e-4f) { Base = cur; Drop(); Have = false; }
+        if (!Have) { GameMove(cur - Base, frame); Base = cur; }
+        else if (MathF.Abs(cur - Written) > 1e-4f) { GameMove(cur - Base, frame); Base = cur; Drop(); Have = false; }
+    }
+
+    private void GameMove(float d, long frame)
+    {
+        if (d == 0f || !float.IsFinite(d)) return;
+        if (frame - GameMovedFrame > 2) GameMoved = 0f;
+        GameMoved += d;
+        GameMovedFrame = frame;
+    }
+
+    /// <summary>(1.207.2) The height's change dy is one the game cancelled itself in its own offset (within the last two frames,
+    /// the other way, to 2 cm): a seat's raise, the model not moving. Not a step; counted as one for the height's speed.</summary>
+    public bool GameCancels(float dy, long frame)
+    {
+        if (frame - GameMovedFrame > 2 || MathF.Abs(GameMoved) < MinStep || MathF.Abs(GameMoved + dy) > 0.02f) return false;
+        GameMoved = 0f;
+        StepSum += dy;
+        return true;
     }
 
     /// <summary>What DrawOffset.Y should be now, or null to leave it alone. (0.99.3) The foot IK's drop goes in with X.</summary>
@@ -135,12 +163,12 @@ internal sealed class StepState
     {
         var t = X + IkDrop;
         if (t == 0f && !Have) return null;
-        var w = t == 0f ? Base : Base + t;
+        var w = t == 0f ? Base : Base + t + Sig;
         Written = w;
         Have = t != 0f;
         return w;
     }
 
     /// <summary>(0.99.3) What of ours is in DrawOffset.Y now (the smoothing's offset and the foot IK's drop, as last written).</summary>
-    public float Applied => Have ? Written - Base : 0f;
+    public float Applied => Have ? Written - Base - Sig : 0f;
 }
