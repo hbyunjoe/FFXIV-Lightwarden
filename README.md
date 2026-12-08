@@ -54,13 +54,11 @@ Remove anything on the [conflicts](INSTALL.md#conflicts) list before installing.
 
 Video guide here: [Installing Lightwarden from scratch](https://www.youtube.com/watch?v=xdgKnypPvN8). The full written guide is [INSTALL.md](INSTALL.md).
 
-1. **If you're already using a configuration you like with Reshade, backup your Reshade.ini and preset(s) at least.**
-2. Gamma should be set at 50, else post effects will be broken (working on a fix).
-3. Check the [requirements](#requirements) above and the [conflicts](INSTALL.md#conflicts) first.
-4. Install [XIVLauncher](https://goatcorp.github.io/) (with Dalamud) and ReShade with full add-on support and its Standard effects, for `ffxiv_dx11.exe`.
-5. With the game closed, copy what's inside the release's `game folder` into your game folder: `Lightwarden.addon64` next to `ffxiv_dx11.exe`, the effects into `reshade-shaders\Shaders` and the LUT texture into `reshade-shaders\Textures`.
-6. In the game's graphics settings: Shadow Softening on **Weak** or **Strong** (not Strongest), Ambient Occlusion on **GTAO**, Depth of Field **on** and Real-Time Reflections **on**.
-7. In Dalamud, add the Lightwarden repository, install the plugin, and set Dalamud's ReShade handling to **ReShade Addon (reshade_overlay)** so its windows don't get affected by DoF.
+1. Check the [requirements](#requirements) above and the [conflicts](INSTALL.md#conflicts) first.
+2. Install [XIVLauncher](https://goatcorp.github.io/) (with Dalamud) and ReShade with full add-on support and its Standard effects, for `ffxiv_dx11.exe`.
+3. With the game closed, copy what's inside the release's `game folder` into your game folder: `Lightwarden.addon64` next to `ffxiv_dx11.exe`, the effects into `reshade-shaders\Shaders` and the LUT texture into `reshade-shaders\Textures`.
+4. In the game's graphics settings: Shadow Softening on **Weak** or **Strong** (not Strongest), Ambient Occlusion on **GTAO**, Depth of Field **on** and Real-Time Reflections **on**.
+5. In Dalamud, add the Lightwarden repository, install the plugin, and set Dalamud's ReShade handling to **ReShade Addon (reshade_overlay)** so its windows don't get affected by DoF.
 ```
 https://raw.githubusercontent.com/hbyunjoe/FFXIV-Lightwarden/main/repo.json
 ```
