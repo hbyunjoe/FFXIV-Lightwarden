@@ -1,6 +1,6 @@
 <p align="center"><img src="images/banner.gif" alt="FFXIV Lightwarden" width="100%"></p>
 
-As of right now confirmed working on nVidia cards from 30, 40, and 50 series and AMD RX 7000 series. But open to more people testing, please don't feel bad about opening an issue tracker/dming/commenting, etc. I will try to get back to you.
+As of right now confirmed working on nVidia cards from 30, 40, and 50 series and AMD RX 6000, 7000, 9000 series (though no water reflections on RX 9000; driver level bug). But open to more people's feedback, please don't feel bad about opening an issue tracker/dming/commenting, etc. I will try to get back to you.
 
 # Lightwarden
 
@@ -82,7 +82,7 @@ Lightwarden has three parts that talk to each other while the game runs: a ReSha
 
 As I've mentioned above, Lightwarden is a heavy graphics mod. However because it works after the draw calls, it does a lot of duplicate work and doesn't have access to the underlying engine, so it is relatively expensive for what it does. It adds a lot of rendering work on top of the game, and it was built and tuned on an RTX 4090 at 3440×1440 with a goal of 30 fps (FFXIV is my GTA VI). Expect a real cost to your frame rate, more so in busy cities (yes, Limsa AFKers render at a beautiful 27 fps) and other heavy scenes like hunt trains.
 
-The plugin opens on one familiar settings page: an overall quality from Low to Ultra (Ultra is my own settings), and the DLSS support built-in. If you want to dive much deeper, there is an option to unveil everything. Limitations: **[LIMITATIONS.md](LIMITATIONS.md#performance-notes)**.
+The plugin opens on one familiar settings page: an overall quality from Low to Ultra (Ultra is my own settings), and the DLSS and FSR support built-in. If you want to dive much deeper, there is an option to unveil everything. Limitations: **[LIMITATIONS.md](LIMITATIONS.md#performance-notes)**.
 
 ## More comparisons
 
