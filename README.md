@@ -1,6 +1,6 @@
 <p align="center"><img src="images/banner.gif" alt="FFXIV Lightwarden" width="100%"></p>
 
-As of right now confirmed working on nVidia cards from 30, 40, and 50 series and AMD RX 6000, 7000, 9000 series (though no water reflections on RX 9000; driver level bug). But open to more people's feedback, please don't feel bad about opening an issue tracker/dming/commenting, etc. I will try to get back to you.
+Please don't feel bad about opening an issue tracker/dming/commenting, etc. I will try to get back to you.
 
 ## Quick start
 
