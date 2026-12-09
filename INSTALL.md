@@ -52,6 +52,7 @@ Open the zip and copy everything inside its `game folder` into your game folder 
 - `Lightwarden.addon64` goes next to `ffxiv_dx11.exe`.
 - Lightwarden's effects (`Lightwarden_*.fx`) go into `reshade-shaders\Shaders`.
 - Its LUT and lens dirt textures (`Lightwarden_LUT.png`, `Lightwarden_LensDirt.png`) go into `reshade-shaders\Textures`.
+- The `Lightwarden-FSR` folder (AMD's FSR files) goes next to `ffxiv_dx11.exe` too. It's only used if you pick AMD FSR.
 
 <!-- Screenshot: where each file goes -->
 
@@ -85,6 +86,7 @@ Open System Configuration, and in the graphics settings change these:
 - **Ambient Occlusion: GTAO.** Lightwarden replaces the game's GTAO with its own visibility-bitmask AO, which is better, but there's a slider to mix some of the game's GTAO back in for certain scenes. (Mixing two AO passes usually over-darkens crevices, so leave it at 0 unless a specific scene really calls for it.)
 - **Depth of Field: on.** Don't worry, the depth of field won't be doubled. Lightwarden needs the game's own depth of field switched on so it can read its focus and FoV values.
 - **Graphics Upscaling: NVIDIA DLSS, with Enable dynamic resolution on** (NVIDIA RTX cards, optional): only if you want Lightwarden's **Render size** (step 8). The game only draws at a smaller size with its dynamic resolution on.
+- **Graphics Upscaling: AMD FSR, with Anti-aliasing at TSCMAA + Camera Jitter** (any card, optional; FSR 4 requires RX 6000 and above): only if you want Lightwarden's AMD FSR.
 
 <!-- Screenshot: the graphics settings -->
 
@@ -164,6 +166,7 @@ Shouldst thou wish to return to the vanilla light of the crystal:
 - **The depth of field blurs the wrong things (or everything):** check that `RESHADE_DEPTH_INPUT_IS_REVERSED` is `1` and that Generic Depth is on in ReShade's Add-ons tab, as in step 4.
 - **Black screen or hang on launch or zone load:** everyone's favorite shaders compiling! This is normal on the first launch, or after an update, and hitches will also happen after newly loading into a zone while Lightwarden bakes its lamps and scenery. Give it a minute.
 - **The game won't start:** close it, then rename or remove `Lightwarden.addon64` and start again. If the game starts, the add-on was the cause.
+- **The game freezes when you open Lightwarden's window** (usually on top of an older ReShade setup): update to 1.208.0 or later, and remove `ReshadeEffectShaderToggler.addon64` (REST) from the game folder.
 - **Nothing seems to change:** open ReShade's overlay; its **Add-ons** tab should list Lightwarden. If it doesn't, check that `Lightwarden.addon64` is next to `ffxiv_dx11.exe` and that ReShade is the full add-on version.
 - **Lightwarden's effects aren't ticked in ReShade** (after reinstalling ReShade or starting a new ReShade preset): click **Back to the shipped look** on the simple page. It sets them in ReShade again.
 - **Some effects are missing:** check the graphics settings in step 5.
@@ -171,7 +174,7 @@ Shouldst thou wish to return to the vanilla light of the crystal:
 - **Dalamud's windows are blurred by the depth of field, or tinted by the effects:** set Dalamud's ReShade handling to ReShade Addon (reshade_overlay), as in step 6.
 - ReShade writes `ReShade.log` next to `ffxiv_dx11.exe`, and Lightwarden's add-on writes its own lines there.
 
-As the README says, support is limited, so this is mostly a guide to helping yourself.
+As the README says, support may be limited, so this is mostly a guide to helping yourself.
 
 ## Optional: HDR output
 
