@@ -138,6 +138,6 @@ Lightwarden's code was written with the help of AI (Anthropic's Claude). The ove
 
 ## Disclaimer
 
-Lightwarden was originally made for personal use, so it's shared as is. There'll be limited if any support, and bug reports and requests may not get an answer.
+Lightwarden was originally made for personal use, so it's shared as is. I will do my best to get back to you if you open an issue on Github, but there may be times of limited support.
 
 Lightwarden is an unofficial, fan-made project and is not affiliated with or endorsed by Square Enix. Third-party tools are against the game's terms of service; use it at your own risk. It changes only how the game looks on your own screen.
