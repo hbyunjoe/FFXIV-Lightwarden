@@ -15,8 +15,18 @@ Video guide here: [Installing Lightwarden from scratch](https://www.youtube.com/
 ```
 https://raw.githubusercontent.com/hbyunjoe/FFXIV-Lightwarden/main/repo.json
 ```
-7. Search for Lightwarden and install. In-game, open Lightwarden with `/lw` (or `/lightwarden`). The shipped look (overall settings, Reshade settings) loads by itself the first time. If the Reshade effects didn't enable themselves, drag these six into this order:
-   Lightwarden DoF, Motion Blur, Lens Flare, Lens, Grade, Finish ([why](INSTALL.md#7-enable-the-reshade-effects-and-put-them-in-order)).
+7. Search for Lightwarden and install. In-game, open Lightwarden with `/lw` (or `/lightwarden`). The shipped look (overall settings, Reshade settings) loads by itself the first time. If the Reshade effects didn't enable themselves, enable and drag into this order:
+   
+   Lightwarden Light
+   Lightwarden Convolution Bloom
+   Lightwarden Diffusion (pre-tonemap)
+   Lightwarden Halation (pre-tonemap)
+   Lightwarden DoF
+   Lightwarden Motion Blur
+   Lightwarden Lens Flare
+   Lightwarden Lens
+   Lightwarden Grade
+   Lightwarden Finish
    
 8. You should be set!
    
