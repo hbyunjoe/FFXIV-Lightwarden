@@ -9,8 +9,18 @@ Video guide here: [Installing Lightwarden from scratch](https://www.youtube.com/
 1. I cannot possibly account for everyone's unique setups, but remove/rename REST (Reshade Effect Shader Toggler) and rename/backup your existing Reshade.ini and Reshade preset before starting.
 2. Install [XIVLauncher](https://goatcorp.github.io/) (with Dalamud) and ReShade with full add-on support.
 3. Copy what's inside the Lightwarden-x.xxx.x.zip's `game folder` into your game folder.
-4. In the Reshade menu, don't enable any effects yet. At the bottom, under "Global Preprocessor Definitions, set `RESHADE_DEPTH_INPUT_IS_REVERSED` to `1`. If it isn't in the list, click **+**, paste the string in and set it to `1`. `RESHADE_DEPTH_INPUT_IS_UPSIDE_DOWN` and `RESHADE_DEPTH_INPUT_IS_LOGARITHMIC` stay at `0`. Also check ReShade's Add-ons tab: Generic Depth must stay on.
-5. In the game's graphics settings: Real-Time Reflections **on**, Shadow Softening on **Weak** or **Strong** (not Strongest), Ambient Occlusion on **GTAO**, and Depth of Field **on**.
+4. In the Reshade menu, don't enable any effects yet. At the bottom, under "Global Preprocessor Definitions, set 
+   - `RESHADE_DEPTH_INPUT_IS_REVERSED` to `1`.
+   If it isn't in the list, click **+**, paste the string in and set it to `1`.
+   - `RESHADE_DEPTH_INPUT_IS_UPSIDE_DOWN` and `RESHADE_DEPTH_INPUT_IS_LOGARITHMIC` stay at `0`.
+   Also check ReShade's Add-ons tab: Generic Depth must stay on.
+5. In the game's graphics settings:
+
+   - Real-Time Reflections **on**
+   - Shadow Softening on **Weak** or **Strong** (not Strongest)
+   - Ambient Occlusion on **GTAO**
+   - and Depth of Field **on**
+   
 6. In Dalamud, go to the Experimental Tab, add the Lightwarden repository (copy URL from the code below), and set Dalamud's ReShade handling to **ReShade Addon (reshade_overlay)** so its windows don't get affected by DoF.
 ```
 https://raw.githubusercontent.com/hbyunjoe/FFXIV-Lightwarden/main/repo.json
