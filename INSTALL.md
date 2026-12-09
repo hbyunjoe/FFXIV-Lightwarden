@@ -107,22 +107,27 @@ https://raw.githubusercontent.com/hbyunjoe/FFXIV-Lightwarden/main/repo.json
 
 Once in-game, type `/lightwarden` (or `/lw`, if no other plugin has taken it) in the chat box. The first time, it loads the shipped look (**Default**, my own settings, along with my per-zone light edits: the floating lights I dimmed or turned off, and a few zones' own sun, moon and ambient light) and switches its effects on in ReShade by itself. It saves them through ReShade's Auto Save (on unless you turned it off; if you did, save your preset with the button that is at the bottom of each page [only appears after an edit]).
 
-While the Reshade effects should turn on automatically on first start, sometimes you may have to reload the Default (Shipped) preset for it to take effect. If they don't load at all for any reason, you may have to manually tick them on, here's the order:
+The ReShade effects should turn on by themselves on first start. If they don't, pick the **Default (Shipped)** preset again in Lightwarden's window. If that still doesn't do it, tick these in ReShade's Home tab and drag them into this order:
 
-**Putting them in order:** the first five above are drawn inside the game's own lighting, so where they sit in ReShade's list doesn't matter. The other six follow ReShade's list, which starts out alphabetical. In ReShade's Home tab, drag them into this order, top to bottom:
+1. Lightwarden Light
+2. Lightwarden Convolution Bloom (pre-tonemap)
+3. Lightwarden Diffusion (pre-tonemap)
+4. Lightwarden Halation (pre-tonemap)
+5. Lightwarden Tonemap
+6. Lightwarden DoF
+7. Lightwarden Motion Blur
+8. Lightwarden Lens Flare
+9. Lightwarden Lens
+10. Lightwarden Grade
+11. Lightwarden Finish
 
-1. Lightwarden DoF
-2. Lightwarden Motion Blur
-3. Lightwarden Lens Flare
-4. Lightwarden Lens
-5. Lightwarden Grade
-6. Lightwarden Finish (keep it last)
+Leave every other Lightwarden entry unticked.
 
-Leave the rest of Lightwarden's entries off: Lightwarden Bloom (pre-tonemap), the versions without "(pre-tonemap)" and Lightwarden Grade Scopes. A plain version ticked as well as its "(pre-tonemap)" twin gives you that effect twice.
+The first five, the order doesn't matter but just follow this list if you get lost (or use the button on the Dalamud plugin to auto-sort the load order).
 
-Any third-party effects can sit in between, but keep anything that changes colour before Lightwarden Grade. And because anything in Lightwarden's Picture tab works before the tonemapper, I'd recommend using those controls anyway. Think of it as working with the RAW or ProRes files versus .jpg.
+**Third-party effects:** put them between Lightwarden DoF and Lightwarden Finish. Anything that changes colour goes above Lightwarden Grade.
 
-**If you use Upscaling:** Restart the game once since LW needs to probe for swaps. You only need to do this the first time.
+**If you use Upscaling:** restart the game once after the first start.
 
 ## 8. Set your quality (or tinker away)
 
