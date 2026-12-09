@@ -93,7 +93,7 @@ Open System Configuration, and in the graphics settings change these:
 ## 6. Install the Dalamud plugin
 
 1. Open Dalamud's settings (hover over the Dalamud icon at the top left of the screen and click **Dalamud Settings**, or type `/xlsettings`) and go to **Experimental**.
-2. Paste Lightwarden's repository URL below, under custom plugin repositories, and make sure its box is ticked. Paste the link below, and make sure to hit the **+** icon to have it added.:
+2. Paste Lightwarden's repository URL below, under custom plugin repositories, and make sure its box is ticked:
 ```
 https://raw.githubusercontent.com/hbyunjoe/FFXIV-Lightwarden/main/repo.json
 ```
@@ -107,7 +107,7 @@ https://raw.githubusercontent.com/hbyunjoe/FFXIV-Lightwarden/main/repo.json
 
 Once in-game, type `/lightwarden` (or `/lw`, if no other plugin has taken it) in the chat box. The first time, it loads the shipped look (**Default**, my own settings, along with my per-zone light edits: the floating lights I dimmed or turned off, and a few zones' own sun, moon and ambient light) and switches its effects on in ReShade by itself. It saves them through ReShade's Auto Save (on unless you turned it off; if you did, save your preset with the button that is at the bottom of each page [only appears after an edit]).
 
-The ReShade effects should turn on by themselves on first start. If they don't, pick the **Default (Shipped)** preset again in Lightwarden's window. If that still doesn't do it, tick these in ReShade's Home tab and drag them into this order:
+The ReShade effects should turn on by themselves on first start. If they don't, pick either **Default (Shipped)** preset again in Lightwarden's window or the "back to the shipped look" button. If that still doesn't do it, manually tick these in ReShade's Home tab and drag them into this order:
 
 1. Lightwarden Light
 2. Lightwarden Convolution Bloom (pre-tonemap)
@@ -134,7 +134,12 @@ The first five, the order doesn't matter but just follow this list if you get lo
 Lightwarden's window opens on the **Simple** tab:
 
 - **Overall quality:** Low to Ultra. Ultra is the look as I made it; each level down turns off options and runs faster. There's a row for each part (reflections, water, GI, shadows, fog, clouds and so on) if you'd rather choose what you pay for.
-- **Render size:** the size the game draws at before DLSS makes the full picture, which is the largest lever on speed. Needs an NVIDIA RTX card, NVIDIA DLSS with dynamic resolution in the game's settings (step 5), and one restart after the first start (step 7).
+- **Render size:** Upscaling;
+  1. In the game's System Configuration > Graphics Settings, set **Graphics Upscaling** to the appropriate one:
+  - **DLSS** with **Enable dynamic resolution (might be greyed it, no problem)**
+  - **FSR** with **Anti-aliasing** set to **TSCMAA + Camera Jitter**
+  2. Lightwarden may need to probe the swap before the upscaling takes affect so if you haven't restarted once,     do so.
+  3. In Lightwarden's Dalamud plugin, pick the matching upscaling mode, and change the settings as needed.
 - **Picture style:** a different grade on the finished picture, without touching anything else.
 
 Or deep dive if you want: the other tabs give almost every feature its own switch (untick **Show all settings** to keep only the simple page). [FEATURES.md](FEATURES.md) goes through them all (mostly).
