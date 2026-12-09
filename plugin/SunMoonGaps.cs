@@ -48,7 +48,7 @@ public sealed partial class Plugin
         var changed = false;
         var old = p.AddonMinorNow < SunMoonGapsAddonMinor;
         if (old) ImGui.BeginDisabled();
-        changed |= ImGui.Checkbox("Sun and moon through gaps in the clouds##sunmoongaps", ref c.SunMoonGaps);
+        changed |= Ui.Checkbox("Sun and moon through gaps in the clouds##sunmoongaps", ref c.SunMoonGaps);
         if (old) ImGui.EndDisabled();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("The sun and moon keep a clear sky's brightness, covered only by the clouds actually in front of them.\nCost: well "
             + "under 0.1 ms.");
@@ -56,7 +56,7 @@ public sealed partial class Plugin
         {
             ImGui.Indent();
             ImGui.SetNextItemWidth(220f);
-            changed |= ImGui.SliderFloat("Brightness through a gap##sunmoongaps", ref c.SunMoonGapsBright, 0f, 1.9f, "%.2f");
+            changed |= Ui.SliderFloat("Brightness through a gap##sunmoongaps", ref c.SunMoonGapsBright, 0f, 1.9f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("1: about as bright as a clear day's sun (and a clear night's moon glow). 0: the game's "
                 + "dimmed sun and moon (only the cloud cover added).");
             changed |= CompareBox("Compare (left half the game's)##sunmoongaps", ref c.SunMoonGapsCompare);

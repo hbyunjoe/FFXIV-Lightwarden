@@ -191,7 +191,7 @@ public sealed partial class Plugin
         {
             var oldF = p.AddonMinorNow < CloudShadowsFollowAddonMinor;
             if (oldF) ImGui.BeginDisabled();
-            changed |= ImGui.Checkbox("Shadows follow the clouds##sunbreaks", ref c.CloudShadowsFollow);
+            changed |= Ui.Checkbox("Shadows follow the clouds##sunbreaks", ref c.CloudShadowsFollow);
             if (oldF) ImGui.EndDisabled();
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Shadows go soft under our clouds and crisp in a break or open sky, in any weather. Needs \"Soft shadows\" and add-on "
                 + "1.150.\nCost: a few hundredths of a ms (estimated).");
@@ -199,7 +199,7 @@ public sealed partial class Plugin
             {
                 ImGui.Indent();
                 ImGui.SetNextItemWidth(160f);
-                changed |= ImGui.SliderFloat("How much##cloudfollow", ref c.CloudShadowsFollowAmount, 0f, 1f, "%.2f");
+                changed |= Ui.SliderFloat("How much##cloudfollow", ref c.CloudShadowsFollowAmount, 0f, 1f, "%.2f");
                 if (ImGui.IsItemHovered()) Ui.Tip("0: the weather's softness everywhere, as before. 1: soft under a cloud, crisp in a break.\nCost: none.");
                 ImGui.Unindent();
             }
@@ -208,7 +208,7 @@ public sealed partial class Plugin
         {
             var old = p.AddonMinorNow < SunBreaksAddonMinor;
             if (old) ImGui.BeginDisabled();
-            changed |= ImGui.Checkbox("The sun on the ground follows the breaks##sunbreaks", ref c.SunBreaks);
+            changed |= Ui.Checkbox("The sun on the ground follows the breaks##sunbreaks", ref c.SunBreaks);
             if (old) ImGui.EndDisabled();
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("In cloudy weather, ground under a break gets a clear day's sun while ground under cloud stays as it is.\nCost: next to "
                 + "nothing.");
@@ -216,7 +216,7 @@ public sealed partial class Plugin
             {
                 ImGui.Indent();
                 ImGui.SetNextItemWidth(160f);
-                changed |= ImGui.SliderFloat("Sun in a break##sunbreaks", ref c.SunBreaksLight, 0f, 1.5f, "%.2f");
+                changed |= Ui.SliderFloat("Sun in a break##sunbreaks", ref c.SunBreaksLight, 0f, 1.5f, "%.2f");
                 if (ImGui.IsItemHovered()) Ui.Tip("1: a clear day's sun. Lower: a softer patch. Above 1: brighter than a clear day (a stylised look).\nCost: "
                     + "none.");
                 ImGui.Unindent();
@@ -226,7 +226,7 @@ public sealed partial class Plugin
         {
             var oldR = p.AddonMinorNow < GodRaysAddonMinor;
             if (oldR) ImGui.BeginDisabled();
-            changed |= ImGui.Checkbox("God rays out of the breaks##godrays", ref c.GodRays);
+            changed |= Ui.Checkbox("God rays out of the breaks##godrays", ref c.GodRays);
             if (oldR) ImGui.EndDisabled();
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Beams of sunlight in the fog through the breaks in our clouds; on fair days, darker air under stray clouds. Needs "
                 + "Lightwarden's fog and add-on 1.152.\nCost: under 0.05 ms (estimated).");
@@ -234,25 +234,23 @@ public sealed partial class Plugin
             {
                 ImGui.Indent();
                 ImGui.SetNextItemWidth(160f);
-                changed |= ImGui.SliderFloat("Beams' brightness##godrays", ref c.GodRaysBright, 1f, 6f, "%.1f");
+                changed |= Ui.SliderFloat("Beams' brightness##godrays", ref c.GodRaysBright, 1f, 6f, "%.1f");
                 if (ImGui.IsItemHovered()) Ui.Tip("In cloudy weather, how much brighter the fog is in a break than the game's dull fog: 1 no "
                     + "brighter (only the shafts' shadows), 3 to start, 6 a stylised blaze. Less as the weather clears.\nCost: none.");
                 ImGui.SetNextItemWidth(160f);
-                changed |= ImGui.SliderFloat("Shade under a stray cloud##godrays", ref c.GodRaysDark, 0f, 1f, "%.2f");
+                changed |= Ui.SliderFloat("Shade under a stray cloud##godrays", ref c.GodRaysDark, 0f, 1f, "%.2f");
                 if (ImGui.IsItemHovered()) Ui.Tip("On a fair day, how much darker the air is under one of our clouds: 0 not at all, 0.6 to "
                     + "start, 1 the sun's light gone. Less as the weather clouds over (then the whole sky is the cloud).\nCost: none.");
                 if (ShowRefinements)   // (1.196) the public build has no box for this: it follows the look (PublicBuild.cs)
                 {
                     // (1.195, add-on 1.186; the fog's audit F-G) the beams in the game's own fog
-                    changed |= ImGui.Checkbox("Brighten the game's fog too##godrays", ref c.GodRaysFog);
-                    if (ImGui.IsItemHovered()) Ui.Tip("The beams' brightness only shows in Lightwarden's haze and mist. The game's own fog can be "
-                        + "darkened under a cloud but never brightened in a break, so with no haze the beams barely show.\nOn: in a break the "
-                        + "game's fog gets brighter too.\nCost: none. Needs add-on 1.186.");
+                    changed |= Ui.Checkbox("Brighten the game's fog too##godrays", ref c.GodRaysFog);
+                    if (ImGui.IsItemHovered()) Ui.Tip("In a cloud break the game's own fog brightens too, so the beams show without Lightwarden's haze.\nCost: none.");
                     if (c.GodRaysFog)
                     {
                         ImGui.Indent();
                         ImGui.SetNextItemWidth(160f);
-                        changed |= ImGui.SliderFloat("How much##godraysfog", ref c.GodRaysFogStrength, 0f, 1f, "%.2f");
+                        changed |= Ui.SliderFloat("How much##godraysfog", ref c.GodRaysFogStrength, 0f, 1f, "%.2f");
                         if (ImGui.IsItemHovered()) Ui.Tip("0: as before. 1: the game's fog as much brighter in a break as the haze is. 0.35 to "
                             + "start: more can wash the distance out.\nCost: none.");
                         var grCmp = p.godRaysFogCompare;
@@ -268,7 +266,7 @@ public sealed partial class Plugin
         {
             ImGui.Indent();
             ImGui.SetNextItemWidth(160f);
-            changed |= ImGui.SliderFloat("Edge of a patch##sunbreaks", ref c.SunBreaksEdge, 0f, 1f, "%.2f");
+            changed |= Ui.SliderFloat("Edge of a patch##sunbreaks", ref c.SunBreaksEdge, 0f, 1f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("For both options above. 0: a patch fades in gently from thin cloud. 1: only a real break counts, with a "
                 + "sharper edge (the map is coarse: an edge is never sharper than a few metres).\nCost: none.");
             changed |= CompareBox("Compare: the left of the view as before##sunbreaks", ref c.SunBreaksCompare);

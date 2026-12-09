@@ -8,6 +8,98 @@ namespace Lightwarden;
 // passes at a time. Step 1: the AO.
 public sealed partial class Plugin
 {
+    // (1.207.4, his test of 67 %, 100 % and 99 %) the factor the game's jitter is raised by while FSR runs, set from the add-on's
+    // measure of the jitter's reach so it spans about +-0.5 px at every size (x 4 was right at 67 %, twice too much at 99 %)
+    internal float fsrJitterK = 4f;
+    private uint fsrReachSeq = uint.MaxValue;
+    private uint FsrKBits() => (uint)Math.Clamp(MathF.Round(fsrJitterK * 16f), 16f, 128f);
+    // (1.207.4, stage 3) the add-on that has AMD FSR (fsr_bridge.hpp in both builds)
+    internal const uint FsrAddon = 30800;   // ((1.208.0) the first release with it)
+    private bool fsrJmHeld;
+    private float fsrJmGame;
+    /// <summary>Camera word 624: bit 0 the bridge, 1 FSR in the frame, 2-5 the tests' flips, 6 the debug view, 7 AMD's checks, 16-23
+    /// the sharpness (x 255).</summary>
+    internal uint FsrCtlWord()
+    {
+        var c = config;
+        var inFrame = c.Enabled && c.FsrOn && AddonMinorNow >= FsrAddon;
+        var sharp = (uint)Math.Clamp(MathF.Round((float.IsFinite(c.FsrSharpness) ? c.FsrSharpness : 0.2f) * 255f), 0f, 255f) << 16
+                    | FsrKBits() << 8;
+        return inFrame ? 1u | 2u | sharp : 0u;
+    }
+    // each frame: while FSR runs in the frame (the add-on's status bit 16), the game's jitter multiplier x fsrJitterK (the probe's
+    // jitter spanned a quarter of a pixel; FSR wants about a whole one); the game's own put back when it stops
+    private unsafe void FsrJitterTick()
+    {
+        var gc = FFXIVClientStructs.FFXIV.Client.Graphics.Render.GraphicsConfig.Instance();
+        var st = atmos.TryReadCamera(out var rd) ? rd.FsrStatus : 0u;
+        var on = (FsrCtlWord() & 2u) != 0 && gc != null && (st & (3u << 16)) != 0;
+        if (!on)
+        {
+            if (fsrJmHeld && gc != null) { gc->JitterMultiplier = fsrJmGame; Log.Information($"Lightwarden: FSR: the game's jitter multiplier back at {fsrJmGame:0.###}."); }
+            fsrJmHeld = false;
+            return;
+        }
+        if (!fsrJmHeld)
+        {
+            var jm = gc->JitterMultiplier;
+            if (!float.IsFinite(jm) || jm <= 0.01f || jm >= 16f) return;
+            fsrJmGame = jm; fsrJmHeld = true;
+            Log.Information($"Lightwarden: FSR: the game's jitter multiplier was {jm:0.###}; x {fsrJitterK:0.##} while FSR runs.");
+        }
+        // the factor from the add-on's last measure, taken at this factor: the reach to about 0.5 px
+        var w = rd.FsrReach;
+        if (w != 0u && (w >> 20) != fsrReachSeq)
+        {
+            fsrReachSeq = w >> 20;
+            var reach = (w & 0xFFFu) / 1000f;
+            if (((w >> 12) & 0xFFu) == FsrKBits() && reach > 0.05f)
+            {
+                var k = Math.Clamp(fsrJitterK * 0.5f / reach, 1f, 8f);
+                if (MathF.Abs(k / fsrJitterK - 1f) > 0.06f)
+                {
+                    Log.Information($"Lightwarden: FSR: the jitter reached +-{reach:0.000} px at x {fsrJitterK:0.##}: x {k:0.##} from now.");
+                    fsrJitterK = k;
+                }
+            }
+        }
+        gc->JitterMultiplier = Math.Clamp(fsrJmGame * Math.Clamp(fsrJitterK, 1f, 8f), 0.05f, 15f);
+    }
+
+    // (1.207.4) the game's Graphics Upscaling (0 AMD FSR, 2 NVIDIA DLSS) and its 3D resolution scale (percent), read at most once a
+    // second; 99 and 0 when they can't be read
+    private long gameUpAt;
+    private uint gameUpType = 99u, gameUpScale;
+    internal (uint Type, uint Scale) GameUpscaling()
+    {
+        var now = Environment.TickCount64;
+        if (now - gameUpAt < 1000 && gameUpAt != 0) return (gameUpType, gameUpScale);
+        gameUpAt = now;
+        gameUpType = 99u; gameUpScale = 0u;
+        try
+        {
+            var gs = GameSettings;
+            if (gs != null)
+            {
+                if (gs.TryGet(Dalamud.Game.Config.SystemConfigOption.GraphicsRezoUpscaleType, out uint u)) gameUpType = u;
+                if (gs.TryGet(Dalamud.Game.Config.SystemConfigOption.GraphicsRezoScale, out uint sc)) gameUpScale = sc;
+            }
+        }
+        catch { /* not readable: nothing said */ }
+        return (gameUpType, gameUpScale);
+    }
+    // (1.207.4) the game's 3D resolution scale set from FSR's size list (the same setting as the game's own slider)
+    internal void SetGameRenderScale(uint percent)
+    {
+        try
+        {
+            GameSettings?.Set(Dalamud.Game.Config.SystemConfigOption.GraphicsRezoScale, Math.Clamp(percent, 50u, 100u));
+            gameUpAt = 0;
+            Log.Information($"Lightwarden: FSR: the game's 3D resolution scale set to {percent} %.");
+        }
+        catch (Exception e) { Log.Warning(e, "Lightwarden: FSR: the game's 3D resolution scale couldn't be set"); }
+    }
+
     /// <summary>What the add-on last saw the game's scene drawn at, in words (the Upscaling page and the capture's notes).</summary>
     internal static string SceneSizeText(Plugin p)
     {
@@ -48,106 +140,147 @@ public sealed partial class Plugin
             + MathF.Round(24f * k).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " frames; AO: " + MathF.Round(12f * k).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + ")";
     }
 
+    // (1.207.4) the page's first row: which upscaler Lightwarden works with. "NVIDIA DLSS" is the DLSS controls' box (DlssControls),
+    // "AMD FSR" Lightwarden's FSR (FsrOn); the game's own setting has to match, which the line below the row says when it doesn't
+    private static readonly string[] UpscalerNames = { "The game's own", "NVIDIA DLSS", "AMD FSR" };
+
     private static bool DrawUpscaling(Plugin p, Configuration c)
     {
         var changed = false;
-        Help("With DLSS or FSR upscaling (OptiScaler's Quality, Balanced and so on), the game draws its scene smaller than the screen and "
-            + "the upscaler makes the full picture from it. Lightwarden's passes were written for a scene as large as the screen (DLAA), "
-            + "and at a smaller one most of them go wrong. This is being put right one group of passes at a time.");
+        Help("The game draws a smaller picture and the upscaler makes the full one from it. Pick the upscaler here, and the same one "
+            + "in the game (System Configuration > Graphics Settings > Graphics Upscaling).");
+        var up = c.FsrOn ? 2 : c.DlssControls ? 1 : 0;
+        ImGui.SetNextItemWidth(220f);
+        if (Ui.Combo("Upscaler##ups", ref up, UpscalerNames, UpscalerNames.Length))
+        {
+            c.DlssControls = up == 1;
+            c.FsrOn = up == 2;
+            if (up != 0) c.FollowSceneSize = true;   // (as the Simple page's render size: below 100 % the passes must follow it)
+            changed = true;
+        }
+        if (ImGui.IsItemHovered())
+            Ui.Tip("NVIDIA DLSS: its model and render size (RTX cards). AMD FSR: AMD's newer FSR in place of the game's (any card). "
+                + "The game's own: left alone.");
+        var need = GameUpscalerNote(p, c, up);
+        if (need.Length > 0) WarnText(need);
+        if (up == 1) changed |= DrawDlssControls(p, c);
+        else if (up == 2) changed |= DrawFsrControls(p, c);
+        ImGui.Separator();
         ImGui.BeginDisabled(p.AddonMinorNow < SceneSizeAddonMinor);
-        changed |= ImGui.Checkbox("Follow the game's render size##upscaling", ref c.FollowSceneSize);
+        changed |= Ui.Checkbox("Follow the game's render size##upscaling", ref c.FollowSceneSize);
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-            Ui.Tip("Passes work at the game's render size instead of the full buffer, so they line up with the picture and cost less with "
-                + "DLSS or FSR. Keep it on whenever the game draws below 100%: off, the water's reflections lean and the AO, GI and fog sit "
-                + "wrong. At full size (DLAA, native) it changes nothing. Needs add-on 1.131.");
+            Ui.Tip("Lightwarden's passes work at the size the game renders at, so they line up with the picture. Keep it on with any "
+                + "upscaler below 100 %.\nCost: none (less at a smaller size).");
         ImGui.TextWrapped("Now: " + SceneSizeText(p) + ".");
-        ImGui.Separator();
-        // (plugin 1.141, add-on 1.136) steady small lights
-        ImGui.TextUnformatted("Small lights in the distance");
         ImGui.BeginDisabled(p.AddonMinorNow < 236);
-        changed |= ImGui.Checkbox("Steady small lights in the distance##upscaling", ref c.SteadyLights);
+        changed |= Ui.Checkbox("Steady small lights in the distance##upscaling", ref c.SteadyLights);
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-            Ui.Tip("Stops tiny far lamps blinking under upscaling by averaging their light over frames. A lamp's light may trail while "
-                + "turning.\nCost: one full-screen pass and about 120 MB.");
+            Ui.Tip("Stops tiny far lamps blinking under upscaling. A lamp's light may trail while turning.\nCost: one full-screen pass "
+                + "and about 120 MB.");
         if (c.SteadyLights)
         {
             ImGui.SetNextItemWidth(220f);
-            changed |= ImGui.SliderFloat("Strength##steadylights", ref c.SteadyLightsStrength, 0f, 1f, "%.2f");
+            changed |= Ui.SliderFloat("Strength##steadylights", ref c.SteadyLightsStrength, 0f, 1f, "%.2f");
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-                Ui.Tip("How much of the blinking is taken out. 1 all, 0 none.\nCost: none.");
+                Ui.Tip("How much of the blinking is taken out.\nCost: none.");
             ImGui.SetNextItemWidth(220f);
-            changed |= ImGui.SliderFloat("From how far (m)##steadylights", ref c.SteadyLightsFrom, 5f, 200f, "%.0f");
+            changed |= Ui.SliderFloat("From how far (m)##steadylights", ref c.SteadyLightsFrom, 5f, 200f, "%.0f");
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-                Ui.Tip("Nothing nearer than this is touched (sparkle on snow and sand, glints on gear and wet ground near you keep their "
-                    + "twinkle); it eases in up to one and a half times this distance.\nCost: none of its own.");
+                Ui.Tip("Nothing nearer is touched, so sparkle and glints near you keep their twinkle.\nCost: none.");
         }
         ImGui.EndDisabled();
-        ImGui.Separator();
-        // (plugin 1.143, add-on 1.138) longer history at a smaller render size
-        ImGui.TextUnformatted("GI and AO at a smaller render size");
         ImGui.BeginDisabled(p.AddonMinorNow < 238);
-        changed |= ImGui.Checkbox("Longer history at a smaller render size##upscaling", ref c.LongerHistory);
+        changed |= Ui.Checkbox("Longer GI and AO history at a smaller size##upscaling", ref c.LongerHistory);
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-            Ui.Tip("At a smaller render size, the GI and AO keep their history longer to cancel the extra noise; they react to light "
-                + "changes more slowly.\nCost: none. Needs \"Follow the game's render size\".");
+            Ui.Tip("Below 100 %, the GI and AO average over more frames to hide the extra noise. They react to light changes more "
+                + "slowly.\nCost: none.");
         if (c.LongerHistory)
         {
             ImGui.SetNextItemWidth(220f);
-            changed |= ImGui.SliderFloat("Strength##longerhistory", ref c.LongerHistoryStrength, 0f, 1f, "%.2f");
+            changed |= Ui.SliderFloat("Strength##longerhistory", ref c.LongerHistoryStrength, 0f, 1f, "%.2f");
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-                Ui.Tip("How much longer the history is. 1 all the way, 0 none.\nCost: none.");
+                Ui.Tip("How much longer.\nCost: none.");
+            ImGui.TextWrapped("Now: " + LongerHistoryText(p) + ".");
         }
-        ImGui.TextWrapped("Now: " + LongerHistoryText(p) + ".");
         ImGui.EndDisabled();
-        ImGui.Separator();
         changed |= DrawDepthNoJitter(p, c);   // (plugin 1.184, add-on 1.172)
-        ImGui.TextUnformatted("Passes that follow it so far:");
-        ImGui.BulletText("Ambient occlusion (and the game's footprints in it)");
-        if (p.AddonMinorNow >= 232)   // (plugin 1.137, add-on 1.132)
-            ImGui.BulletText("Global illumination: the bounce, the light from glows, the fill; the lamps' own light; the sky's shade from above");
-        if (p.AddonMinorNow >= 233)   // (plugin 1.138, add-on 1.133)
-            ImGui.BulletText("Reflections on surfaces and gear; the water's reflections and the mirror they read");
-        if (p.AddonMinorNow >= 234)   // (plugin 1.139, add-on 1.134)
-            ImGui.BulletText("Lightwarden's fog: shafts, haze, the ground mist, lamps and glows in the fog (the game's own fog was used until then)");
-        if (p.AddonMinorNow >= 235)   // (plugin 1.140, add-on 1.135)
-            ImGui.BulletText("Wet surfaces, specular anti-aliasing, sparkle on snow and sand (they were off until then); the GI seeing off screen");
-        if (p.AddonMinorNow >= 237)   // (plugin 1.142, add-on 1.137)
-            ImGui.BulletText("What ReShade's effects read: the depth (its edges by the filtered value), the game's motion, the effects' own depth, the hair edges' source");
-        if (p.AddonMinorNow >= 239)   // (plugin 1.144, add-on 1.139; needs Lightwarden Light 1.2, Diffusion 1.3, Halation 1.3, Tonemap 1.11; (1.144.1) Bloom 2.2)
-            ImGui.BulletText("ReShade effects on the game's light: Light, Bloom, Diffusion, Halation and the Tonemap work on the scene's part alone");
-        if (p.AddonMinorNow >= 238)   // (plugin 1.143, add-on 1.138)
-            ImGui.BulletText("The GI's and the AO's history, kept longer at a smaller size (the option above; off by default)");
-        ImGui.TextUnformatted("Still to come, and wrong at a smaller render size until then:");
-        if (p.AddonMinorNow < 232) ImGui.BulletText("Global illumination and the lamps' own light (the add-on 1.132 has them)");
-        if (p.AddonMinorNow < 233) ImGui.BulletText("Reflections, water and the mirror (the add-on 1.133 has them)");
-        if (p.AddonMinorNow < 234) ImGui.BulletText("Fog and mist (the add-on 1.134 has them; until then the game's own fog is used)");
-        if (p.AddonMinorNow < 235) ImGui.BulletText("Wet surfaces, specular anti-aliasing, sparkle (the add-on 1.135 has them; until then they are off)");
-        if (p.AddonMinorNow < 237) ImGui.BulletText("What ReShade's effects read after the upscaler: depth, motion (the add-on 1.137 has them)");
-        // (plugin 1.143.1) said in full: 1.142 called the tonemap right, but its meter reads the whole buffer too. (1.144) The
-        // add-on 1.139 tells the effects which part is the scene, and Light 1.2, Diffusion 1.3, Halation 1.3, Tonemap 1.11 use it
-        if (p.AddonMinorNow >= 239)
-            ImGui.BulletText("Nothing known.");   // (1.144.1: Bloom 2.2's two techniques for the game's light follow it too)
-        else
-        {
-        ImGui.BulletText("ReShade effects drawn into the game's light (Light, Bloom, Diffusion, Halation, Tonemap): they work on the whole");
-        ImGui.TextWrapped("      buffer, and the part the scene doesn't use is black. What they do pixel by pixel is right. What they measure over "
-            + "the frame is not: the tonemap's meter, the glows' key and Light's averages count that black as part of the picture. An "
-            + "automatic exposure then reads the scene as darker than it is and goes up as far as its limits allow, and blurs "
-            + "reach into the black at the right and bottom edges. (Seen in game, Nov 26: sky and glows far too bright by day. The "
-            + "add-on 1.139 with the effect files of plugin 1.144 has the fix.)");
-        }
-        ImGui.TextUnformatted("Seen right in game at DLSS Quality (Nov 26):");
-        ImGui.BulletText("Skin and hair up close, hair edges, the depth of field's edge, clouds by day, lamp shadows");
-        ImGui.TextUnformatted("Expected to be right as they are, not yet checked in game at a smaller size:");
-        ImGui.BulletText("The lens flare (read through again for 1.143: it was built for a smaller view from the start, nothing changed)");
-        ImGui.BulletText("Light through skin, the sun's shadows, aetherytes, sand and snow on the wind");
-        ImGui.Separator();
-        ImGui.TextWrapped("In OptiScaler, pick the quality (Quality, Balanced...) and restart the game: the render size only holds still after "
-            + "a restart. While it floats from frame to frame, the passes follow it a frame late.");
-        ImGui.Separator();
-        changed |= DrawDlssControls(p, c);   // (1.173, add-on 1.163)
         return changed;
+    }
+
+    // (1.207.4) what to set in the game for the upscaler picked, in a line; empty when it matches. FSR: also when the game's
+    // upscaling is right but its FSR passes aren't seen for three seconds in play (its anti-aliasing isn't TSCMAA + Camera Jitter)
+    private static long fsrNotSeenSince;
+    private static string GameUpscalerNote(Plugin p, Configuration c, int up)
+    {
+        if (up == 0) return "";
+        var (type, _) = p.GameUpscaling();
+        if (type == 99u) return "";
+        if (up == 1 && type != 2u)
+            return "Set the game's Graphics Upscaling to NVIDIA DLSS too (System Configuration > Graphics Settings).";
+        if (up != 2) return "";
+        if (type != 0u)
+            return "Set the game's Graphics Upscaling to AMD FSR too, with Anti-aliasing at TSCMAA + Camera Jitter "
+                + "(System Configuration > Graphics Settings).";
+        var fs = p.atmos.TryReadCamera(out var rd) ? rd.FsrStatus : 0u;
+        var now = Environment.TickCount64;
+        if ((fs & 16u) == 0u || (fs & (3u << 16)) != 0u || p.state is not ("Gameplay" or "Cutscene" or "GPose")) { fsrNotSeenSince = 0; return ""; }
+        if (fsrNotSeenSince == 0) fsrNotSeenSince = now;
+        return now - fsrNotSeenSince < 3000 ? ""
+            : "The game's own FSR isn't running. Set Anti-aliasing to TSCMAA + Camera Jitter (System Configuration > Graphics Settings).";
+    }
+
+    // (1.207.4, the FSR plan's stage 3) the FSR controls: the render size (the game's own 3D resolution scale, which FSR's modes are
+    // named sizes of; the game's slider goes from 50 to 100), the sharpness and what runs, with its cost
+    // ((1.207.4, his test of 67 %, 100 % and 99 %) no 100 %: there the game turns its own FSR off, so Lightwarden's has nothing to step
+    // in for and the picture is the game's TSCMAA alone (the log showed no FSR frames at 100 %); Native AA is 99 %)
+    private static readonly string[] FsrSizeNames = { "Native AA (99 %)", "Quality (67 %)", "Balanced (59 %)", "Performance (50 %)" };
+    private static readonly uint[] FsrSizeValues = { 99u, 67u, 59u, 50u };
+    private static float fsrMsShown = -1f;
+
+    private static bool DrawFsrControls(Plugin p, Configuration c)
+    {
+        var changed = false;
+        if (p.AddonMinorNow < FsrAddon)
+        {
+            ImGui.TextDisabled($"Needs the ReShade add-on 1.208.0 (this one is {AddonVer(p.AddonMinorNow)}).");
+            return false;
+        }
+        var (_, scale) = p.GameUpscaling();
+        var at = Array.IndexOf(FsrSizeValues, scale);
+        var preview = scale == 0u ? "Unknown" : at >= 0 ? FsrSizeNames[at] : $"Custom ({scale} %)";
+        ImGui.SetNextItemWidth(220f);
+        if (Ui.BeginCombo("Render size##fsr", preview))
+        {
+            for (var i = 0; i < FsrSizeValues.Length; i++)
+                if (ImGui.Selectable(FsrSizeNames[i] + "##fsrsize", i == at)) p.SetGameRenderScale(FsrSizeValues[i]);
+            ImGui.EndCombo();
+        }
+        if (ImGui.IsItemHovered())
+            Ui.Tip("The size the game renders at; FSR makes the full picture from it. This is the game's own 3D Resolution Scaling. "
+                + "At 100 % the game turns FSR off, so Native AA is 99 %.\nCost: smaller is faster and softer.");
+        ImGui.SetNextItemWidth(220f);
+        changed |= Ui.SliderFloat("Sharpness##fsr", ref c.FsrSharpness, 0f, 1f, "%.2f");
+        if (ImGui.IsItemHovered()) Ui.Tip("FSR's own sharpening. 0 is none.\nCost: none you'd see.");
+        ImGui.TextWrapped("Now: " + FsrText(p) + ".");
+        return changed;
+    }
+
+    /// <summary>Lightwarden's FSR in words, from the add-on's status (camera 764), with its GPU time.</summary>
+    internal static string FsrText(Plugin p)
+    {
+        if (!p.atmos.TryReadCamera(out var rd)) return "the add-on isn't answering yet";
+        var fs = rd.FsrStatus;
+        if ((fs & 64u) != 0) return "AMD's files aren't there. Copy the Lightwarden-FSR folder from the release's zip into the game folder";
+        if ((fs & 32u) != 0) return "it couldn't start (ReShade.log says why, under \"FSR\")";
+        if ((fs & (1u << 18)) != 0) return "a frame failed, so the game's own FSR runs (ReShade.log says why, under \"FSR:\")";
+        var ver = (fs >> 8) & 0xFFu;
+        var name = ver != 0 ? $"FSR {ver / 10}.{ver % 10}" : "FSR";
+        if ((fs & (1u << 16)) == 0) { fsrMsShown = -1f; return (fs & 16u) != 0 ? name + " ready, waiting for the game's AMD FSR" : "starting"; }
+        var ms = ((fs >> 21) & 0x7FFu) / 100f;
+        fsrMsShown = fsrMsShown < 0f ? ms : fsrMsShown + (ms - fsrMsShown) * 0.05f;
+        return name + " running, " + fsrMsShown.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
+            + " ms a frame (the game's TSCMAA and FSR 1 are skipped in its place)";
     }
     // (1.173, add-on 1.163) the DLSS controls (D2 of the DLSS and HDR report): the model preset and the render size of the game's own
     // DLSS, without OptiScaler. The add-on steps into the game's calls to NVIDIA's DLSS (ngx_probe.hpp): its box counts from the next
@@ -161,9 +294,12 @@ public sealed partial class Plugin
     private static readonly int[] DlssPresetValues = { 0, 11, 10, 13, 12 };
     private static readonly string[] DlssSizeNames =
     {
-        "The game's own", "DLAA (100 %)", "Ultra Quality (77 %)", "Quality (67 %)", "Balanced (58 %)", "Performance (50 %)", "Custom",
+        "The game's own", "DLAA (100 %)", "Ultra Quality (77 %)", "Quality (67 %)", "Balanced (58 %)", "Performance (50 %)",
+        "Ultra Performance (33 %)", "Custom",
     };
-    private static readonly int[] DlssSizeValues = { 0, 100, 77, 67, 58, 50 };   // ((1.176) Ultra Quality; "Custom" comes after the last)
+    // ((1.176) Ultra Quality; (1.207.3) Ultra Performance, which the add-on has named to DLSS as its own mode since 1.163; "Custom"
+    // comes after the last)
+    private static readonly int[] DlssSizeValues = { 0, 100, 77, 67, 58, 50, 33 };
 
     /// <summary>The camera region's word for the add-on: bit 0 the box, 8-15 the preset, 16-23 the size's percent.</summary>
     internal static uint DlssCtlWord(Configuration c, uint addonMinor)
@@ -174,38 +310,27 @@ public sealed partial class Plugin
         return 1u | (preset << 8) | (size << 16);
     }
 
+    // ((1.207.4) shown when the page's Upscaler is NVIDIA DLSS, which is the old "DLSS controls" box: no box, title or help of its own)
     private static bool DrawDlssControls(Plugin p, Configuration c)
     {
         var changed = false;
-        ImGui.TextUnformatted("DLSS controls");
-        Help("For the game's own DLSS (System Configuration > Graphics Settings > Graphics Upscaling: NVIDIA DLSS), without OptiScaler: "
-            + "which DLSS model it runs, and the size the game renders at before DLSS makes the full picture. With OptiScaler in, its "
-            + "own settings for these come after Lightwarden's and win.");
         if (p.AddonMinorNow < DlssCtlAddonMinor)
         {
             ImGui.TextDisabled($"Needs the ReShade add-on 1.163 (this one is {AddonVer(p.AddonMinorNow)}).");
             return false;
         }
-        changed |= ImGui.Checkbox("DLSS controls (from the next game start)##dlssctl", ref c.DlssControls);
-        if (ImGui.IsItemHovered())
-            Ui.Tip("Lets Lightwarden pick the DLSS model and the render size. It steps into the game's calls to NVIDIA's DLSS, so the box "
-                + "counts from the next game start; a start that doesn't reach its first frames turns it off again.\n"
-                + "Cost: none of its own (a heavier model or a larger render size costs what it costs).");
         if (c.DlssControls)
         {
             var pi = Math.Max(0, Array.IndexOf(DlssPresetValues, c.DlssPreset));
             ImGui.SetNextItemWidth(360f);
-            if (ImGui.Combo("Model##dlssctl", ref pi, DlssPresetNames, DlssPresetNames.Length)) { c.DlssPreset = DlssPresetValues[pi]; changed = true; }
+            if (Ui.Combo("Model##dlssctl", ref pi, DlssPresetNames, DlssPresetNames.Length)) { c.DlssPreset = DlssPresetValues[pi]; changed = true; }
             if (ImGui.IsItemHovered())
-                Ui.Tip("Which of DLSS's models makes the picture. K is what DLSS picks itself for DLAA, Quality and Balanced. M and L are the "
-                    + "newer models (sharper, steadier, less ghosting) and cost more, L the most; NVIDIA recommends them on RTX 40 "
-                    + "cards and newer. With add-on 1.166 it changes while you play, about two seconds after you pick it (a short hitch as DLSS is "
-                    + "made again); before that, when the game sets DLSS up (its start, and each log-in).\n"
-                    + "Cost: K and J as now; M and L more GPU time per frame.");
-            const int customAt = 6;   // DlssSizeValues.Length: "Custom"
+                Ui.Tip("Which DLSS model makes the picture. K is DLSS's usual pick. M and L are newer: sharper and steadier, for RTX 40 "
+                    + "cards and up. Changes about two seconds after you pick (a short hitch).\nCost: M and L take more GPU time (L the most).");
+            var customAt = DlssSizeValues.Length;   // "Custom" ((1.207.3) from the list's length, not a fixed 6)
             var si = c.DlssSizeCustom ? customAt : Math.Max(0, Array.IndexOf(DlssSizeValues, c.DlssSize));
             ImGui.SetNextItemWidth(220f);
-            if (ImGui.Combo("Render size##dlssctl", ref si, DlssSizeNames, DlssSizeNames.Length))
+            if (Ui.Combo("Render size##dlssctl", ref si, DlssSizeNames, DlssSizeNames.Length))
             {
                 c.DlssSizeCustom = si == customAt;
                 if (si < customAt) c.DlssSize = DlssSizeValues[si];
@@ -213,34 +338,33 @@ public sealed partial class Plugin
                 changed = true;
             }
             if (ImGui.IsItemHovered())
-                Ui.Tip("The size the game renders at, as a share of the picture's width and height; DLSS makes the full picture from it. "
-                    + "The game asks DLSS for its sizes once, when it starts, so a new size counts from the next game start, or about a "
-                    + "second after you pick it with the box below ticked. "
-                    + "Lightwarden answers with this one size, so the game's dynamic resolution no longer moves it.\n"
-                    + "Cost: smaller is faster and softer; 100 % is the dearest.");
+                Ui.Tip("The size the game renders at; DLSS makes the full picture from it. Counts from the next game start, or about a "
+                    + "second after picking with the box below ticked. The game's dynamic resolution no longer moves it.\nCost: smaller is faster and softer.");
             if (c.DlssSizeCustom)
             {
                 var v = Math.Clamp(c.DlssSize, 33, 100);
                 ImGui.SetNextItemWidth(220f);
-                if (ImGui.SliderInt("Percent##dlssctl", ref v, 33, 100, "%d %%")) { c.DlssSize = Math.Clamp(v, 33, 100); changed = true; }
+                if (Ui.SliderInt("Percent##dlssctl", ref v, 33, 100, "%d %%")) { c.DlssSize = Math.Clamp(v, 33, 100); changed = true; }
                 if (ImGui.IsItemHovered())
                     Ui.Tip("Percent of the picture's width and height. 100 is DLAA, 67 Quality, 50 Performance, 33 Ultra Performance.\n"
                         + "Cost: as the render size above.");
             }
             // (1.182) the render size while playing (DlssLive.cs)
-            changed |= ImGui.Checkbox("Change the render size while playing##dlssctl", ref c.DlssSizeLive);
+            changed |= Ui.Checkbox("Change the render size while playing##dlssctl", ref c.DlssSizeLive);
             if (ImGui.IsItemHovered())
-                Ui.Tip("A new render size counts about a second after you pick it, with a short hitch as the game makes DLSS again. "
-                    + "Lightwarden clears the game's note of the size it last asked DLSS about, so the game asks again and gets the new one.\n"
-                    + "Cost: none while nothing changes.");
+                Ui.Tip("A new render size takes effect about a second after you pick it, with a short hitch.\nCost: none while nothing "
+                    + "changes.");
         }
-        // (1.182) a test: the camera's jitter made what DLSS is told (DlssLive.cs). The game's own DLSS, with or without the controls
-        changed |= ImGui.Checkbox("Jitter matched to what DLSS is told (test)##dlssctl", ref c.DlssJitterMatch);
+        // (1.182) a test: the camera's jitter made what DLSS is told (DlssLive.cs). ((1.207.4) in the public build only while it's on,
+        // so it can be turned off)
+        if (!PublicBuild || c.DlssJitterMatch)
+        {
+        changed |= Ui.Checkbox("Jitter matched to what DLSS is told (test)##dlssctl", ref c.DlssJitterMatch);
         if (ImGui.IsItemHovered())
-            Ui.Tip("The game moves the camera a part of a pixel each frame and tells DLSS by how much. Below 100 % render size it moves "
-                + "the camera less than it tells DLSS. This makes the two the same; look for a sharper, steadier picture, or for shimmer.\n"
-                + "Cost: none.");
+            Ui.Tip("Test: makes the camera's jitter match what DLSS is told below 100 %. Look for a sharper, steadier picture, or "
+                + "shimmer.\nCost: none.");
         ImGui.TextWrapped("Jitter now: " + p.DlssJitterText() + ".");
+        }
         ImGui.TextWrapped("Now: " + DlssControlsText(p) + ".");
         // (1.176) in plain words when what is picked isn't what runs (his first try, Dec 2: he changed both while playing and saw nothing)
         if (c.DlssControls && p.atmos.TryReadCamera(out var rd2) && (rd2.DlssStatus & 1u) != 0)
@@ -281,12 +405,12 @@ public sealed partial class Plugin
         {
             if (!c.DlssControls) return "off";
             if (noImport) return "not installed: the game's exe has no import of GetProcAddress (" + Plugin.ReportThis + ")";
-            if (tripped) return "held off: a start with it never reached its first frames. Untick and tick the box to try again";
+            if (tripped) return "held off: a start with it never reached its first frames. Set Upscaler to the game's own and back to NVIDIA DLSS to try again";
             return inFile ? "asked for: on from the next game start" : "asked for: being written for the next game start";
         }
         var inv = System.Globalization.CultureInfo.InvariantCulture;
         var s = "on for this start";
-        if (!c.DlssControls) return s + ", but unticked: nothing is changed from now on, and the next start is without it";
+        if (!c.DlssControls) return s + ", but the Upscaler isn't NVIDIA DLSS now: nothing is changed from now on, and the next start is without it";
         if (!wrappedAny) return s + "; the game hasn't called DLSS yet (is NVIDIA DLSS picked in the game's graphics settings?)";
         if (rd.DlssDll != 0) s += $"; DLSS {rd.DlssDll >> 20}.{(rd.DlssDll >> 12) & 0xFFu}.{rd.DlssDll & 0xFFFu}";
         uint ow = rd.DlssOut & 0xFFFFu, oh = rd.DlssOut >> 16, rw = rd.DlssRender & 0xFFFFu, rh = rd.DlssRender >> 16;
@@ -315,19 +439,17 @@ public sealed partial class Plugin
     private static bool DrawDepthNoJitter(Plugin p, Configuration c)
     {
         var changed = false;
-        ImGui.TextUnformatted("Depth for ReShade's effects at a smaller render size");
+        Ui.Heading("Depth for ReShade's effects at a smaller render size");
         var old = p.AddonMinorNow < DepthNoJitterAddonMinor;
         ImGui.BeginDisabled(old);
-        changed |= ImGui.Checkbox("Depth without the camera's jitter##upscaling", ref c.DepthNoJitter);
+        changed |= Ui.Checkbox("Depth without the camera's jitter##upscaling", ref c.DepthNoJitter);
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-            Ui.Tip("Under DLSS the game shifts its camera a part of a pixel each frame. The upscaler takes that out of the picture, but "
-                + "the depth ReShade's effects read still had it, so a depth of field's line between sharp and blurred sat up to half "
-                + "a pixel off the picture's, differently each frame. This takes the shift out of the depth too. Only below 100 % "
-                + "render size; needs \"Follow the game's render size\".\nCost: none to speak of (one small copy a frame).");
+            Ui.Tip("Takes the camera's sub-pixel shake out of the depth ReShade's effects read, so the depth of field's edge holds "
+                + "still. Below 100 % only; needs \"Follow the game's render size\".\nCost: next to none.");
         if (c.DepthNoJitter)
         {
             ImGui.SetNextItemWidth(220f);
-            changed |= ImGui.SliderFloat("How much##depthnojitter", ref c.DepthNoJitterAmount, -1.5f, 1.5f, "%.2f");
+            changed |= Ui.SliderFloat("How much##depthnojitter", ref c.DepthNoJitterAmount, -1.5f, 1.5f, "%.2f");
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
                 Ui.Tip("1: all of the shift is taken out (the right amount). 0: none. Below 0 it is put in the other way round, which "
                     + "should look worse: only there to check the direction is right.\nCost: none.");
@@ -335,17 +457,14 @@ public sealed partial class Plugin
             // (plugin 1.185, add-on 1.173) its edges follow the picture
             var oldFollow = p.AddonMinorNow < DepthFollowAddonMinor;
             ImGui.BeginDisabled(oldFollow);
-            changed |= ImGui.Checkbox("Depth edges follow the picture##upscaling", ref c.DepthFollowPicture);
+            changed |= Ui.Checkbox("Depth edges follow the picture##upscaling", ref c.DepthFollowPicture);
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-                Ui.Tip("One frame of the smaller depth can't place an edge finer than its own pixels, and it lands a little differently "
-                    + "each frame, so a depth of field's line between sharp and blurred flickers. The upscaled picture already has every "
-                    + "edge steady and fine. With this, where near and far meet, each pixel takes the depth of the side its own colour "
-                    + "matches. Where the two sides look alike the edge stays as before.\nCost: small (a few reads of the picture "
-                    + "along edges only, and a copy of the picture).");
+                Ui.Tip("Steadies depth edges below 100 %: where near and far meet, each pixel takes the depth whose colour it matches, "
+                    + "so the depth of field's edge stops flickering.\nCost: small.");
             if (c.DepthFollowPicture)
             {
                 ImGui.SetNextItemWidth(220f);
-                changed |= ImGui.SliderFloat("Least difference##depthfollow", ref c.DepthFollowMargin, 0.02f, 0.5f, "%.2f");
+                changed |= Ui.SliderFloat("Least difference##depthfollow", ref c.DepthFollowMargin, 0.02f, 0.5f, "%.2f");
                 if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
                     Ui.Tip("How much nearer in colour a pixel must be to one side before the picture decides. Lower: it decides more "
                         + "often, and may pick wrongly where the two sides look alike. Higher: more edges stay as before.\nCost: none.");

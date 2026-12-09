@@ -55,16 +55,16 @@ public sealed partial class Plugin
     private static bool DrawGameSnow(Plugin p, Configuration c)
     {
         var changed = false;
-        changed |= ImGui.Checkbox("The game's snowflakes: my size and amount##gamesnow", ref c.GameSnow);
+        changed |= Ui.Checkbox("The game's snowflakes: my size and amount##gamesnow", ref c.GameSnow);
         if (ImGui.IsItemHovered()) Ui.Tip("The game's own snowflakes at your size and amount; everything else about them stays the game's.\nCost: none for size. "
             + "Needs add-on 1.140.");
         if (c.GameSnow)
         {
             ImGui.Indent();
             ImGui.TextDisabled(GameSnowStatusText(p, c));
-            changed |= ImGui.SliderFloat("The game's snowflakes: size##gamesnow", ref c.GameSnowSize, 0.2f, 1.5f, "%.2f");
+            changed |= Ui.SliderFloat("The game's snowflakes: size##gamesnow", ref c.GameSnowSize, 0.2f, 1.5f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("Flake size, 1 the game's. It moves in whole-pixel steps.\nCost: none.");
-            changed |= ImGui.SliderFloat("The game's snowflakes: amount##gamesnow", ref c.GameSnowAmount, 1f, 3f, "%.2f");
+            changed |= Ui.SliderFloat("The game's snowflakes: amount##gamesnow", ref c.GameSnowAmount, 1f, 3f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("Above 1, the game's snow is drawn again for more flakes.\nCost: well under 0.1 ms a step (estimated). Not tried in "
                 + "game yet.");
             if (ImGui.SmallButton("Reset##gamesnow")) { c.GameSnowSize = Defaults.GameSnowSize; c.GameSnowAmount = Defaults.GameSnowAmount; changed = true; }
@@ -141,60 +141,58 @@ public sealed partial class Plugin
     private static bool DrawSnowFall(Plugin p, Configuration c)
     {
         var changed = false;
-        ImGui.TextUnformatted("Falling snow");
-        changed |= ImGui.Checkbox("Our own falling snow (in the place of the game's)##snowfall", ref c.SnowFall);
+        Ui.Heading("Falling snow");
+        changed |= Ui.Checkbox("Our own falling snow (in the place of the game's)##snowfall", ref c.SnowFall);
         if (ImGui.IsItemHovered()) Ui.Tip("Lightwarden's own snowflakes in the game's snow weathers: they fall, sway and drift with the wind, none under "
             + "roofs.\nCost: about 0.15-0.3 ms at 50,000 (estimated). Needs Lightwarden's fog and add-on 1.141.");
         if (!c.SnowFall) return changed;
         ImGui.Indent();
         var st = SnowFallStatusText(p, c);
         if (st.Length > 0) ImGui.TextWrapped(st);
-        changed |= ImGui.SliderFloat("Amount##snowfall", ref c.SnowFallAmount, 0.25f, 16f, "%.2f", ImGuiSliderFlags.Logarithmic);
+        changed |= Ui.SliderFloat("Amount##snowfall", ref c.SnowFallAmount, 0.25f, 16f, "%.2f", ImGuiSliderFlags.Logarithmic);
         if (ImGui.IsItemHovered()) Ui.Tip("Times the game's own flakes per cubic metre; 2 to start. Never more than \"Most flakes\".");
         // (1.179, add-on 1.168) the flakes' opacity
-        changed |= ImGui.SliderFloat("Visibility##snowfall", ref c.SnowFallVisibility, 0.25f, 4f, "%.2f", ImGuiSliderFlags.Logarithmic);
-        if (ImGui.IsItemHovered()) Ui.Tip("How opaque each flake is. 1 = as the game's own snow, which is faint; 2 to 3 makes it plain to see. Works "
-            + "while \"Rain and snow lit by the fog's light\" is on (Fog tab): the flakes are drawn with Lightwarden's copy of the game's snow "
-            + "shader then.\nCost: none.");
+        changed |= Ui.SliderFloat("Visibility##snowfall", ref c.SnowFallVisibility, 0.25f, 4f, "%.2f", ImGuiSliderFlags.Logarithmic);
+        if (ImGui.IsItemHovered()) Ui.Tip("How opaque each flake is. 1 is the game's faint snow; 2 to 3 is plain to see. Needs \"Rain and snow lit by the "
+            + "fog's light\".\nCost: none.");
         if (p.AddonMinorNow < FallVisAddonMinor) { ImGui.SameLine(); ImGui.TextDisabled($"(needs the ReShade add-on 1.168; this one is {AddonVer(p.AddonMinorNow)})"); }
-        changed |= ImGui.SliderFloat("Size (cm)##snowfall", ref c.SnowFallSizeCm, 0.4f, 8f, "%.1f", ImGuiSliderFlags.Logarithmic);
+        changed |= Ui.SliderFloat("Size (cm)##snowfall", ref c.SnowFallSizeCm, 0.4f, 8f, "%.1f", ImGuiSliderFlags.Logarithmic);
         if (ImGui.IsItemHovered()) Ui.Tip("A flake's size in the world (cm). Near flakes stop growing at about 11 pixels.\nCost: none.");
-        changed |= ImGui.SliderFloat("Speed##snowfall", ref c.SnowFallSpeed, 0.3f, 3f, "%.2f");
+        changed |= Ui.SliderFloat("Speed##snowfall", ref c.SnowFallSpeed, 0.3f, 3f, "%.2f");
         if (ImGui.IsItemHovered()) Ui.Tip("How fast they fall: 1 = about 1.1 m/s (each flake between 0.7 and 1.3 of it). Cost: none.");
-        changed |= ImGui.SliderFloat("Flutter##snowfall", ref c.SnowFallFlutter, 0f, 3f, "%.2f");
+        changed |= Ui.SliderFloat("Flutter##snowfall", ref c.SnowFallFlutter, 0f, 3f, "%.2f");
         if (ImGui.IsItemHovered()) Ui.Tip("The sway from side to side as a flake falls, and the small gusts a few metres across that push "
             + "them about. 0: straight lines. Cost: none.");
-        changed |= ImGui.SliderFloat("Carried by the wind##snowfall", ref c.SnowFallCarry, 0f, 1f, "%.2f");
+        changed |= Ui.SliderFloat("Carried by the wind##snowfall", ref c.SnowFallCarry, 0f, 1f, "%.2f");
         if (ImGui.IsItemHovered()) Ui.Tip("How much of the wind's speed the flakes take: at 1 they go fully with it, at 0.3 a quiet snowfall leans about 25 "
             + "degrees.\nCost: none.");
-        changed |= ImGui.SliderFloat("How far (m)##snowfall", ref c.SnowFallFar, 10f, 40f, "%.0f");
-        if (ImGui.IsItemHovered()) Ui.Tip("How far from the camera the flakes reach; they fade out over the last third. The game's roof map "
-            + "reaches 30 m: farther flakes can't be sheltered (they are a pixel or less there). A larger reach spreads the same number of "
-            + "flakes thinner once the cap is reached.");
-        changed |= ImGui.SliderInt("Most flakes##snowfall", ref c.SnowFallCap, 5000, 200000);
+        changed |= Ui.SliderFloat("How far (m)##snowfall", ref c.SnowFallFar, 10f, 40f, "%.0f");
+        if (ImGui.IsItemHovered()) Ui.Tip("How far the flakes reach (they fade over the last third). Past 30 m roofs can't shelter them. A larger reach "
+            + "spreads the same flakes thinner.");
+        changed |= Ui.SliderInt("Most flakes##snowfall", ref c.SnowFallCap, 5000, 200000);
         if (ImGui.IsItemHovered()) Ui.Tip("The cap on the flakes drawn. 50,000 to start. Cost: the GPU time goes with the flakes drawn "
             + "(estimated 0.15 to 0.3 ms at 50,000; not measured yet).");
         // (1.148) flakes land, stick for a moment and melt
-        changed |= ImGui.Checkbox("Flakes land, stick and melt##snowfall", ref c.SnowFallLand);
+        changed |= Ui.Checkbox("Flakes land, stick and melt##snowfall", ref c.SnowFallLand);
         if (ImGui.IsItemHovered()) Ui.Tip("Flakes within 10 m land on surfaces you can see, lie flat and melt away.\nCost: about 0.03-0.08 ms (estimated). Needs "
             + "add-on 1.143.");
         if (c.SnowFallLand)
         {
             ImGui.Indent();
-            changed |= ImGui.SliderFloat("Melts in (s)##snowfall", ref c.SnowFallMelt, 0.2f, 3f, "%.1f");
+            changed |= Ui.SliderFloat("Melts in (s)##snowfall", ref c.SnowFallMelt, 0.2f, 3f, "%.1f");
             if (ImGui.IsItemHovered()) Ui.Tip("How long a landed flake lies before it is gone; it fades over its last third. Cost: none.");
-            changed |= ImGui.SliderInt("Most landed at once##snowfall", ref c.SnowFallLandCap, 500, 20000);
+            changed |= Ui.SliderInt("Most landed at once##snowfall", ref c.SnowFallLandCap, 500, 20000);
             if (ImGui.IsItemHovered()) Ui.Tip("Once this many lie, no more land until some have melted, so heavy snow doesn't speckle "
                 + "everything. 3,000 to start. Cost: none to speak of.");
-            changed |= ImGui.Checkbox("Also on characters and other moving things##snowfall", ref c.SnowFallLandMoving);
+            changed |= Ui.Checkbox("Also on characters and other moving things##snowfall", ref c.SnowFallLandMoving);
             if (ImGui.IsItemHovered()) Ui.Tip("Flakes landed on moving things (you, a mount) are carried along with them. Untick if they crawl or flicker.\nCost: "
                 + "none more.");
             ImGui.Unindent();
         }
-        changed |= ImGui.Checkbox("Compare (left half: the game's own snow)##snowfall", ref c.SnowFallCompare);
+        changed |= Ui.Checkbox("Compare (left half: the game's own snow)##snowfall", ref c.SnowFallCompare);
         if (ImGui.IsItemHovered()) Ui.Tip("The game's own snow in the left half of the picture (at your size above; its amount setting "
             + "isn't applied there), Lightwarden's in the right half. Costs the game's snow draws again while on.");
-        changed |= ImGui.Checkbox("Test view: the shelter##snowfall", ref c.SnowFallTest);
+        changed |= Ui.Checkbox("Test view: the shelter##snowfall", ref c.SnowFallTest);
         if (ImGui.IsItemHovered()) Ui.Tip("Test view: flakes in green in the open, red under the roof map, blue past it.");
         if (ImGui.SmallButton("Reset##snowfall"))
         {

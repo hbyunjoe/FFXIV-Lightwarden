@@ -22,8 +22,9 @@ public sealed partial class Plugin
         private static readonly string[] SimpleSizeNames =
         {
             "The game's own", "Native (DLAA, 100 %)", "Ultra Quality (77 %)", "Quality (67 %)", "Balanced (58 %)", "Performance (50 %)",
+            "Ultra Performance (33 %)",   // (1.207.3)
         };
-        private static readonly int[] SimpleSizeValues = { 0, 100, 77, 67, 58, 50 };
+        private static readonly int[] SimpleSizeValues = { 0, 100, 77, 67, 58, 50, 33 };
 
         private static bool DrawSimplePage(Plugin p, Configuration c)
         {
@@ -35,7 +36,7 @@ public sealed partial class Plugin
             int overall;
             lock (p.settingsLock) overall = Quality.Overall(c, c.QualityPicked, c.QualityLook);
             ImGui.SetNextItemWidth(SimpleWidth);
-            if (ImGui.BeginCombo("Overall quality##simple", Quality.LevelNames[overall]))
+            if (Ui.BeginCombo("Overall quality##simple", Quality.LevelNames[overall]))
             {
                 for (var l = Quality.Low; l <= Quality.Ultra; l++)
                 {
@@ -59,7 +60,7 @@ public sealed partial class Plugin
                 int shown;
                 lock (p.settingsLock) shown = Quality.Shown(r, c, c.QualityPicked, c.QualityLook);
                 ImGui.SetNextItemWidth(SimpleWidth);
-                if (ImGui.BeginCombo(r.Label + "##simplerow" + r.Key, r.Name(shown)))
+                if (Ui.BeginCombo(r.Label + "##simplerow" + r.Key, r.Name(shown)))
                 {
                     for (var l = Quality.Off; l <= Quality.Ultra; l++)
                     {
@@ -80,11 +81,10 @@ public sealed partial class Plugin
             }
 
             // ------------------------------------------------------------------------------------------------ choices
-            ImGui.Separator();
-            ImGui.TextUnformatted("Choices");
+            Ui.Heading("Choices");
             var shapes = c.CloudsShapesNubis ? 1 : 0;
             ImGui.SetNextItemWidth(SimpleWidth);
-            if (ImGui.Combo("Cloud shapes##simple", ref shapes, new[] { "Classic", "Nubis" }, 2)) { c.CloudsShapesNubis = shapes == 1; changed = true; }
+            if (Ui.Combo("Cloud shapes##simple", ref shapes, new[] { "Classic", "Nubis" }, 2)) { c.CloudsShapesNubis = shapes == 1; changed = true; }
             if (ImGui.IsItemHovered())
                 Ui.Tip("How Lightwarden's clouds are shaped. Classic: the first shapes. Nubis: rounder, more built-up shapes.\nCost: about the same.");
             DrawSimpleStyle(p, c);
@@ -93,16 +93,14 @@ public sealed partial class Plugin
             SimpleFxValue(p, FxLens, "LensDirt", "Lens dirt");   // (1.207) the one dirt amount, here as in the Camera tab
             if (p.fx.Get(FxLens) is { Loaded: true } lens && lens.FindUni("LensDirtLook") != null)
                 WarnText("Your Lightwarden_Lens.fx is older than 1.7.0: copy the new one and Lightwarden_LensDirt.png from the zip's game folder.");
-            changed |= ImGui.Checkbox("Foot IK##simple", ref c.FootIk);   // ((1.183.1) his name for it)
+            changed |= Ui.Checkbox("Foot IK##simple", ref c.FootIk);   // ((1.183.1) his name for it)
             if (ImGui.IsItemHovered()) Ui.Tip("Your character's feet follow slopes and steps while standing.\nCost: a little CPU time.");
 
             // ------------------------------------------------------------------------------------------------ screen
-            ImGui.Separator();
-            ImGui.TextUnformatted("Screen");
+            Ui.Heading("Screen");
             changed |= DrawHdr(p, c);
 
             // ------------------------------------------------------------------------------------------------ state
-            ImGui.Separator();
             changed |= DrawPatchStatus(p, c);   // (PublicBuild.cs)
             ImGui.Separator();
             var shipped = p.presetList.FirstOrDefault(e => e.Shipped && !e.PictureOnly && e.Error.Length == 0 && e.Name == "Default");
@@ -117,7 +115,7 @@ public sealed partial class Plugin
                 Ui.Tip("Loads the look Lightwarden ships with (\"Default\"). It shows what will change first, and Undo above takes it back. "
                     + "Your quality levels stay as you set them.");
             ImGui.SameLine();
-            changed |= ImGui.Checkbox("Show all settings##simple", ref c.ShowAllSettings);
+            changed |= Ui.Checkbox("Show all settings##simple", ref c.ShowAllSettings);
             if (ImGui.IsItemHovered())
                 Ui.Tip("On (the default): every setting, in tabs, with this page as one of them. Off: only this page.\nCost: none.");
             return changed;
@@ -127,13 +125,47 @@ public sealed partial class Plugin
         private static bool DrawSimpleRenderSize(Plugin p, Configuration c)
         {
             var changed = false;
+            // (1.207.4) the upscaler first, as on Tools > Upscaling, with its line when the game's setting doesn't match
+            var up = c.FsrOn ? 2 : c.DlssControls ? 1 : 0;
+            ImGui.SetNextItemWidth(SimpleWidth);
+            if (Ui.Combo("Upscaler##simple", ref up, UpscalerNames, UpscalerNames.Length))
+            {
+                c.DlssControls = up == 1;
+                c.FsrOn = up == 2;
+                if (up != 0) c.FollowSceneSize = true;
+                changed = true;
+            }
+            if (ImGui.IsItemHovered())
+                Ui.Tip("NVIDIA DLSS for NVIDIA RTX cards; AMD FSR for any card (Lightwarden runs AMD's newer FSR). Pick the same one in "
+                    + "the game (System Configuration > Graphics Settings > Graphics Upscaling).\nCost: see the render size.");
+            var need = GameUpscalerNote(p, c, up);
+            if (need.Length > 0) WarnText(need);
+            if (up == 0) return changed;
+            // (1.207.4) with AMD FSR picked: its sizes, which are the game's own 3D resolution scale
+            if (c.FsrOn)
+            {
+                var (_, scale) = p.GameUpscaling();
+                var fat = Array.IndexOf(FsrSizeValues, scale);
+                ImGui.SetNextItemWidth(SimpleWidth);
+                if (Ui.BeginCombo("Render size##simplefsr", scale == 0u ? "Unknown" : fat >= 0 ? FsrSizeNames[fat] : $"Custom ({scale} %)"))
+                {
+                    for (var i = 0; i < FsrSizeValues.Length; i++)
+                        if (ImGui.Selectable(FsrSizeNames[i] + "##simplefsrsize", i == fat)) p.SetGameRenderScale(FsrSizeValues[i]);
+                    ImGui.EndCombo();
+                }
+                if (ImGui.IsItemHovered())
+                    Ui.Tip("The size the game draws at before AMD FSR makes the full picture. The largest lever on speed.\n"
+                        + "Cost: smaller is faster and softer.");
+                ImGui.PushTextWrapPos(0f); ImGui.TextDisabled("FSR now: " + FsrText(p) + "."); ImGui.PopTextWrapPos();
+                return changed;
+            }
             var old = p.AddonMinorNow < DlssCtlAddonMinor;
             var size = c.DlssControls && c.DlssSize is >= 33 and <= 100 ? c.DlssSize : 0;
             var at = Array.IndexOf(SimpleSizeValues, size);
             var preview = at >= 0 ? SimpleSizeNames[at] : $"Custom ({size} %)";
             ImGui.BeginDisabled(old);
             ImGui.SetNextItemWidth(SimpleWidth);
-            if (ImGui.BeginCombo("Render size##simple", preview))
+            if (Ui.BeginCombo("Render size##simple", preview))
             {
                 for (var i = 0; i < SimpleSizeValues.Length; i++)
                 {
@@ -149,10 +181,8 @@ public sealed partial class Plugin
             }
             ImGui.EndDisabled();
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-                Ui.Tip("The size the game draws at before NVIDIA DLSS makes the full picture. The largest lever on speed: Quality draws under "
-                    + "half the pixels. Needs an NVIDIA RTX card and NVIDIA DLSS picked in the game (System Configuration > Graphics Settings "
-                    + "> Graphics Upscaling). The first time it counts from the next game start; after that, about a second after you pick.\n"
-                    + "Cost: smaller is faster and softer.");
+                Ui.Tip("The size the game draws at before NVIDIA DLSS makes the full picture: the biggest lever on speed. Needs an RTX "
+                    + "card and DLSS picked in the game. Ultra Performance is for 4K and up. The first pick counts from the next game start.\nCost: smaller is faster and softer.");
             if (old) ImGui.TextDisabled($"Render size needs the ReShade add-on 1.163 (this one is {AddonVer(p.AddonMinorNow)}).");
             else if (c.DlssControls) { ImGui.PushTextWrapPos(0f); ImGui.TextDisabled("Render size now: " + DlssControlsText(p) + "."); ImGui.PopTextWrapPos(); }
             return changed;
@@ -163,7 +193,7 @@ public sealed partial class Plugin
         {
             var styles = p.StyleList();
             ImGui.SetNextItemWidth(SimpleWidth);
-            if (ImGui.BeginCombo("Picture style##simple", c.PictureStyle.Length == 0 ? "The look's own" : c.PictureStyle))
+            if (Ui.BeginCombo("Picture style##simple", c.PictureStyle.Length == 0 ? "The look's own" : c.PictureStyle))
             {
                 if (ImGui.Selectable("The look's own##simplestyle", c.PictureStyle.Length == 0)) p.StyleBackToOwn();
                 for (var i = 0; i < styles.Count; i++)
@@ -181,10 +211,8 @@ public sealed partial class Plugin
                 ImGui.EndCombo();
             }
             if (ImGui.IsItemHovered())
-                Ui.Tip("How the finished picture is graded: colour, contrast, grain, bloom, diffusion and halation. A style changes those and "
-                    + "nothing else; \"The look's own\" puts the picture back as it was. To make one: Tools > Presets > Save as, and tick "
-                    + "\"A picture style\". It is a file in the presets folder, so it can be shared.\n"
-                    + "Cost: none of its own.");
+                Ui.Tip("How the finished picture is graded: colour, contrast, grain, bloom. \"The look's own\" puts it back. Make your "
+                    + "own in Tools > Presets (Save as, \"A picture style\").\nCost: none.");
         }
 
         /// <summary>(1.207) One of Lightwarden's ReShade effects' values, drawn as its own tab draws it: the same value, so the two
@@ -200,7 +228,7 @@ public sealed partial class Plugin
             {
                 var zero = 0f;
                 ImGui.BeginDisabled();
-                ImGui.SliderFloat(label + "##off", ref zero, 0f, 1f, "-");
+                Ui.SliderFloat(label + "##off", ref zero, 0f, 1f, "-");
                 ImGui.EndDisabled();
                 if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
                     Ui.Tip("Not available now: ReShade isn't answering, or this effect isn't loaded in ReShade.");
@@ -216,7 +244,7 @@ public sealed partial class Plugin
             var on = false;
             var have = t != null && p.fx.TryTech(file, t, out on);
             ImGui.BeginDisabled(!have);
-            if (ImGui.Checkbox(label + "##simplefx" + file, ref on) && t != null) p.fx.SetTechnique(file, t, on);
+            if (Ui.Checkbox(label + "##simplefx" + file, ref on) && t != null) p.fx.SetTechnique(file, t, on);
             ImGui.EndDisabled();
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
                 Ui.Tip(tip + (have ? "" : "\nNot available now: ReShade isn't answering, or this effect isn't loaded in ReShade."));

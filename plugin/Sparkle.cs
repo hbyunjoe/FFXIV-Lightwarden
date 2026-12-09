@@ -210,47 +210,45 @@ public sealed partial class Plugin
     private static bool DrawSparkle(Plugin p, Configuration c)
     {
         var changed = false;
-        ImGui.Separator();
-        ImGui.TextUnformatted("Sparkle on snow and sand");
-        changed |= ImGui.Checkbox("Sparkle on snow and sand##spark", ref c.Sparkle);
+        Ui.Heading("Sparkle on snow and sand");
+        changed |= Ui.Checkbox("Sparkle on snow and sand##spark", ref c.Sparkle);
         if (ImGui.IsItemHovered()) Ui.Tip("Pin-point glints on sunlit snow and sand, fixed in the world, merging into a sheen far off.\nCost: about 0.6 ms where "
             + "it shows (up to 1.2).");
         if (!c.Sparkle) return changed;
         ImGui.Indent();
         ImGui.SetNextItemWidth(220);
-        changed |= ImGui.SliderFloat("Strength##spark", ref c.SparkleStrength, 0f, 4f, "%.2f");
+        changed |= Ui.SliderFloat("Strength##spark", ref c.SparkleStrength, 0f, 4f, "%.2f");
         if (ImGui.IsItemHovered()) Ui.Tip("How bright a glint is at its peak (1: eight times the light on the ground, enough to show as a white "
             + "point), and how bright the far sheen is.");
         ImGui.SetNextItemWidth(220);
-        changed |= ImGui.SliderFloat("Density##spark", ref c.SparkleDensity, 0f, 1f, "%.2f");
+        changed |= Ui.SliderFloat("Density##spark", ref c.SparkleDensity, 0f, 1f, "%.2f");
         if (ImGui.IsItemHovered()) Ui.Tip("How many glints near you: 0 one place every 12 cm, 1 every 1.5 cm (0.5: every 4 cm). Farther away "
             + "they thin out on the ground so they stay apart on the screen.");
         ImGui.SetNextItemWidth(220);
-        changed |= ImGui.SliderFloat("Size##spark", ref c.SparkleSize, 0.5f, 3f, "%.2f");
+        changed |= Ui.SliderFloat("Size##spark", ref c.SparkleSize, 0.5f, 3f, "%.2f");
         if (ImGui.IsItemHovered()) Ui.Tip("How big a glint looks (1: about 1.5 pixels across, never less). Bigger glints are fewer, so they "
             + "keep their room.");
-        changed |= ImGui.Checkbox("On Lightwarden's snow##spark", ref c.SparkleOnSnow);
+        changed |= Ui.Checkbox("On Lightwarden's snow##spark", ref c.SparkleOnSnow);
         if (ImGui.IsItemHovered()) Ui.Tip("Where \"Snow settles\" lays snow (it needs that option on, and snow lying).");
-        changed |= ImGui.Checkbox("On the textures I mark##spark", ref c.SparkleOnPicked);
+        changed |= Ui.Checkbox("On the textures I mark##spark", ref c.SparkleOnPicked);
         if (ImGui.IsItemHovered()) Ui.Tip("On the ground textures you mark in the picker below (sand, snowy ground, frost). A mark is kept by "
             + "the texture's picture, beside the hex tiling's picks, so it holds after a restart and wherever the game uses it.");
-        if (c.SparkleOnPicked && ImGui.TreeNode("Mark textures to sparkle##sparkpick"))
+        if (c.SparkleOnPicked && Ui.TreeNode("Mark textures to sparkle##sparkpick"))
         {
             p.atmos.TryReadPom(out var pr);
             if (p.AddonMinorNow >= SparkleAddonMinor) p.hexPicker.Draw(pr.HexSheetSerial, false, true);
             else ImGui.TextDisabled("Needs the ReShade add-on 1.82 (not seen yet).");
-            ImGui.TreePop();
+            Ui.TreePop();
         }
         if (ShowRefinements && c.SparkleOnPicked)   // (1.199; add-on 1.191)
         {
-            changed |= ImGui.Checkbox("Marks without a second draw##spark", ref c.SparkleTag);
-            if (ImGui.IsItemHovered()) Ui.Tip("Marked ground is noted while the game draws it, in place of drawing it a second time just for the marks. "
-                + "The look is meant to be the same; a few marked surfaces (grass-like ones, or ground with other ground drawn right on it) "
-                + "can lose their sparkle.\nCost: saves a little (about 0.1 ms at most where it was tried, Dec 3). Needs add-on 1.191.");
+            changed |= Ui.Checkbox("Marks without a second draw##spark", ref c.SparkleTag);
+            if (ImGui.IsItemHovered()) Ui.Tip("Marks the ground as the game draws it, instead of drawing it again. A few surfaces (grass-like ones) can lose "
+                + "their sparkle.\nCost: saves up to about 0.1 ms.");
             if (c.SparkleTag && p.AddonMinorNow != 0 && p.AddonMinorNow < SparkleTagAddonMinor)
                 ImGui.TextDisabled($"Needs the ReShade add-on 1.191 (installed: {AddonVer(p.AddonMinorNow)}): the marks are drawn the older way.");
         }
-        ImGui.Checkbox("Show where it can sparkle (not saved)##spark", ref p.sparkleView);
+        Ui.Checkbox("Show where it can sparkle (not saved)##spark", ref p.sparkleView);
         if (ImGui.IsItemHovered()) Ui.Tip("A test view: where a glint can appear is tinted blue (in the light there), the glints drawn as usual.");
         if (ImGui.SmallButton("Reset##spark"))
         {
@@ -325,7 +323,7 @@ public sealed partial class Plugin
     // ---- under "Rings where drops land" (DrawWet)
     private static bool DrawStepRipples(Plugin p, Configuration c)
     {
-        var changed = ImGui.Checkbox("Steps ripple the puddles##wet", ref c.StepRipples);
+        var changed = Ui.Checkbox("Steps ripple the puddles##wet", ref c.StepRipples);
         if (ImGui.IsItemHovered()) Ui.Tip("Rings spread in puddles where you and nearby characters step. Needs add-on 1.82.\nCost: nothing measurable.");
         if (c.StepRipples)
         {
@@ -334,13 +332,13 @@ public sealed partial class Plugin
             ImGui.TextDisabled(p.StepRipplesStatusText());
             ImGui.PopTextWrapPos();
             // (1.92) the game's shallow-water step on top of the normal one
-            changed |= ImGui.Checkbox("Splash in puddles##wet", ref c.StepSplash);
+            changed |= Ui.Checkbox("Splash in puddles##wet", ref c.StepSplash);
             if (ImGui.IsItemHovered()) Ui.Tip("Your own steps in puddles play the game's shallow-water sound.\nCost: none.");
             if (c.StepSplash)
             {
                 ImGui.Indent();
                 ImGui.SetNextItemWidth(220);
-                changed |= ImGui.SliderFloat("Splash volume##wet", ref c.StepSplashVolume, 0.05f, 1f, "%.2f");
+                changed |= Ui.SliderFloat("Splash volume##wet", ref c.StepSplashVolume, 0.05f, 1f, "%.2f");
                 if (ImGui.IsItemHovered()) Ui.Tip("1 = as loud as the game plays its own steps in water. Default 0.8.");
                 ImGui.PushTextWrapPos(0f);
                 ImGui.TextDisabled(p.StepSplashStatusText());
