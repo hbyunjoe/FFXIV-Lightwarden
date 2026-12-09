@@ -30,7 +30,7 @@ public sealed partial class Plugin
     // On a line of its own that item would leave a small gap: the cursor goes back up. After a SameLine it only ends that line.
     private static bool CompareBox(string label, ref bool v)
     {
-        if (ShowCompares) return ImGui.Checkbox(label, ref v);
+        if (ShowCompares) return Ui.Checkbox(label, ref v);
         var y = ImGui.GetCursorPosY();
         ImGui.Dummy(Vector2.Zero);
         if (ImGui.GetCursorPosY() - y <= ImGui.GetStyle().ItemSpacing.Y + 0.5f) ImGui.SetCursorPosY(y);
@@ -72,6 +72,17 @@ public sealed partial class Plugin
             c.GiLampsCharaMaps = false;
             c.CharaMapsOff1207 = true;
         }
+        // (1.207.3) back on once for everyone: the maps' sphere round you now holds still (LampMapTarget.cs), and his test of Dec 8
+        // showed the long shadows steady as people walked past. Its box stays, and this doesn't run again. On the shipped Default,
+        // loaded and not changed since, the look's hash is taken again: that look has them on now too, so it isn't marked changed
+        if (!c.CharaMapsOn12073)
+        {
+            var same = c.PresetLoadedShipped && string.Equals(c.PresetLoaded, "Default", StringComparison.Ordinal)
+                && PresetCore.LookHash(c, c.QualityLook) == c.PresetLoadedHash;
+            c.GiLampsCharaMaps = true;
+            c.CharaMapsOn12073 = true;
+            if (same) c.PresetLoadedHash = PresetCore.LookHash(c, c.QualityLook);
+        }
         // (1.133) the third tidy (his list of Nov 25): hidden and kept off for as long as they're hidden
         if (!ShowRetired)
         {
@@ -85,14 +96,14 @@ public sealed partial class Plugin
     private static bool DrawCompareSwitch(Plugin p, Configuration c)
     {
         var changed = false;
-        if (ImGui.Checkbox("Show compare switches##diag", ref c.ShowCompareSwitches))
+        if (Ui.Checkbox("Show compare switches##diag", ref c.ShowCompareSwitches))
         {
             changed = true;
             if (!c.ShowCompareSwitches) CompareOff(c, p);
             ShowCompares = c.ShowCompareSwitches;
         }
-        if (ImGui.IsItemHovered()) Ui.Tip("Many options have a \"Compare (left half ...)\" box that splits the screen: one half with the option, one "
-            + "without. Off (the default): those boxes are hidden and every compare is off. On: each is shown again under its option. No cost.");
+        if (ImGui.IsItemHovered()) Ui.Tip("Shows the \"Compare\" boxes that split the screen into with and without an option. Off: they're hidden and every "
+            + "compare is off.\nCost: none.");
         ImGui.Separator();
         return changed;
     }

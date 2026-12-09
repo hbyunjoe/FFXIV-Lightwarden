@@ -47,7 +47,7 @@ public sealed partial class Plugin
         private static bool DrawPatchStatus(Plugin p, Configuration c)
         {
             var changed = false;
-            ImGui.TextUnformatted("What a game patch turned off");
+            Ui.Heading("What a game patch turned off");
             // the game's memory (the self-test, at the plugin's load)
             var t = p.selfTest;
             var off = GameProbeTable.Features.Where(f => !PublicHides(f.Feature) && !t.Ok(f.Feature)).ToList();
@@ -64,7 +64,7 @@ public sealed partial class Plugin
                     if (ImGui.IsItemHovered()) Ui.Tip(f.What + ".");
                 }
             }
-            changed |= ImGui.Checkbox("Allow these features on game builds Lightwarden wasn't made for##selftest", ref c.SelfTestUnverified);
+            changed |= Ui.Checkbox("Allow these features on game builds Lightwarden wasn't made for##selftest", ref c.SelfTestUnverified);
             if (ImGui.IsItemHovered()) Ui.Tip("On (the default): after a patch, each feature whose checks all pass stays on. Off: every feature that "
                 + "reads the game is off on any game build but " + GameProbeTable.VerifiedName + ". Takes effect when Lightwarden reloads.");
             if (c.SelfTestUnverified != t.AllowUnverified) ImGui.TextDisabled("Changed: takes effect when Lightwarden reloads.");
@@ -81,7 +81,7 @@ public sealed partial class Plugin
                     + "uses them (water, rain, spells).");
             else ImGui.TextWrapped(p.PatchWatchSummary());
             var on = c.PatchWatch;
-            if (ImGui.Checkbox("Watch for what a patch broke (the game's shaders)##patchwatch", ref on))
+            if (Ui.Checkbox("Watch for what a patch broke (the game's shaders)##patchwatch", ref on))
             {
                 c.PatchWatch = on;
                 changed = true;

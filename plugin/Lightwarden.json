@@ -2,7 +2,7 @@
   "Author": "hbyunjoe",
   "Name": "Lightwarden",
   "InternalName": "Lightwarden",
-  "AssemblyVersion": "1.207.2",
+  "AssemblyVersion": "1.208.0",
   "Description": "Lighting, shadows, reflections, lens effects and cutscene focus for FFXIV, through its ReShade add-on. Use /lightwarden or /lw.",
   "Punchline": "Command the light: focus, sun and shadow.",
   "ApplicableVersion": "any",

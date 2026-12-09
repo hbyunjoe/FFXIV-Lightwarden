@@ -68,8 +68,8 @@ public sealed partial class Plugin
     private static bool DrawAir(Plugin p, Configuration c)
     {
         var changed = false;
-        ImGui.TextUnformatted("The air");
-        changed |= ImGui.Checkbox("Trees, bushes and hanging things sway more##air", ref c.TreeSway);
+        Ui.Heading("The air");
+        changed |= Ui.Checkbox("Trees, bushes and hanging things sway more##air", ref c.TreeSway);
         if (ImGui.IsItemHovered()) Ui.Tip("Strengthens the wind the game gives its waving scenery (trees, bushes, banners); grass has its own setting. Lower it "
             + "if leaves tear off branches or banners go through walls.\nCost: none to measure.");
         if (c.TreeSway)
@@ -77,52 +77,50 @@ public sealed partial class Plugin
             ImGui.Indent();
             var st = TreeSwayStatusText(p, c);
             if (st.Length > 0) ImGui.TextDisabled(st);
-            changed |= ImGui.SliderFloat("Amount##sway", ref c.TreeSwayAmount, 0.25f, 4f, "%.2f");
+            changed |= Ui.SliderFloat("Amount##sway", ref c.TreeSwayAmount, 0.25f, 4f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("Times the game's own sway. 1: the game's. For scale: the game's Wind weather sways about twice as "
                 + "much as Clear Skies does.");
-            changed |= ImGui.SliderFloat("Gusts##sway", ref c.TreeSwayGusts, 0f, 1f, "%.2f");
-            if (ImGui.IsItemHovered()) Ui.Tip("The sway swells and dies down slowly, over 5 to 20 seconds. 0: steady. 1: from about a third of "
-                + "the amount to 1.7 times it. In GPose the gusts stand still where they were, so a stacked picture gets the same trees in "
-                + "every frame.");
+            changed |= Ui.SliderFloat("Gusts##sway", ref c.TreeSwayGusts, 0f, 1f, "%.2f");
+            if (ImGui.IsItemHovered()) Ui.Tip("The sway swells and dies down over 5 to 20 seconds. 0 is steady. In GPose the gusts hold still.");
             if (ImGui.SmallButton("Reset##sway")) { c.TreeSwayAmount = Defaults.TreeSwayAmount; c.TreeSwayGusts = Defaults.TreeSwayGusts; changed = true; }
             ImGui.Unindent();
         }
         // (1.99) the game's falling snow and rain lean more; the grass sways more
-        changed |= ImGui.Checkbox("Falling snow and rain lean more with the wind##air", ref c.FallLean);
+        changed |= Ui.Checkbox("Falling snow and rain lean more with the wind##air", ref c.FallLean);
         if (ImGui.IsItemHovered()) Ui.Tip("Leans the game's own snow and rain further with the wind (at 3: snow about 10 degrees, rain about 35).\nCost: none to "
             + "measure. Needs add-on 1.99.");
         if (c.FallLean)
         {
             ImGui.Indent();
             ImGui.TextDisabled(LeanStatusText(p, c, false));
-            changed |= ImGui.SliderFloat("Amount##fall", ref c.FallLeanAmount, 1f, 6f, "%.1f");
+            changed |= Ui.SliderFloat("Amount##fall", ref c.FallLeanAmount, 1f, 6f, "%.1f");
             if (ImGui.IsItemHovered()) Ui.Tip("Times the slope of the game's own lean. 1: the game's. At most 75 degrees from vertical.");
             ImGui.Unindent();
         }
-        changed |= ImGui.Checkbox("Grass sways more##air", ref c.GrassSway);
+        changed |= Ui.Checkbox("Grass sways more##air", ref c.GrassSway);
         if (ImGui.IsItemHovered()) Ui.Tip("Multiplies how much the game's grass sways, and lets it swell with the trees' gusts.\nCost: none to measure. Needs "
             + "add-on 1.99.");
         if (c.GrassSway)
         {
             ImGui.Indent();
             ImGui.TextDisabled(LeanStatusText(p, c, true));
-            changed |= ImGui.SliderFloat("Amount##grass", ref c.GrassSwayAmount, 0.25f, 4f, "%.2f");
+            changed |= Ui.SliderFloat("Amount##grass", ref c.GrassSwayAmount, 0.25f, 4f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("Times the game's own grass sway. 1: the game's.");
             ImGui.Unindent();
         }
         // (1.104.5) gusts through the grass
-        changed |= ImGui.Checkbox("Gusts through the grass##air", ref c.GrassGusts);
+        changed |= Ui.Checkbox("Gusts through the grass##air", ref c.GrassGusts);
         if (ImGui.IsItemHovered()) Ui.Tip("Fronts of wind sweep across the grass within 40 m, bending it as they pass, as on a windy meadow.\nCost: about 0.02 ms "
             + "(estimated). Needs add-on 1.103.7.");
         if (c.GrassGusts)
         {
             ImGui.Indent();
             ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderFloat("Strength##gusts", ref c.GrassGustsStrength, 0f, 4f, "%.2f");
+            changed |= Ui.SliderFloat("Strength##gusts", ref c.GrassGustsStrength, 0f, 4f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("How hard each front bends the grass. 1: about as much as someone walking through it, near them.");
             ImGui.Unindent();
         }
-        changed |= ImGui.Checkbox("Sand, snow and motes go by the game's own wind##air", ref c.WindGame);
+        changed |= Ui.Checkbox("Sand, snow and motes go by the game's own wind##air", ref c.WindGame);
         if (ImGui.IsItemHovered()) Ui.Tip("On: sand, snow and motes blow the way the game's own wind does (once a tree or banner has been drawn). Off: the fog's "
             + "own direction. The clouds keep their own wind.");
         if (c.WindGame && (c.Dust || c.Motes) && c.Enabled && c.Fog && p.AddonMinorNow >= AirAddonMinor)
@@ -133,7 +131,7 @@ public sealed partial class Plugin
                 : "The game's wind not seen last frame: the last one seen is kept (none yet: the fog's own direction).");
             ImGui.Unindent();
         }
-        changed |= ImGui.Checkbox("Dust motes in the light##air", ref c.Motes);
+        changed |= Ui.Checkbox("Dust motes in the light##air", ref c.Motes);
         if (ImGui.IsItemHovered()) Ui.Tip("Fine dust within 12 m, seen only where light falls on it: a sun shaft, a window, a lamp.\nCost: not measured, under "
             + "0.2 ms expected. Needs Lightwarden's fog.");
         if (c.Motes)
@@ -141,11 +139,11 @@ public sealed partial class Plugin
             ImGui.Indent();
             var st = MotesStatusText(p, c);
             if (st.Length > 0) ImGui.TextDisabled(st);
-            changed |= ImGui.SliderFloat("Amount##motes", ref c.MotesAmount, 0f, 1f, "%.2f");
+            changed |= Ui.SliderFloat("Amount##motes", ref c.MotesAmount, 0f, 1f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("How many: 500 at 0 to 10,000 at 1, spread through what the camera sees out to 12 m.");
-            changed |= ImGui.SliderFloat("Size (mm)##motes", ref c.MotesSizeMm, 1f, 20f, "%.1f", ImGuiSliderFlags.Logarithmic);
+            changed |= Ui.SliderFloat("Size (mm)##motes", ref c.MotesSizeMm, 1f, 20f, "%.1f", ImGuiSliderFlags.Logarithmic);
             if (ImGui.IsItemHovered()) Ui.Tip("A mote's size. Far off it is never drawn finer than a pixel: it thins out instead.");
-            changed |= ImGui.SliderFloat("Brightness##motes", ref c.MotesBright, 0.1f, 4f, "%.2f", ImGuiSliderFlags.Logarithmic);
+            changed |= Ui.SliderFloat("Brightness##motes", ref c.MotesBright, 0.1f, 4f, "%.2f", ImGuiSliderFlags.Logarithmic);
             if (ImGui.IsItemHovered()) Ui.Tip("Times the light they catch. 1: in full sun a little brighter and paler than sunlit ground.");
             if (ImGui.SmallButton("Reset##motes")) { c.MotesAmount = Defaults.MotesAmount; c.MotesSizeMm = Defaults.MotesSizeMm; c.MotesBright = Defaults.MotesBright; changed = true; }
             ImGui.Unindent();

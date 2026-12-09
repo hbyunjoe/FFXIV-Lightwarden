@@ -170,7 +170,7 @@ internal sealed unsafe class SharedBridge : IDisposable
         *(uint*)(shadowPtr + MainLayout.Settings.ContactSteps) = 16;
         *(uint*)(shadowPtr + MainLayout.Settings.AoEnabled) = ao ? 1u : 0u;
         *(float*)(shadowPtr + MainLayout.Settings.AoRadius) = R(aoRadius, 0.05f, 10f, 1f);
-        *(float*)(shadowPtr + MainLayout.Settings.AoAmount) = R(aoAmount, 0f, 2f, 0.8f);
+        *(float*)(shadowPtr + MainLayout.Settings.AoAmount) = R(aoAmount, 0f, 4f, 0.8f);   // ((1.207.3) to 4; an add-on before 1.207.3 stops at 2)
         *(float*)(shadowPtr + MainLayout.Settings.AoThickness) = R(aoThickness, 0.05f, 10f, 1f);
         *(float*)(shadowPtr + MainLayout.Settings.AoCreaseDeg) = R(aoCrease, 0f, 30f, 0f);   // (1.88; an older add-on ignores it)
         *(float*)(shadowPtr + MainLayout.Settings.AoFade) = R(aoFade, 5f, 2000f, 120f);
@@ -183,7 +183,8 @@ internal sealed unsafe class SharedBridge : IDisposable
         *(float*)(shadowPtr + MainLayout.Settings.GiThickness) = R(giThickness, 0.02f, 10f, 0.5f);
         *(uint*)(shadowPtr + MainLayout.Settings.GiQuality) = (uint)Math.Clamp(giQuality, 0, 3);
         *(uint*)(shadowPtr + MainLayout.Settings.GiDebug) = giDebug <= 2 ? giDebug : 0u;   // 1 GI only, 2 (add-on 0.29+) glow/effect light only
-        *(uint*)(shadowPtr + MainLayout.Settings.AoFlags) = aoFlags & 14u;   // ((1.151) bits 2, 3: smoother AO on characters, its compare)
+        *(uint*)(shadowPtr + MainLayout.Settings.AoFlags) = aoFlags & 0xFFFFFF7Eu;   // ((1.208.0) bit 6, 16-31: the AO on grass, leaves)   // ((1.151) bits 2, 3: smoother AO on characters, its compare;
+        //   (1.207.3) bits 4, 5, 8-15: smoother AO on the ground, its compare, how much)
         //   // ao_flags: bit 0 the retired "skip the game's GTAO" test (plugin 0.17), bit 1 (v62) steadier over time
         *(float*)(shadowPtr + MainLayout.Settings.GiBounce) = R(giBounce, 0f, 1f, 0.5f);
         *(uint*)(shadowPtr + MainLayout.Settings.ReflEnabled) = refl ? 1u : 0u;

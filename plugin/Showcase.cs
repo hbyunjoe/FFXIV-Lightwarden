@@ -67,7 +67,7 @@ public sealed partial class Plugin
     {
         var changed = false;
         var on = p.gameOwnToggled;
-        if (ImGui.Checkbox("The game's own picture##gameown", ref on))
+        if (Ui.Checkbox("The game's own picture##gameown", ref on))
         {
             var was = p.GameOwnNow;
             p.gameOwnToggled = on && c.Enabled;
@@ -83,7 +83,7 @@ public sealed partial class Plugin
         if (c.GameOwnKey != 0)
         {
             ImGui.SameLine();
-            changed |= ImGui.Checkbox("Only while held##gameown", ref c.GameOwnHold);
+            changed |= Ui.Checkbox("Only while held##gameown", ref c.GameOwnHold);
             if (ImGui.IsItemHovered()) Ui.Tip("Ticked: the game's own picture shows only while the key is held down. Unticked: each press "
                 + "switches it on or off.");
         }

@@ -281,16 +281,15 @@ public sealed partial class Plugin
         // Diagnostics: the button, what it does, the result
         private static void DrawCostSweep(Plugin p)
         {
-            ImGui.TextUnformatted("Measure what each option costs here");
+            Ui.Heading("What each option costs");
             var running = p.SweepRunning;
             ImGui.BeginDisabled(running);
             if (ImGui.Button((running ? "Measuring..." : "Measure what each option costs here") + "###sweepgo")) p.AskSweep();
             ImGui.SameLine();
-            ImGui.Checkbox("Every part too (longer)##sweepparts", ref p.SweepParts);
+            Ui.Checkbox("Every part too (longer)##sweepparts", ref p.SweepParts);
             ImGui.EndDisabled();
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-                Ui.Tip("Off: each feature's main switch, the parts found large (the lamps' character maps, older gear's metal, the bounce, the "
-                    + "world cache, ...), the cheaper settings and the two rows at the end. On: every part of every feature as well.");
+                Ui.Tip("Off: each feature's main switch and its largest parts. On: every part of every feature too.");
             if (!running && (SweepGameLimitsAway() || SweepGameLimitsInactive()))
             {
                 // (1.51.1) the game's own frame-rate limits would be measured as costs: said before he starts
@@ -337,7 +336,7 @@ public sealed partial class Plugin
             void Table(string id, string title, List<SweepRowResult> rows)
             {
                 if (rows.Count == 0) return;
-                if (!ImGui.CollapsingHeader(title + "##" + id, ImGuiTreeNodeFlags.DefaultOpen)) return;
+                Ui.Heading(title + "##" + id);
                 if (!ImGui.BeginTable("##" + id, 4, ImGuiTableFlags.SizingFixedFit | ImGuiTableFlags.RowBg)) return;
                 ImGui.TableSetupColumn("Option");
                 ImGui.TableSetupColumn("ms a frame");

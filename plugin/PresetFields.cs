@@ -27,7 +27,7 @@ internal static class PresetFields
     {
         Kind.Perf => "Map sizes, budgets and caps",
         Kind.Hdr => "HDR peak, paper white, UI brightness",
-        Kind.Screen => "The screen and OptiScaler",
+        Kind.Screen => "The screen and upscaling",
         Kind.Recording => "Recording and tools",
         Kind.Debug => "Compare, test and debug views",
         Kind.Input => "Hotkeys",
@@ -50,7 +50,7 @@ internal static class PresetFields
         Add(Kind.Hdr,
             "HdrPaperNits", "HdrPeakNits", "HdrUiBrightness", "HdrUiPaper");
         Add(Kind.Screen,
-            "DepthFollowMargin", "DepthFollowPicture", "DepthNoJitter", "DepthNoJitterAmount", "DlssControls", "DlssJitterMatch", "DlssPreset", "DlssSize", "DlssSizeCustom", "DlssSizeLive", "FollowSceneSize", "HdrDeepBackBuffer", "HdrFinerDark", "HdrOutput", "HdrOwn", "LongerHistory", "LongerHistoryStrength", "PostBeforeUi",
+            "DepthFollowMargin", "DepthFollowPicture", "DepthNoJitter", "DepthNoJitterAmount", "DlssControls", "DlssJitterMatch", "DlssPreset", "DlssSize", "DlssSizeCustom", "DlssSizeLive", "FollowSceneSize", "FsrOn", "FsrSharpness", "HdrDeepBackBuffer", "HdrFinerDark", "HdrOutput", "HdrOwn", "LongerHistory", "LongerHistoryStrength", "PostBeforeUi",
             "PostHandOff", "PostKeepAlpha", "PostMotion", "PostScene", "SteadyLights", "SteadyLightsFrom", "SteadyLightsStrength");
         Add(Kind.Debug,
             "BetterNoiseByHand", "BetterNoiseCompare", "BetterNoisePasses", "CapsuleOnly", "CapsuleShow",
@@ -63,7 +63,7 @@ internal static class PresetFields
             "HideInGpose", "LampBakeCompare", "LampBakeShow", "LampBakeView", "LeavesTest", "LensTest",
             "PatchWatch", "PlanarDebug",
             "PlanarRememberCount", "PlanarRememberTint", "PlanarWhereView", "ReflDebug", "ReflFixesCompare",
-            "AoSmoothCharaCompare", "SceneryFxCompare", "SceneryFxView", "SelfTestUnverified", "RainFallCompare", "RainFallTest", "RainFallDripsView", "SkinCompare", "SkinTransmissionTest", "SnowFallCompare", "SnowFallTest",
+            "AoSmoothCharaCompare", "AoSmoothGroundCompare", "SceneryFxCompare", "SceneryFxView", "SelfTestUnverified", "RainFallCompare", "RainFallTest", "RainFallDripsView", "SkinCompare", "SkinTransmissionTest", "SnowFallCompare", "SnowFallTest",
             "SoftLampCompare", "SoftLampDebug", "SoftShadowCompare", "SunBreaksCompare", "SunMoonGapsCompare", "UnderwaterColourCompare",
             "WaterFlowCompare", "WaterFlowView", "WaterOwnCompare", "WaterParallaxCompare", "WaterParallaxView",
             "WaterSourceView", "WorldGiCompare", "WorldGiView");
@@ -74,12 +74,14 @@ internal static class PresetFields
             "AreaLights", "GlowLampStrength", "LampBakeOverride", "LightStrength", "OutdoorAirZones");
         Add(Kind.State,
             "Enabled", "OvercastLearned", "PresetLoaded", "PresetLoadedHash", "PresetLoadedShipped", "Retired1105", "CharaMapsOff1207",
+            "CharaMapsOn12073",   // (1.207.3)
             "ShowCompareSwitches", "ShowExperimental", "Version",
             "ShowAllSettings", "QualityPicked", "QualityLook", "PictureStyle", "PictureStyleOwn",   // (1.176)
             "FirstLook",   // (1.183.3)
             "PictureNoticeOwed", "FirstLookStarts", "PictureRepairHidden",   // (1.205.5)
             "LensDirtNudgeOwed",   // (1.207)
-            "EffectOrderOwed");    // (1.207.1)
+            "EffectOrderOwed",     // (1.207.1)
+            "WaterCardNoteHidden");   // (1.207.3)
         return m;
     }
 
@@ -121,8 +123,8 @@ internal static class PresetFields
             ["HairOpacityCompare"] = "Compare (left half: a plain yes or no, as the game makes it)",
             ["HairSunCompare"] = "Compare (left half: as before)",
             ["HairSunTest"] = "Test: hair's sunlight only",
-            ["HdrDeepBackBuffer"] = "10-bit picture to OptiScaler",
-            ["HdrFinerDark"] = "Finer dark steps (PQ) to OptiScaler",
+            ["HdrDeepBackBuffer"] = "10-bit picture (HDR)",
+            ["HdrFinerDark"] = "Finer dark steps (PQ)",
             ["FollowSceneSize"] = "Follow the game's render size (DLSS and FSR upscaling)",
             ["LongerHistory"] = "Longer history at a smaller render size (GI and AO)",
             ["DepthNoJitter"] = "Depth without the camera's jitter (for ReShade's effects)",
@@ -131,6 +133,7 @@ internal static class PresetFields
             ["DepthFollowMargin"] = "Depth edges follow the picture: least difference",
             ["LongerHistoryStrength"] = "Longer history at a smaller render size: strength",
             ["AoSmoothCharaCompare"] = "Smoother AO on characters: compare (left half as before)",
+            ["AoSmoothGroundCompare"] = "Smoother AO on the ground: compare (left half as before)",
             ["RainFallCap"] = "Falling rain: most drops",
             ["RainFallCompare"] = "Falling rain: compare (left half the game's)",
             ["RainFallTest"] = "Falling rain: the shelter's test view",
@@ -170,7 +173,7 @@ internal static class PresetFields
             ["PlanarRememberTint"] = "Tint it in the planar debug view",
             ["PlanarWhereView"] = "Where the mirror's picture comes from",
             ["PostBeforeUi"] = "Draw ReShade's effects before the game's UI",
-            ["PostHandOff"] = "Hand this frame to OptiScaler",
+            ["PostHandOff"] = "Hand this frame on for frame generation",
             ["PostKeepAlpha"] = "Keep the picture's alpha",
             ["PostMotion"] = "Hand the game's motion to ReShade (Lightwarden Motion Blur)",
             ["PostScene"] = "Draw light effects before the game's tonemap",

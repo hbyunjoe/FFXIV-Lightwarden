@@ -353,6 +353,7 @@ internal sealed unsafe class AtmosBridge : IDisposable
     public bool HdrOwn;      // (1.174, add-on 1.164) Lightwarden shows HDR itself when OptiScaler's bridge isn't loaded (camera 588 bit 3)
     public bool HdrDeep;
     public uint DlssCtl;     // (1.173, add-on 1.163) the DLSS controls (camera 612): bit 0 on, 8-15 the model preset, 16-23 the size's percent
+    public uint FsrCtl;                   // (1.207.4) AMD FSR (camera 624; fsr_bridge.hpp; (stage 3) both builds)
 
     // (plugin 0.91) the camera's settings for this frame
     public void PublishCamera(uint mode, uint flags, uint epoch, float ev, float adapt, float centre, float fnumber, float angle,
@@ -386,6 +387,7 @@ internal sealed unsafe class AtmosBridge : IDisposable
             | (HdrOwn ? 8u : 0u)   // (1.174) bit 3
             ;
         *(uint*)(ptr + AtmosLayout.Camera.DlssCtl) = DlssCtl;   // (1.173) the DLSS controls
+        *(uint*)(ptr + AtmosLayout.Camera.FsrCtl) = FsrCtl;               // (1.207.4; (stage 3) both builds)
         *(float*)(ptr + AtmosLayout.Camera.HdrPeak) = float.IsFinite(HdrPeak) ? Math.Clamp(HdrPeak, 400f, 4000f) : 510f;
         *(float*)(ptr + AtmosLayout.Camera.HdrPaper) = float.IsFinite(HdrPaper) ? Math.Clamp(HdrPaper, 80f, 400f) : 203f;
         *(uint*)(ptr + AtmosLayout.Camera.HdrUiFlags) = HdrUiOn ? 1u : 0u;   // (1.62 P)
@@ -404,6 +406,8 @@ internal sealed unsafe class AtmosBridge : IDisposable
         public uint HdrBbStatus; // (1.68 T) the add-on's bb10.hpp status (camera region 692)
         public uint DlssStatus, DlssRender, DlssOut, DlssDll;   // (1.173) ngx_probe.hpp's ctl_status (740-752): the DLSS controls
         public uint HdrOwnStatus; public float HdrOwnNits;      // (1.174) hdr_out.hpp's status and the display's reported peak (756, 760)
+        public uint FsrStatus;   // (1.207.4) fsr_bridge.hpp's status (764; 0 from an add-on older than 1.207.4)
+        public uint FsrReach;    // (1.207.4) the FSR jitter's reach (628, written by the add-on): 0-11 x 1000 px, 12-19 the factor x 16, 20-31 a count
     }
 
     // the add-on's half of the camera region (its meter), whole or not at all
@@ -436,6 +440,8 @@ internal sealed unsafe class AtmosBridge : IDisposable
             r.DlssDll = *(uint*)(ptr + (AtmosLayout.Camera.DlssStatus + 12));
             r.HdrOwnStatus = *(uint*)(ptr + AtmosLayout.Camera.HdrOwnStatus);   // (1.174)
             r.HdrOwnNits = *(float*)(ptr + AtmosLayout.Camera.HdrOwnNits);
+            r.FsrStatus = *(uint*)(ptr + AtmosLayout.Camera.FsrStatus);   // (1.207.4)
+            r.FsrReach = *(uint*)(ptr + AtmosLayout.Camera.FsrReach);     // (1.207.4)
             Thread.MemoryBarrier();
             if (Volatile.Read(ref *seqPtr) == s1) return true;
         }

@@ -88,8 +88,8 @@ public sealed partial class Plugin
     private static bool DrawDust(Plugin p, Configuration c)
     {
         var changed = false;
-        ImGui.TextUnformatted("Sand and snow on the wind");
-        changed |= ImGui.Checkbox("Sand and snow on the wind##dust", ref c.Dust);
+        Ui.Heading("Sand and snow on the wind##dust");   // ((1.207.4) a heading, as on the rest of the Mist page)
+        changed |= Ui.Checkbox("Sand and snow on the wind##dust", ref c.Dust);
         if (ImGui.IsItemHovered()) Ui.Tip("Lightwarden's own blowing sand and snow (up to 50,000 particles) in windy weathers, and powder kicked up at "
             + "feet.\nCost: about 0.1 ms. Needs Lightwarden's fog.");
         if (c.Dust)
@@ -97,34 +97,32 @@ public sealed partial class Plugin
             ImGui.Indent();
             var st = DustStatusText(p, c);
             if (st.Length > 0) ImGui.TextDisabled(st);
-            changed |= ImGui.SliderFloat("Amount##dust", ref c.DustAmount, 0f, 1f, "%.2f");
+            changed |= Ui.SliderFloat("Amount##dust", ref c.DustAmount, 0f, 1f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("How many particles are in use: 5,000 at 0 to 50,000 at 1. The weather decides what share of them are out.");
-            changed |= ImGui.SliderFloat("Size (m)##dust", ref c.DustSize, 0.005f, 0.4f, "%.3f", ImGuiSliderFlags.Logarithmic);
-            if (ImGui.IsItemHovered()) Ui.Tip("A wisp's size, from 5 mm (grains) to 40 cm (puffs). Each is a soft round sprite, drawn out along its "
-                + "way when it moves fast. Far off a small one is never drawn finer than a pixel: it thins out instead. Sizes under 3 cm need the "
-                + "ReShade add-on 1.93.");
-            changed |= ImGui.SliderFloat("Opacity##dust", ref c.DustOpacity, 0.02f, 1f, "%.2f");
-            changed |= ImGui.SliderFloat("Paler than the ground##dust", ref c.DustTint, 0f, 1f, "%.2f");
+            changed |= Ui.SliderFloat("Size (m)##dust", ref c.DustSize, 0.005f, 0.4f, "%.3f", ImGuiSliderFlags.Logarithmic);
+            if (ImGui.IsItemHovered()) Ui.Tip("A wisp's size, from 5 mm grains to 40 cm puffs. Small far-off ones thin out instead of shrinking below a pixel.");
+            changed |= Ui.SliderFloat("Opacity##dust", ref c.DustOpacity, 0.02f, 1f, "%.2f");
+            changed |= Ui.SliderFloat("Paler than the ground##dust", ref c.DustTint, 0f, 1f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("0: the ground's own colour. 1: sand-white (white in Snow and Blizzards) at the ground's brightness.");
             var when = Math.Clamp(c.DustWhen, 0, 1);
-            if (ImGui.Combo("Streamers##dustwhen", ref when, "By the weather\0Always (to look at them)\0")) { c.DustWhen = when; changed = true; }
-            if (ImGui.IsItemHovered()) Ui.Tip("By the weather: Wind half, Gales all, Dust Storms most, Sandstorms all, Snow a few, Blizzards all; none in other "
-                + "weathers. A first guess. The wind's direction is the fog's own (Atmosphere, \"Toward\"); its speed follows the waves' level for the weather.");
+            if (Ui.Combo("Streamers##dustwhen", ref when, "By the weather\0Always (to look at them)\0")) { c.DustWhen = when; changed = true; }
+            if (ImGui.IsItemHovered()) Ui.Tip("Follows the weather: half in Wind, all in Gales, Sandstorms and Blizzards, most in Dust Storms, a little "
+                + "in Snow, none in other weathers. The wind's direction is the fog's own.");
             if (c.DustWhen == 0)
             {
-                changed |= ImGui.SliderFloat("In every weather##dust", ref c.DustBase, 0f, 0.5f, "%.2f");
+                changed |= Ui.SliderFloat("In every weather##dust", ref c.DustBase, 0f, 0.5f, "%.2f");
                 if (ImGui.IsItemHovered()) Ui.Tip("A share of streamers that is out in any weather (0.05 is a few wisps; Wind is 0.5).\nNeeds add-on 1.93.");
-                changed |= ImGui.Checkbox("... only on snowy and sandy ground##dust", ref c.DustBaseSoft);
+                changed |= Ui.Checkbox("... only on snowy and sandy ground##dust", ref c.DustBaseSoft);
                 if (ImGui.IsItemHovered()) Ui.Tip("On: that share appears only on ground where the game draws footprints (snow and sand). It starts with your first steps "
                     + "there.");
             }
-            changed |= ImGui.SliderFloat("Powder at feet##dust", ref c.DustPowder, 0f, 5f, "%.2f");
+            changed |= Ui.SliderFloat("Powder at feet##dust", ref c.DustPowder, 0f, 5f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("Powder kicked up where you, your mount and nearby characters run (0 none, up to 5).\nNeeds \"The mist moves round "
                 + "you\" or this box; over 1 needs add-on 1.93.");
             var pw = Math.Clamp(c.DustPowderWhen, 0, 3);
-            if (ImGui.Combo("Powder##dustpowderwhen", ref pw, "By the weather (snow, dust and sand storms)\0Always\0Never\0Always, on snowy and sandy ground only\0")) { c.DustPowderWhen = pw; changed = true; }
+            if (Ui.Combo("Powder##dustpowderwhen", ref pw, "By the weather (snow, dust and sand storms)\0Always\0Never\0Always, on snowy and sandy ground only\0")) { c.DustPowderWhen = pw; changed = true; }
             if (ImGui.IsItemHovered()) Ui.Tip("By the weather, or always on snowy and sandy ground (where the game draws footprints). " + "Needs add-on 1.93" + (p.AddonMinorNow < DustSoftAddonMinor && c.DustPowderWhen == 3 ? ": the one running now has no powder at this setting." : "."));
-            changed |= ImGui.Checkbox("Write their motion for DLAA and frame generation##dust", ref c.DustMotion);
+            changed |= Ui.Checkbox("Write their motion for DLAA and frame generation##dust", ref c.DustMotion);
             if (ImGui.IsItemHovered()) Ui.Tip("Writes the dust's own motion into the game's motion buffer, so DLAA and frame generation don't smear it. Untick it if "
                 + "you see ghosting round the dust.");
             if (ImGui.SmallButton("Reset##dust"))

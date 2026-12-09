@@ -182,7 +182,7 @@ public sealed partial class Plugin
     private static bool DrawCharaBudget(Plugin p, Configuration c)
     {
         var changed = false;
-        ImGui.TextUnformatted("Characters drawn in full");
+        Ui.Heading("Characters drawn in full");
         Help("Four options draw every character again: gear reflections and older gear's metal (Surfaces), real thickness "
             + "(Shadows) and the lamps' character maps (GI). In a crowd they cost the most of anything. With a number here, "
             + "only you and the nearest others get those draws; the rest keep the game's own reflection and the guessed "
@@ -194,7 +194,7 @@ public sealed partial class Plugin
         ImGui.PopTextWrapPos();
         static string Label(int v) => v == 0 ? "All" : v == 1 ? "1 (just you)" : $"{v} (you and the {v - 1} nearest)";
         var v = Math.Clamp(c.CharaBudget, 0, CharaBudget.Max);
-        if (ImGui.SliderInt("Gear reflections for##cbud", ref v, 0, CharaBudget.Max, Label(v), ImGuiSliderFlags.AlwaysClamp))
+        if (Ui.SliderInt("Gear reflections for##cbud", ref v, 0, CharaBudget.Max, Label(v), ImGuiSliderFlags.AlwaysClamp))
         {
             c.CharaBudget = Math.Clamp(v, 0, CharaBudget.Max);
             changed = true;
@@ -203,7 +203,7 @@ public sealed partial class Plugin
             + "nearest few. Lower saves the most in crowds.");
         var t = Math.Clamp(c.CharaBudgetThick, 0, CharaBudget.Max);
         if (!p.CharaBudgetLimits) ImGui.BeginDisabled();
-        if (ImGui.SliderInt("Real thickness for##cbudt", ref t, 0, CharaBudget.Max, Label(t), ImGuiSliderFlags.AlwaysClamp))
+        if (Ui.SliderInt("Real thickness for##cbudt", ref t, 0, CharaBudget.Max, Label(t), ImGuiSliderFlags.AlwaysClamp))
         {
             c.CharaBudgetThick = Math.Clamp(t, 0, CharaBudget.Max);
             changed = true;
@@ -217,10 +217,10 @@ public sealed partial class Plugin
             ImGui.TextDisabled("Twelve entries in all: your own minion, pet or chocobo always takes one, the others' take what is left.");
             ImGui.PopTextWrapPos();
         }
-        changed |= ImGui.Checkbox("Also in cutscenes and GPose##cbud", ref c.CharaBudgetScenes);
+        changed |= Ui.Checkbox("Also in cutscenes and GPose##cbud", ref c.CharaBudgetScenes);
         if (ImGui.IsItemHovered()) Ui.Tip("Off: in cutscenes and GPose every character is drawn in full, whatever the numbers above.");
         // (1.54 M) the planar mirror (Water & Surfaces tab) draws the scene again for still water, every character in it too
-        changed |= ImGui.Checkbox("Leave the others out of the water's mirror too##cbud", ref c.CharaBudgetMirror);
+        changed |= Ui.Checkbox("Leave the others out of the water's mirror too##cbud", ref c.CharaBudgetMirror);
         if (ImGui.IsItemHovered()) Ui.Tip("On: characters beyond the gear reflections' number aren't drawn again in still water's mirror. Saves a millisecond or "
             + "two by the water in a crowd.");
         ImGui.Separator();

@@ -1,24 +1,26 @@
 using System;
 using System.Numerics;
 using FFXIVClientStructs.FFXIV.Client.Game.Object;
-using CharacterBase = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase;
-using SceneObjectType = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.ObjectType;
 
 namespace Lightwarden;
 
-// (plugin 1.48) the target of the lamps' character maps (lamp_map.hpp): a sphere round the player and the characters near them, which
-// each mapped lamp's map is aimed at. The player (object 0) and every drawn character within Near metres of them; its radius reaches
-// each of them plus a body's half height, at most Max.
+// (plugin 1.48) the target of the lamps' character maps (lamp_map.hpp): a sphere round the player, which each mapped lamp's map is
+// aimed at.
 // (plugin 1.189) The centre is the player's own middle (0.9 m up), no longer the middle of everyone near: in a crowd that middle moved
 // with every step anyone took, each map was aimed afresh and the lamps near the sphere's edge went in and out of it (a lamp inside
-// the sphere can't be mapped), so characters' shadows blinked (his report of Dec 2, the Limsa aetheryte). The radius is eased: out
-// in about a fifth of a second, in over about two seconds, so one passer-by doesn't pump it.
+// the sphere can't be mapped), so characters' shadows blinked (his report of Dec 2, the Limsa aetheryte).
+// (1.207.3) The radius is steady: Max. Until 1.207.3 it reached the furthest drawn character within 4 m of the player plus a body's
+// half height (1 m alone, 4 m once anyone came within 3 m), out in about a fifth of a second and in over about two. Every map's view,
+// near side and cut follow the radius (lamp_map.hpp aim, through the group's radius), so as passers-by came and went a lantern 3.9 m
+// away had its view about ten times wider or narrower and its cut 2.5 m further or nearer, while nothing switched a map on or off.
+// Inside a map's view the map decides a lamp's character shadows and outside it the screen search does, which reaches only "Looked
+// for within"; so a long shadow on the ground went from the map's to the search's stripes, or to nothing, and back (his audit of
+// Dec 8, the Lower Decks aetheryte at night, standing still). Now the maps stand still while the player does. The cost: alone, the
+// maps spread over 4 m round the player instead of 1 m, as they already did in any crowd (at 1024 about 1-2 cm a map texel at the
+// player for the nearest lamps, a few mm before).
 public static unsafe class LampMapTarget
 {
-    public const float Near = 4f, Body = 1.0f, Max = 4f;
-    private static float easedR;
-    private static long easedTick;
-    private static Vector3 easedAt;
+    public const float Max = 4f;
 
     // false: no player (a loading screen): no target
     public static bool Find(out Vector4 sphere)
@@ -30,34 +32,7 @@ public static unsafe class LampMapTarget
         if (objects.Length == 0 || objects[0].Value == null) return false;
         var player = objects[0].Value->Position;
         if (!float.IsFinite(player.X) || !float.IsFinite(player.Y) || !float.IsFinite(player.Z)) return false;
-        Span<Vector3> at = stackalloc Vector3[16];
-        var n = 0;
-        at[n++] = player;
-        for (var i = 1; i < objects.Length && n < at.Length; i++)
-        {
-            var go = objects[i].Value;
-            if (go == null) continue;
-            var draw = go->DrawObject;
-            if (draw == null) continue;
-            if (((int)go->RenderFlags & (int)VisibilityFlags.Model) != 0) continue;
-            if (draw->Object.GetObjectType() != SceneObjectType.CharacterBase) continue;
-            Vector3 p = draw->Object.Position;
-            if (!float.IsFinite(p.X) || !float.IsFinite(p.Y) || !float.IsFinite(p.Z)) continue;
-            if (Vector3.Distance(p, player) > Near) continue;
-            at[n++] = p;
-        }
-        var me = at[0];   // (the player's place as a System.Numerics vector)
-        var c = me + new Vector3(0f, 0.9f, 0f);
-        var r = Body;
-        for (var i = 1; i < n; i++) r = MathF.Max(r, Vector3.Distance(at[i], me) + Body);
-        r = MathF.Min(r, Max);
-        // eased by the clock; afresh after a pause or a jump of the player's (a teleport, a new zone)
-        var now = Environment.TickCount64;
-        var dt = (now - easedTick) / 1000f;
-        if (easedTick == 0 || !(dt >= 0f && dt < 1f) || !(easedR >= Body && easedR <= Max) || Vector3.Distance(me, easedAt) > 10f) easedR = r;
-        else easedR += (r - easedR) * (1f - MathF.Exp(-dt / (r > easedR ? 0.2f : 2f)));
-        easedTick = now; easedAt = me;
-        sphere = new Vector4(c, Math.Clamp(easedR, Body, Max));
+        sphere = new Vector4(player.X, player.Y + 0.9f, player.Z, Max);
         return true;
     }
 }

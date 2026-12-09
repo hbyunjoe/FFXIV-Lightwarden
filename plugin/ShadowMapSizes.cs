@@ -102,6 +102,8 @@ internal sealed unsafe class ShadowMapSizes : IDisposable
     public string Error { get; private set; } = "";
     public bool Installed => hookGlobal != null && hookNearFar != null && hookCascade != null;
     public bool Active => plan.Active;
+    /// <summary>(1.207.3) Shadow Softening was on Strongest at the last cascade update (the warnings at the window's top, Problems.cs).</summary>
+    public bool StrongestSeen => lastStrongest == true;
     public long Remakes, Replaced, Kept;   // the game's remakes seen, groups replaced, groups left the game's (couldn't be made)
     public float LastRatio;                 // the dynamic cascades' last factor (0: not used)
 

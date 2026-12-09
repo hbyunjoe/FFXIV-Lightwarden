@@ -191,10 +191,10 @@ public sealed partial class Plugin
             ImGui.PopTextWrapPos();
             var r = float.IsFinite(c.GposeAfRack) ? Math.Clamp(c.GposeAfRack, 0.05f, 2f) : 0.35f;
             ImGui.SetNextItemWidth(260);
-            if (ImGui.SliderFloat("Rack time (s)##gpaf", ref r, 0.05f, 2f, "%.2f")) { c.GposeAfRack = r; changed = true; }
+            if (Ui.SliderFloat("Rack time (s)##gpaf", ref r, 0.05f, 2f, "%.2f")) { c.GposeAfRack = r; changed = true; }
             if (ImGui.IsItemHovered()) Ui.Tip("How long the focus takes to move to a new subject. Short is snappy, long is cinematic.\n"
                 + "Cost: next to nothing.");
-            changed |= ImGui.Checkbox("Keep the mark up##gpaf", ref c.GposeAfMarkUp);
+            changed |= Ui.Checkbox("Keep the mark up##gpaf", ref c.GposeAfMarkUp);
             if (ImGui.IsItemHovered()) Ui.Tip("Off: the box shows for a moment when the subject changes. On: it stays (untick it for screenshots).\n"
                 + "Cost: none.");
             if (p.gposeAfBroken) WarnText("It stopped after an error (see the Dalamud log); it comes back when Lightwarden reloads.");

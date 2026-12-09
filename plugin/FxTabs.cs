@@ -214,9 +214,8 @@ public sealed partial class Plugin
                         f.UseWritableCopy();
                     }
                     if (ImGui.IsItemHovered())
-                        Ui.Tip($"Copies {name} into {LwData.Shown}\\presets (your original stays as it is, and a copy already there is never "
-                            + "replaced) and switches ReShade to the copy, which it can save. ReShade loads the copy as the file has it: changes "
-                            + "made since the game started aren't in it. ReShade's preset arrows and + button then work in that folder.");
+                        Ui.Tip($"Copies {name} into {LwData.Shown}\\presets (your original stays; a copy already there is never replaced) and switches ReShade to the copy, which it can "
+                            + $"save. Changes made since the game started aren't in it.");
                 }
                 ImGui.SameLine();
             }
@@ -276,12 +275,12 @@ public sealed partial class Plugin
     {
         var changed = false;
         DrawFxTabNote(p);
-        if (ImGui.CollapsingHeader("Lightwarden Grade##fxgrade", ImGuiTreeNodeFlags.DefaultOpen))
+        Ui.Heading("Lightwarden Grade##fxgrade");
             DrawFxSection(p, FxGrade, "grade", techs: new[] { "Lightwarden_Grade" }, skipCats: new[] { "LUTs", "Scopes" });
-        if (ImGui.CollapsingHeader("Scopes##fxgrade", ImGuiTreeNodeFlags.DefaultOpen))
+        Ui.Heading("Scopes##fxgrade");
             DrawFxSection(p, FxGrade, "scopes", techs: new[] { "Lightwarden_GradeScopes" }, cats: new[] { "Scopes" }, defines: false);
-        if (ImGui.CollapsingHeader("LUT browser##fxgrade", ImGuiTreeNodeFlags.DefaultOpen)) changed |= DrawLutBrowser(p, c);
-        if (ImGui.CollapsingHeader("Hotkeys##fxgrade")) changed |= DrawFxHotkeys(p, c);
+        { Ui.Heading("LUT browser##fxgrade"); changed |= DrawLutBrowser(p, c); }
+        if (Ui.CollapsingHeader("Hotkeys##fxgrade")) changed |= DrawFxHotkeys(p, c);
         DrawFxSaveLine(p);
         return changed;
     }
@@ -290,16 +289,16 @@ public sealed partial class Plugin
     {
         var changed = false;
         DrawFxTabNote(p);
-        if (ImGui.CollapsingHeader("Lightwarden Finish: sharpening and grain##fxfin", ImGuiTreeNodeFlags.DefaultOpen))
+        Ui.Heading("Lightwarden Finish: sharpening and grain##fxfin");
             DrawFxSection(p, FxFinish, "finish");
-        if (ImGui.CollapsingHeader("ISO noise##fxfin", ImGuiTreeNodeFlags.DefaultOpen))
+        Ui.Heading("ISO noise##fxfin");
         {
             Help("A digital sensor's noise for the ISO of Lightwarden's camera (Camera page, Manual: its ISO). Lightwarden Finish draws it, so it "
                 + "needs Finish on. Clean up to about ISO 400. These are the Camera page's own settings, shown here too.");
-            changed |= ImGui.Checkbox("ISO noise##fxfiniso", ref c.CamIsoNoise);
+            changed |= Ui.Checkbox("ISO noise##fxfiniso", ref c.CamIsoNoise);
             if (ImGui.IsItemHovered()) Ui.Tip("The same setting as the Camera page's \"ISO noise\". Costs a fraction of a millisecond (Finish's own pass).");
             ImGui.BeginDisabled(!c.CamIsoNoise);
-            changed |= ImGui.SliderFloat("Strength##fxfiniso", ref c.CamIsoNoiseStrength, 0f, 3f, "%.2f");
+            changed |= Ui.SliderFloat("Strength##fxfiniso", ref c.CamIsoNoiseStrength, 0f, 3f, "%.2f");
             ImGui.EndDisabled();
             if (!(c.Enabled && c.Camera)) ImGui.TextDisabled("Lightwarden's camera is off (Camera page): no ISO, so no ISO noise.");
         }
@@ -312,7 +311,7 @@ public sealed partial class Plugin
     {
         DrawFxTabNote(p);
         if (help.Length > 0) Help(help);
-        if (ImGui.CollapsingHeader(title + "##fx" + id, ImGuiTreeNodeFlags.DefaultOpen)) DrawFxSection(p, file, id);
+        { Ui.Heading(title + "##fx" + id); DrawFxSection(p, file, id); }
         DrawFxSaveLine(p);
         return false;
     }
@@ -321,17 +320,20 @@ public sealed partial class Plugin
     private static void DrawFxLensSections(Plugin p)
     {
         ImGui.Spacing();
-        ImGui.Separator();
-        ImGui.TextUnformatted("ReShade effects (Lightwarden's own)");
+        Ui.Heading("ReShade effects (Lightwarden's own)");
         DrawFxTabNote(p);
-        if (Ui.Pg("lens") && ImGui.CollapsingHeader("Lightwarden Lens: chromatic aberration, distortion, edge stretch, vignetting, lens dirt, raindrops##fxlens", ImGuiTreeNodeFlags.DefaultOpen))
-            DrawFxSection(p, FxLens, "lens", atCat: cat => { if (cat == "Lens dirt") DrawLensDirtPicker(p); });   // (1.207) the picker in its group
-        if (Ui.Pg("flare") && ImGui.CollapsingHeader("Lens Flare (Lightwarden_LensFlare.fx)##fxlens", ImGuiTreeNodeFlags.DefaultOpen))
+        if (Ui.Pg("lens"))
         {
+            Ui.Heading("Lightwarden Lens: chromatic aberration, distortion, edge stretch, vignetting, lens dirt, raindrops##fxlens");
+            DrawFxSection(p, FxLens, "lens", atCat: cat => { if (cat == "Lens dirt") DrawLensDirtPicker(p); });
+        }   // (1.207) the picker in its group
+        if (Ui.Pg("flare"))
+        {
+            Ui.Heading("Lens Flare (Lightwarden_LensFlare.fx)##fxlens");
             ImGui.TextDisabled("Adds the flare made above where it sits in ReShade's order (with \"Add it: in ReShade\" above).");
             DrawFxSection(p, FxLensFlare, "lensflare");
         }
-        if (Ui.Pg("lens") && ImGui.CollapsingHeader("Halation##fxlens", ImGuiTreeNodeFlags.DefaultOpen)) DrawFxSection(p, FxHalation, "halation");
+        if (Ui.Pg("lens")) { Ui.Heading("Halation##fxlens"); DrawFxSection(p, FxHalation, "halation"); }
         DrawFxSaveLine(p);
     }
 
@@ -340,7 +342,7 @@ public sealed partial class Plugin
     {
         ImGui.Separator();
         DrawFxTabNote(p);
-        if (ImGui.CollapsingHeader("Lightwarden DoF: the effect's own controls##fxdof", ImGuiTreeNodeFlags.DefaultOpen))
+        Ui.Heading("Lightwarden DoF: the effect's own controls##fxdof");
             DrawFxSection(p, FxDof, "dof");
         DrawFxSaveLine(p);
     }
@@ -371,7 +373,7 @@ public sealed partial class Plugin
                 var have = f.TryTech(file, t, out var on);
                 var label = (t.Label.Length > 0 ? t.Label : t.Name) + "##fxt" + t.Name;
                 if (!have) ImGui.BeginDisabled();
-                if (ImGui.Checkbox(label, ref on)) f.SetTechnique(file, t, on);
+                if (Ui.Checkbox(label, ref on)) f.SetTechnique(file, t, on);
                 if (!have) ImGui.EndDisabled();
             }
             if (!first) ImGui.SameLine();
@@ -402,11 +404,11 @@ public sealed partial class Plugin
                     continue;
                 }
                 var flags = inCat.Any(u => u.CategoryClosed) ? ImGuiTreeNodeFlags.None : ImGuiTreeNodeFlags.DefaultOpen;
-                if (ImGui.TreeNodeEx(cat + "##fxcat" + cat, flags))
+                if (Ui.TreeNodeEx(cat + "##fxcat" + cat, flags))
                 {
                     atCat?.Invoke(cat);
                     foreach (var u in inCat) DrawFxControl(p, file, u);
-                    ImGui.TreePop();
+                    Ui.TreePop();
                 }
             }
             if (defines && e.Defines.Count > 0) DrawFxDefines(p, file, e);
@@ -451,7 +453,7 @@ public sealed partial class Plugin
             case 3:   // bool
             {
                 var b = v[0] != 0;
-                if (ImGui.Checkbox(label, ref b)) { v[0] = b ? 1u : 0u; changed = true; }
+                if (Ui.Checkbox(label, ref b)) { v[0] = b ? 1u : 0u; changed = true; }
                 break;
             }
             case 1:
@@ -461,13 +463,13 @@ public sealed partial class Plugin
                 if ((type == "combo" || type == "list" || type == "radio") && u.Items.Length > 0)
                 {
                     var sel = Math.Clamp(x, 0, u.Items.Length - 1);
-                    if (ImGui.Combo(label, ref sel, u.Items, u.Items.Length)) { x = sel; changed = true; }
+                    if (Ui.Combo(label, ref sel, u.Items, u.Items.Length)) { x = sel; changed = true; }
                 }
                 else if (type == "drag" || !ranged)
                 {
                     if (ImGui.DragInt(label, ref x, Math.Max(u.Step, 0.2f), ranged ? (int)lo : 0, ranged ? (int)hi : 0)) changed = true;
                 }
-                else if (ImGui.SliderInt(label, ref x, (int)lo, (int)hi, "%d")) changed = true;
+                else if (Ui.SliderInt(label, ref x, (int)lo, (int)hi, "%d")) changed = true;
                 if (changed) { if (u.Base == 2 && x < 0) x = 0; v[0] = (uint)x; }
                 break;
             }
@@ -494,7 +496,7 @@ public sealed partial class Plugin
                     case 1:
                     {
                         var x = FxControls.F(v[0]);
-                        changed = drag ? ImGui.DragFloat(label, ref x, speed, ranged ? lo : 0f, ranged ? hi : 0f, fmt) : ImGui.SliderFloat(label, ref x, lo, hi, fmt);
+                        changed = drag ? ImGui.DragFloat(label, ref x, speed, ranged ? lo : 0f, ranged ? hi : 0f, fmt) : Ui.SliderFloat(label, ref x, lo, hi, fmt);
                         if (changed) v[0] = FxControls.U(FxSnap(x, u));
                         break;
                     }
@@ -630,7 +632,7 @@ public sealed partial class Plugin
     {
         if (p.fxResetFile == file && p.fxResetMissed > 0)
             ImGui.TextDisabled($"(The last reset left {p.fxResetMissed} control(s) as they were: their defaults couldn't be read from the file.)");
-        if (!ImGui.TreeNodeEx("Compile-time options (recompiles)##fxdefs")) return;
+        if (!Ui.TreeNodeEx("Compile-time options (recompiles)##fxdefs")) return;
         var info = FxDefaults.Get(file);
         var any = false;
         foreach (var d in e.Defines)
@@ -661,7 +663,7 @@ public sealed partial class Plugin
         ImGui.SameLine();
         if (ImGui.Button("Undo edits##fxdefundo")) foreach (var d in e.Defines) p.fxDefineEdits.Remove(file + "|" + d.Name);
         ImGui.TextDisabled("Apply: ReShade saves the preset and recompiles its effects (a few seconds without them).");
-        ImGui.TreePop();
+        Ui.TreePop();
     }
 
     // ------------------------------------------------------------ (1.207) the lens dirt picture (Camera tab: Lens, its "Lens dirt" group)
@@ -719,7 +721,7 @@ public sealed partial class Plugin
                 + "game folder for the new dirt.");
         var label = file.Length > 0 ? file + (string.Equals(file, LensDirtOwn, StringComparison.OrdinalIgnoreCase) ? " (Lightwarden's)" : "") : "(none)";
         ImGui.SetNextItemWidth(ImGui.GetFontSize() * 18f);
-        if (ImGui.BeginCombo("Picture", label))
+        if (Ui.BeginCombo("Picture", label))
         {
             if (p.lensDirtList.Count == 0)
                 ImGui.TextDisabled(reading ? "Reading the Textures folders..." : "No pictures with \"dirt\" in the name: tick \"Every picture\", or Refresh.");
@@ -741,7 +743,7 @@ public sealed partial class Plugin
                 + "Picking one makes ReShade recompile its effects (a few seconds without them). Lightwarden's own is "
                 + LensDirtOwn + ".");
         ImGui.SameLine();
-        ImGui.Checkbox("Every picture", ref p.lensDirtAll);   // (read again above, next frame)
+        Ui.Checkbox("Every picture", ref p.lensDirtAll);   // (read again above, next frame)
         if (ImGui.IsItemHovered()) Ui.Tip("List every picture in ReShade's Textures folders, not only those with \"dirt\" in the name.");
         ImGui.SameLine();
         if (ImGui.SmallButton("Refresh")) p.lensDirtKey = null;
@@ -800,12 +802,34 @@ public sealed partial class Plugin
     private int effectOrderSaveTries;
     private uint effectOrderSavesBefore;
 
+    // (1.208.0) May the plugin change ReShade by itself (a first start's picture, the effects' order)? Only with an add-on that applies
+    // edits at ReShade's present event (PresentMinor: an older one did it inside ReShade's effects, where REST hangs the game and
+    // 1.205.0 crashed it), and not while REST is loaded (Lightwarden steps aside then: its preset is left as it is until REST is
+    // gone). Both stay owed. What he clicks himself is still sent. REST looked for every 2 s (two module lookups).
+    private long restLookAt = -100000;
+    private bool restLoaded;
+    private bool FxAutoOk
+    {
+        get
+        {
+            if (fx.AddonSeen < FxControls.PresentMinor) return false;
+            var now = Environment.TickCount64;
+            if (now - restLookAt >= 2000)
+            {
+                restLookAt = now;
+                restLoaded = GetModuleHandleW("ReshadeEffectShaderToggler.addon64") != 0 || GetModuleHandleW("ReshadeEffectShaderToggler.addon") != 0;
+            }
+            return !restLoaded;
+        }
+    }
+
     private void EffectOrderTick()
     {
         var c = config;
         if (!c.EffectOrderOwed) { effectOrderStep = 0; return; }
         if (c.FirstLook != 0 || pictureOwed != null || presetFxPending != null || presetFxAgain != null || fx.QueueWaiting > 0
             || !PresetFxReady || fx.AddonSeen < FxControls.OrderMinor) return;
+        if (effectOrderStep == 0 && !FxAutoOk) return;   // (1.208.0)
         var now = Environment.TickCount64;
         switch (effectOrderStep)
         {
@@ -861,8 +885,8 @@ public sealed partial class Plugin
             + "list, so they don't draw as they should.");
         ImGui.PopTextWrapPos();
         if (ImGui.Button("Put them in order##lworder")) p.EffectOrderNow("the button");
-        if (ImGui.IsItemHovered()) Ui.Tip("Puts the six in that order, top to bottom, in the places they already hold in ReShade's list. "
-            + "Every other effect stays where it is. ReShade's preset is saved as for any change (with its Auto Save off, save it in ReShade).");
+        if (ImGui.IsItemHovered()) Ui.Tip("Puts the six in this order in ReShade's list, in the places they already hold; other effects don't move. With "
+            + "ReShade's Auto Save off, save in ReShade.");
     }
 
     // the pictures in ReShade's texture folders (deep where the path ends in **), by name, each once; names ReShade's list of
@@ -927,7 +951,7 @@ public sealed partial class Plugin
             if (s != null) DrawFxControl(p, FxGrade, s);
         }
         var before = f.LutBefore;
-        if (ImGui.Checkbox("Show before (the LUT off, not saved)##lutb", ref before)) f.LutBefore = before;
+        if (Ui.Checkbox("Show before (the LUT off, not saved)##lutb", ref before)) f.LutBefore = before;
         if (ImGui.IsItemHovered()) Ui.Tip("Before and after: the picture without the browser's LUT while this is ticked. Not saved; a hotkey can do it (Hotkeys below).");
         if (ImGui.Button("None##lutb")) f.PickLut("");
         ImGui.SameLine();
@@ -1031,7 +1055,7 @@ public sealed partial class Plugin
         var idx = Array.FindIndex(FxKeyList, k => k.key == cur);
         if (idx < 0) idx = 0;
         ImGui.SetNextItemWidth(ImGui.GetFontSize() * 8f);
-        if (ImGui.BeginCombo(what, FxKeyList[idx].name))
+        if (Ui.BeginCombo(what, FxKeyList[idx].name))
         {
             for (var i = 0; i < FxKeyList.Length; i++)
                 if (ImGui.Selectable(FxKeyList[i].name, i == idx)) { key = FxKeyList[i].key; changed = true; }
@@ -1041,9 +1065,9 @@ public sealed partial class Plugin
         if (key != 0)
         {
             bool ctrl = (mods & 1) != 0, shift = (mods & 2) != 0, alt = (mods & 4) != 0;
-            ImGui.SameLine(); if (ImGui.Checkbox("Ctrl", ref ctrl)) changed = true;
-            ImGui.SameLine(); if (ImGui.Checkbox("Shift", ref shift)) changed = true;
-            ImGui.SameLine(); if (ImGui.Checkbox("Alt", ref alt)) changed = true;
+            ImGui.SameLine(); if (Ui.Checkbox("Ctrl", ref ctrl)) changed = true;
+            ImGui.SameLine(); if (Ui.Checkbox("Shift", ref shift)) changed = true;
+            ImGui.SameLine(); if (Ui.Checkbox("Alt", ref alt)) changed = true;
             mods = (ctrl ? 1 : 0) | (shift ? 2 : 0) | (alt ? 4 : 0);
         }
         ImGui.PopID();

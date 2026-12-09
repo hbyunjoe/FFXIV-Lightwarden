@@ -12,6 +12,8 @@ namespace Lightwarden;
 // Dirtiness now only says whether the flare lights the dirt); LensDirtLook, LensDirtPicture and LensDirtSeed are kept for an
 // older Lens. The LW_LENS_DIRT_IMAGE 0 define (no longer read) left out; DirtA.png and DirtOVB.png out of the full build's
 // list. Edited by hand.
+// (1.207.3) GiLampsCharaMaps back on in both copies (1.207.2 had it off): his test of Dec 8 showed the maps' long shadows holding
+// still as people walked past. Edited by hand.
 internal static class ShippedPresets
 {
     public static readonly (string name, string json)[] All = { ("Default", DefaultJson) };
@@ -192,7 +194,7 @@ internal static class ShippedPresets
     "GiGlowShadowThick": 0.55,
     "GiIntensity": 2.0,
     "GiLampsCharaMapOwnSize": true,
-    "GiLampsCharaMaps": false,
+    "GiLampsCharaMaps": true,
     "GiLampsCharaRealThickness": true,
     "GiLampsCharaSoft": true,
     "GiLampsCharaThickness": 0.88,

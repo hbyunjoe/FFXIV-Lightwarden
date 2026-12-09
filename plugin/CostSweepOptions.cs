@@ -122,6 +122,7 @@ internal static class SweepOptions
             Off("Lightwarden ambient occlusion", "Shadows", c, x => x.Ao, x => x.Ao = false),
             Part("AO: smooth (edge-aware filter)", "Shadows", c, x => x.Ao && x.AoFilter, x => x.AoFilter = false),
             Part("AO: smoother on characters", "Shadows", c, x => x.Ao && x.AoSmoothChara, x => x.AoSmoothChara = false),   // (1.151)
+            Part("AO: smoother on the ground", "Shadows", c, x => x.Ao && x.AoSmoothGround, x => x.AoSmoothGround = false),   // (1.207.3)
             Off("Capsule shadows", "Shadows", c, x => x.CapsuleShadows, x => x.CapsuleShadows = false),
             Off("Shadows on the nearest lamps", "Shadows", c, x => x.LampShadows, x => x.LampShadows = false),
             Part("Soft lamp shadows", "Shadows", c, x => x.LampShadows && x.SoftLampShadows, x => x.SoftLampShadows = false),
@@ -296,7 +297,7 @@ internal static class SweepOptions
     internal static readonly (string Name, string Why)[] LeftOut =
     {
         ("GPU time per feature: Measure; CPU time and the frame: Measure", "the sweep's second opinion reads them; their own cost is a few timestamps"),
-        ("Hand the game's motion to ReShade, Hand this frame to OptiScaler", "hand-offs to other software (frame generation), not passes of Lightwarden's: not switched in the middle of play"),
+        ("Hand the game's motion to ReShade, Hand this frame on for frame generation", "hand-offs to other software (frame generation), not passes of Lightwarden's: not switched in the middle of play"),
         ("Lightwarden's camera (Camera page)", "it chooses the ReShade effects' settings and has no pass of its own; its cost is in the effects"),
         ("Stacked depth of field, GPose focus, the autofocus, Find the speaker", "GPose and cutscenes only; the sweep runs in normal play"),
         ("The sun's angle, smoothing, dawn and dusk, the strengths and colours", "they move or scale light the game draws anyway: no pass"),

@@ -237,36 +237,36 @@ public sealed partial class Plugin
     {
         var changed = false;
         ImGui.Spacing();
-        ImGui.TextUnformatted("Physical flare");
+        Ui.Heading("Physical flare");
         ImGui.PushTextWrapPos(0f);
         ImGui.TextDisabled(FlarePhysStatusText(p, c));
         ImGui.PopTextWrapPos();
         var lens = Math.Clamp(c.FlarePhysLens, 0, FlarePhys.Lenses.Length - 1);
-        if (ImGui.Combo("Lens##fphys", ref lens, FlarePhys.Lenses, FlarePhys.Lenses.Length)) { c.FlarePhysLens = lens; changed = true; }
+        if (Ui.Combo("Lens##fphys", ref lens, FlarePhys.Lenses, FlarePhys.Lenses.Length)) { c.FlarePhysLens = lens; changed = true; }
         if (ImGui.IsItemHovered()) Ui.Tip(FlarePhys.LensNotes[lens] + "\nIts ghosts are worked out once when you pick it (a moment's work).");
-        changed |= ImGui.SliderFloat("Coating / age##fphys", ref c.FlarePhysCoating, 0f, 1f, "%.2f");
+        changed |= Ui.SliderFloat("Coating / age##fphys", ref c.FlarePhysCoating, 0f, 1f, "%.2f");
         if (ImGui.IsItemHovered()) Ui.Tip("0: a modern multi-coated lens, faint ghosts in muted colours. 1: an old single-coated one, bold\n"
             + "ghosts in strong colours (each surface's coating tuned to its own colour, as on old glass). Between: a blend.");
-        changed |= ImGui.SliderFloat("Strength##fphys", ref c.FlarePhysStrength, 0f, 4f, "%.2f");
+        changed |= Ui.SliderFloat("Strength##fphys", ref c.FlarePhysStrength, 0f, 4f, "%.2f");
         if (ImGui.IsItemHovered()) Ui.Tip("1: as bright as the lens and the modelled sun make it. Cost: none (the flare's own cost above).");
-        changed |= ImGui.SliderFloat("Gameplay strength##fphys", ref c.FlarePhysGameplay, 0f, 4f, "%.2f");   // ((plugin 1.119, his ask) to 4)
+        changed |= Ui.SliderFloat("Gameplay strength##fphys", ref c.FlarePhysGameplay, 0f, 4f, "%.2f");   // ((plugin 1.119, his ask) to 4)
         if (ImGui.IsItemHovered()) Ui.Tip("x Strength outside cutscenes and GPose (in play), 0 to 4: below 1 it stays subtle there, above 1 stronger than in cutscenes.");
-        changed |= ImGui.Checkbox("Only in cutscenes and GPose##fphys", ref c.FlarePhysCineOnly);
+        changed |= Ui.Checkbox("Only in cutscenes and GPose##fphys", ref c.FlarePhysCineOnly);
         if (ImGui.IsItemHovered()) Ui.Tip("None in play at all (then it costs nothing in play either).");
         ImGui.TextUnformatted("With the depth of field off:");
-        changed |= ImGui.SliderFloat("Camera f-number##fphys", ref c.FlarePhysFNumber, 1f, 22f, "f/%.1f", ImGuiSliderFlags.Logarithmic);
+        changed |= Ui.SliderFloat("Camera f-number##fphys", ref c.FlarePhysFNumber, 1f, 22f, "f/%.1f", ImGuiSliderFlags.Logarithmic);
         if (ImGui.IsItemHovered()) Ui.Tip("The aperture when nothing else sets one. Wide open the ghosts are soft discs; stopped down they're sharp polygons with "
             + "a longer starburst.");
         var blades = Math.Clamp(c.FlarePhysBlades, 0, 12);
-        if (ImGui.SliderInt("Blades##fphys", ref blades, 0, 12, blades < 3 ? "round" : "%d")) { c.FlarePhysBlades = blades; changed = true; }
+        if (Ui.SliderInt("Blades##fphys", ref blades, 0, 12, blades < 3 ? "round" : "%d")) { c.FlarePhysBlades = blades; changed = true; }
         if (ImGui.IsItemHovered()) Ui.Tip("The aperture's blades when the depth of field is off (with it on, Lightwarden_DoF.fx's blades,\n"
             + "rotation and rounding). An even count gives as many starburst spikes, an odd count twice as many. Round: no spikes.");
         changed |= DrawFlarePhysStage2(p, c);
-        ImGui.Checkbox("Outline each ghost (debug view)##fphys", ref p.flarePhysOutlines);
-        if (ImGui.IsItemHovered()) Ui.Tip("Each ghost's aperture outlined in magenta, the lamps' ghosts too. The sun's place: a green ring where the flare puts\n"
-            + "it (the game's own place, this frame), a red ring at the plugin's (a frame late); one green ring: they agree. Not saved.");
+        Ui.Checkbox("Outline each ghost (debug view)##fphys", ref p.flarePhysOutlines);
+        if (ImGui.IsItemHovered()) Ui.Tip("Outlines each ghost's aperture in magenta and rings the sun: green where the flare puts it, red at the plugin's "
+            + "place (one green ring: they agree). Not saved.");
         ImGui.SameLine();
-        ImGui.Checkbox("Compare##fphys", ref p.flarePhysCompare);
+        Ui.Checkbox("Compare##fphys", ref p.flarePhysCompare);
         if (ImGui.IsItemHovered()) Ui.Tip("The left half of the screen without the flare. Not saved.");
         if (ImGui.SmallButton("Reset##fphys"))
         {
@@ -304,60 +304,60 @@ public sealed partial class Plugin
         if (c.FlarePhysSources == 1)
         {
             var n = Math.Clamp(c.FlarePhysMaxLamps, 1, 8);
-            if (ImGui.SliderInt("Most lamps##fphys", ref n, 1, 8)) { c.FlarePhysMaxLamps = n; changed = true; }
+            if (Ui.SliderInt("Most lamps##fphys", ref n, 1, 8)) { c.FlarePhysMaxLamps = n; changed = true; }
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
                 Ui.Tip("At most this many lamps flare at once (the brightest). Each adds its ghosts: about 0.01-0.02 ms each.");
-            changed |= ImGui.SliderFloat("Lamps' strength##fphys", ref c.FlarePhysLampStrength, 0f, 4f, "%.2f");
+            changed |= Ui.SliderFloat("Lamps' strength##fphys", ref c.FlarePhysLampStrength, 0f, 4f, "%.2f");
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
                 Ui.Tip("1: as bright as the game's lamp data and the lens make them. Cost: none.");
         }
-        changed |= ImGui.Checkbox("The sun just off screen (collision ray)##fphys", ref c.FlarePhysOffscreen);
+        changed |= Ui.Checkbox("The sun just off screen (collision ray)##fphys", ref c.FlarePhysOffscreen);
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
             Ui.Tip("The sun flares from just outside the frame too; the game's collision says whether it's hidden there.\n" + "Cost: a few microseconds of CPU ten times a second." + needs);
         if (c.FlarePhysOffscreen)
         {
-            changed |= ImGui.SliderFloat("Off-screen reach##fphys", ref c.FlarePhysReach, 0.1f, 1.5f, "%.2f screen heights");
+            changed |= Ui.SliderFloat("Off-screen reach##fphys", ref c.FlarePhysReach, 0.1f, 1.5f, "%.2f screen heights");
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
                 Ui.Tip("How far past the frame's edge the sun still flares, fading out on the way (without this option: 0.15).\n"
                     + "The lens's own barrel already cuts the ghosts of a sun far outside. Cost: none.");
         }
-        changed |= ImGui.Checkbox("Veiling glare##fphys", ref c.FlarePhysVeil);
+        changed |= Ui.Checkbox("Veiling glare##fphys", ref c.FlarePhysVeil);
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
             Ui.Tip("A faint even wash over the frame from the lens's inner reflections; more on old or poorly coated lenses.\n" + "Cost: next to nothing." + needs);
         if (c.FlarePhysVeil)
         {
-            changed |= ImGui.SliderFloat("Veil strength##fphys", ref c.FlarePhysVeilStrength, 0f, 4f, "%.2f");
+            changed |= Ui.SliderFloat("Veil strength##fphys", ref c.FlarePhysVeilStrength, 0f, 4f, "%.2f");
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("1: the share the lens model gives. Cost: none.");
         }
         // (plugin 1.119, his question at 07:49) our volumetric clouds over the sun
-        changed |= ImGui.Checkbox("Our clouds dim the sun##fphys", ref c.FlarePhysClouds);
+        changed |= Ui.Checkbox("Our clouds dim the sun##fphys", ref c.FlarePhysClouds);
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
             Ui.Tip("A cloud of ours in front of the sun dims its flare by as much light as gets through it.\n" + "Cost: next to nothing." + needs);
         if (c.FlarePhysClouds)
         {
-            changed |= ImGui.SliderFloat("Clouds' strength##fphys", ref c.FlarePhysCloudsStrength, 0f, 1f, "%.2f");
+            changed |= Ui.SliderFloat("Clouds' strength##fphys", ref c.FlarePhysCloudsStrength, 0f, 1f, "%.2f");
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
                 Ui.Tip("1: the clouds dim the sun by all they hold back; lower: less (the weather's cover keeps the rest). Cost: none.");
         }
         // (plugin 1.122) the moon as a source at night
         ImGui.BeginDisabled(p.AddonMinorNow < FlarePhys.AddonMinor4);
-        changed |= ImGui.Checkbox("The moon flares at night##fphys", ref c.FlarePhysMoon);
+        changed |= Ui.Checkbox("The moon flares at night##fphys", ref c.FlarePhysMoon);
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
             Ui.Tip("At night the moon flares in the sun's place, faintly, through the same lens.\n" + "Cost: as the sun's flare." + (p.AddonMinorNow < FlarePhys.AddonMinor4 ? "\nNeeds add-on 1.121." : ""));
         if (c.FlarePhysMoon)
         {
-            changed |= ImGui.SliderFloat("Moon's strength##fphys", ref c.FlarePhysMoonStrength, 1f / 7f, 2f, "%.2f");
+            changed |= Ui.SliderFloat("Moon's strength##fphys", ref c.FlarePhysMoonStrength, 1f / 7f, 2f, "%.2f");
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("1: a first guess at a real moon's against the game's bright nights. Cost: none.");
         }
         ImGui.EndDisabled();
         // (plugin 1.123) stage 4: the physical sun's disc
         ImGui.BeginDisabled(p.AddonMinorNow < FlarePhys.AddonMinor5);
-        changed |= ImGui.Checkbox("Physical sun##fphys", ref c.FlarePhysSunDisc);
+        changed |= Ui.Checkbox("Physical sun##fphys", ref c.FlarePhysSunDisc);
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
             Ui.Tip("Draws the sun's disc at its real brightness before the tonemap, so it clips to white (or your HDR peak).\n" + "Cost: well under 0.05 ms." + (p.AddonMinorNow < FlarePhys.AddonMinor5 ? "\nNeeds add-on 1.122." : ""));
         if (c.FlarePhysSunDisc)
         {
-            changed |= ImGui.SliderFloat("Sun's brightness##fphys", ref c.FlarePhysSunDiscStrength, 0.01f, 1f, "%.2f", ImGuiSliderFlags.Logarithmic);
+            changed |= Ui.SliderFloat("Sun's brightness##fphys", ref c.FlarePhysSunDiscStrength, 0.01f, 1f, "%.2f", ImGuiSliderFlags.Logarithmic);
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
                 Ui.Tip("1: the real sun's brightness from the model. Lower for a sun that doesn't clip as hard in HDR. Cost: none.");
         }
@@ -366,7 +366,7 @@ public sealed partial class Plugin
         // is the Lens effect's "Lens dirt"
         ImGui.BeginDisabled(p.AddonMinorNow < FlarePhys.AddonMinor3);
         var dirtLit = c.FlarePhysDirt > 0f;
-        if (ImGui.Checkbox("Flare lights the lens dirt##fphys", ref dirtLit))
+        if (Ui.Checkbox("Flare lights the lens dirt##fphys", ref dirtLit))
         {
             c.FlarePhysDirt = dirtLit ? 0.05f : 0f;
             changed = true;

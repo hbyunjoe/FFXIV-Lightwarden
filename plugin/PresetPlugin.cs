@@ -621,6 +621,7 @@ public sealed partial class Plugin
             return;
         }
         if (!PresetFxReady || presetFxPending != null || presetFxAgain != null) return;
+        if (!FxAutoOk) return;   // (1.208.0) an older add-on, or REST loaded: still owed (FxTabs.cs)
         firstLookQueued = true;
         var full = DefaultPicturePart();
         var check = PictureFixPart();
@@ -1177,7 +1178,7 @@ public sealed partial class Plugin
         ImGui.TextUnformatted("Preset");
         ImGui.SameLine();
         ImGui.SetNextItemWidth(260f);
-        if (ImGui.BeginCombo("##lwpresetbar", shown))
+        if (Ui.BeginCombo("##lwpresetbar", shown))
         {
             // (files dropped into the folder show up: read again when the list opens)
             var cf = ImGui.GetFrameCount();
@@ -1411,7 +1412,7 @@ public sealed partial class Plugin
                                 ImGui.SameLine();
                                 if (ImGui.SmallButton("none##lwpm" + (int)kind)) foreach (var x in plan.Machine) if (x.Kind == kind) x.Tick = false;
                             }
-                            ImGui.Checkbox(p.PresetMachineTitle(m.Name) + ": " + m.Now + " -> " + m.Then + "##lwpmi" + i, ref m.Tick);
+                            Ui.Checkbox(p.PresetMachineTitle(m.Name) + ": " + m.Now + " -> " + m.Then + "##lwpmi" + i, ref m.Tick);
                         }
                         if (boxed) ImGui.EndChild();
                     }
@@ -1420,7 +1421,7 @@ public sealed partial class Plugin
                     if (plan.HasZones)
                     {
                         ImGui.Separator();
-                        ImGui.Checkbox("Its zone edits too (" + plan.ZoneEntries + " entries: added to yours; one for the same zone or light replaces yours)##lwpz", ref plan.ZonesTick);
+                        Ui.Checkbox("Its zone edits too (" + plan.ZoneEntries + " entries: added to yours; one for the same zone or light replaces yours)##lwpz", ref plan.ZonesTick);
                     }
                 }
                 if (p.presetPlanPics.Count > 0)
@@ -1465,15 +1466,14 @@ public sealed partial class Plugin
             ImGui.InputText("Description##lwps", ref p.presetSaveDesc, 200);
             if (ImGui.IsItemHovered()) Ui.Tip("One line: who made it, for what card and resolution. Shown under the preset bar and in the load summary.");
             // (1.176) a picture style: the Picture part alone
-            if (StylesUi) ImGui.Checkbox("A picture style (only Grade, Finish, Bloom, Diffusion and Halation)##lwps", ref p.presetSaveStyle);
-            if (StylesUi && ImGui.IsItemHovered()) Ui.Tip("Saves only how the finished picture is graded: the values of Lightwarden Grade, Finish, Bloom, Diffusion and "
-                + "Halation, whether each is on, and the LUTs they use. It shows up under \"Picture style\" on the simple page and can be put on "
-                + "top of any look. The tonemap, exposure and HDR numbers aren't part of it.");
+            if (StylesUi) Ui.Checkbox("A picture style (only Grade, Finish, Bloom, Diffusion and Halation)##lwps", ref p.presetSaveStyle);
+            if (StylesUi && ImGui.IsItemHovered()) Ui.Tip("Saves only the picture's grading (Grade, Finish, Bloom, Diffusion, Halation and their LUTs). It shows under "
+                + "\"Picture style\" on the Simple page.");
             ImGui.BeginDisabled(p.presetSaveStyle);
-            ImGui.Checkbox("A performance preset##lwps", ref p.presetSavePerf);
+            Ui.Checkbox("A performance preset##lwps", ref p.presetSavePerf);
             if (ImGui.IsItemHovered()) Ui.Tip("When someone loads it, its shadow map sizes, budgets and caps are ticked by default in the summary (they can untick "
                 + "them). HDR, the screen, recording, hotkeys and test views are never ticked by default.");
-            ImGui.Checkbox("Include my zone edits##lwps", ref p.presetSaveZones);
+            Ui.Checkbox("Include my zone edits##lwps", ref p.presetSaveZones);
             if (ImGui.IsItemHovered()) Ui.Tip("Your per-zone settings and per-light edits go into the file as their own part. Loading it offers them with a tick, off by default.");
             ImGui.EndDisabled();
             var name = PresetCore.FileNameFor(p.presetSaveName);

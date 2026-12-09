@@ -83,7 +83,7 @@ public sealed partial class Plugin
         var cur = p.OutdoorAirChoice(zone);
         var v = cur;
         ImGui.SetNextItemWidth(160);
-        var changed = ImGui.Combo("Outdoor air effects in this zone##" + id, ref v, OutdoorAirChoices, OutdoorAirChoices.Length);
+        var changed = Ui.Combo("Outdoor air effects in this zone##" + id, ref v, OutdoorAirChoices, OutdoorAirChoices.Length);
         if (ImGui.IsItemHovered()) Ui.Tip($"For {p.ZoneName(zone)} only. Automatic goes by the zone's kind; Leave out treats it as indoors; Keep never leaves them out. No cost.");
         if (changed && v != cur)
         {
@@ -103,28 +103,28 @@ public sealed partial class Plugin
             + "switched off entirely: it costs nothing.");
         ImGui.TextUnformatted("In inn rooms, leave out:");
         ImGui.Indent();
-        changed |= ImGui.Checkbox("The weather's fog, mist and drift##indoor", ref c.IndoorOutWeather);
+        changed |= Ui.Checkbox("The weather's fog, mist and drift##indoor", ref c.IndoorOutWeather);
         if (ImGui.IsItemHovered()) Ui.Tip("With it go the rolling mist and the mist that moves round you. The game's own fog for the "
             + "room stays. Saves their whole cost there.");
-        changed |= ImGui.Checkbox("The low-ground mist and the fine ground fog##indoor", ref c.IndoorOutGround);
+        changed |= Ui.Checkbox("The low-ground mist and the fine ground fog##indoor", ref c.IndoorOutGround);
         if (ImGui.IsItemHovered()) Ui.Tip("\"Mist gathers in low ground and over water\" and \"The fine ground fog\". Saves their whole "
             + "cost there.");
-        changed |= ImGui.Checkbox("Sand and snow on the wind##indoor", ref c.IndoorOutDust);
+        changed |= Ui.Checkbox("Sand and snow on the wind##indoor", ref c.IndoorOutDust);
         if (ImGui.IsItemHovered()) Ui.Tip("The streamers and the powder kicked up from the ground. Saves their whole cost there.");
-        changed |= ImGui.Checkbox("Dust motes in the light##indoor", ref c.IndoorOutMotes);
+        changed |= Ui.Checkbox("Dust motes in the light##indoor", ref c.IndoorOutMotes);
         if (ImGui.IsItemHovered()) Ui.Tip("Off: motes stay, for window light. They need Lightwarden's fog pass, so with motes kept "
             + "that pass still runs in the room (its usual cost).");
-        changed |= ImGui.Checkbox("Light shafts in the air##indoor", ref c.IndoorOutShafts);
+        changed |= Ui.Checkbox("Light shafts in the air##indoor", ref c.IndoorOutShafts);
         if (ImGui.IsItemHovered()) Ui.Tip("On: the fog's shadow, haze and lamp shafts are left out indoors too. With everything off, the fog pass stops in the "
             + "room.");
         if (c.IndoorOutWeather && !c.IndoorOutShafts)
         {
             ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderFloat("Room haze (per km)##indoor", ref c.IndoorRoomHaze, 0f, 40f, "%.1f");
+            changed |= Ui.SliderFloat("Room haze (per km)##indoor", ref c.IndoorRoomHaze, 0f, 40f, "%.1f");
             if (ImGui.IsItemHovered()) Ui.Tip("The least haze kept indoors so shafts still show (0: none). No extra cost.");
         }
         ImGui.Unindent();
-        changed |= ImGui.Checkbox("Also in housing interiors and private chambers##indoor", ref c.IndoorHousing);
+        changed |= Ui.Checkbox("Also in housing interiors and private chambers##indoor", ref c.IndoorHousing);
         if (ImGui.IsItemHovered()) Ui.Tip("The same for the game's \"housing interior\" kind: houses' insides, private chambers, "
             + "apartments and their lobbies, company workshops. Not the wards outside. No cost.");
         changed |= DrawOutdoorAirChoice(p, c, "indoorbox");

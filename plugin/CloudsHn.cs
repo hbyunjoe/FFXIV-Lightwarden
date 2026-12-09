@@ -48,16 +48,15 @@ public sealed partial class Plugin
         if (true)   // (1.186) no longer marked experimental: part of the shipped look
         {
             if (old) ImGui.BeginDisabled();
-            changed |= ImGui.Checkbox("Light inside the clouds##cloudshn", ref c.CloudsLightInside);
+            changed |= Ui.Checkbox("Light inside the clouds##cloudshn", ref c.CloudsLightInside);
             if (old) ImGui.EndDisabled();
-            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Light spreads through the clouds' bodies (HanPi's multiple "
-                + "scattering): softer, brighter insides and glowing thin edges. Switching it rebuilds the clouds (a moment's pause). Needs "
-                + "add-on 1.153.\nCost: about 2 to 4 times the clouds' own, most for clouds overhead (estimated).");
+            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Light spreads through the clouds' bodies: softer, brighter insides and glowing thin edges. Switching it rebuilds "
+                + "the clouds (a short pause).\nCost: about 2 to 4 times the clouds' own (estimated).");
             if (c.CloudsLightInside)
             {
                 ImGui.Indent();
                 ImGui.SetNextItemWidth(160f);
-                if (ImGui.SliderFloat("How much light inside##cloudshn", ref c.CloudsLightInsideStrength, 0f, 1.9f, "%.2f"))
+                if (Ui.SliderFloat("How much light inside##cloudshn", ref c.CloudsLightInsideStrength, 0f, 1.9f, "%.2f"))
                 {
                     c.CloudsLightInsideStrength = MathF.Round(c.CloudsLightInsideStrength * 16f) / 16f;   // (sent in sixteenths)
                     changed = true;
@@ -67,16 +66,14 @@ public sealed partial class Plugin
                 if (ShowRefinements)   // (1.196) the public build has no box for this: it follows the look (PublicBuild.cs)
                 {
                     // (1.191, C-F) the light inside dimmed by the cloud between its sources and the sun
-                    changed |= ImGui.Checkbox("Dimmed by the cloud above##cloudshn", ref c.CloudsLightDim);
-                    if (ImGui.IsItemHovered()) Ui.Tip("The light inside comes from sunlight scattered deeper in, toward the sun. It was counted as if "
-                        + "that sunlight arrived in the open, so the underside of a thick storm glowed as if lit.\nOn: each of those places counts by "
-                        + "how much cloud lies between it and the sun. Thin clouds and edges barely change; thick ones get darker bellies.\nOff: as "
-                        + "before.\nCost: three small sums a light step, next to nothing (estimated). Needs add-on 1.183.");
+                    changed |= Ui.Checkbox("Dimmed by the cloud above##cloudshn", ref c.CloudsLightDim);
+                    if (ImGui.IsItemHovered()) Ui.Tip("Thick clouds get darker bellies, by how much cloud lies between each point and the sun. Thin clouds and edges "
+                        + "barely change.\nCost: next to nothing.");
                     if (c.CloudsLightDim)
                     {
                         ImGui.Indent();
                         ImGui.SetNextItemWidth(160f);
-                        changed |= ImGui.SliderFloat("How much##cloudshndim", ref c.CloudsLightDimStrength, 0f, 1f, "%.2f");
+                        changed |= Ui.SliderFloat("How much##cloudshndim", ref c.CloudsLightDimStrength, 0f, 1f, "%.2f");
                         if (ImGui.IsItemHovered()) Ui.Tip("0: as before. 1: by the whole of the cloud above. 0.5 to start: the bases of thick clouds are "
                             + "already darkened a little by another rule.\nCost: none.");
                         if (p.AddonMinorNow < CloudsDimAddonMinor) ImGui.TextDisabled($"(needs the ReShade add-on 1.183; this one is {AddonVer(p.AddonMinorNow)})");
@@ -89,7 +86,7 @@ public sealed partial class Plugin
         if (Ui.Exp(c.CloudsShapesNubis))
         {
             if (old) ImGui.BeginDisabled();
-            changed |= ImGui.Checkbox("Cloud shapes (experimental)##cloudshn", ref c.CloudsShapesNubis);
+            changed |= Ui.Checkbox("Cloud shapes (experimental)##cloudshn", ref c.CloudsShapesNubis);
             if (old) ImGui.EndDisabled();
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Nubis-style shapes: flat bases, taller billowing crowns on "
                 + "dense clouds, wisps on thin edges, a little denser. Switching it rebuilds the clouds (a moment's pause). Needs add-on "
@@ -98,7 +95,7 @@ public sealed partial class Plugin
             {
                 ImGui.Indent();
                 ImGui.SetNextItemWidth(160f);
-                changed |= ImGui.SliderFloat("How strongly##cloudshnshape", ref c.CloudsShapesNubisStrength, 0f, 1f, "%.2f");
+                changed |= Ui.SliderFloat("How strongly##cloudshnshape", ref c.CloudsShapesNubisStrength, 0f, 1f, "%.2f");
                 if (ImGui.IsItemHovered()) Ui.Tip("1: the full shapes. Lower: less stretched crowns, rounder bases, nearer the old "
                     + "erosion, an even density with height (the new noise stays).\nCost: none.");
                 ImGui.Unindent();

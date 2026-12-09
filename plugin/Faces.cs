@@ -40,44 +40,44 @@ public sealed partial class Plugin
         if (!addonOk) ImGui.TextDisabled($"Needs add-on 1.127 (the game has {AddonVer(p.AddonMinorNow)}).");
         if (!addonOk) ImGui.BeginDisabled();
 
-        changed |= ImGui.Checkbox("Lid shadow##face", ref c.EyeLidShadow);
+        changed |= Ui.Checkbox("Lid shadow##face", ref c.EyeLidShadow);
         if (ImGui.IsItemHovered()) Ui.Tip("A soft shadow on the eyeball under the lids and lashes, so the eye sits in its socket.\n\n" + FaceCost + "");
         if (c.EyeLidShadow)
         {
             ImGui.Indent();
             ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderFloat("Strength##facelid", ref c.EyeLidStrength, 0f, 2f, "%.2f");
+            changed |= Ui.SliderFloat("Strength##facelid", ref c.EyeLidStrength, 0f, 2f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("1: about what an upper lid casts in daylight. No cost.");
             ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderFloat("Reach##facelid", ref c.EyeLidReach, 0.5f, 8f, "%.1f mm");
+            changed |= Ui.SliderFloat("Reach##facelid", ref c.EyeLidReach, 0.5f, 8f, "%.1f mm");
             if (ImGui.IsItemHovered()) Ui.Tip("How far under the upper lid the shadow reaches (on an eye of human size). The line along the "
                 + "lower lid and the corners is about a third of it. No cost.");
             ImGui.Unindent();
         }
 
-        changed |= ImGui.Checkbox("Wet highlight##face", ref c.EyeWet);
+        changed |= Ui.Checkbox("Wet highlight##face", ref c.EyeWet);
         if (ImGui.IsItemHovered()) Ui.Tip("Makes the cornea a glossy dome: each light gives the eye one small sharp highlight, on top of the game's catchlight.\n\n" + FaceCost + "");
         if (c.EyeWet)
         {
             ImGui.Indent();
             ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderFloat("Strength##facewet", ref c.EyeWetStrength, 0f, 1f, "%.2f");
+            changed |= Ui.SliderFloat("Strength##facewet", ref c.EyeWetStrength, 0f, 1f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("How far the cornea goes from the game's surface to the smooth dome. 1: all the way. No cost.");
             ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderFloat("Sharpness##facewet", ref c.EyeWetSharpness, 0f, 1f, "%.2f");
+            changed |= Ui.SliderFloat("Sharpness##facewet", ref c.EyeWetSharpness, 0f, 1f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("Higher: a smaller, brighter highlight. It never gets smaller than about a pixel, so it "
                 + "doesn't flicker. No cost.");
             ImGui.Unindent();
         }
 
-        changed |= ImGui.Checkbox("The white of the eye##face", ref c.EyeWhite);
+        changed |= Ui.Checkbox("The white of the eye##face", ref c.EyeWhite);
         if (ImGui.IsItemHovered()) Ui.Tip("The white gets a little darker and warmer toward the lids and the far corners, so it isn't "
             + "one flat white.\n\n" + FaceCost + "");
         if (c.EyeWhite)
         {
             ImGui.Indent();
             ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderFloat("Strength##facewhite", ref c.EyeWhiteStrength, 0f, 2f, "%.2f");
+            changed |= Ui.SliderFloat("Strength##facewhite", ref c.EyeWhiteStrength, 0f, 2f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("1: subtle. No cost.");
             ImGui.Unindent();
         }
@@ -88,7 +88,7 @@ public sealed partial class Plugin
         var newOk = p.AddonMinorNow >= EyesAddonMinor;
         if (addonOk && !newOk) ImGui.TextDisabled($"Needs add-on 1.161 (the game has {AddonVer(p.AddonMinorNow)}).");
         if (addonOk && !newOk) ImGui.BeginDisabled();
-        changed |= ImGui.Checkbox("Living pupils##face", ref c.EyePupils);
+        changed |= Ui.Checkbox("Living pupils##face", ref c.EyePupils);
         if (ImGui.IsItemHovered()) Ui.Tip("The pupils widen in the dark and narrow in bright light, slowly, as real eyes adapt (narrowing in "
             + "about half a second, widening over a few). They follow Lightwarden's light meter (the Camera tab's metering, with Lightwarden's "
             + "tonemap drawing); without it they keep the game's size.\n\n" + EyeNewCost + "");
@@ -96,27 +96,24 @@ public sealed partial class Plugin
         {
             ImGui.Indent();
             ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderFloat("Strength##facepupil", ref c.EyePupilStrength, 0f, 2f, "%.2f");
+            changed |= Ui.SliderFloat("Strength##facepupil", ref c.EyePupilStrength, 0f, 2f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("How far the pupils go from the game's size: 1 as eyes do (about 0.7 of it in daylight, 1.45 "
                 + "at night), 2 twice as far. No cost.");
             ImGui.Unindent();
         }
-        changed |= ImGui.Checkbox("Light through the cornea##face", ref c.EyeCornea);
-        if (ImGui.IsItemHovered()) Ui.Tip("The sun and the moon light the iris as the clear dome in front of it hands the light on: the iris "
-            + "sits in a shallow dish, its far side catches a bright crescent when the light comes from the side, and the rim shades its "
-            + "near side. Lamps stay as the game lights them.\n\nCost: one more pass at the sun's light, over the screen but done at once "
-            + "off the eyes (an estimate: 0.02-0.05 ms at 1440p), and the iris drawn once more for each eye in view. Video memory: one "
-            + "target the screen's size, about 15 MB at 1440p, 33 MB at 4K, only while it's on.");
+        changed |= Ui.Checkbox("Light through the cornea##face", ref c.EyeCornea);
+        if (ImGui.IsItemHovered()) Ui.Tip("The sun and moon light the iris through the clear dome in front of it: a bright crescent on its far side, shade "
+            + "by the rim. Lamps stay as the game lights them.\nCost: about 0.02-0.05 ms and 15 MB at 1440p (33 MB at 4K).");
         if (c.EyeCornea)
         {
             ImGui.Indent();
             ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderFloat("Strength##facecornea", ref c.EyeCorneaStrength, 0f, 2f, "%.2f");
+            changed |= Ui.SliderFloat("Strength##facecornea", ref c.EyeCorneaStrength, 0f, 2f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("1: the crescent up to about two and a half times the iris's own light. Higher: a stronger "
                 + "crescent. No cost.");
             ImGui.Unindent();
         }
-        changed |= ImGui.Checkbox("Depth in the iris##face", ref c.EyeDepth);
+        changed |= Ui.Checkbox("Depth in the iris##face", ref c.EyeDepth);
         if (ImGui.IsItemHovered()) Ui.Tip("The iris's fibres stand up and its crypts sink as you look round it, and where the game draws no "
             + "limbal ring and no glow, the iris's edge darkens into the white as a real limbus does. Rings and glowing eyes keep the game's "
             + "look.\n\n" + EyeNewCost + " Three more texture reads a pixel for the fibres.");
@@ -124,20 +121,19 @@ public sealed partial class Plugin
         {
             ImGui.Indent();
             ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderFloat("Strength##facedepth", ref c.EyeDepthStrength, 0f, 2f, "%.2f");
+            changed |= Ui.SliderFloat("Strength##facedepth", ref c.EyeDepthStrength, 0f, 2f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("1: crypts about a twentieth of the iris's radius deep, and the limbus about half as dark again "
                 + "as the iris. No cost.");
             ImGui.Unindent();
         }
-        changed |= ImGui.Checkbox("Glow in the pupils##face", ref c.EyeGlow);
-        if (ImGui.IsItemHovered()) Ui.Tip("A faint red glow in the pupils when the game's camera light sits by the lens and the eye looks "
-            + "toward the camera, as in a photo taken with a flash. It can look eerie. A very dark iris may glow a little at the pupil's "
-            + "edge.\n\nCost: one more small draw for each eye in view (only its own pixels). No video memory.");
+        changed |= Ui.Checkbox("Glow in the pupils##face", ref c.EyeGlow);
+        if (ImGui.IsItemHovered()) Ui.Tip("A faint red glow in the pupils when the camera light is by the lens and the eye looks at the camera, like a "
+            + "flash photo. It can look eerie.\nCost: one small draw per eye in view.");
         if (c.EyeGlow)
         {
             ImGui.Indent();
             ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderFloat("Strength##faceglow", ref c.EyeGlowStrength, 0f, 2f, "%.2f");
+            changed |= Ui.SliderFloat("Strength##faceglow", ref c.EyeGlowStrength, 0f, 2f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("1: faint. No cost.");
             ImGui.Unindent();
         }
@@ -145,15 +141,12 @@ public sealed partial class Plugin
         ImGui.Spacing();
 
         ImGui.SetNextItemWidth(220);
-        changed |= ImGui.SliderFloat("Smallest eye##face", ref c.EyeSmallest, 1f, 16f, "%.0f px");
-        if (ImGui.IsItemHovered()) Ui.Tip("The iris's radius on screen (pixels) under which the lid shadow, the wet highlight, the white, "
-            + "the iris's fibres and the glow in the pupils aren't drawn; they fade in up to twice that. Higher: only close faces, less to "
-            + "draw and nothing to shimmer in a crowd. (The pupils, the cornea's light and the limbus are drawn at every size.)");
+        changed |= Ui.SliderFloat("Smallest eye##face", ref c.EyeSmallest, 1f, 16f, "%.0f px");
+        if (ImGui.IsItemHovered()) Ui.Tip("Eyes smaller on screen than this (iris radius, pixels) skip the finer details, which fade in up to twice the "
+            + "size. Higher: less to draw, no shimmer in crowds.");
         CompareBox("Show what each part touches##face", ref p.faceView);
-        if (ImGui.IsItemHovered()) Ui.Tip("Tints the eyes by what is on: red where the lid shadow falls, blue where the white is shaded, "
-            + "green on the wet highlight's dome; for a new eye: a yellow ring at the pupils' edge now, cyan where the fibres stand up, "
-            + "magenta on the limbus, a faint blue over the iris the cornea's light touches (green its crescent, red the rim's shade), red "
-            + "where the pupils would glow. Not saved.\n\nCost: as the lid shadow.");
+        if (ImGui.IsItemHovered()) Ui.Tip("Tints each eye detail a colour to show where it's drawn (red the lid shadow, green the wet highlight, and so "
+            + "on). Not saved.\nCost: as the lid shadow.");
         if (!addonOk) ImGui.EndDisabled();
         ImGui.PushTextWrapPos(0f);
         ImGui.TextDisabled(FaceStatusText(p, c));
@@ -224,33 +217,32 @@ public sealed partial class Plugin
         if (!addonOk) ImGui.TextDisabled($"Needs add-on 1.129 (the game has {AddonVer(p.AddonMinorNow)}).");
         if (!addonOk) ImGui.BeginDisabled();
 
-        changed |= ImGui.Checkbox("Sharper skin highlights##skinshine", ref c.SkinSharp);
+        changed |= Ui.Checkbox("Sharper skin highlights##skinshine", ref c.SkinSharp);
         if (ImGui.IsItemHovered()) Ui.Tip("Moves more of skin's highlight into its small sharp layer: skin looks a little more moist, lips and nose tip stand out.\n\n" + SkinShineLights + "\n\nCost: under 0.03 ms with a face filling the screen (estimated).");
         if (c.SkinSharp)
         {
             ImGui.Indent();
             ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderFloat("Sharp layer's share##skinshine", ref c.SkinSharpShare, 0f, 60f, "%.0f %%");
+            changed |= Ui.SliderFloat("Sharp layer's share##skinshine", ref c.SkinSharpShare, 0f, 60f, "%.0f %%");
             if (ImGui.IsItemHovered()) Ui.Tip("15: the game's own (nothing is drawn). Higher: more of the small sharp highlight. "
                 + "Lower: softer, more matte skin. No cost.");
             ImGui.Unindent();
         }
 
-        changed |= ImGui.Checkbox("No shine in creases##skinshine", ref c.SkinCrease);
+        changed |= Ui.Checkbox("No shine in creases##skinshine", ref c.SkinCrease);
         if (ImGui.IsItemHovered()) Ui.Tip("Dims skin's highlights where the ambient occlusion says it's closed in (nostrils, eye and mouth corners).\nCost: under "
             + "0.01 ms (estimated). Needs Lightwarden's ambient occlusion.");
         if (c.SkinCrease)
         {
             ImGui.Indent();
             ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderFloat("Strength##skincrease", ref c.SkinCreaseStrength, 0f, 1.5f, "%.2f");
+            changed |= Ui.SliderFloat("Strength##skincrease", ref c.SkinCreaseStrength, 0f, 1.5f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("1: as much as the game dims its sky reflection in creases. No cost.");
             ImGui.Unindent();
         }
         CompareBox("Show what each part touches##skinshine", ref p.faceView);
-        if (ImGui.IsItemHovered()) Ui.Tip("The same switch as the eyes'. Skin the sharper highlights' pass draws on gets a blue-green "
-            + "sheen (skin the sun or moon could light); creases show red, brighter where the shine is dimmed more. Not saved.\n\n"
-            + "Cost: as the two options.");
+        if (ImGui.IsItemHovered()) Ui.Tip("The same switch as the eyes'. Tints the skin the sharper highlights touch blue-green, and the creases red. Not saved.\nCost: as the two "
+            + "options.");
         if (!addonOk) ImGui.EndDisabled();
         ImGui.PushTextWrapPos(0f);
         ImGui.TextDisabled(SkinShineStatusText(p, c));

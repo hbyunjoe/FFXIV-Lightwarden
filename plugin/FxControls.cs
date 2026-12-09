@@ -25,6 +25,7 @@ internal sealed unsafe class FxControls : IDisposable
     public const uint BackupMinor = 217;    // (1.207.2) the add-on that keeps the preset's safety copy in %LOCALAPPDATA%\Lightwarden
     public const uint UseCopyMinor = 217;   // (1.207.2) the add-on that copies a preset ReShade can't write and switches to the copy (QUseCopy)
     public const uint OrderMinor = 216;     // (1.207.1) the add-on that puts our six effects in order (QOrder) and says whether they are
+    public const uint PresentMinor = 218;   // (1.208.0) the add-on that applies our edits at ReShade's present event (safe beside REST)
     private const int QueueOff = 4096, QueueN = 256, EntryBytes = 256;
     private const int LutOff = QueueOff + QueueN * EntryBytes, LutN = 256, LutEntry = 176;
     private const int ValOff = LutOff + LutN * LutEntry, ValBytes = 65536;
@@ -118,7 +119,7 @@ internal sealed unsafe class FxControls : IDisposable
 
     // ------------------------------------------------------------------ what the add-on reports
     public uint Status => ptr != null ? R(HStatus) : 0;
-    public uint AddonSeen => ptr != null ? R(HAddonMinor) : 0;   // 215 once the add-on opened the mapping ((1.207.1) 216: QOrder; (1.207.2) 217: BackupInData)
+    public uint AddonSeen => ptr != null ? R(HAddonMinor) : 0;   // 215 once the add-on opened the mapping ((1.207.1) 216: QOrder; (1.207.2) 217: BackupInData; (1.208.0) 218)
     /// <summary>(1.207.2) The session's safety copy is in %LOCALAPPDATA%\Lightwarden\preset-backups (an older add-on, or one the data
     /// folder refused, keeps it in "Lightwarden backups" beside the preset).</summary>
     public bool BackupInData => ptr != null && R(HAddonMinor) >= BackupMinor && (R(HStatus) & StBeside) == 0;

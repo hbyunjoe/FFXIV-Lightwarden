@@ -142,6 +142,12 @@ public sealed class Configuration : IPluginConfiguration
     public float AoThickness = 0.25f;
     public bool AoSmoothChara = false;           // (1.151, add-on 1.146) smoother AO on characters (the smooth normal for its hemisphere and its filter). New, off
     public bool AoSmoothCharaCompare = false;    //   its compare: the left half as before
+    public bool AoSmoothGround = false;          // (1.207.3) smoother AO on the ground (everything but characters): the AO's hemisphere
+                                                 //   turned toward the smooth normal by the amount below. New, off
+    public float AoSmoothGroundAmount = 0.4f;    //   how much (0.1-1; 1: as on characters)
+    public bool AoSmoothGroundCompare = false;   //   its compare: the left half as before
+    // (1.208.0, his ask) our AO's strength on grass and small plants, and on tree and bush leaves (0 none, 1 as everywhere else, 2 stronger)
+    public float AoGrass = 1f, AoLeaves = 1f;
     public float AoCrease = 6f;                  // (1.88) the AO leaves out what rises less than this many degrees (0: off, as before)
     public float AoFade = 200f;
     public int AoQuality = 0;
@@ -729,6 +735,7 @@ public sealed class Configuration : IPluginConfiguration
     public bool LensDirtNudgeOwed;                // (1.207) "Lens dirt" still at the old Default's 0.1 to be moved to 0.05 (FxTabs.cs)
     public bool EffectOrderOwed = true;           // (1.207.1) our six effects to be put in their drawing order in ReShade's list (FxTabs.cs):
                                                   // a first start, a settings file from before 1.207.1, a shipped look loaded
+    public bool WaterCardNoteHidden;              // (1.207.3) the RX 9000's water note at the window's top hidden by the player (Problems.cs)
     public Dictionary<string, int> QualityPicked = new();      // row -> the level picked (0 Off, 1 Low, 2 Medium, 3 High; not named: Ultra)
     public Dictionary<string, double> QualityLook = new();     // setting -> its value in the look, for the rows with a level picked
     public string PictureStyle = "";              // the picture style picked ("": the look's own)
@@ -738,6 +745,7 @@ public sealed class Configuration : IPluginConfiguration
                                                   //   and every compare off)
     public bool Retired1105 = false;              // (1.105) the options hidden in 1.105 were set once to what they stay at (Retired.cs)
     public bool CharaMapsOff1207 = false;         // (1.207.2) "Shadow maps of characters for the nearest lamps" switched off once (Retired.cs)
+    public bool CharaMapsOn12073 = false;         // (1.207.3) ... and back on once (Retired.cs)
     public int CharaBudgetThick = 0;              // (1.105) ... real thickness's own number (add-on 1.104): 0 All, 1-12; CharaBudget is now
                                                   //   the gear reflections' (older gear's metal and the lamps' character maps go by it)
                                                   //   others keep the extra draws of gear reflections, older gear's metal, real thickness and
@@ -831,6 +839,10 @@ public sealed class Configuration : IPluginConfiguration
     public bool DlssSizeCustom = false;
     public bool DlssSizeLive = false;             // (1.182) the render size changes while playing (DlssLive.cs): off (a new feature)
     public bool DlssJitterMatch = false;          // (1.182) a test: the camera's jitter made what DLSS is told (DlssLive.cs): off
+    // (1.207.4, the FSR plan's stage 3) Tools > Upscaling, "Upscaler: AMD FSR": AMD's FSR 3 or 4 in place of the game's own FSR 1
+    // (the add-on's fsr_bridge.hpp): off; its sharpness (0 none)
+    public bool FsrOn = false;
+    public float FsrSharpness = 0.2f;
     public bool HdrFinerDark = true;              //     (1.67 H) "Finer steps in the dark": the PQ-shaped signal through the 8-bit back buffer when
                                                   //     OptiScaler's build has it (Nov 14); on by default (it mends banding he saw; falls back by itself)
     // (plugin 1.33, add-on 1.33) the overcast light's three add-on options. Each off by default
@@ -1068,7 +1080,7 @@ public sealed class Configuration : IPluginConfiguration
     // (1.35) step 7, the comb teeth and the blob of characters' shadows in the lamps' own light: two options, both off
     public bool GiLampsCharaSoft = false;             //   a soft hit (by how far behind the character the ray passes)
     public bool GiLampsCharaEven = false;             //   even steps on screen (none can jump over a character)
-    public bool GiLampsCharaMaps = false;             //   (1.48) shadow maps of characters for the nearest lamps (the regular lamps' soft look)
+    public bool GiLampsCharaMaps = true;              //   (1.48) shadow maps of characters for the nearest lamps (the regular lamps' soft look); ((1.208.0) on)
     public int GiLampsCharaMapLamps = 2;              //     for how many lamps (1-4)
     public int GiLampsCharaMapSize = 1024;            //     each map's size (512 or 1024)
     public bool GiLampsCharaMapOwnSize = false;       //     (1.193, add-on 1.184) their soft edge by each lamp's own size, not "Lamp size"
@@ -1679,7 +1691,7 @@ public sealed partial class Plugin : IDalamudPlugin
     // lightwarden_addon.cpp, blk->addon_minor); before, 294 or less. MadeForAddon: the release of the add-on this plugin was made for,
     // raised with every release that changes the add-on (the plugin updates itself through Dalamud, the add-on is copied by hand)
     internal const uint FullVersionFrom = 10000;
-    internal const uint MadeForAddon = 30702;
+    internal const uint MadeForAddon = 30800;   // (1.208.0: AMD FSR, and 1.207.3's and 1.207.4's work, which weren't released alone; 30702: 1.207.2)
     // (plugin 1.12.1) the add-on's version for the features from 1.9 on: the atmosphere memory's (byte 128) has said 103 since add-on 1.3
     // (the fog's own call writes a fixed number), so 1.11's cut-outs and 1.12's lamps were never sent; the shadows block's (byte 1244)
     // is the add-on's real one. The larger of the two
@@ -2579,7 +2591,7 @@ public sealed partial class Plugin : IDalamudPlugin
             contact: config.SunContactShadows, contactLength: config.SunContactLength, contactStrength: config.SunContactStrength, contactThickness: config.SunContactThickness,
             contactMaxDistance: config.SunContactMaxDistance,
             ao: LwOn && config.Ao, aoRadius: ovAoRadius != 1f ? Math.Clamp(config.AoRadius * ovAoRadius, 0.05f, 10f) : config.AoRadius,
-            aoAmount: ovAoAmount != 1f ? Math.Clamp(config.AoAmount * ovAoAmount, 0f, 2f) : config.AoAmount, aoThickness: config.AoThickness, aoFade: config.AoFade,
+            aoAmount: ovAoAmount != 1f ? Math.Clamp(config.AoAmount * ovAoAmount, 0f, 4f) : config.AoAmount, aoThickness: config.AoThickness, aoFade: config.AoFade,
             aoQuality: config.AoQuality, aoMode: config.AoMode, aoFilter: config.AoFilter,
             gi: LwOn && config.Gi && !testGiOff && sceneView != 4, giIntensity: ovBounce != 1f ? Math.Clamp(config.GiIntensity * ovBounce, 0f, 8f) : config.GiIntensity,
             giRadius: config.GiLamps && config.GiLampsBounce && config.GiLampsBounceNear && LampsBounceDrawn()
@@ -2664,7 +2676,12 @@ public sealed partial class Plugin : IDalamudPlugin
             giFlags: 2u | (config.GiGlowShadowReuse ? 4u : 0u) | (config.GiDepthOnePass ? 0u : 8u)   // (1.26) bit 3: the depth pass's eight dispatches
                 | (config.GiMovingHistory && AddonMinorNow >= GiReviewAddonMinor ? 16u : 0u)              // (1.164) bit 4: moving characters keep their GI
                 | (config.GiGlowHistoryFollow && AddonMinorNow >= LookStackAddonMinor ? 32u | (glowHistoryCompare ? 64u : 0u) : 0u),   // (1.195) bits 5, 6
-            aoFlags: (config.AoTemporal ? 2u : 0u) | (AoSmoothAsked ? 4u | (config.AoSmoothCharaCompare ? 8u : 0u) : 0u),   // ((1.151) bits 2, 3)
+            aoFlags: (config.AoTemporal ? 2u : 0u) | (AoSmoothAsked ? 4u | (config.AoSmoothCharaCompare ? 8u : 0u) : 0u)   // ((1.151) bits 2, 3)
+                | (AoGroundAsked ? 16u | (config.AoSmoothGroundCompare ? 32u : 0u)
+                    | ((uint)Math.Clamp((int)MathF.Round(config.AoSmoothGroundAmount * 255f), 1, 255) << 8) : 0u)   // ((1.207.3) 4, 5, 8-15)
+                | (AoFoliageShown && AddonMinorNow >= AoFoliageAddon ? 64u                                                         // ((1.208.0) 6, 16-23, 24-31)
+                    | (uint)Math.Clamp((int)MathF.Round((float.IsFinite(config.AoGrass) ? config.AoGrass : 1f) * 100f), 0, 200) << 16
+                    | (uint)Math.Clamp((int)MathF.Round((float.IsFinite(config.AoLeaves) ? config.AoLeaves : 1f) * 100f), 0, 200) << 24 : 0u),
             shadowFlags2: (config.SoftShadowExact ? 1u : 0u) | (config.SoftShadowRays ? 2u : 0u) | (config.MicroShadows ? 4u : 0u)
                 | (config.SunContactFine && AddonMinorNow >= ShadowReviewAddonMinor ? 8u : 0u)   // (1.165) bit 3: finer near the contact
                 | (config.SunEvenEdges && AddonMinorNow >= EvenEdgesAddonMinor   // (1.178) bit 4: even soft edges, its strength x 100 in bits 8-15
@@ -2820,10 +2837,14 @@ public sealed partial class Plugin : IDalamudPlugin
             atmos.HdrUiBright = config.HdrUiBrightness;                                              // (1.62 P)
             atmos.HdrPq = atmos.HdrOn && config.HdrFinerDark && AddonMinorNow >= HdrPqAddonMinor;    // (1.67 H)
             atmos.HdrDeep = config.HdrDeepBackBuffer && AddonMinorNow >= HdrBbAddonMinor;
-            atmos.HdrOwn = config.HdrOwn && AddonMinorNow >= HdrOwnAddonMinor;   // (1.174) the box alone: a start setting
+            // (1.174) the box alone: a start setting; (1.207.4) not in the game's Full Screen mode, where the 10-bit flip-model picture
+            // crashed the game at its start (a player's report, Dec 8): the file is then set off, and a start asks again in Borderless
+            atmos.HdrOwn = config.HdrOwn && AddonMinorNow >= HdrOwnAddonMinor && !GameFullScreen();
             atmos.DlssCtl = DlssCtlWord(config, AddonMinorNow);   // (1.173)
+            atmos.FsrCtl = FsrCtlWord();   // (1.207.4) AMD FSR (UpscalingPlugin.cs; (stage 3) both builds)
             // (1.182) the render size while playing, and the jitter's test (DlssLive.cs)
-            try { DlssSizeLiveTick(); DlssJitterTick(); } catch (Exception e) { if (!dlssLiveErrSaid) { dlssLiveErrSaid = true; Log.Error(e, "Lightwarden: the DLSS controls' frame step"); } }
+            try { DlssSizeLiveTick(); DlssJitterTick(); FsrJitterTick(); }   // ((1.207.4) FSR's jitter)
+            catch (Exception e) { if (!dlssLiveErrSaid) { dlssLiveErrSaid = true; Log.Error(e, "Lightwarden: the DLSS controls' frame step"); } }
             if (cameraBroken) atmos.PublishCamera(0u, 0u, cameraRig.Epoch, 0f, 1.5f, 0.5f, 2.8f, 180f, 0f, 100f, 0f, gposeFocus);
             else
             {
@@ -3167,8 +3188,7 @@ public sealed partial class Plugin : IDalamudPlugin
     private static bool DrawClouds(Plugin p, Configuration c)
     {
         var changed = false;
-        ImGui.Separator();
-        ImGui.TextUnformatted("Volumetric clouds");
+        Ui.Heading("Volumetric clouds");
         Help("Clouds with depth and light of Lightwarden's own in place of the game's painted layers, lit by the game's sun "
             + "and sky for the hour and weather. The sky, the fog's colour and reflections of the sky get them too. How much "
             + "sky they cover comes from the weather.\nCost: about 0.3 ms for the resolve pass; the march runs inside the "
@@ -3180,24 +3200,24 @@ public sealed partial class Plugin : IDalamudPlugin
         // (1.72.1) which zone a replayed cutscene and a copy of a map go by ((1.105) hidden: both stay on)
         if (ShowRetired)
         {
-        var mz1721 = ImGui.Checkbox("In a replayed cutscene, go by the zone whose map is loaded (1.72.1)##mapzone", ref c.MapZoneInReplays);
+        var mz1721 = Ui.Checkbox("In a replayed cutscene, go by the zone whose map is loaded (1.72.1)##mapzone", ref c.MapZoneInReplays);
         if (ImGui.IsItemHovered()) Ui.Tip("On: in a cutscene replayed from an inn, your light edits, the lamp bake, the clouds and the overcast light go by the "
             + "zone whose map is loaded. No cost.");
         ImGui.PushTextWrapPos(0f);
         ImGui.TextDisabled(p.MapZoneStatusText());
         ImGui.PopTextWrapPos();
-        var sc1721 = ImGui.Checkbox("Clouds and overcast light in copies of a zone's map too (1.72.1)##skycopies", ref c.SkyInCopies);
+        var sc1721 = Ui.Checkbox("Clouds and overcast light in copies of a zone's map too (1.72.1)##skycopies", ref c.SkyInCopies);
         if (ImGui.IsItemHovered()) Ui.Tip("On: copies of a zone's map (quest cutscenes, solo duties) get its clouds and overcast light too. Dungeons and trials "
             + "keep the game's sky either way.");
         changed |= mz1721 | sc1721;
         }
-        changed |= ImGui.Checkbox("Volumetric clouds##clouds", ref c.Clouds);
+        changed |= Ui.Checkbox("Volumetric clouds##clouds", ref c.Clouds);
         if (ImGui.IsItemHovered()) Ui.Tip("Lightwarden's own clouds in the game's cloud layer.\nCost: about 0.3 ms (0.6 ms with \"Every pixel each frame\"); the "
             + "status line shows the measured time. Needs add-on 1.49.");
         // (1.56 C) the game's own cover, read and logged (works with the clouds above off)
         if (Ui.Exp(c.CloudsReadGame))   // (1.134) experimental: hidden while off, unless shown
         {
-            changed |= ImGui.Checkbox("Read the game's own cloud cover (to check) (experimental)##clouds", ref c.CloudsReadGame);
+            changed |= Ui.Checkbox("Read the game's own cloud cover (to check) (experimental)##clouds", ref c.CloudsReadGame);
             if (ImGui.IsItemHovered()) Ui.Tip("Measures the cover painted into the game's own cloud textures and shows it beside ours; the picture doesn't change. Logged to " + CloudCoverPath + ".\nCost: nothing per frame. Needs add-on 1.56.");
             if (p.AddonMinorNow < CloudCover.AddonMinor) { ImGui.SameLine(); ImGui.TextDisabled($"(needs the ReShade add-on 1.56; this one is 1.{p.AddonMinorNow % 100:00})"); }
             else if (c.CloudsReadGame)
@@ -3209,18 +3229,18 @@ public sealed partial class Plugin : IDalamudPlugin
         }
         if (!c.Clouds) return changed;
         ImGui.Indent();
-        changed |= ImGui.Checkbox("Hide the game's own clouds##clouds", ref c.CloudsHideGame);
+        changed |= Ui.Checkbox("Hide the game's own clouds##clouds", ref c.CloudsHideGame);
         if (ImGui.IsItemHovered()) Ui.Tip("On: the game's cloud layers are left out where ours draw. Off: ours behind the game's.");
         // (1.84 MC) the clouds in the water's mirror
-        changed |= ImGui.Checkbox("In the water's mirror too##clouds", ref c.CloudsMirror);
+        changed |= Ui.Checkbox("In the water's mirror too##clouds", ref c.CloudsMirror);
         if (ImGui.IsItemHovered()) Ui.Tip("With the planar mirror on, still water reflects our clouds instead of the game's.\nCost: under 0.2 ms with water "
             + "filling the screen (estimated). Needs add-on 1.84.");
         if (c.CloudsMirror && p.AddonMinorNow < CloudsMirrorAddonMinor) { ImGui.SameLine(); ImGui.TextDisabled($"(needs the ReShade add-on 1.84; this one is 1.{p.AddonMinorNow % 100:00})"); }
         ImGui.SetNextItemWidth(220);
-        if (ImGui.SliderFloat("Cover: + the weather's##clouds", ref c.CloudsCoverOffset, -0.5f, 0.5f, "%+.2f")) { changed = true; p.cloudsSnap = true; }
+        if (Ui.SliderFloat("Cover: + the weather's##clouds", ref c.CloudsCoverOffset, -0.5f, 0.5f, "%+.2f")) { changed = true; p.cloudsSnap = true; }
         if (ImGui.IsItemHovered()) Ui.Tip("Added to every weather's share of the sky covered (the list below).");
         // (1.55) the cover of each weather, his own to set (the first stage of the clouds' second round): the table's values until moved
-        if (ImGui.TreeNode("Cover per weather##clouds"))
+        if (Ui.TreeNode("Cover per weather##clouds"))
         {
             Help("How much of the sky each weather's clouds cover, from 0 (none) to 1 (all of it). Each starts at Lightwarden's first "
                 + "guess (never tuned); move one and it is saved as yours, and \"as before\" beside it puts the guess back. The weather "
@@ -3233,7 +3253,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 var has = c.CloudsCoverOf.TryGetValue(key, out var own) && float.IsFinite(own);
                 var v = has ? Math.Clamp(own, 0f, 1f) : Clouds.TableCover(id);
                 ImGui.SetNextItemWidth(220);
-                if (ImGui.SliderFloat($"{name}##cloudscover{id}", ref v, 0f, 1f, "%.2f"))
+                if (Ui.SliderFloat($"{name}##cloudscover{id}", ref v, 0f, 1f, "%.2f"))
                 {
                     c.CloudsCoverOf[key] = Math.Clamp(v, 0f, 1f); changed = true;
                     if (id == p.ovWeather) p.cloudsSnap = true;
@@ -3248,7 +3268,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 if (id == p.ovWeather && p.ovReadOk) { ImGui.SameLine(); ImGui.TextDisabled("<- now"); }
             }
             if (c.CloudsCoverOf.Count > 0 && ImGui.SmallButton("All as before (the first guesses)##cloudscoverall")) { c.CloudsCoverOf.Clear(); changed = true; p.cloudsSnap = true; }
-            ImGui.TreePop();
+            Ui.TreePop();
         }
         changed |= DrawCloudsHn(p, c);   // (1.163) experimental: light inside the clouds, cloud shapes
         changed |= DrawCloudsK(p, c);   // (1.57 K)
@@ -3256,41 +3276,40 @@ public sealed partial class Plugin : IDalamudPlugin
         var typesOn = c.CloudsTypes && p.AddonMinorNow >= CloudsKAddonMinor;   // (1.57 K) the profile sets base, thickness and wind
         ImGui.BeginDisabled(typesOn);
         ImGui.SetNextItemWidth(220);
-        changed |= ImGui.SliderFloat("Height of the base (m)##clouds", ref c.CloudsHeight, 200f, 6000f, "%.0f");
+        changed |= Ui.SliderFloat("Height of the base (m)##clouds", ref c.CloudsHeight, 200f, 6000f, "%.0f");
         if (ImGui.IsItemHovered()) Ui.Tip("The layer's base, in the world's own height (most zones' ground is between 0 and 600 m). Flying into it works.");
         ImGui.SetNextItemWidth(220);
-        changed |= ImGui.SliderFloat("Thickness (m)##clouds", ref c.CloudsThickness, 300f, 5000f, "%.0f");
+        changed |= Ui.SliderFloat("Thickness (m)##clouds", ref c.CloudsThickness, 300f, 5000f, "%.0f");
         if (ImGui.IsItemHovered()) Ui.Tip("How tall the tallest heaps can grow above the base.");
         ImGui.SetNextItemWidth(220);
-        changed |= ImGui.SliderFloat("Wind speed (m/s)##clouds", ref c.CloudsSpeed, 0f, 60f, "%.1f");
+        changed |= Ui.SliderFloat("Wind speed (m/s)##clouds", ref c.CloudsSpeed, 0f, 60f, "%.1f");
         if (ImGui.IsItemHovered()) Ui.Tip("How fast they drift; their shapes also change slowly at this pace.");
         ImGui.EndDisabled();
         if (typesOn) { ImGui.SameLine(); ImGui.TextDisabled("(base, thickness, wind: the weather's, \"Cloud types per weather\")"); }
         ImGui.SetNextItemWidth(220);
-        changed |= ImGui.SliderFloat("Wind direction (deg)##clouds", ref c.CloudsWindDeg, 0f, 360f, "%.0f");
+        changed |= Ui.SliderFloat("Wind direction (deg)##clouds", ref c.CloudsWindDeg, 0f, 360f, "%.0f");
         ImGui.SetNextItemWidth(220);
-        changed |= ImGui.SliderFloat("Density x##clouds", ref c.CloudsDensity, 0.25f, 4f, "%.2f");
+        changed |= Ui.SliderFloat("Density x##clouds", ref c.CloudsDensity, 0.25f, 4f, "%.2f");
         if (ImGui.IsItemHovered()) Ui.Tip("Denser clouds have harder edges and darker undersides (rain and storms are denser by themselves).");
         ImGui.SetNextItemWidth(220);
-        changed |= ImGui.SliderFloat("Sunlight on them x##clouds", ref c.CloudsSun, 0f, 4f, "%.2f");
+        changed |= Ui.SliderFloat("Sunlight on them x##clouds", ref c.CloudsSun, 0f, 4f, "%.2f");
         ImGui.SetNextItemWidth(220);
-        changed |= ImGui.SliderFloat("Skylight on them x##clouds", ref c.CloudsSky, 0f, 4f, "%.2f");
+        changed |= Ui.SliderFloat("Skylight on them x##clouds", ref c.CloudsSky, 0f, 4f, "%.2f");
         ImGui.SetNextItemWidth(220);
-        changed |= ImGui.SliderFloat("Fade into the sky (km)##clouds", ref c.CloudsFadeKm, 5f, 100f, "%.0f");
+        changed |= Ui.SliderFloat("Fade into the sky (km)##clouds", ref c.CloudsFadeKm, 5f, 100f, "%.0f");
         if (ImGui.IsItemHovered()) Ui.Tip("Far clouds take on the sky's own colour: the distance to fade to about a third.");
         ImGui.SetNextItemWidth(220);
-        changed |= ImGui.SliderInt("Steps##clouds", ref c.CloudsSteps, 32, 128);
+        changed |= Ui.SliderInt("Steps##clouds", ref c.CloudsSteps, 32, 128);
         if (ImGui.IsItemHovered()) Ui.Tip("Samples along each ray: more is smoother and costs more (64 to start).");
         if (true)   // (1.186) no longer marked experimental: part of the shipped look
         {
-            changed |= ImGui.Checkbox("Every pixel each frame##clouds", ref c.CloudsEvery);
-            if (ImGui.IsItemHovered()) Ui.Tip("Marches every half-resolution pixel each frame instead of one in four: steadier in fast turns, but four "
-                + "times the march's work (at 3440 x 1440: 1.24 million rays a frame instead of 310,000; the status line shows the GPU time). Off "
-                + "is the recommended setting.");
+            changed |= Ui.Checkbox("Every pixel each frame##clouds", ref c.CloudsEvery);
+            if (ImGui.IsItemHovered()) Ui.Tip("Marches every half-resolution pixel each frame instead of one in four: steadier in fast turns, but four times "
+                + "the work. Off is recommended.");
         }
-        ImGui.Checkbox("Test: cover by hand (not saved)##clouds", ref p.cloudsTestOn);
-        if (p.cloudsTestOn) { ImGui.SameLine(); ImGui.SetNextItemWidth(160); ImGui.SliderFloat("##cloudstestcover", ref p.cloudsTestCover, 0f, 1f, "%.2f"); }
-        ImGui.Checkbox("Test: the cover alone, grey (not saved)##clouds", ref p.cloudsDebug);
+        Ui.Checkbox("Test: cover by hand (not saved)##clouds", ref p.cloudsTestOn);
+        if (p.cloudsTestOn) { ImGui.SameLine(); ImGui.SetNextItemWidth(160); Ui.SliderFloat("##cloudstestcover", ref p.cloudsTestCover, 0f, 1f, "%.2f"); }
+        Ui.Checkbox("Test: the cover alone, grey (not saved)##clouds", ref p.cloudsDebug);
         if (ImGui.SmallButton("Reset the clouds' values##clouds"))   // ((1.55) the covers per weather have their own button, above: not reset here)
         {
             c.CloudsHideGame = Defaults.CloudsHideGame; c.CloudsCoverOffset = Defaults.CloudsCoverOffset; c.CloudsHeight = Defaults.CloudsHeight;
@@ -3334,18 +3353,18 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.TextDisabled($"Cloud types per weather, high thin clouds, banks and gaps: need the ReShade add-on 1.57 (this one is 1.{p.AddonMinorNow % 100:00}).");
             return false;
         }
-        changed |= ImGui.Checkbox("Cloud types per weather##cloudsk", ref c.CloudsTypes);
+        changed |= Ui.Checkbox("Cloud types per weather##cloudsk", ref c.CloudsTypes);
         if (ImGui.IsItemHovered()) Ui.Tip("Each weather gets its own kind of cloud (height, thickness, shape, wind); the cover stays yours. While on, the sliders "
             + "below are the weather's.\nCost: none beyond the clouds' own.");   // (1.80.1 WX)
         if (c.CloudsTypes)
         {
             ImGui.Indent();
             ImGui.SetNextItemWidth(160);
-            changed |= ImGui.SliderFloat("Towers' height x##cloudsk", ref c.CloudsTowersHeight, 0.5f, 2f, "%.2f");
+            changed |= Ui.SliderFloat("Towers' height x##cloudsk", ref c.CloudsTowersHeight, 0.5f, 2f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("How tall the towering weathers' clouds grow (Thunder, Thunderstorms, Fair Skies' heaps); the flat decks barely change. "
                 + "Taller costs more steps.");
             ImGui.SetNextItemWidth(160);
-            changed |= ImGui.SliderFloat("Raggedness x##cloudsk", ref c.CloudsRaggedness, 0f, 2f, "%.2f");
+            changed |= Ui.SliderFloat("Raggedness x##cloudsk", ref c.CloudsRaggedness, 0f, 2f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("How torn every weather's clouds are: 0 smooth edges, 1 the table's, 2 twice as ragged.");
             if (p.ovReadOk)
             {
@@ -3354,58 +3373,56 @@ public sealed partial class Plugin : IDalamudPlugin
             }
             ImGui.Unindent();
         }
-        changed |= ImGui.Checkbox("High thin clouds##cloudsk", ref c.CloudsCirrus);
+        changed |= Ui.Checkbox("High thin clouds##cloudsk", ref c.CloudsCirrus);
         if (ImGui.IsItemHovered()) Ui.Tip("Thin wispy cirrus far above our clouds, by the weather.\nCost: well under 0.05 ms (estimated). Needs add-on 1.57.");
         if (c.CloudsCirrus)
         {
             ImGui.Indent();
             ImGui.SetNextItemWidth(160);
-            changed |= ImGui.SliderFloat("Their amount x##cloudsk", ref c.CloudsCirrusAmount, 0f, 2f, "%.2f");
+            changed |= Ui.SliderFloat("Their amount x##cloudsk", ref c.CloudsCirrusAmount, 0f, 2f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("x every weather's cover of high thin clouds (1: the table's).");
             ImGui.SetNextItemWidth(160);
-            changed |= ImGui.SliderFloat("Their height (m)##cloudsk", ref c.CloudsCirrusHeight, 5000f, 15000f, "%.0f");
+            changed |= Ui.SliderFloat("Their height (m)##cloudsk", ref c.CloudsCirrusHeight, 5000f, 15000f, "%.0f");
             if (ImGui.IsItemHovered()) Ui.Tip("In the world's own height. Higher looks smaller and moves slower across the sky.");
-            changed |= ImGui.Checkbox("Realistic cirrus##cloudsk", ref c.CloudsCirrusReal);   // (1.98)
+            changed |= Ui.Checkbox("Realistic cirrus##cloudsk", ref c.CloudsCirrusReal);   // (1.98)
             if (ImGui.IsItemHovered()) Ui.Tip("Draws the high clouds as real cirrus: fine strands, mares' tails, a halo round the sun, and sunset colours that "
                 + "linger.\nCost: one more texture read a sky pixel. Needs add-on 1.97.");
             if (c.CloudsCirrusReal) changed |= CompareBox("Compare: left half the old layer##cloudsk", ref c.CloudsCirrusCompare);
             ImGui.Unindent();
         }
-        changed |= ImGui.Checkbox("Banks and gaps##cloudsk", ref c.CloudsBanks);
+        changed |= Ui.Checkbox("Banks and gaps##cloudsk", ref c.CloudsBanks);
         if (ImGui.IsItemHovered()) Ui.Tip("A slow pattern tens of kilometres across on the cover, so the sky has banks and clear stretches.\nCost: about 5 % more "
             + "reads in the march. Needs add-on 1.57.");
         if (c.CloudsBanks)
         {
             ImGui.Indent();
             ImGui.SetNextItemWidth(160);
-            changed |= ImGui.SliderFloat("Their strength##cloudsk", ref c.CloudsBanksAmount, 0f, 1f, "%.2f");
+            changed |= Ui.SliderFloat("Their strength##cloudsk", ref c.CloudsBanksAmount, 0f, 1f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("0: the same cover everywhere (as before); 1: deep banks and wide clear stretches.");
             if (ShowRefinements)   // (1.196) the public build has no box for this: it follows the look (PublicBuild.cs)
             {
                 // (1.190, the clouds' audit C-G) the banks eased out toward a clear and toward an overcast sky (the plugin alone: the strength sent)
-                changed |= ImGui.Checkbox("Fade them out in clear and overcast skies##cloudsk", ref c.CloudsBanksEase);
-                if (ImGui.IsItemHovered()) Ui.Tip("The banks add to the weather's cover in places and take from it in others. So a clear sky gets a bank of "
-                    + "cloud now and then, and an overcast sky gets holes.\nOn: their strength falls to 0 as the cover nears clear or overcast.\nOff: as "
-                    + "before. The holes in an overcast sky are also where the sun breaks through: with this on, Snow and Thunder skies close up.\n"
-                    + "Cost: none.");
+                changed |= Ui.Checkbox("Fade them out in clear and overcast skies##cloudsk", ref c.CloudsBanksEase);
+                if (ImGui.IsItemHovered()) Ui.Tip("The cloud banks fade out as the sky nears fully clear or fully overcast, so clear skies stay clear and overcast "
+                    + "skies keep few holes (Snow and Thunder skies close up).\nCost: none.");
                 if (c.CloudsBanksEase)
                 {
                     ImGui.Indent();
                     ImGui.SetNextItemWidth(160);
-                    changed |= ImGui.SliderFloat("How far in##cloudsbe", ref c.CloudsBanksEaseReach, 0.05f, 0.5f, "%.2f");
-                    if (ImGui.IsItemHovered()) Ui.Tip("The cover, counted in from a clear sky and from an overcast one, at which the banks are whole again.\n"
-                        + "0.25: whole between a cover of 0.25 and 0.75, fading to nothing at 0 and at 1. Smaller: the fade only right at the ends.");
+                    changed |= Ui.SliderFloat("How far in##cloudsbe", ref c.CloudsBanksEaseReach, 0.05f, 0.5f, "%.2f");
+                    if (ImGui.IsItemHovered()) Ui.Tip("How far in from fully clear and fully overcast the banks are whole again. 0.25: whole between 0.25 and 0.75 "
+                        + "cover.");
                     ImGui.TextDisabled($"Now: cover {p.cloudsCoverSent:0.00}, the banks at {BanksEase(c, p.cloudsCoverSent) * 100f:0} % of their strength.");
                     ImGui.Unindent();
                 }
             }
             ImGui.SetNextItemWidth(160);
-            changed |= ImGui.SliderFloat("Towers far off x##cloudsk", ref c.CloudsTowersFar, 0f, 2f, "%.2f");
+            changed |= Ui.SliderFloat("Towers far off x##cloudsk", ref c.CloudsTowersFar, 0f, 2f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("Towers toward the horizon, by the weather (0: none). To try: they may only show as faint streaks.");
             ImGui.Unindent();
         }
         // (1.103) "Middle clouds" (add-on 1.102, clouds.hpp md_*, Lightwarden-Clouds.hlsl MidClouds)
-        changed |= ImGui.Checkbox("Middle clouds##cloudsmd", ref c.CloudsMid);
+        changed |= Ui.Checkbox("Middle clouds##cloudsmd", ref c.CloudsMid);
         if (ImGui.IsItemHovered()) Ui.Tip("Altocumulus and altostratus between our clouds and the cirrus, by the weather.\nCost: well under 0.1 ms (estimated). "
             + "Needs add-on 1.102.");
         if (c.CloudsMid)
@@ -3413,17 +3430,17 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.Indent();
             if (p.AddonMinorNow < CloudsMidAddonMinor) { ImGui.TextDisabled($"(needs the ReShade add-on 1.102; this one is {AddonVer(p.AddonMinorNow)})"); }
             ImGui.SetNextItemWidth(160);
-            changed |= ImGui.SliderFloat("Their amount x##cloudsmd", ref c.CloudsMidAmount, 0f, 2f, "%.2f");
+            changed |= Ui.SliderFloat("Their amount x##cloudsmd", ref c.CloudsMidAmount, 0f, 2f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("x every weather's covers of them (1: the table's).");
             ImGui.SetNextItemWidth(160);
-            changed |= ImGui.SliderFloat("Their height (m)##cloudsmd", ref c.CloudsMidHeight, 2000f, 8000f, "%.0f");
+            changed |= Ui.SliderFloat("Their height (m)##cloudsmd", ref c.CloudsMidHeight, 2000f, 8000f, "%.0f");
             if (ImGui.IsItemHovered()) Ui.Tip("The altocumulus' and altostratus' height in the world (the cirrocumulus sit just under the cirrus).");
             changed |= CompareBox("Compare: left half without them##cloudsmd", ref c.CloudsMidCompare);
             ImGui.TextDisabled(p.CloudsMidStatusText());
             ImGui.Unindent();
         }
         // (1.102) "Massive clouds in the sky zones" (add-on 1.101, clouds.hpp t_march)
-        changed |= ImGui.Checkbox("Massive clouds in the sky zones##cloudsk", ref c.CloudsTowersSky);
+        changed |= Ui.Checkbox("Massive clouds in the sky zones##cloudsk", ref c.CloudsTowersSky);
         if (ImGui.IsItemHovered()) Ui.Tip("A few towering clouds rising from below the islands in the Sea of Clouds, the Churning Mists and Elpis.\nCost: in "
             + "those zones about 50 % more march steps; elsewhere none. Needs add-on 1.101.");
         if (c.CloudsTowersSky)
@@ -3431,10 +3448,10 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.Indent();
             if (p.AddonMinorNow < CloudsTowersSkyAddonMinor) { ImGui.TextDisabled($"(needs the ReShade add-on 1.101; this one is {AddonVer(p.AddonMinorNow)})"); }
             ImGui.SetNextItemWidth(160);
-            changed |= ImGui.SliderFloat("How many##cloudsmt", ref c.CloudsTowersSkyAmount, 0.05f, 1f, "%.2f");
+            changed |= Ui.SliderFloat("How many##cloudsmt", ref c.CloudsTowersSkyAmount, 0.05f, 1f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("Each 18 km square of the sky has this chance of one (0.5: about one in two).");
             ImGui.SetNextItemWidth(160);
-            changed |= ImGui.SliderFloat("How tall (km)##cloudsmt", ref c.CloudsTowersSkyHeightKm, 4f, 12f, "%.1f");
+            changed |= Ui.SliderFloat("How tall (km)##cloudsmt", ref c.CloudsTowersSkyHeightKm, 4f, 12f, "%.1f");
             if (ImGui.IsItemHovered()) Ui.Tip("From their base, about 1.5 km under the islands; each 60-100 % of this.");
             changed |= CompareBox("Compare: left half without them##cloudsmt", ref c.CloudsTowersSkyCompare);
             ImGui.TextDisabled(p.CloudsTowersSkyStatusText());
@@ -3452,34 +3469,33 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.TextDisabled($"Moonlight on the clouds, our clouds' shadows on the ground: need the ReShade add-on 1.58 (this one is 1.{p.AddonMinorNow % 100:00}).");
             return false;
         }
-        changed |= ImGui.Checkbox("Moonlight on the clouds##cloudss", ref c.CloudsMoon);
+        changed |= Ui.Checkbox("Moonlight on the clouds##cloudss", ref c.CloudsMoon);
         if (ImGui.IsItemHovered()) Ui.Tip("At night our clouds are lit from the moon's side, with a silver edge round it, and never go darker than the night "
             + "sky.\nCost: none.");
         if (c.CloudsMoon)
         {
             ImGui.Indent();
             ImGui.SetNextItemWidth(160);
-            changed |= ImGui.SliderFloat("Its strength##cloudss", ref c.CloudsMoonStrength, 0f, 2f, "%.2f");
+            changed |= Ui.SliderFloat("Its strength##cloudss", ref c.CloudsMoonStrength, 0f, 2f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("x the moon's light and the floor together (1: Lightwarden's first guess; 0: as without it).");
             if (p.sun.Valid) ImGui.TextDisabled(string.Format(System.Globalization.CultureInfo.InvariantCulture, "Now: night {0:0.00}", Clouds.NightWeight(p.sun.SkySun.Y)));
             ImGui.Unindent();
         }
-        changed |= ImGui.Checkbox("Our clouds' shadows on the ground##cloudss", ref c.CloudsShadows);
+        changed |= Ui.Checkbox("Our clouds' shadows on the ground##cloudss", ref c.CloudsShadows);
         if (ImGui.IsItemHovered()) Ui.Tip("Our clouds' shade on the ground, written into the game's own cloud-shade map, so it sits under the clouds you "
             + "see.\nCost: one small pass a frame.");
         if (c.CloudsShadows)
         {
             ImGui.Indent();
             ImGui.SetNextItemWidth(160);
-            changed |= ImGui.SliderFloat("Their strength##cloudsshadow", ref c.CloudsShadowStrength, 0f, 1f, "%.2f");
+            changed |= Ui.SliderFloat("Their strength##cloudsshadow", ref c.CloudsShadowStrength, 0f, 1f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("How much of the sun our clouds take away on the ground (1: all that the march says; 0: none).");
             if (ShowRefinements)   // (1.197) the public build has no box for this: it follows the look (PublicBuild.cs)
             {
                 // (1.79.1 LF) the steady shadows (a fix: on)
-                changed |= ImGui.Checkbox("Steady##cloudsshadowsteady", ref c.CloudsShadowsSteady);
-                if (ImGui.IsItemHovered()) Ui.Tip("On: the shade follows the light that lights the ground, eased, so sunlit ground doesn't flicker near dawn and "
-                    + "dusk. It stays while the sky is out of view, fades in and out instead of switching, and the ground's light no longer jumps "
-                    + "when the weather changes.\nCost: none.\nThe fades are not tried in game yet.");
+                changed |= Ui.Checkbox("Steady##cloudsshadowsteady", ref c.CloudsShadowsSteady);
+                if (ImGui.IsItemHovered()) Ui.Tip("The cloud shade follows the light on the ground, eased, so sunlit ground doesn't flicker at dawn and dusk or "
+                    + "jump when the weather changes.\nCost: none. The fades are untested.");
             }
             changed |= DrawSunBreaks(p, c);   // (1.153, 1.155) experimental: each hidden while off, unless shown
             ImGui.Unindent();
@@ -3491,8 +3507,7 @@ public sealed partial class Plugin : IDalamudPlugin
     private static bool DrawWeatherRamp(Plugin p, Configuration c)
     {
         var changed = false;
-        ImGui.Separator();
-        changed |= ImGui.Checkbox("Weather changes: one ramp##wxramp", ref c.WeatherOneRamp);
+        changed |= Ui.Checkbox("Weather changes: one ramp##wxramp", ref c.WeatherOneRamp);
         if (ImGui.IsItemHovered()) Ui.Tip("On: everything Lightwarden does by the weather changes together on one ramp, timed to the game's own change (about 20 "
             + "s).\nCost: none.");
         ImGui.PushTextWrapPos(0f);
@@ -3504,8 +3519,7 @@ public sealed partial class Plugin : IDalamudPlugin
     private static bool DrawOvercast(Plugin p, Configuration c)
     {
         var changed = false;
-        ImGui.Separator();
-        ImGui.TextUnformatted("Overcast light (from the game's own weather)");
+        Ui.Heading("Overcast light (from the game's own weather)");
         Help("Under cloud the sun is a bright patch of sky, not a point: shadows soften, the sky lights more of the scene, "
             + "and corners under roofs and trees darken broadly. Lightwarden reads how overcast it is from the game each "
             + "frame. Each change below is its own option.\nOnly in towns, the open world and housing wards, in Clear Skies to "
@@ -3515,45 +3529,45 @@ public sealed partial class Plugin : IDalamudPlugin
         ImGui.PopTextWrapPos();
         changed |= DrawOvercastByWeather(p, c);   // (1.77 OV)
 
-        changed |= ImGui.Checkbox("Softer sun shadows under cloud##ovc", ref c.OvercastShadows);
-        if (ImGui.IsItemHovered()) Ui.Tip("The sun's size for Lightwarden's soft sun shadows grows with cover: wider, softer-edged shadows, as "
-            + "from a bright patch of sky. Needs \"Soft sun shadows\" (Light & Shadow tab). No extra cost: the same taps over a wider search.");
+        changed |= Ui.Checkbox("Softer sun shadows under cloud##ovc", ref c.OvercastShadows);
+        if (ImGui.IsItemHovered()) Ui.Tip("Soft sun shadows grow softer with cloud cover, as under a bright patch of sky. Needs \"Soft sun "
+            + "shadows\".\nCost: none.");
         if (c.OvercastShadows)
         {
             ImGui.Indent(); ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderFloat("Sun size at full cover: + x##ovc", ref c.OvercastShadowSize, 0f, 8f, "%.2f");
+            changed |= Ui.SliderFloat("Sun size at full cover: + x##ovc", ref c.OvercastShadowSize, 0f, 8f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("The sun's size x (1 + this x cover). 4: five times as wide under a full overcast.");
             ImGui.Unindent();
         }
-        changed |= ImGui.Checkbox("The sun's light into the sky##ovc", ref c.OvercastSky);
+        changed |= Ui.Checkbox("The sun's light into the sky##ovc", ref c.OvercastSky);
         if (ImGui.IsItemHovered()) Ui.Tip("Under cloud the sun's light is turned down with cover and the sky's fill and bounce turned up, so the scene gets "
             + "flatter, not just darker.\nNo GPU cost.");
         if (c.OvercastSky)
         {
             ImGui.Indent();
-            ImGui.SetNextItemWidth(220); changed |= ImGui.SliderFloat("Sun at full cover: -##ovc", ref c.OvercastSun, 0f, 1f, "%.2f");
+            ImGui.SetNextItemWidth(220); changed |= Ui.SliderFloat("Sun at full cover: -##ovc", ref c.OvercastSun, 0f, 1f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("The sun's light x (1 - this x cover).");
-            ImGui.SetNextItemWidth(220); changed |= ImGui.SliderFloat("Sky at full cover: +##ovc", ref c.OvercastSkyLight, 0f, 2f, "%.2f");
+            ImGui.SetNextItemWidth(220); changed |= Ui.SliderFloat("Sky at full cover: +##ovc", ref c.OvercastSkyLight, 0f, 2f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("The world ambient x (1 + this x cover), up to its own limit of 2.");
-            ImGui.SetNextItemWidth(220); changed |= ImGui.SliderFloat("Bounce at full cover: +##ovc", ref c.OvercastBounce, 0f, 2f, "%.2f");
+            ImGui.SetNextItemWidth(220); changed |= Ui.SliderFloat("Bounce at full cover: +##ovc", ref c.OvercastBounce, 0f, 2f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("The GI's intensity x (1 + this x cover).");
             ImGui.Unindent();
         }
         // (1.36) the light from higher up
         if (Ui.Exp(c.OvercastSunHigher))   // (1.134) experimental: hidden while off, unless shown
         {
-            changed |= ImGui.Checkbox("Under cloud the sun's light comes from higher up (experimental)##ovc", ref c.OvercastSunHigher);
+            changed |= Ui.Checkbox("Under cloud the sun's light comes from higher up (experimental)##ovc", ref c.OvercastSunHigher);
             if (ImGui.IsItemHovered()) Ui.Tip("Under cloud the sun's light comes from higher up, so shadows shorten and at full cover fall straight down. By day "
                 + "only. No cost.");
             if (c.OvercastSunHigher)
             {
                 ImGui.Indent(); ImGui.SetNextItemWidth(220);
-                changed |= ImGui.SliderFloat("At full cover: this much of the way to straight down##ovc", ref c.OvercastSunHigherAmount, 0f, 1f, "%.2f");
+                changed |= Ui.SliderFloat("At full cover: this much of the way to straight down##ovc", ref c.OvercastSunHigherAmount, 0f, 1f, "%.2f");
                 if (ImGui.IsItemHovered()) Ui.Tip("The sun's angle from overhead x (1 - this x cover). 1: straight down under a full overcast; "
                     + "at Rain's usual cover (about 0.4) a sun 30 degrees up then lights from about 54.");
                 // (1.37) a floor under any cloud
                 ImGui.SetNextItemWidth(220);
-                changed |= ImGui.SliderFloat("Under any cloud: cover counts as at least##ovcleast", ref c.OvercastSunHigherLeast, 0f, 1f, "%.2f");
+                changed |= Ui.SliderFloat("Under any cloud: cover counts as at least##ovcleast", ref c.OvercastSunHigherLeast, 0f, 1f, "%.2f");
                 if (ImGui.IsItemHovered()) Ui.Tip("Whenever the sky isn't clear, cover counts as at least this for raising the light (0.35 is about Rain's). 0: by cover "
                     + "alone.");
                 ImGui.PushTextWrapPos(0f);
@@ -3564,69 +3578,69 @@ public sealed partial class Plugin : IDalamudPlugin
                 ImGui.Unindent();
             }
         }
-        changed |= ImGui.Checkbox("Broad sky occlusion##ovc", ref c.OvercastAo);
+        changed |= Ui.Checkbox("Broad sky occlusion##ovc", ref c.OvercastAo);
         if (ImGui.IsItemHovered()) Ui.Tip("The ambient occlusion grows broader and a little stronger with cover or fog, as an overcast sky gives. Needs "
             + "Lightwarden's AO.\nCost: about 0.1-0.3 ms at full overcast (estimated).");
         if (c.OvercastAo)
         {
             ImGui.Indent();
-            ImGui.SetNextItemWidth(220); changed |= ImGui.SliderFloat("Radius at full cover: + x##ovc", ref c.OvercastAoRadius, 0f, 4f, "%.2f");
+            ImGui.SetNextItemWidth(220); changed |= Ui.SliderFloat("Radius at full cover: + x##ovc", ref c.OvercastAoRadius, 0f, 4f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("The AO's radius x (1 + this x the larger of cover and fog), up to 10 m.");
-            ImGui.SetNextItemWidth(220); changed |= ImGui.SliderFloat("Amount at full cover: +##ovc", ref c.OvercastAoAmount, 0f, 1f, "%.2f");
+            ImGui.SetNextItemWidth(220); changed |= Ui.SliderFloat("Amount at full cover: +##ovc", ref c.OvercastAoAmount, 0f, 1f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("The AO's amount x (1 + this x the same), up to its own limit of 2.");
             ImGui.Unindent();
         }
-        changed |= ImGui.Checkbox("Fainter shafts in the fog under cloud##ovc", ref c.OvercastShafts);
+        changed |= Ui.Checkbox("Fainter shafts in the fog under cloud##ovc", ref c.OvercastShafts);
         if (ImGui.IsItemHovered()) Ui.Tip("\"Shadow in the fog\" (above) is turned down with cover: under an overcast sky the sun doesn't cut "
             + "shafts through the haze. No cost.");
         if (c.OvercastShafts)
         {
             ImGui.Indent(); ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderFloat("At full cover: -##ovcshafts", ref c.OvercastShaftsFade, 0f, 1f, "%.2f");
+            changed |= Ui.SliderFloat("At full cover: -##ovcshafts", ref c.OvercastShaftsFade, 0f, 1f, "%.2f");
             ImGui.Unindent();
         }
-        changed |= ImGui.Checkbox("Morning fog: cover by the sun's height##ovc", ref c.OvercastMorningFog);
+        changed |= Ui.Checkbox("Morning fog: cover by the sun's height##ovc", ref c.OvercastMorningFog);
         if (ImGui.IsItemHovered()) Ui.Tip("In Fog, cover comes from the sun's height: none at dawn and dusk, up to the value below at midday.");
         if (c.OvercastMorningFog)
         {
             ImGui.Indent(); ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderFloat("Cover at midday##ovc", ref c.OvercastMorningFogCover, 0f, 1f, "%.2f");
+            changed |= Ui.SliderFloat("Cover at midday##ovc", ref c.OvercastMorningFogCover, 0f, 1f, "%.2f");
             ImGui.Unindent();
         }
         // (1.33) the add-on's three
-        changed |= ImGui.Checkbox("Darker under roofs under cloud##ovc", ref c.OvercastRoofs);
+        changed |= Ui.Checkbox("Darker under roofs under cloud##ovc", ref c.OvercastRoofs);
         if (ImGui.IsItemHovered()) Ui.Tip("Under cloud, the scenery's fill light is lowered where the game's roof map has something above. Only while it rains or "
             + "snows. Needs \"The GI replaces the fill light\" and add-on 1.33.\nCost: about 0.1 ms (estimated).");
         if (c.OvercastRoofs)
         {
             ImGui.Indent(); ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderFloat("Under a roof at full cover: -##ovcroof", ref c.OvercastRoofsStrength, 0f, 1f, "%.2f");
+            changed |= Ui.SliderFloat("Under a roof at full cover: -##ovcroof", ref c.OvercastRoofsStrength, 0f, 1f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("The fill under a roof x (1 - this x cover). 1 at Showers' cover of 0.46: about half the fill gone there.");
             if (ShowRefinements)   // (1.197) the public build has no box for this: it follows the look (PublicBuild.cs)
             {
                 // (1.79.1 LF) the soft cover (a fix: on)
-                changed |= ImGui.Checkbox("Soft cover under trees and roofs##ovcsoft", ref c.OvercastRoofsSoft);
+                changed |= Ui.Checkbox("Soft cover under trees and roofs##ovcsoft", ref c.OvercastRoofsSoft);
                 if (ImGui.IsItemHovered()) Ui.Tip("On: the fill under trees and roofs follows how much sky each point sees, fading past the edge. Off: hard-edged blocks "
                     + "from the roof map.\nCost: about 0.05-0.15 ms (estimated).");
             }
             ImGui.Unindent();
         }
-        changed |= ImGui.Checkbox("No sky light in the haze under roofs##ovc", ref c.OvercastHazeRoofs);
+        changed |= Ui.Checkbox("No sky light in the haze under roofs##ovc", ref c.OvercastHazeRoofs);
         if (ImGui.IsItemHovered()) Ui.Tip("Takes the sky's light out of the haze under roofs, so haze under an arcade doesn't glow. Needs add-on 1.33; only while "
             + "the game draws its roof map.\nCost: about 0.05-0.1 ms (estimated).");
         if (c.OvercastHazeRoofs)
         {
             ImGui.Indent(); ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderFloat("Under a roof: -##ovchaze", ref c.OvercastHazeRoofsStrength, 0f, 1f, "%.2f");
+            changed |= Ui.SliderFloat("Under a roof: -##ovchaze", ref c.OvercastHazeRoofsStrength, 0f, 1f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("How much of the haze's sky light goes under a roof. Not by cover: a roof blocks the sky in any weather.");
             ImGui.Unindent();
         }
-        changed |= ImGui.Checkbox("Reflections a little broader under cloud##ovc", ref c.OvercastReflections);
+        changed |= Ui.Checkbox("Reflections a little broader under cloud##ovc", ref c.OvercastReflections);
         if (ImGui.IsItemHovered()) Ui.Tip("Lightwarden's reflections spread a little wider with cover. Needs add-on 1.33. No cost.");
         if (c.OvercastReflections)
         {
             ImGui.Indent(); ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderFloat("Roughness at full cover: +##ovcrefl", ref c.OvercastReflRough, 0f, 0.3f, "%.2f");
+            changed |= Ui.SliderFloat("Roughness at full cover: +##ovcrefl", ref c.OvercastReflRough, 0f, 0.3f, "%.2f");
             ImGui.Unindent();
         }
         if (c.OvercastRoofs || c.OvercastHazeRoofs || c.OvercastReflections)
@@ -3637,17 +3651,17 @@ public sealed partial class Plugin : IDalamudPlugin
         }
         changed |= DrawOvercastPool(p, c);   // (1.78 OV)
         // the tests (never saved)
-        ImGui.Checkbox("Test: as if the sky were clear (not saved)##ovc", ref p.overcastTestClear);
+        Ui.Checkbox("Test: as if the sky were clear (not saved)##ovc", ref p.overcastTestClear);
         if (ImGui.IsItemHovered()) Ui.Tip("To compare: every option above as under a clear sky. (These options change the game's own light "
             + "values, so they can't be shown on half the screen; flip this instead.)");
-        ImGui.Checkbox("Test: cover and fog by hand (not saved)##ovc", ref p.overcastTestOn);
+        Ui.Checkbox("Test: cover and fog by hand (not saved)##ovc", ref p.overcastTestOn);
         if (ImGui.IsItemHovered()) Ui.Tip("Sets the cover and the fog density yourself, in any weather and zone, to see what the options do "
             + "and to tune their strengths.");
         if (p.overcastTestOn)
         {
             ImGui.Indent();
-            ImGui.SetNextItemWidth(220); ImGui.SliderFloat("Cover##ovctest", ref p.overcastTestCover, 0f, 1f, "%.2f");
-            ImGui.SetNextItemWidth(220); ImGui.SliderFloat("Fog##ovctest", ref p.overcastTestDensity, 0f, 1f, "%.2f");
+            ImGui.SetNextItemWidth(220); Ui.SliderFloat("Cover##ovctest", ref p.overcastTestCover, 0f, 1f, "%.2f");
+            ImGui.SetNextItemWidth(220); Ui.SliderFloat("Fog##ovctest", ref p.overcastTestDensity, 0f, 1f, "%.2f");
             ImGui.Unindent();
         }
         if (ImGui.SmallButton("Reset##ovc"))
@@ -3679,21 +3693,21 @@ public sealed partial class Plugin : IDalamudPlugin
         var changed = false;
         if (Ui.Exp(c.OvercastPool))   // (1.134) experimental: hidden while off, unless shown
         {
-            changed |= ImGui.Checkbox("Shade from the sky under trees and roofs (experimental)##ovcpool", ref c.OvercastPool);
+            changed |= Ui.Checkbox("Shade from the sky under trees and roofs (experimental)##ovcpool", ref c.OvercastPool);
             if (ImGui.IsItemHovered()) Ui.Tip("Under overcast, a spot is as dark as the sky it can't see: soft pools under canopies and benches. Only the sky's light "
                 + "is darkened.\nCost: about 0.2-0.3 ms.");   // (1.78.1 OV)
         }
         if (!c.OvercastPool) return changed;
         ImGui.Indent();
-        ImGui.SetNextItemWidth(220); changed |= ImGui.SliderFloat("Strength at full cover##ovcpool", ref c.OvercastPoolStrength, 0f, 1f, "%.2f");
+        ImGui.SetNextItemWidth(220); changed |= Ui.SliderFloat("Strength at full cover##ovcpool", ref c.OvercastPoolStrength, 0f, 1f, "%.2f");
         if (ImGui.IsItemHovered()) Ui.Tip("How much of the sky's shade applies at full cover (x cover below it). 1: all of it.");
-        ImGui.SetNextItemWidth(220); changed |= ImGui.SliderFloat("Softness##ovcpool", ref c.OvercastPoolSoftness, 0f, 1f, "%.2f");
+        ImGui.SetNextItemWidth(220); changed |= Ui.SliderFloat("Softness##ovcpool", ref c.OvercastPoolSoftness, 0f, 1f, "%.2f");
         if (ImGui.IsItemHovered()) Ui.Tip("0: the pools as the geometry gives them. Up to 1: softer and a little wider (what's overhead is read "
             + "over a wider patch). Fog widens them by itself.");
         CompareBox("Compare (left half without)##ovcpool", ref p.poolCompare);
         if (ImGui.IsItemHovered()) Ui.Tip("The left half of the screen without the sky's shade, the right half with it. Not saved.");
         if (ShowCompares) ImGui.SameLine();
-        ImGui.Checkbox("Test view (the shade alone)##ovcpool", ref p.poolTest);
+        Ui.Checkbox("Test view (the shade alone)##ovcpool", ref p.poolTest);
         // (1.78.1 OV) the test view is the fill's own grey test view, showing the shade alone (1.78.0 put it in the light: a picture in full colour)
         if (ImGui.IsItemHovered()) Ui.Tip("The scenery in plain grey: white where the sky above is open, grey to black under trees and roofs: the "
             + "sky's shade alone, at full strength whatever the cover. Characters stay as they are. Not saved.");
@@ -3738,7 +3752,7 @@ public sealed partial class Plugin : IDalamudPlugin
     {
         var changed = false;
         var inv = System.Globalization.CultureInfo.InvariantCulture;
-        changed |= ImGui.Checkbox("How overcast: by weather, not by the game's dimming##ovcw", ref c.OvercastByWeather);
+        changed |= Ui.Checkbox("How overcast: by weather, not by the game's dimming##ovcw", ref c.OvercastByWeather);
         if (ImGui.IsItemHovered()) Ui.Tip("How overcast it is comes from your list, one value per weather, instead of the game's dimming (which is tiny in Clouds and none in Fog). " + "Off: as before.");
         if (p.overcast != null && p.ovReadOk)
         {
@@ -3749,19 +3763,19 @@ public sealed partial class Plugin : IDalamudPlugin
         ImGui.Indent();
         if (Ui.Exp(c.OvercastFollowClouds))   // (1.134) experimental: hidden while off, unless shown
         {
-            changed |= ImGui.Checkbox("Follow the volumetric clouds' cover instead (experimental)##ovcw", ref c.OvercastFollowClouds);
+            changed |= Ui.Checkbox("Follow the volumetric clouds' cover instead (experimental)##ovcw", ref c.OvercastFollowClouds);
             if (ImGui.IsItemHovered()) Ui.Tip("How overcast it is follows how much sky our volumetric clouds cover, so the sky and the light agree.");
             if (c.OvercastFollowClouds)
             {
                 ImGui.Indent();
-                changed |= ImGui.Checkbox("In Fog, the list's value##ovcw", ref c.OvercastFogFromList);
+                changed |= Ui.Checkbox("In Fog, the list's value##ovcw", ref c.OvercastFogFromList);
                 if (ImGui.IsItemHovered()) Ui.Tip("In Fog (where no clouds are drawn), take the list's value instead of counting it as clear. No cost.");
                 ImGui.Unindent();
             }
         }
-        changed |= ImGui.Checkbox("At night, the moon too##ovcw", ref c.OvercastMoon);
+        changed |= Ui.Checkbox("At night, the moon too##ovcw", ref c.OvercastMoon);
         if (ImGui.IsItemHovered()) Ui.Tip("The overcast options change the moon at night too, so no crisp moon shadows under full cloud.");
-        if (ImGui.TreeNode("Cover per weather##ovcw"))
+        if (Ui.TreeNode("Cover per weather##ovcw"))
         {
             Help("How overcast each weather counts, from 0 (a clear sky: nothing changes) to 1 (a full overcast: every option below at its "
                 + "full strength). Each starts at the research chat's value; move one and it is saved as yours, \"as before\" beside it "
@@ -3776,7 +3790,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 var has = c.OvercastCoverOf.TryGetValue(key, out var own) && float.IsFinite(own);
                 var v = Overcast.WeatherCoverFor(id, c.OvercastCoverOf);
                 ImGui.SetNextItemWidth(220);
-                if (ImGui.SliderFloat($"{name}##ovcwcover{id}", ref v, 0f, 1f, "%.2f")) { c.OvercastCoverOf[key] = Math.Clamp(v, 0f, 1f); changed = true; }
+                if (Ui.SliderFloat($"{name}##ovcwcover{id}", ref v, 0f, 1f, "%.2f")) { c.OvercastCoverOf[key] = Math.Clamp(v, 0f, 1f); changed = true; }
                 if (ImGui.IsItemHovered()) Ui.Tip(string.Format(inv, "{0}: the starting value is {1:0.00}{2}.", name, Overcast.TableWeatherCover(id),
                     has ? "; yours is saved" : " (in use)"));
                 if (has)
@@ -3790,7 +3804,7 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.BeginDisabled(listOff);
             if (c.OvercastCoverOf.Count > 0 && ImGui.SmallButton("All as before (the starting values)##ovcwall")) { c.OvercastCoverOf.Clear(); changed = true; }
             ImGui.EndDisabled();
-            ImGui.TreePop();
+            Ui.TreePop();
         }
         ImGui.Unindent();
         return changed;
@@ -4100,8 +4114,7 @@ public sealed partial class Plugin : IDalamudPlugin
     {
         var changed = false;
         c.WeatherLayersHidden ??= new List<ulong>();
-        ImGui.Separator();
-        ImGui.TextUnformatted("The weather's layers round you");
+        Ui.Heading("The weather's layers round you");
         Help("In some weathers the game draws a large shape round you with a moving picture on it (the green sphere of Umbral "
             + "Wind, the fog sheets of Fog and of snow); its edge shows where it meets the ground. With this on, the large "
             + "shapes drawn at that point of the frame are listed here, and the ones you tick are left out. Other effects are "
@@ -4110,7 +4123,7 @@ public sealed partial class Plugin : IDalamudPlugin
         ImGui.PushTextWrapPos(0f);
         ImGui.TextDisabled(p.WeatherLayersStatusText());
         ImGui.PopTextWrapPos();
-        changed |= ImGui.Checkbox("List the weather's layers round you, and hide the ticked ones##wl", ref c.WeatherLayers);
+        changed |= Ui.Checkbox("List the weather's layers round you, and hide the ticked ones##wl", ref c.WeatherLayers);
         if (ImGui.IsItemHovered()) Ui.Tip("Off: the game draws them all, the same picture as without this. On: the list below; nothing is hidden until you tick it.");
         if (!c.WeatherLayers) return changed;
         ImGui.Indent();
@@ -4122,7 +4135,7 @@ public sealed partial class Plugin : IDalamudPlugin
         {
             var hide = c.WeatherLayersHidden.Contains(v);
             var now = Array.IndexOf(seen, v) >= 0;
-            if (ImGui.Checkbox($"Hide: {WeatherLayerName(v)}{(now ? " (drawn now)" : " (not drawn now)")}##wl{v:X16}", ref hide))
+            if (Ui.Checkbox($"Hide: {WeatherLayerName(v)}{(now ? " (drawn now)" : " (not drawn now)")}##wl{v:X16}", ref hide))
             {
                 if (hide && c.WeatherLayersHidden.Count < AtmosBridge.WeatherLayersMax) c.WeatherLayersHidden.Add(v);
                 else if (!hide) c.WeatherLayersHidden.Remove(v);
@@ -4167,8 +4180,7 @@ public sealed partial class Plugin : IDalamudPlugin
     private static bool DrawWind(Plugin p, Configuration c)
     {
         var changed = false;
-        ImGui.Separator();
-        ImGui.TextUnformatted("The wind when flying");
+        Ui.Heading("The wind when flying");
         Help("Hides the wind streaks the game draws round you when flying. Two kinds of effect draw them, and both are hidden "
             + "at first. To find which one you see, pick one kind below and look while flying. A draw is hidden only when its "
             + "shaders and textures are exactly the ones seen when flying, so other effects are left alone.\nCost: none (the "
@@ -4176,7 +4188,7 @@ public sealed partial class Plugin : IDalamudPlugin
         ImGui.PushTextWrapPos(0f);
         ImGui.TextDisabled(p.WindStatusText());
         ImGui.PopTextWrapPos();
-        changed |= ImGui.Checkbox("Hide the wind streaks when flying##wind", ref c.HideWind);
+        changed |= Ui.Checkbox("Hide the wind streaks when flying##wind", ref c.HideWind);
         if (ImGui.IsItemHovered()) Ui.Tip("Off: the game draws its wind, the same picture as without this. On: the kinds chosen below are left out.");
         if (!c.HideWind) return changed;
         ImGui.Indent();
@@ -5153,6 +5165,13 @@ public sealed partial class Plugin : IDalamudPlugin
     // (1.151, add-on 1.146) smoother AO on characters
     internal const uint AoSmoothAddonMinor = 246;
     internal bool AoSmoothAsked => LwOn && config.Ao && config.AoSmoothChara && AddonMinorNow >= AoSmoothAddonMinor;
+    // (1.207.3) smoother AO on the ground: the add-on reads it from 1.207.3 (an older one leaves the bits alone)
+    internal const uint AoGroundAddon = 30703;
+    internal const uint AoFoliageAddon = 30800;   // (1.208.0) the AO on grass and on leaves
+    // (1.208.0) held back: the game keeps AO off grass in its ambient light (its G-buffer's AO mask is 0.3 at most there), so the
+    // sliders barely showed. Hidden and not sent until the ambient pass honours them.
+    internal static readonly bool AoFoliageShown = false;
+    internal bool AoGroundAsked => LwOn && config.Ao && config.AoSmoothGround && AddonMinorNow >= AoGroundAddon;
 
     private static string AoStatusText(SharedBridge? b, bool on)
     {
@@ -5186,50 +5205,46 @@ public sealed partial class Plugin : IDalamudPlugin
                 + "by each surface's colour, and fog, water and particles stay on top. Takes the place of a ReShade GI effect: turn any other GI off while using this.");
             ImGui.TextDisabled("Keep the game's Screen Space Ambient Occlusion on GTAO.");
             ImGui.TextDisabled(GiStatusText(p.bridge, c.Gi && c.Enabled));
-            changed |= ImGui.Checkbox("Lightwarden GI", ref c.Gi);
-            changed |= ImGui.SliderFloat("Intensity##gi", ref c.GiIntensity, 0f, 4f, "%.2f");
-            changed |= ImGui.SliderFloat("Radius (m)##gi", ref c.GiRadius, 0.5f, 15f, "%.1f");
+            changed |= Ui.Checkbox("Lightwarden GI", ref c.Gi);
+            changed |= Ui.SliderFloat("Intensity##gi", ref c.GiIntensity, 0f, 4f, "%.2f");
+            changed |= Ui.SliderFloat("Radius (m)##gi", ref c.GiRadius, 0.5f, 15f, "%.1f");
             if (ImGui.IsItemHovered()) Ui.Tip("How far light can travel to bounce. Larger = broader colour bleeding, noisier.");
-            changed |= ImGui.SliderFloat("Thickness (m)##gi", ref c.GiThickness, 0.05f, 3f, "%.2f");
+            changed |= Ui.SliderFloat("Thickness (m)##gi", ref c.GiThickness, 0.05f, 3f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("How thick objects are assumed to be. Higher = more light blocked behind objects.");
-            changed |= ImGui.SliderFloat("Second bounce##gi", ref c.GiBounce, 0f, 1f, "%.2f");
+            changed |= Ui.SliderFloat("Second bounce##gi", ref c.GiBounce, 0f, 1f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("Lets bounced light bounce again (uses last frame's result).");
-            changed |= ImGui.SliderFloat("Light from effects##gi", ref c.GiEffects, 0f, 4f, "%.2f");
-            if (ImGui.IsItemHovered()) Ui.Tip("Spells, glowing mounts, fire and other effects light what's around them: each glow becomes a small "
-                + "light at the nearest solid thing (it has no depth of its own) and lights surfaces by real distance. Works for any effect, "
-                + "only while it's on screen. 0 = off.");
-            changed |= ImGui.SliderFloat("Light from glowing surfaces##gi", ref c.GiGlow, 0f, 12f, "%.2f");
+            changed |= Ui.SliderFloat("Light from effects##gi", ref c.GiEffects, 0f, 4f, "%.2f");
+            if (ImGui.IsItemHovered()) Ui.Tip("Spells, glowing mounts, fire and other effects light what's around them while they're on screen. 0 is off.");
+            changed |= Ui.SliderFloat("Light from glowing surfaces##gi", ref c.GiGlow, 0f, 12f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("Lanterns, lit windows, crystals and other glowing things light their surroundings, from the game's own glare mask. 1 "
                 + "is the glow's real brightness; 0 off.");
-            changed |= ImGui.SliderFloat("Glow and effect falloff##gi", ref c.GiFalloff, 1f, 2f, "%.2f");
+            changed |= Ui.SliderFloat("Glow and effect falloff##gi", ref c.GiFalloff, 1f, 2f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("How fast glow light fades with distance. 2 is real inverse-square; lower reaches farther.");
-            changed |= ImGui.SliderFloat("Glow and effect shadows##gi", ref c.GiGlowShadows, 0f, 1f, "%.2f");
+            changed |= Ui.SliderFloat("Glow and effect shadows##gi", ref c.GiGlowShadows, 0f, 1f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("Things between a glow and a surface block its light, softly, like the game's lamp shadows. On-screen things only. 0 "
                 + "off, 1 full.");
-            changed |= ImGui.SliderFloat("Shadow softness##gi", ref c.GiGlowShadowSoft, 0.25f, 4f, "%.2f");
+            changed |= Ui.SliderFloat("Shadow softness##gi", ref c.GiGlowShadowSoft, 0.25f, 4f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("How wide the penumbrae are: 1 = each glow's own size as seen on screen; higher treats glows as "
                 + "bigger lights (softer, more washed-out shadows).");
-            changed |= ImGui.SliderFloat("Shadow thickness (m)##gi", ref c.GiGlowShadowThick, 0.1f, 2f, "%.2f");
+            changed |= Ui.SliderFloat("Shadow thickness (m)##gi", ref c.GiGlowShadowThick, 0.1f, 2f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("Only the front of things is on screen, so how deep they are is a guess. Higher: light passing just "
                 + "behind a thin post or a character is blocked too (shadows too long). Lower: light can sneak behind thick things.");
-            changed |= ImGui.SliderFloat("Ignore bumps lower than (m)##gi", ref c.GiGlowShadowMinHeight, 0.05f, 1f, "%.2f");
+            changed |= Ui.SliderFloat("Ignore bumps lower than (m)##gi", ref c.GiGlowShadowMinHeight, 0.05f, 1f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("Bumps lower than this (grass, pebbles) don't block glow light. Lower gives small things shadows but brings back "
                 + "speckles. 0.20 suits most places.");
-            changed |= ImGui.Checkbox("Glow shadows from every light, shared between pixels##gi", ref c.GiGlowShadowReuse);
+            changed |= Ui.Checkbox("Glow shadows from every light, shared between pixels##gi", ref c.GiGlowShadowReuse);
             if (ImGui.IsItemHovered()) Ui.Tip("Glow shadows from every light instead of the four strongest, sharing rays between pixels: less flicker.\nCost: about "
                 + "the same. Needs glow shadows above 0.");
             // ((1.22 prune) "Glow light at lower resolution (faster)" (plugin 0.71, add-on 0.77): parked)
             // (1.21.2 gpu) the effects' light every other frame
-            changed |= ImGui.Checkbox("Glow light every other frame (faster)##gi", ref c.GiEffectsHalfRate);
+            changed |= Ui.Checkbox("Glow light every other frame (faster)##gi", ref c.GiEffectsHalfRate);
             if (ImGui.IsItemHovered()) Ui.Tip("Works out glow light every other frame, saving about half its time. While the camera turns, it lags a frame.");
             if (ShowRefinements)   // (1.196) the public build has no box for this: it follows the look (PublicBuild.cs)
             {
                 // (1.195, add-on 1.186; the GI audit's item 1) the glow light's history where the point was last frame
-                changed |= ImGui.Checkbox("Glow shadows hold while the camera moves##giglowhist", ref c.GiGlowHistoryFollow);
-                if (ImGui.IsItemHovered()) Ui.Tip("The glow light and its shadows build up over a few frames. Each step the camera took toward or away "
-                    + "from a surface threw that away, so glow shadows flickered while walking, and light smeared across characters' edges.\n"
-                    + "On: last frame's light is looked up where each point was, and only from texels at its distance.\nCost: about 0.01 ms "
-                    + "(estimated). Needs add-on 1.186.");
+                changed |= Ui.Checkbox("Glow shadows hold while the camera moves##giglowhist", ref c.GiGlowHistoryFollow);
+                if (ImGui.IsItemHovered()) Ui.Tip("Keeps the glow light steady while you walk, so glow shadows don't flicker and light doesn't smear over "
+                    + "edges.\nCost: about 0.01 ms.");
                 if (c.GiGlowHistoryFollow)
                 {
                     ImGui.Indent();
@@ -5243,17 +5258,17 @@ public sealed partial class Plugin : IDalamudPlugin
             {
                 // (plugin 1.164, add-on 1.154) moving characters keep their GI
                 if (p.AddonMinorNow < GiReviewAddonMinor) ImGui.BeginDisabled();
-                changed |= ImGui.Checkbox("Moving characters keep their GI##gimoving", ref c.GiMovingHistory);
+                changed |= Ui.Checkbox("Moving characters keep their GI##gimoving", ref c.GiMovingHistory);
                 if (p.AddonMinorNow < GiReviewAddonMinor) ImGui.EndDisabled();
                 if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("On something the camera follows (you running or riding), the GI from earlier "
                     + "frames is kept, so it's steadier and less noisy there. Off: it starts over on anything that moved.\nCost: none. Needs add-on 1.154.");
             }
-            changed |= ImGui.SliderFloat("Sky light (extra, not scaled by Intensity)##gi", ref c.GiSky, 0f, 2f, "%.2f");
+            changed |= Ui.SliderFloat("Sky light (extra, not scaled by Intensity)##gi", ref c.GiSky, 0f, 2f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("Extra light from the visible sky, in its colour, on open upward-facing surfaces. The game's fill already has the sky, "
                 + "so keep it low (0-0.2). 0 off.");
             var q = Math.Clamp(c.GiQuality, 0, GiQualities.Length - 1);
             ImGui.SetNextItemWidth(240);
-            if (ImGui.BeginCombo("Quality##gi", GiQualities[q]))
+            if (Ui.BeginCombo("Quality##gi", GiQualities[q]))
             {
                 for (var i = 0; i < GiQualities.Length; i++)
                     if (ImGui.Selectable(GiQualities[i], i == q)) { c.GiQuality = i; changed = true; }
@@ -5285,53 +5300,53 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.TextDisabled("The GI replacing the fill light and bouncing this frame's light need the ReShade add-on 1.20.");
             return false;
         }
-        changed |= ImGui.Checkbox("The GI replaces the fill light where it sees surfaces (instead of adding to it)##gifill", ref c.GiFill);
+        changed |= Ui.Checkbox("The GI replaces the fill light where it sees surfaces (instead of adding to it)##gifill", ref c.GiFill);
         if (ImGui.IsItemHovered()) Ui.Tip("The GI works out how much sky each point can't see behind walls and roofs on screen, and lowers the game's fill by "
             + "that. Needs the GI.\nCost: about 0.1-0.2 ms and 60 MB of video memory.");
         if (c.GiFill)
         {
             ImGui.Indent();
-            changed |= ImGui.SliderFloat("Strength##gifill", ref c.GiFillStrength, 0f, 1f, "%.2f");
+            changed |= Ui.SliderFloat("Strength##gifill", ref c.GiFillStrength, 0f, 1f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("How much the fill light is turned down where the GI sees things blocking the sky. 1 = all of it, 0 = not at all "
                 + "(Sky light still moves into the fill). No cost.");
-            changed |= ImGui.Checkbox("Keep the game's own baked shade (no double darkening)##gifill", ref c.GiFillKeepBake);
+            changed |= Ui.Checkbox("Keep the game's own baked shade (no double darkening)##gifill", ref c.GiFillKeepBake);
             if (ImGui.IsItemHovered()) Ui.Tip("On: the fill is lowered only where the GI sees more blocked than the game's baked shade, so enclosed places don't get "
                 + "darkened twice. No cost.");
-            changed |= ImGui.SliderFloat("Bend the fill toward the open side##gifill", ref c.GiFillBend, 0f, 1f, "%.2f");
-            if (ImGui.IsItemHovered()) Ui.Tip("The fill light is read from the direction where the GI sees the most open space (within its radius), instead of "
-                + "straight off the surface: under an awning it comes from the open side, in an alley from the sky above. 0 = straight off the surface. No cost.");
-            changed |= ImGui.SliderFloat("Sky's share of the fill##gifill", ref c.GiFillSkyShare, 0f, 1f, "%.2f");
+            changed |= Ui.SliderFloat("Bend the fill toward the open side##gifill", ref c.GiFillBend, 0f, 1f, "%.2f");
+            if (ImGui.IsItemHovered()) Ui.Tip("Fill light comes from where the GI sees the most open space: the open side under an awning, the sky in an alley. "
+                + "0 is straight off the surface.\nCost: none.");
+            changed |= Ui.SliderFloat("Sky's share of the fill##gifill", ref c.GiFillSkyShare, 0f, 1f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("This share of the scenery's fill becomes the sky's own light, dimmed in enclosed places (0.25 looks like Sky light "
                 + "0.1). No cost.");
             ImGui.Indent();
-            changed |= ImGui.Checkbox("Characters take the sky's share too##gifill", ref c.GiFillCharSky);
+            changed |= Ui.Checkbox("Characters take the sky's share too##gifill", ref c.GiFillCharSky);
             if (ImGui.IsItemHovered()) Ui.Tip("Characters get the same share of sky as the ground at their feet, so they don't glow in caves or go dark beside lit "
                 + "ground. Needs add-on 1.78.2.\nCost: about 0.01 ms.");
             ImGui.Unindent();
-            changed |= ImGui.SliderFloat("Reflections##gifill", ref c.GiFillReflections, 0f, 1f, "%.2f");
+            changed |= Ui.SliderFloat("Reflections##gifill", ref c.GiFillReflections, 0f, 1f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("Dims the zone's reflections on scenery by how much they look into the surroundings, using the GI. 0 the game's. No "
                 + "cost.");
-            changed |= ImGui.SliderFloat("Near radius without Lightwarden's AO (m)##gifill", ref c.GiFillNearRadius, 0.25f, 3f, "%.2f");
+            changed |= Ui.SliderFloat("Near radius without Lightwarden's AO (m)##gifill", ref c.GiFillNearRadius, 0.25f, 3f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("Only while Lightwarden's AO is off: the game's own AO already darkens what's nearer than this, so the GI only "
                 + "counts what's farther. With Lightwarden's AO on, its radius is used and this does nothing. No cost.");
             changed |= CompareBox("Compare (left half: as before)##gifill", ref c.GiFillCompare);
             if (ImGui.IsItemHovered()) Ui.Tip("The left half of the screen keeps the game's fill light and the GI's Sky light as before; the right half "
                 + "gets the GI's fill light. No cost.");
-            changed |= ImGui.Checkbox("Test view (how much sky the GI sees, in grey)##gifill", ref c.GiFillView);
+            changed |= Ui.Checkbox("Test view (how much sky the GI sees, in grey)##gifill", ref c.GiFillView);
             if (ImGui.IsItemHovered()) Ui.Tip("The scenery shows the GI's far visibility in grey: white where nothing farther than the AO's reach blocks the sky, "
                 + "darker where walls and roofs within the GI's radius do. No cost.");
             ImGui.TextDisabled(GiFillStatusText(p, c));
             ImGui.Unindent();
         }
-        changed |= ImGui.Checkbox("Bounce this frame's light (no lag; no glints, fog or particles in the bounce)##githis", ref c.GiThisFrame);
+        changed |= Ui.Checkbox("Bounce this frame's light (no lag; no glints, fog or particles in the bounce)##githis", ref c.GiThisFrame);
         if (ImGui.IsItemHovered()) Ui.Tip("The GI bounces this frame's light instead of last frame's picture: no lag, but fog, glints and particles no longer "
             + "bounce.\nCost: about 0.02-0.05 ms.");
         if (c.GiThisFrame)
         {
             ImGui.Indent();
-            changed |= ImGui.Checkbox("With the game's fill light##githis", ref c.GiThisFrameFill);
-            if (ImGui.IsItemHovered()) Ui.Tip("Puts the game's fill light (its light probes, with the AO) into what bounces, as last frame's picture had it. Off: "
-                + "only the direct light and the GI's own lights bounce, and shade bounces much less. Most of this option's cost.");
+            changed |= Ui.Checkbox("With the game's fill light##githis", ref c.GiThisFrameFill);
+            if (ImGui.IsItemHovered()) Ui.Tip("The game's fill light bounces too, not only direct light. Off: shade bounces much less.\nCost: most of this "
+                + "option's cost.");
             changed |= CompareBox("Compare (left half: as before)##githis", ref c.GiThisFrameCompare);
             if (ImGui.IsItemHovered()) Ui.Tip("The left half bounces last frame's picture, the right half this frame's light. The bounce reaches across the middle, "
                 + "so the two blend over a few metres there. No cost.");
@@ -5376,37 +5391,35 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.TextDisabled("The GI seeing off screen (the world cache) needs the ReShade add-on 1.48.");
             return false;
         }
-        changed |= ImGui.Checkbox("The GI sees off screen (world cache, experimental)##worldgi", ref c.WorldGi);
+        changed |= Ui.Checkbox("The GI sees off screen (world cache, experimental)##worldgi", ref c.WorldGi);
         if (ImGui.IsItemHovered()) Ui.Tip("The GI also sees off screen, through a cache of the light round you in the world. Needs the GI, the baked lamp shapes "
             + "and add-on 1.48.\nCost: about 0.2-0.6 ms and 15 MB of video memory (estimated).");
         if (c.WorldGi)
         {
             ImGui.Indent();
-            changed |= ImGui.SliderFloat("Strength##worldgi", ref c.WorldGiStrength, 0f, 4f, "%.2f");
+            changed |= Ui.SliderFloat("Strength##worldgi", ref c.WorldGiStrength, 0f, 4f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("How much of the cache's bounce light is added where the screen sees nothing (x the GI's Intensity, as its own "
                 + "bounce). The sky's part follows Sky light. 0: the cache only takes the sky away under hidden roofs. No cost.");
-            changed |= ImGui.SliderInt("Cells a frame##worldgi", ref c.WorldGiCells, 1024, 16384);
+            changed |= Ui.SliderInt("Cells a frame##worldgi", ref c.WorldGiCells, 1024, 16384);
             if (ImGui.IsItemHovered()) Ui.Tip("How many cells get 8 new rays each frame (new cells first). More: the cache follows changes faster and is "
                 + "less noisy; its cost grows with it (the rays are most of it).");
-            changed |= ImGui.SliderFloat("Reach (m)##worldgi", ref c.WorldGiReach, 8f, 60f, "%.0f");
+            changed |= Ui.SliderFloat("Reach (m)##worldgi", ref c.WorldGiReach, 8f, 60f, "%.0f");
             if (ImGui.IsItemHovered()) Ui.Tip("How far the cache's rays look for something to bounce light off. A ray that finds nothing sees the sky if it "
                 + "rises. Longer: a little more cost.");
-            changed |= ImGui.SliderFloat("Cell size on screen (pixels)##worldgi", ref c.WorldGiCellPx, 8f, 64f, "%.0f");
+            changed |= Ui.SliderFloat("Cell size on screen (pixels)##worldgi", ref c.WorldGiCellPx, 8f, 64f, "%.0f");
             if (ImGui.IsItemHovered()) Ui.Tip("How large a cell is, in pixels on screen (never smaller than 0.25 m). Smaller: finer detail, more cells to "
                 + "fill (slower to settle, noisier). No cost of its own.");
             // (plugin 1.164, add-on 1.154) the baked lamps light the cache
             if (p.AddonMinorNow < GiReviewAddonMinor) ImGui.BeginDisabled();
-            changed |= ImGui.Checkbox("Lamps light the cache##worldgilamps", ref c.WorldGiLamps);
+            changed |= Ui.Checkbox("Lamps light the cache##worldgilamps", ref c.WorldGiLamps);
             if (p.AddonMinorNow < GiReviewAddonMinor) ImGui.EndDisabled();
-            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("The baked lamps light what the cache's rays find off screen, so their light "
-                + "bounces round corners and from behind the camera. While it's on, the lamps' own bounce probes are skipped (the cache carries their "
-                + "bounce; their time and memory saved). Needs the lamps' own light.\nCost: about 0.1-0.5 ms where many lamps are near (a guess). "
-                + "Needs add-on 1.154. Not tried in game yet.");
+            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Baked lamps light what the cache sees off screen, so their light bounces round corners and from behind you. "
+                + "Needs the lamps' own light.\nCost: about 0.1-0.5 ms near many lamps (a guess). Untested.");
             changed |= CompareBox("Compare (left half: as before)##worldgi", ref c.WorldGiCompare);
             if (ImGui.IsItemHovered()) Ui.Tip("The left half of the screen keeps the GI as before, the right half uses the cache. No cost.");
             var v = Math.Clamp(c.WorldGiView, 0, WorldGiViews.Length - 1);
             ImGui.SetNextItemWidth(240);
-            if (ImGui.BeginCombo("Test view##worldgi", WorldGiViews[v]))
+            if (Ui.BeginCombo("Test view##worldgi", WorldGiViews[v]))
             {
                 for (var i = 0; i < WorldGiViews.Length; i++)
                     if (ImGui.Selectable(WorldGiViews[i], i == v)) { c.WorldGiView = i; changed = true; }
@@ -5467,7 +5480,7 @@ public sealed partial class Plugin : IDalamudPlugin
     {
         var changed = false;
         ImGui.SetNextItemWidth(220);
-        if (ImGui.SliderFloat("A light is by a glowing part within (m)##byglow" + id, ref c.ByGlowDist, LampBake.ByGlowMin, LampBake.ByGlowMax, "%.1f")) changed = true;
+        if (Ui.SliderFloat("A light is by a glowing part within (m)##byglow" + id, ref c.ByGlowDist, LampBake.ByGlowMin, LampBake.ByGlowMax, "%.1f")) changed = true;
         if (ImGui.IsItemHovered()) Ui.Tip("How near a light must be to a glowing part to count as its light (6 m covers La Noscea's fortress windows). Shared by "
             + "two other options.");
         if (MathF.Abs(c.ByGlowDist - Defaults.ByGlowDist) > 0.005f)
@@ -5481,7 +5494,7 @@ public sealed partial class Plugin : IDalamudPlugin
     {
         var changed = false;
         ImGui.SetNextItemWidth(220);
-        if (ImGui.SliderFloat("Window glass##gilampswin", ref c.GiLampsWindows, 0f, 4f, "%.2f")) changed = true;
+        if (Ui.SliderFloat("Window glass##gilampswin", ref c.GiLampsWindows, 0f, 4f, "%.2f")) changed = true;
         if (ImGui.IsItemHovered()) Ui.Tip("The strength of every lit window's light on the room. 1 as it is, 0 none. Over 1 it reaches farther and its shadows "
             + "are baked again.");
         if (MathF.Abs(c.GiLampsWindows - Defaults.GiLampsWindows) > 0.0005f)
@@ -5491,7 +5504,7 @@ public sealed partial class Plugin : IDalamudPlugin
         }
         // (1.39) embers and unlit fires: a kind of their own
         ImGui.SetNextItemWidth(220);
-        if (ImGui.SliderFloat("Embers and unlit fires (deep red glows)##gilampsember", ref c.GiLampsEmbers, 0f, 4f, "%.2f")) changed = true;
+        if (Ui.SliderFloat("Embers and unlit fires (deep red glows)##gilampsember", ref c.GiLampsEmbers, 0f, 4f, "%.2f")) changed = true;
         if (ImGui.IsItemHovered()) Ui.Tip("The strength of light from embers and unlit fires (deep red glows the game gives no light). 1 as it is, 0 none.");
         if (MathF.Abs(c.GiLampsEmbers - Defaults.GiLampsEmbers) > 0.0005f)
         {
@@ -5505,7 +5518,7 @@ public sealed partial class Plugin : IDalamudPlugin
         }
         // (1.39) a limit on what one glowing part may light with
         ImGui.SetNextItemWidth(220);
-        if (ImGui.SliderFloat("No glowing part lights more strongly than (0 = no limit)##gilampscap", ref c.GiLampsPeakCap, 0f, LampBake.GlowPeakCapMax, c.GiLampsPeakCap > 0f ? "%.2f" : "no limit", ImGuiSliderFlags.Logarithmic)) changed = true;
+        if (Ui.SliderFloat("No glowing part lights more strongly than (0 = no limit)##gilampscap", ref c.GiLampsPeakCap, 0f, LampBake.GlowPeakCapMax, c.GiLampsPeakCap > 0f ? "%.2f" : "no limit", ImGuiSliderFlags.Logarithmic)) changed = true;
         if (ImGui.IsItemHovered()) Ui.Tip("A ceiling on any one glowing part's light, for materials that flood their surroundings (like embers). Try 0.3; 0 no "
             + "limit.");
         if (MathF.Abs(c.GiLampsPeakCap - Defaults.GiLampsPeakCap) > 0.0005f)
@@ -5519,7 +5532,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 ImGui.TextDisabled(LampBake.GlowCapText(top.Peak, LampBake.FileName(top.Path), p.lampBake.GlowRows.Count(r => r.Capped), p.lampBake.GlowPeakCap));
         }
         // (1.34) window glass with the hue of the game's lights by it
-        if (ImGui.Checkbox("Window glass takes the colour of the game's lights by it##gilampswinhue", ref c.GiLampsWindowHue)) changed = true;
+        if (Ui.Checkbox("Window glass takes the colour of the game's lights by it##gilampswinhue", ref c.GiLampsWindowHue)) changed = true;
         if (ImGui.IsItemHovered()) Ui.Tip("A lit window with the game's own lights beside it takes their colour (keeping its brightness), so the wall is lit as "
             + "the game meant.");
         if (c.GiLampsWindowHue)
@@ -5531,11 +5544,11 @@ public sealed partial class Plugin : IDalamudPlugin
         {
             // a test, never saved: every strength as 1, to compare with yours (the lamps' own Compare below is the left half without any)
             var off = p.testGlowStrengthsOff;
-            if (ImGui.Checkbox("Test: as if every strength were 1##gilampsstr", ref off)) p.testGlowStrengthsOff = off;
+            if (Ui.Checkbox("Test: as if every strength were 1##gilampsstr", ref off)) p.testGlowStrengthsOff = off;
             if (ImGui.IsItemHovered()) Ui.Tip("Sends every lamp and window as it was before you set any strength, to compare with yours; "
                 + "it switches within a second or two. Windows also show their own colour while it's on. Not saved; \"Clear tests\" turns it off.");
         }
-        if (!ImGui.TreeNode("The lamps made from glowing parts near you##gilampslist")) return changed;
+        if (!Ui.TreeNode("The lamps made from glowing parts near you##gilampslist")) return changed;
         var b = p.lampBake;
         var rows = b.GlowRows;
         var zone = p.SettingsZoneNow();
@@ -5547,7 +5560,7 @@ public sealed partial class Plugin : IDalamudPlugin
               + "this zone by where the piece is: 0 switches that lamp off, 1 is as it is. A window's is times \"Window glass\" above. "
               + "Hover a row to mark its lamp on screen.");
         ImGui.PopTextWrapPos();
-        ImGui.Checkbox("Window glass only##gilampslistwin", ref p.glowListWindowsOnly);
+        Ui.Checkbox("Window glass only##gilampslistwin", ref p.glowListWindowsOnly);
         var cam = p.haveSnapshot ? p.current.CameraOrigin : Vector3.Zero;
         var shown = 0;
         var hidden = 0;
@@ -5564,7 +5577,7 @@ public sealed partial class Plugin : IDalamudPlugin
             if (ImGui.SmallButton((str > 0.001f ? "Off" : "On ") + "##glb" + r.Key)) { str = str > 0.001f ? 0f : 1f; set = true; }
             ImGui.SameLine();
             ImGui.SetNextItemWidth(110);
-            if (ImGui.SliderFloat("##gls" + r.Key, ref str, 0f, 4f, "%.2f")) set = true;
+            if (Ui.SliderFloat("##gls" + r.Key, ref str, 0f, 4f, "%.2f")) set = true;
             ImGui.SameLine();
             var name = LampBake.FileName(r.Path);
             var what = $"{LampBake.GlowKindText(r.Window, r.Ember)}, {r.Dist:0} m: {name}"
@@ -5611,11 +5624,21 @@ public sealed partial class Plugin : IDalamudPlugin
                 changed = true;
             }
         }
-        ImGui.TreePop();
+        Ui.TreePop();
         return changed;
     }
 
+    // (1.207.4) while "Outdoors, only at night" holds the light at 0 (a town's map by day, rooms in it too), the line says so first:
+    // a player saw the lamps lighting and drawn but nothing lit, and the strength doing nothing
     private static string GiLampsStatusText(Plugin p, Configuration c)
+    {
+        var t = GiLampsStatusCore(p, c);
+        if (c.Enabled && c.GiLamps && c.GiLampsNight && p.nightDimHere && p.sunAngle.NightAmount < 0.02f)
+            t = "Off by day here until dusk (\"Outdoors, only at night\"). " + t;
+        return t;
+    }
+
+    private static string GiLampsStatusCore(Plugin p, Configuration c)
     {
         if (!c.Enabled || !c.GiLamps) return "Off.";
         if (!p.Gm(GameFeature.LampBake)) return p.selfTest.Off(GameFeature.LampBake);
@@ -5681,19 +5704,19 @@ public sealed partial class Plugin : IDalamudPlugin
     {
         var changed = false;
         ImGui.Spacing();
-        ImGui.TextUnformatted("Scenery: the ground's and walls' relief (parallax)");
-        changed |= ImGui.Checkbox("Refine the relief's hit (no layers at low angles)##pom", ref c.PomRefine);
+        Ui.Heading("Scenery: the ground's and walls' relief (parallax)");
+        changed |= Ui.Checkbox("Refine the relief's hit (no layers at low angles)##pom", ref c.PomRefine);
         if (ImGui.IsItemHovered()) Ui.Tip("Patches the game's relief search on wood, cobbles and brick so it doesn't leave visible layers at low angles.\nCost: "
             + "about 0.05-0.2 ms where such ground fills the screen (estimated).");
         if (c.PomRefine)
         {
             ImGui.Indent(); ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderInt("Halving steps##pom", ref c.PomRefineSteps, 1, 8);
+            changed |= Ui.SliderInt("Halving steps##pom", ref c.PomRefineSteps, 1, 8);
             if (ImGui.IsItemHovered()) Ui.Tip("Each step halves the slice and costs one read. 4 to start. Changing it makes the patched "
                 + "shaders again (a short hitch).");
             ImGui.Unindent();
         }
-        changed |= ImGui.Checkbox("Full step count at low angles##pom", ref c.PomFullSteps);
+        changed |= Ui.Checkbox("Full step count at low angles##pom", ref c.PomFullSteps);
         if (ImGui.IsItemHovered()) Ui.Tip("Keeps the relief's full step count at low angles, finding thin ridges the refinement misses. Try the refinement alone "
             + "first.\nCost: up to 2-4 times the relief's reads there. Needs add-on 1.38.");
         if (c.PomRefine || c.PomFullSteps || p.AddonMinorNow >= PomAddonMinor)
@@ -5705,32 +5728,32 @@ public sealed partial class Plugin : IDalamudPlugin
         }
         // (1.41) hex tiling
         ImGui.Spacing();
-        ImGui.TextUnformatted("Scenery: tiled textures without the repeats (hex tiling)");
-        changed |= ImGui.Checkbox("Hex tiling on the textures I pick##hex", ref c.HexTiling);
+        Ui.Heading("Scenery: tiled textures without the repeats (hex tiling)");
+        changed |= Ui.Checkbox("Hex tiling on the textures I pick##hex", ref c.HexTiling);
         if (ImGui.IsItemHovered()) Ui.Tip("The textures you pick are laid in shifted, blended hexagons, so a tiled texture doesn't visibly repeat. Suits "
             + "irregular ground.\nCost: one to three reads instead of one, only on picked textures.");
         if (c.HexTiling)
         {
             ImGui.Indent();
-            if (ImGui.TreeNode("Pick textures##hexpick"))
+            if (Ui.TreeNode("Pick textures##hexpick"))
             {
                 p.atmos.TryReadPom(out var pr);
                 if (p.AddonMinorNow >= HexAddonMinor) p.hexPicker.Draw(pr.HexSheetSerial, c.HexTilingAuto);
                 else ImGui.TextDisabled("Needs the ReShade add-on 1.43 (not seen yet).");
-                ImGui.TreePop();
+                Ui.TreePop();
             }
             ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderInt("Blend sharpness##hex", ref c.HexTilingSharpness, 1, 10);
+            changed |= Ui.SliderInt("Blend sharpness##hex", ref c.HexTilingSharpness, 1, 10);
             if (ImGui.IsItemHovered()) Ui.Tip("How sharply one hexagon gives way to the next. Low blends softly but washes out contrast. 6 to start.");
             if (ShowRetired)   // (1.133) hidden: retired, stays off
             {
-                changed |= ImGui.Checkbox("Also tile what looks like natural ground (automatic)##hex", ref c.HexTilingAuto);
+                changed |= Ui.Checkbox("Also tile what looks like natural ground (automatic)##hex", ref c.HexTilingAuto);
                 if (ImGui.IsItemHovered()) Ui.Tip("On: also tiles any scenery texture the add-on takes for natural ground. It's sometimes wrong; right-click a texture in "
                     + "the picker to exclude it.");
                 if (c.HexTilingAuto)
                 {
                     ImGui.SetNextItemWidth(220);
-                    changed |= ImGui.SliderInt("Counts as natural##hex", ref c.HexTilingEase, 0, 100, "%d %%");
+                    changed |= Ui.SliderInt("Counts as natural##hex", ref c.HexTilingEase, 0, 100, "%d %%");
                     if (ImGui.IsItemHovered()) Ui.Tip("How readily a texture passes the judge. Lower: only the plainest ground is tiled. "
                         + "Higher: more textures are, and sooner or later one with a pattern. 50 to start. It acts at once.");
                 }
@@ -5761,7 +5784,7 @@ public sealed partial class Plugin : IDalamudPlugin
     // contact shadows, the lamps' contact shadows and characters' shadows in the lamps' own light
     private static bool DrawRealThickness(Plugin p, Configuration c)
     {
-        var changed = ImGui.Checkbox("Real thickness for characters##realthick", ref c.ContactRealThickness);
+        var changed = Ui.Checkbox("Real thickness for characters##realthick", ref c.ContactRealThickness);
         if (ImGui.IsItemHovered()) Ui.Tip("Characters are drawn again from behind, so contact shadows know how thick things really are: a chain casts only as "
             + "thick as it is.\nCost: about 0.1-0.4 ms with a few characters.");
         if (c.ContactRealThickness)
@@ -5772,20 +5795,20 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.PopTextWrapPos();
             // (1.106) the back faces' depth at half the size each way
             if (p.AddonMinorNow < RealHalfAddonMinor) ImGui.BeginDisabled();
-            changed |= ImGui.Checkbox("At half size (faster)##realthick", ref c.ContactRealHalf);
+            changed |= Ui.Checkbox("At half size (faster)##realthick", ref c.ContactRealHalf);
             if (p.AddonMinorNow < RealHalfAddonMinor) ImGui.EndDisabled();
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Draws the characters' back faces at half size: a quarter of the pixels, nearly the same picture. Needs add-on 1.105.");
             ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderFloat("Least thickness (cm)##realthick", ref c.ContactRealLeast, 0.1f, 5f, "%.1f");
+            changed |= Ui.SliderFloat("Least thickness (cm)##realthick", ref c.ContactRealLeast, 0.1f, 5f, "%.1f");
             if (ImGui.IsItemHovered()) Ui.Tip("Nothing counts as thinner than this. 0.5 cm to start. Raise it if thin parts (a "
                 + "chain, a strap, a lock of hair) lose their contact shadow; lower it if they still cast too wide a band.");
-            changed |= ImGui.Checkbox("Also for characters' shadows in the lamps' own light##realthickgi", ref c.GiLampsCharaRealThickness);
+            changed |= Ui.Checkbox("Also for characters' shadows in the lamps' own light##realthickgi", ref c.GiLampsCharaRealThickness);
             if (ImGui.IsItemHovered()) Ui.Tip("Uses real thickness for characters' shadows in the lamps' own light too. It can break those shadows into spots. Needs "
                 + "add-on 1.47.");
             if (ShowRetired)   // (1.133) hidden: the old-behaviour test
             {
                 var old = p.testThicknessOld;
-                if (ImGui.Checkbox("Test: thickness as before##realthickold", ref old)) p.testThicknessOld = old;
+                if (Ui.Checkbox("Test: thickness as before##realthickold", ref old)) p.testThicknessOld = old;
                 if (ImGui.IsItemHovered()) Ui.Tip("Switches real thickness off while it's ticked, to compare. Not saved; \"Clear tests\" turns it off.");
             }
             ImGui.Unindent();
@@ -5796,38 +5819,35 @@ public sealed partial class Plugin : IDalamudPlugin
     // (1.48) characters' shadow maps for the nearest lamps of the lamps' own light (lamp_map.hpp)
     private static void DrawCharaMaps(Plugin p, Configuration c, ref bool changed)
     {
-        changed |= ImGui.Checkbox("Shadow maps of characters for the nearest lamps##gilampscharamaps", ref c.GiLampsCharaMaps);
-        if (ImGui.IsItemHovered()) Ui.Tip("The lamps lighting you and nearby characters most get a real shadow map of the characters, instead of a spotty guess "
-            + "from the screen. Away from you, and while a lamp is taken up or let go, the guess from the screen fills in, blended. Off by default: "
-            + "in a crowd a long shadow can still jump between two lamps.\nCost: about 0.3-0.8 ms with two lamps, more in a crowd.");
+        changed |= Ui.Checkbox("Shadow maps of characters for the nearest lamps##gilampscharamaps", ref c.GiLampsCharaMaps);
+        if (ImGui.IsItemHovered()) Ui.Tip("The lamps lighting you and nearby characters most get a real shadow map of the characters, instead of a guess "
+            + "from the screen.\nCost: about 0.3-0.8 ms with two lamps, more in a crowd.");
         if (!c.GiLampsCharaMaps) return;
         ImGui.Indent();
         ImGui.PushTextWrapPos(0f);
         ImGui.TextDisabled(CharaMapsStatusText(p, c));
         ImGui.PopTextWrapPos();
         ImGui.SetNextItemWidth(220);
-        changed |= ImGui.SliderInt("Lamps##gilampscharamaplamps", ref c.GiLampsCharaMapLamps, 1, 4);
+        changed |= Ui.SliderInt("Lamps##gilampscharamaplamps", ref c.GiLampsCharaMapLamps, 1, 4);
         if (ImGui.IsItemHovered()) Ui.Tip("How many lamps get a character shadow map; each draws the characters again. 2 to start.");
         var big = c.GiLampsCharaMapSize != 512;
-        if (ImGui.Checkbox("Sharper maps (1024)##gilampscharamapsize", ref big)) { c.GiLampsCharaMapSize = big ? 1024 : 512; changed = true; }
+        if (Ui.Checkbox("Sharper maps (1024)##gilampscharamapsize", ref big)) { c.GiLampsCharaMapSize = big ? 1024 : 512; changed = true; }
         if (ImGui.IsItemHovered()) Ui.Tip("Each map 1024 x 1024 (on, the start) or 512 x 512 (cheaper, softer, fine detail lost).");
         if (ShowRefinements)   // (1.196) the public build has no box for this: it follows the look (PublicBuild.cs)
         {
             // (1.193, add-on 1.184; the GI audit's item 2) the maps' soft edge by each lamp's own size
-            changed |= ImGui.Checkbox("Softer from a larger lamp##gilampscharamapown", ref c.GiLampsCharaMapOwnSize);
-            if (ImGui.IsItemHovered()) Ui.Tip("These shadows soften with distance as if every lamp were as small as \"Lamp size\", so a lantern and a wide "
-                + "glowing window cast the same crisp shadow.\nOn: each lamp softens them by its own size (its glowing piece's), up to \"At most\". "
-                + "The widest soft edge stays what it was.\nCost: none to about 0.1 ms (estimated): wider edges take the filter's full taps on "
-                + "more pixels. Needs add-on 1.184.");
+            changed |= Ui.Checkbox("Softer from a larger lamp##gilampscharamapown", ref c.GiLampsCharaMapOwnSize);
+            if (ImGui.IsItemHovered()) Ui.Tip("Each lamp softens these shadows by its own size, so a wide glowing window casts softer shadows than a "
+                + "lantern.\nCost: up to about 0.1 ms.");
             if (c.GiLampsCharaMapOwnSize)
             {
                 ImGui.Indent();
                 ImGui.SetNextItemWidth(160);
-                changed |= ImGui.SliderFloat("How much##gilampscharamapownshare", ref c.GiLampsCharaMapOwnSizeShare, 0f, 1f, "%.2f");
+                changed |= Ui.SliderFloat("How much##gilampscharamapownshare", ref c.GiLampsCharaMapOwnSizeShare, 0f, 1f, "%.2f");
                 if (ImGui.IsItemHovered()) Ui.Tip("0: \"Lamp size\" for every lamp, as before. 1: each lamp's own size.\nCost: none.");
                 var ownCm = c.GiLampsCharaMapOwnSizeMost * 200f;
                 ImGui.SetNextItemWidth(160);
-                if (ImGui.SliderFloat("At most##gilampscharamapownmost", ref ownCm, 10f, 200f, "%.0f cm")) { c.GiLampsCharaMapOwnSizeMost = ownCm / 200f; changed = true; }
+                if (Ui.SliderFloat("At most##gilampscharamapownmost", ref ownCm, 10f, 200f, "%.0f cm")) { c.GiLampsCharaMapOwnSizeMost = ownCm / 200f; changed = true; }
                 if (ImGui.IsItemHovered()) Ui.Tip("The widest a lamp counts as (as \"Lamp size\", its width). A big window's shadows would fade to almost "
                     + "nothing without it. 60 cm to start.\nCost: none.");
                 var ownCmp = p.lampOwnSizeCompare;
@@ -5883,13 +5903,13 @@ public sealed partial class Plugin : IDalamudPlugin
     // (1.36) the contact shadows' thickness as a share of the distance (the sun's and the lamps' controls share this)
     private static bool DrawContactByDistance(Plugin p, string id, ref bool on, ref float share)
     {
-        var changed = ImGui.Checkbox("Thickness by distance##" + id, ref on);
+        var changed = Ui.Checkbox("Thickness by distance##" + id, ref on);
         if (ImGui.IsItemHovered()) Ui.Tip("Things in front of the ray count as thick as a share of their distance, so small things up close stop casting wide "
             + "bands. Raise it if small shadows go missing.\nNo cost. Needs add-on 1.36.");
         if (on)
         {
             ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderFloat("Share of the distance (%)##" + id, ref share, 0.1f, 5f, "%.1f");
+            changed |= Ui.SliderFloat("Share of the distance (%)##" + id, ref share, 0.1f, 5f, "%.1f");
             if (ImGui.IsItemHovered()) Ui.Tip("0.5 is the starting value (what Bend Studio's screen-space shadows use). "
                 + "\"Object thickness\" above isn't used while this is on.");
             if (p.AddonMinorNow < Step7bAddonMinor)
@@ -5971,8 +5991,7 @@ public sealed partial class Plugin : IDalamudPlugin
     private static bool DrawGiLamps(Plugin p, Configuration c)
     {
         var changed = false;
-        ImGui.Separator();
-        ImGui.TextUnformatted("Lamps light the room from their glow (baked)");
+        Ui.Heading("Lamps light the room from their glow (baked)");
         Help("Every glowing part of the scenery round you (a lamp's shade, a bulb, a lit window, a crystal) becomes a light "
             + "of its own, whether or not the game placed a light there. Lightwarden reads its strength from the material, "
             + "bakes a shadow cube for it and adds its light to the game's. The lamp needn't be on screen: look away and the "
@@ -5982,17 +6001,17 @@ public sealed partial class Plugin : IDalamudPlugin
         ImGui.PushTextWrapPos(0f);
         ImGui.TextDisabled(GiLampsStatusText(p, c));
         ImGui.PopTextWrapPos();
-        changed |= ImGui.Checkbox("Lamps light the room from their glow##gilamps", ref c.GiLamps);
-        changed |= ImGui.SliderFloat("Strength##gilamps", ref c.GiLampsStrength, 0f, 64f, "%.2f", ImGuiSliderFlags.Logarithmic);
+        changed |= Ui.Checkbox("Lamps light the room from their glow##gilamps", ref c.GiLamps);
+        changed |= Ui.SliderFloat("Strength##gilamps", ref c.GiLampsStrength, 0f, 64f, "%.2f", ImGuiSliderFlags.Logarithmic);
         if (ImGui.IsItemHovered()) Ui.Tip("1 is the light a glowing surface would really give off. Higher reaches farther.");
         ImGui.SetNextItemWidth(220);
-        changed |= ImGui.SliderFloat("Lamps within##gilamps", ref c.GiLampsReach, 20f, 150f, "%.0f m");
+        changed |= Ui.SliderFloat("Lamps within##gilamps", ref c.GiLampsReach, 20f, 150f, "%.0f m");
         if (ImGui.IsItemHovered()) Ui.Tip("Lamps whose light reaches within this of the camera or your character are taken (256 at most).");
         {
             var faces = new[] { 128, 256, 512 };
             var fi = Array.IndexOf(faces, GiLampsFaceOf(c.GiLampsFace));
             ImGui.SetNextItemWidth(120);
-            if (ImGui.BeginCombo("Detail##gilampsface", faces[fi].ToString(System.Globalization.CultureInfo.InvariantCulture)))
+            if (Ui.BeginCombo("Detail##gilampsface", faces[fi].ToString(System.Globalization.CultureInfo.InvariantCulture)))
             {
                 for (var i = 0; i < faces.Length; i++)
                     if (ImGui.Selectable(faces[i].ToString(System.Globalization.CultureInfo.InvariantCulture), i == fi)) { c.GiLampsFace = faces[i]; changed = true; }
@@ -6001,31 +6020,30 @@ public sealed partial class Plugin : IDalamudPlugin
             if (ImGui.IsItemHovered()) Ui.Tip("The size of each lamp's shadow cube. 256 is plenty for soft lamp light (0.75 MB a lamp). Changing it bakes them all "
                 + "again.");
         }
-        changed |= ImGui.Checkbox("Fade lamps in and out##gilamps", ref c.GiLampsFade);
+        changed |= Ui.Checkbox("Fade lamps in and out##gilamps", ref c.GiLampsFade);
         if (ImGui.IsItemHovered()) Ui.Tip("A lamp's light eases in over half a second when it's first lit and out when it's left behind, "
             + "instead of switching. Needs the ReShade add-on 1.13.");
-        changed |= ImGui.Checkbox("Follow each object's glow##gilamps", ref c.GiLampsFollow);
+        changed |= Ui.Checkbox("Follow each object's glow##gilamps", ref c.GiLampsFollow);
         if (ImGui.IsItemHovered()) Ui.Tip("Each lamp lights as its object glows now: a fire flickers, a lamp switched off goes dark within 3 s.");
-        changed |= ImGui.Checkbox("Leave a lamp to its own placed light##gilamps", ref c.GiLampsSkipLit);
-        if (ImGui.IsItemHovered()) Ui.Tip("A lamp with a placed light at it (one sorted at, beside or between lamps) that's on is left to that "
-            + "light, so it isn't lit twice. Turn that light to 0 and the lamp's own glow takes over. Off: every glowing piece lights, "
-            + "placed lights or not.");
+        changed |= Ui.Checkbox("Leave a lamp to its own placed light##gilamps", ref c.GiLampsSkipLit);
+        if (ImGui.IsItemHovered()) Ui.Tip("A lamp with a placed light at it is left to that light, so it isn't lit twice (turn that light to 0 and the "
+            + "lamp's glow takes over). Off: every glow lights.");
         changed |= DrawGlowLampList(p, c);   // (plugin 1.30)
-        changed |= ImGui.Checkbox("Outdoors, only at night##gilamps", ref c.GiLampsNight);
+        changed |= Ui.Checkbox("Outdoors, only at night##gilamps", ref c.GiLampsNight);
         if (ImGui.IsItemHovered()) Ui.Tip("In towns, the open world and housing wards the lamps' light follows the night (the game lights "
             + "most outdoor lamps only at night). Inns, houses' insides and dungeons: always.");
-        changed |= ImGui.Checkbox("The glow light above leaves the scenery to it##gilamps", ref c.GiLampsScreenGlow);
+        changed |= Ui.Checkbox("The glow light above leaves the scenery to it##gilamps", ref c.GiLampsScreenGlow);
         if (ImGui.IsItemHovered()) Ui.Tip("While this is on, \"Light from glowing surfaces\" above lights only from characters' and mounts' "
             + "glowing parts, so the scenery's lamps aren't counted twice. Off: both.");
-        changed |= ImGui.SliderInt("Soft shadow taps##gilamps", ref c.GiLampsTaps, 0, 8);
+        changed |= Ui.SliderInt("Soft shadow taps##gilamps", ref c.GiLampsTaps, 0, 8);
         if (ImGui.IsItemHovered()) Ui.Tip("Each lamp's shadows soften with its own size. 0: one lookup (sharper, cheapest); 4: soft; 8: "
             + "smoother, slower.");
         changed |= CompareBox("Compare (left half without)##gilamps", ref c.GiLampsCompare);
         if (ShowCompares) ImGui.SameLine();
-        changed |= ImGui.Checkbox("Its light alone##gilamps", ref c.GiLampsView);
+        changed |= Ui.Checkbox("Its light alone##gilamps", ref c.GiLampsView);
         // (1.109) at half size
         if (p.AddonMinorNow < LampsHalfAddonMinor) ImGui.BeginDisabled();
-        changed |= ImGui.Checkbox("At half size (faster)##gilampshalf", ref c.GiLampsHalf);
+        changed |= Ui.Checkbox("At half size (faster)##gilampshalf", ref c.GiLampsHalf);
         if (p.AddonMinorNow < LampsHalfAddonMinor) ImGui.EndDisabled();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Lamps' light, shadows and highlights worked out at a quarter of the pixels; edges may be a little softer.\nCost: saves "
             + "most of their time (0.3-1.8 ms).");
@@ -6037,7 +6055,7 @@ public sealed partial class Plugin : IDalamudPlugin
 
         // (plugin 1.14, add-on 1.14) characters' shadows in it
         ImGui.Spacing();
-        changed |= ImGui.Checkbox("Characters cast shadows in it##gilampschara", ref c.GiLampsChara);
+        changed |= Ui.Checkbox("Characters cast shadows in it##gilampschara", ref c.GiLampsChara);
         if (ImGui.IsItemHovered()) Ui.Tip("Characters on screen cast shadows in the two lamps lighting each spot most. Needs add-on 1.14.");
         if (c.GiLampsChara)
         {
@@ -6046,24 +6064,24 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.TextDisabled(GiCharaStatusText(p, c));
             ImGui.PopTextWrapPos();
             ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderFloat("Their thickness##gilampschara", ref c.GiLampsCharaThickness, 0.05f, 2f, "%.2f m");
+            changed |= Ui.SliderFloat("Their thickness##gilampschara", ref c.GiLampsCharaThickness, 0.05f, 2f, "%.2f m");
             if (ImGui.IsItemHovered()) Ui.Tip("How far behind what's seen of a character it's taken to be solid. Too thin and the shadow "
                 + "breaks up; too thick and it reaches a little past them (rays passing just behind them count too).");
             ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderFloat("Looked for within##gilampschara", ref c.GiLampsCharaReach, 0.25f, 16f, "%.2f m", ImGuiSliderFlags.Logarithmic);
+            changed |= Ui.SliderFloat("Looked for within##gilampschara", ref c.GiLampsCharaReach, 0.25f, 16f, "%.2f m", ImGuiSliderFlags.Logarithmic);
             if (ImGui.IsItemHovered()) Ui.Tip("How far from each spot toward its lamp characters are looked for: a character farther than this "
                 + "from the floor or wall casts nothing on it. Farther: longer shadows, the same 16 steps spread thinner.");
             // (1.35) step 7: the comb teeth along these shadows' edges, and the rounded blob with a hard rim
             var knows = p.AddonMinorNow >= CharaSoftAddonMinor;
             if (ShowRefinements)   // (1.197) the public build has no box for this: it follows the look (PublicBuild.cs)
             {
-                changed |= ImGui.Checkbox("A soft hit##gilampscharasoft", ref c.GiLampsCharaSoft);
+                changed |= Ui.Checkbox("A soft hit##gilampscharasoft", ref c.GiLampsCharaSoft);
                 if (ImGui.IsItemHovered()) Ui.Tip("A character's shadow in lamp light fades over the back half of its thickness, softening the rim and keeping closer to "
                     + "the outline. No cost to speak of.");
             }
             if (ShowRefinements)   // ((1.207.2) back from the 1.133 tidy, his call of Dec 8; the public build follows the look)
             {
-                changed |= ImGui.Checkbox("Even steps on screen##gilampscharaeven", ref c.GiLampsCharaEven);
+                changed |= Ui.Checkbox("Even steps on screen##gilampscharaeven", ref c.GiLampsCharaEven);
                 if (ImGui.IsItemHovered()) Ui.Tip("Spreads the steps toward the lamp evenly on screen, so a long shadow's far end isn't missed and "
                     + "its edges don't break into thin strokes.\nCost: about 0.2-0.5 ms where lamps light characters.");
             }
@@ -6074,7 +6092,7 @@ public sealed partial class Plugin : IDalamudPlugin
             {
                 // a test, never saved: the march as it was, to compare
                 var old = p.testCharaShadowOld;
-                if (ImGui.Checkbox("Test: these shadows as before##gilampscharaold", ref old)) p.testCharaShadowOld = old;
+                if (Ui.Checkbox("Test: these shadows as before##gilampscharaold", ref old)) p.testCharaShadowOld = old;
                 if (ImGui.IsItemHovered()) Ui.Tip("Switches both options off while it's ticked, to compare. Not saved; \"Clear tests\" turns it off.");
             }
             ImGui.Unindent();
@@ -6082,7 +6100,7 @@ public sealed partial class Plugin : IDalamudPlugin
 
         // (plugin 1.16, add-on 1.16) their highlights
         ImGui.Spacing();
-        changed |= ImGui.Checkbox("Their highlights##gilampsspec", ref c.GiLampsHighlights);
+        changed |= Ui.Checkbox("Their highlights##gilampsspec", ref c.GiLampsHighlights);
         if (ImGui.IsItemHovered()) Ui.Tip("Each lamp's highlight on what it lights: glints on wet stone and metal, sheen on skin and hair. Needs add-on 1.16.");
         if (c.GiLampsHighlights)
         {
@@ -6091,28 +6109,27 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.TextDisabled(GiSpecStatusText(p, c));
             ImGui.PopTextWrapPos();
             ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderFloat("Strength##gilampsspec", ref c.GiLampsHighlightStrength, 0f, 4f, "%.2f");
+            changed |= Ui.SliderFloat("Strength##gilampsspec", ref c.GiLampsHighlightStrength, 0f, 4f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("1 = as the game's own lamps would shine with this light (the lamps' Strength above already in it).");
             // (plugin 1.164, add-on 1.154) crisper highlights
             if (p.AddonMinorNow < GiReviewAddonMinor) ImGui.BeginDisabled();
-            changed |= ImGui.Checkbox("Crisper highlights##gilampscrisp", ref c.GiLampsCrisp);
+            changed |= Ui.Checkbox("Crisper highlights##gilampscrisp", ref c.GiLampsCrisp);
             if (p.AddonMinorNow < GiReviewAddonMinor) ImGui.EndDisabled();
-            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Each highlight aims at the part of the lamp nearest the reflection, not its "
-                + "middle, so a large lamp's reflection on a wet floor or armour keeps its shape instead of spreading into a blur.\nCost: about the same. "
-                + "Needs add-on 1.154.");
+            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Highlights aim at the lamp's nearest part, so a large lamp's reflection on a wet floor keeps its shape.\nCost: "
+                + "about the same.");
             ImGui.Unindent();
         }
 
         // (plugin 1.18, add-on 1.18) on what the game draws see-through
         ImGui.Spacing();
-        changed |= ImGui.Checkbox("On hair's soft edges, water and sheer cloth##gilampssemi", ref c.GiLampsSemi);
+        changed |= Ui.Checkbox("On hair's soft edges, water and sheer cloth##gilampssemi", ref c.GiLampsSemi);
         if (ImGui.IsItemHovered()) Ui.Tip("The lamps' own light on hair's soft edges, water and sheer cloth too.\nCost: about 0.2 ms and 80 MB of video memory. "
             + "Needs add-on 1.18.");
         if (c.GiLampsSemi)
         {
             ImGui.Indent();
             // (1.36) only where this frame's see-through layers were drawn
-            changed |= ImGui.Checkbox("Only the pixels drawn to this frame##gilampsseminow", ref c.GiLampsSemiNow);
+            changed |= Ui.Checkbox("Only the pixels drawn to this frame##gilampsseminow", ref c.GiLampsSemiNow);
             if (ImGui.IsItemHovered()) Ui.Tip("Lights only the pixels this frame's see-through layers covered, not every pixel ever covered. Needs add-on 1.36.");
             if (c.GiLampsSemiNow && p.AddonMinorNow < Step7bAddonMinor)
                 ImGui.TextColored(new Vector4(1f, 0.6f, 0.3f, 1f), "Needs the ReShade add-on 1.36: all of them are lit until it is installed.");
@@ -6124,17 +6141,17 @@ public sealed partial class Plugin : IDalamudPlugin
 
         // (1.21.2 gpu) importance: soft shadows and highlights for the brightest lamps at each spot only
         ImGui.Spacing();
-        changed |= ImGui.Checkbox("Soft shadows only from the brightest lamps at each spot (faster)##gilampsimp", ref c.GiLampsImportance);
+        changed |= Ui.Checkbox("Soft shadows only from the brightest lamps at each spot (faster)##gilampsimp", ref c.GiLampsImportance);
         if (ImGui.IsItemHovered()) Ui.Tip("Where many lamps light one spot, only the brightest few get soft shadows and highlights; the rest get plain "
             + "ones.\nCost: saves time in lamp-heavy places. Its shaders compile for a few seconds the first time.");
         if (c.GiLampsImportance)
         {
             ImGui.Indent();
             ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderInt("Lamps kept soft##gilampsimp", ref c.GiLampsImportanceK, 1, 4);
+            changed |= Ui.SliderInt("Lamps kept soft##gilampsimp", ref c.GiLampsImportanceK, 1, 4);
             if (ImGui.IsItemHovered()) Ui.Tip("How many of the brightest lamps at each spot keep their soft shadows and highlights (1-4).");
             ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderFloat("Fade down to##gilampsimp", ref c.GiLampsImportanceFade, 0f, 0.95f, "%.2f");
+            changed |= Ui.SliderFloat("Fade down to##gilampsimp", ref c.GiLampsImportanceFade, 0f, 0.95f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("Lamps whose light is above this share of the last kept one fade from soft to plain. Lower is smoother but slower.");
             ImGui.PushTextWrapPos(0f);
             ImGui.TextDisabled(PerfGpuStatusText(p.atmos));
@@ -6145,7 +6162,7 @@ public sealed partial class Plugin : IDalamudPlugin
         // (plugin 1.14, add-on 1.14) their light bounces (plugin 1.16: marked experimental)
         if (!ShowRetired) return changed;   // (1.105) hidden: an experiment that stayed off
         ImGui.Spacing();
-        changed |= ImGui.Checkbox("Their light bounces (experimental)##gilampsbounce", ref c.GiLampsBounce);
+        changed |= Ui.Checkbox("Their light bounces (experimental)##gilampsbounce", ref c.GiLampsBounce);
         if (ImGui.IsItemHovered()) Ui.Tip("The lamps' light bounces off walls, floors and furniture into the rest of the room, through probes round the camera. "
             + "Off-screen counts too. Needs add-on 1.14.");
         if (c.GiLampsBounce)
@@ -6156,38 +6173,37 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.PopTextWrapPos();
             // (plugin 1.164, add-on 1.154) the probes against light leaks
             if (p.AddonMinorNow < GiReviewAddonMinor) ImGui.BeginDisabled();
-            changed |= ImGui.Checkbox("Probes against light leaks##gilampsbouncesqrt", ref c.GiLampsBounceSqrt);
+            changed |= Ui.Checkbox("Probes against light leaks##gilampsbouncesqrt", ref c.GiLampsBounceSqrt);
             if (p.AddonMinorNow < GiReviewAddonMinor) ImGui.EndDisabled();
-            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("The probes keep their light as square roots, so a lit side leaks less round "
-                + "to a dark one beside it. Switching it can flash for about 8 frames while the probes catch up.\nCost: none. Needs add-on 1.154. "
-                + "Not tried in game yet.");
+            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Probes keep their light so a lit side leaks less into a dark one beside it. Switching it can flash for a few "
+                + "frames.\nCost: none. Untested.");
             ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderFloat("Strength##gilampsbounce", ref c.GiLampsBounceStrength, 0f, 16f, "%.2f", ImGuiSliderFlags.Logarithmic);
+            changed |= Ui.SliderFloat("Strength##gilampsbounce", ref c.GiLampsBounceStrength, 0f, 16f, "%.2f", ImGuiSliderFlags.Logarithmic);
             if (ImGui.IsItemHovered()) Ui.Tip("1 = the light the surfaces' colours would really pass on (with the lamps' own Strength already in it).");
             ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderFloat("More bounces##gilampsbounce", ref c.GiLampsBounceMore, 0f, 1f, "%.2f");
+            changed |= Ui.SliderFloat("More bounces##gilampsbounce", ref c.GiLampsBounceMore, 0f, 1f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("Where a probe's ray lands, the light the probes there already have is passed on too, so light "
                 + "bounces again and again over the frames. 0: one bounce only.");
             ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderFloat("Steadiness##gilampsbounce", ref c.GiLampsBounceHysteresis, 0f, 0.99f, "%.2f");
+            changed |= Ui.SliderFloat("Steadiness##gilampsbounce", ref c.GiLampsBounceHysteresis, 0f, 0.99f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("How much of its light a probe keeps each time it's updated: higher is steadier (less "
                 + "flicker) but slower to follow a lamp turning on or off (a big change is followed faster).");
             ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderInt("Probes a frame##gilampsbounce", ref c.GiLampsBounceProbes, 256, 8192, "%d", ImGuiSliderFlags.Logarithmic);
+            changed |= Ui.SliderInt("Probes a frame##gilampsbounce", ref c.GiLampsBounceProbes, 256, 8192, "%d", ImGuiSliderFlags.Logarithmic);
             if (ImGui.IsItemHovered()) Ui.Tip("Of the 16,384, this many are updated each frame, in turn: more follows changes sooner and "
                 + "costs more GPU time.");
             ImGui.SetNextItemWidth(220);
-            if (ImGui.SliderInt("Rays a probe##gilampsbounce", ref c.GiLampsBounceRays, 32, 256)) { c.GiLampsBounceRays = Math.Clamp((c.GiLampsBounceRays + 16) / 32 * 32, 32, 256); changed = true; }
+            if (Ui.SliderInt("Rays a probe##gilampsbounce", ref c.GiLampsBounceRays, 32, 256)) { c.GiLampsBounceRays = Math.Clamp((c.GiLampsBounceRays + 16) / 32 * 32, 32, 256); changed = true; }
             if (ImGui.IsItemHovered()) Ui.Tip("Each update's rays per probe (in 32s): more is smoother, costs more.");
             ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderFloat("Probes' spacing##gilampsbounce", ref c.GiLampsBounceSpacing, 0.25f, 4f, "%.2f m", ImGuiSliderFlags.Logarithmic);
+            changed |= Ui.SliderFloat("Probes' spacing##gilampsbounce", ref c.GiLampsBounceSpacing, 0.25f, 4f, "%.2f m", ImGuiSliderFlags.Logarithmic);
             if (ImGui.IsItemHovered()) Ui.Tip("The grid's step: closer shows finer bounce in a smaller box round you (32 x 16 x 32 probes "
                 + "whatever the step); changing it starts every probe again.");
-            changed |= ImGui.Checkbox("The GI's bounce keeps to 1 m##gilampsbounce", ref c.GiLampsBounceNear);
+            changed |= Ui.Checkbox("The GI's bounce keeps to 1 m##gilampsbounce", ref c.GiLampsBounceNear);
             if (ImGui.IsItemHovered()) Ui.Tip("While the lamps' bounce is drawn, the GI's radius is held to 1 m so the two don't count the same light twice.");
             changed |= CompareBox("Compare (left half without)##gilampsbounce", ref c.GiLampsBounceCompare);
             if (ShowCompares) ImGui.SameLine();
-            changed |= ImGui.Checkbox("The bounce alone##gilampsbounce", ref c.GiLampsBounceView);
+            changed |= Ui.Checkbox("The bounce alone##gilampsbounce", ref c.GiLampsBounceView);
             ImGui.Unindent();
         }
         return changed;
@@ -6210,7 +6226,7 @@ public sealed partial class Plugin : IDalamudPlugin
 
     private static bool DrawFollow(Plugin p, Configuration c)
     {
-        var changed = ImGui.Checkbox("Follow the light: these three keep their balance with the sun or moon##followlight", ref c.FollowLight);
+        var changed = Ui.Checkbox("Follow the light: these three keep their balance with the sun or moon##followlight", ref c.FollowLight);
         if (ImGui.IsItemHovered())
             Ui.Tip("On: your day and night values blend by how bright the main light is now (sun or moon, weather, dusk), not by the sun's "
                 + "height alone.\nCost: none.");
@@ -6247,7 +6263,7 @@ public sealed partial class Plugin : IDalamudPlugin
 
     private static bool DrawEyes(Plugin p, Configuration c)
     {
-        var changed = ImGui.Checkbox("Eyes dim with the camera light (their catchlight)##cameyes", ref c.CameraLightEyes);
+        var changed = Ui.Checkbox("Eyes dim with the camera light (their catchlight)##cameyes", ref c.CameraLightEyes);
         if (ImGui.IsItemHovered())
             Ui.Tip("The catchlight in characters' eyes follows the Camera light setting, so eyes don't stay at full strength in a dark "
                 + "face. Needs add-on 1.73.");
@@ -6255,7 +6271,7 @@ public sealed partial class Plugin : IDalamudPlugin
         if (!c.CameraLightEyes) return changed;
         ImGui.Indent();
         ImGui.SetNextItemWidth(220);
-        changed |= ImGui.SliderFloat("How closely##cameyesk", ref c.CameraLightEyesStrength, 0f, 1f, "%.2f");
+        changed |= Ui.SliderFloat("How closely##cameyesk", ref c.CameraLightEyesStrength, 0f, 1f, "%.2f");
         if (ImGui.IsItemHovered())
             Ui.Tip("1: the catchlight dims exactly as the camera light (Camera light 0.20: the catchlight at 0.20). 0.5: half as "
                 + "much in stops (0.20: 0.45). 0: the game's.");
@@ -6269,7 +6285,7 @@ public sealed partial class Plugin : IDalamudPlugin
     // (1.75 RM) gear's rim light, apart from the eyes
     private static bool DrawGearRim(Plugin p, Configuration c)
     {
-        var changed = ImGui.Checkbox("Gear's rim light dims with the camera light##gearrim", ref c.GearRimFollow);
+        var changed = Ui.Checkbox("Gear's rim light dims with the camera light##gearrim", ref c.GearRimFollow);
         const string tip = "The game adds a rim light along one side of characters' gear and clothes (a bright edge on the side away "
             + "from where it leans), made from its camera light and drawn through every shadow. "
             + (PublicBuild ? "Those edges can be" : "In your inn captures of 15:52 those edges were") + " up to 28 times as bright as the same gear facing you. Ticked: it follows Camera light, as the camera light's own "
@@ -6278,7 +6294,7 @@ public sealed partial class Plugin : IDalamudPlugin
         if (ImGui.IsItemHovered()) Ui.Tip(tip);
         ImGui.Indent();
         ImGui.SetNextItemWidth(220);
-        changed |= ImGui.SliderFloat("Gear's rim light strength##gearrimk", ref c.GearRim, 0f, 1f, "%.2f");
+        changed |= Ui.SliderFloat("Gear's rim light strength##gearrimk", ref c.GearRim, 0f, 1f, "%.2f");
         if (ImGui.IsItemHovered()) Ui.Tip(tip);
         ImGui.SameLine();
         if (ImGui.SmallButton("Reset##gearrimk")) { c.GearRim = Defaults.GearRim; changed = true; }
@@ -6311,11 +6327,11 @@ public sealed partial class Plugin : IDalamudPlugin
     {
         var changed = false;
         ImGui.SetNextItemWidth(105);
-        changed |= ImGui.SliderFloat($"##{id}day", ref day, 0f, 2f, "day %.2f");
+        changed |= Ui.SliderFloat($"##{id}day", ref day, 0f, 2f, "day %.2f");
         if (ImGui.IsItemHovered()) Ui.Tip(tip);
         ImGui.SameLine();
         ImGui.SetNextItemWidth(105);
-        changed |= ImGui.SliderFloat($"{label}##{id}night", ref night, 0f, 2f, "night %.2f");
+        changed |= Ui.SliderFloat($"{label}##{id}night", ref night, 0f, 2f, "night %.2f");
         if (ImGui.IsItemHovered()) Ui.Tip(tip);
         ImGui.SameLine();
         if (ImGui.SmallButton($"Reset##{id}dn")) { day = dayDefault; night = nightDefault; changed = true; }
@@ -6330,26 +6346,25 @@ public sealed partial class Plugin : IDalamudPlugin
     // (plugin 0.94, add-on 0.99) leaves and grass lit through from behind by the sun (the add-on's foliage.hpp)
     private static bool DrawLeaves(Plugin p, Configuration c)
     {
-        var changed = ImGui.Checkbox("Leaves lit through from behind: trees and grass glow with the sun behind them", ref c.Leaves);
+        var changed = Ui.Checkbox("Leaves lit through from behind: trees and grass glow with the sun behind them", ref c.Leaves);
         if (ImGui.IsItemHovered())
             Ui.Tip("Leaves let sunlight through: the outer leaves glow when you look toward the sun. Needs the game's Shadow Softening on "
                 + "Weak or Strong.");
         if (!c.Leaves) return changed;
-        changed |= ImGui.Checkbox("Tree and bush leaves##leaves", ref c.LeavesTrees);
+        changed |= Ui.Checkbox("Tree and bush leaves##leaves", ref c.LeavesTrees);
         ImGui.SameLine();
-        changed |= ImGui.Checkbox("Grass and small plants##leaves", ref c.LeavesGrass);
+        changed |= Ui.Checkbox("Grass and small plants##leaves", ref c.LeavesGrass);
         ImGui.SetNextItemWidth(220);
-        changed |= ImGui.SliderFloat("Strength##leaves", ref c.LeavesStrength, 0f, 3f, "%.2f");
+        changed |= Ui.SliderFloat("Strength##leaves", ref c.LeavesStrength, 0f, 3f, "%.2f");
         if (ImGui.IsItemHovered())
             Ui.Tip("1.00: a leaf lit from behind is about as bright as one lit from the front (thin leaves let through about as much "
                 + "light as they reflect), before the glow towards the sun.");
         ImGui.SetNextItemWidth(220);
-        changed |= ImGui.SliderFloat("Reach into the canopy (m)##leaves", ref c.LeavesReach, 0.05f, 2f, "%.2f");
+        changed |= Ui.SliderFloat("Reach into the canopy (m)##leaves", ref c.LeavesReach, 0.05f, 2f, "%.2f");
         if (ImGui.IsItemHovered())
-            Ui.Tip("How deep into a tree the light still gets: behind the outer leaves (which pass a quarter of it, gaps and all), "
-                + "it falls to about a third over this much more canopy. Lower: only the outer leaves glow. Higher: whole bushes light up.");
+            Ui.Tip("How deep light gets into a tree. Lower: only the outer leaves glow. Higher: whole bushes light up.");
         ImGui.SetNextItemWidth(220);
-        changed |= ImGui.SliderFloat("Glow towards the sun##leaves", ref c.LeavesLobe, 0f, 0.9f, "%.2f");
+        changed |= Ui.SliderFloat("Glow towards the sun##leaves", ref c.LeavesLobe, 0f, 0.9f, "%.2f");
         if (ImGui.IsItemHovered())
             Ui.Tip("0: the light comes out of the leaves evenly. Higher: most of it goes on forwards, so leaves between you and the "
                 + "sun glow brightest (at 0.35, twice as bright looking into the sun through them as side on).");
@@ -6359,7 +6374,7 @@ public sealed partial class Plugin : IDalamudPlugin
             c.LeavesStrength = Defaults.LeavesStrength; c.LeavesReach = Defaults.LeavesReach; c.LeavesLobe = Defaults.LeavesLobe; c.LeavesTrees = Defaults.LeavesTrees; c.LeavesGrass = Defaults.LeavesGrass;
             changed = true;
         }
-        changed |= ImGui.Checkbox("Test view: leaves and grass show only this light##leaves", ref c.LeavesTest);
+        changed |= Ui.Checkbox("Test view: leaves and grass show only this light##leaves", ref c.LeavesTest);
         ImGui.TextDisabled(LeavesStatusText(p));
         return changed;
     }
@@ -6438,7 +6453,7 @@ public sealed partial class Plugin : IDalamudPlugin
         if (Ui.Pg("body"))
         {
             changed |= DrawCharaBudget(p, c);   // (plugin 1.52)
-            ImGui.TextUnformatted("Steps");
+            Ui.Heading("Steps");
             Help("When a character steps onto something (running across a chair, up a ledge), the game lifts it at once, and the model "
                 + "pops up and back down. With this on, the model's height eases after such a step instead (about 0.15 s), while the "
                 + "character itself stays where the game has it: the camera, targeting and the server are unchanged. Jumps, falls, "
@@ -6455,20 +6470,19 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.PushTextWrapPos(0f);
             ImGui.TextDisabled(st);
             ImGui.PopTextWrapPos();
-            changed |= ImGui.Checkbox("Smooth steps (chairs, ledges)", ref c.StepSmoothing);
+            changed |= Ui.Checkbox("Smooth steps (chairs, ledges)", ref c.StepSmoothing);
             ImGui.SameLine();
-            changed |= ImGui.Checkbox("Other characters too##steps", ref c.StepOthers);
+            changed |= Ui.Checkbox("Other characters too##steps", ref c.StepOthers);
             if (ImGui.IsItemHovered()) Ui.Tip("Off: only your own character.");
-            changed |= ImGui.SliderFloat("Easing time##steps", ref c.StepSettle, 0.05f, 0.4f, "%.2f s");
+            changed |= Ui.SliderFloat("Easing time##steps", ref c.StepSettle, 0.05f, 0.4f, "%.2f s");
             if (ImGui.IsItemHovered()) Ui.Tip("How long the model takes to catch up after a step (to within 5 %). Shorter keeps the feet "
                 + "closer to what they stand on, longer is softer.");
-            changed |= ImGui.SliderFloat("Largest step##steps", ref c.StepLargest, 0.2f, 1.2f, "%.2f m");
+            changed |= Ui.SliderFloat("Largest step##steps", ref c.StepLargest, 0.2f, 1.2f, "%.2f m");
             if (ImGui.IsItemHovered()) Ui.Tip("Height changes bigger than this in one frame (a drop, a teleport) pass at once.");
             if (ImGui.SmallButton("Reset steps")) { c.StepSettle = Defaults.StepSettle; c.StepLargest = Defaults.StepLargest; c.StepOthers = Defaults.StepOthers; changed = true; }
 
             // (plugin 0.99.3) stage 2: standing foot IK
-            ImGui.Separator();
-            ImGui.TextUnformatted("Feet");
+            Ui.Heading("Feet");
             Help("While a character stands or turns on the spot, each foot goes onto the ground under it: lifted onto a seat, a "
                 + "ledge or the high side of a slope with the knee bent, and the body lowered a little when a foot is over lower "
                 + "ground. Feet tilt with a slope (up to 25 degrees).\nNot in jumps, on mounts, in emotes, while sitting, in "
@@ -6506,23 +6520,20 @@ public sealed partial class Plugin : IDalamudPlugin
                 ImGui.TextDisabled(ss);
             }
             ImGui.PopTextWrapPos();
-            changed |= ImGui.Checkbox("Foot IK###Feet on the ground", ref c.FootIk);   // ((1.183.1) renamed; the same ID)
+            changed |= Ui.Checkbox("Foot IK###Feet on the ground", ref c.FootIk);   // ((1.183.1) renamed; the same ID)
             ImGui.SameLine();
-            changed |= ImGui.Checkbox("Other characters too##feet", ref c.FootIkOthers);
+            changed |= Ui.Checkbox("Other characters too##feet", ref c.FootIkOthers);
             if (ImGui.IsItemHovered()) Ui.Tip("Off: only your own character. On: also the 10 nearest characters within 20 m.");
-            changed |= ImGui.Checkbox("Walking too (stairs, slopes)##feet", ref c.FootIkWalk);
+            changed |= Ui.Checkbox("Walking too (stairs, slopes)##feet", ref c.FootIkWalk);
             if (ImGui.IsItemHovered()) Ui.Tip("While walking or running, every foot follows the ground: steps land on stair treads, and the body dips to the lower "
                 + "foot.");
             ImGui.SameLine();
-            changed |= ImGui.Checkbox("Ground from the screen##feet", ref c.FootIkScreen);
+            changed |= Ui.Checkbox("Ground from the screen##feet", ref c.FootIkScreen);
             if (ImGui.IsItemHovered()) Ui.Tip("Finds stair steps from the picture, since the game's collision makes them ramps. Needs add-on 0.99.9.5.");
             // (1.201) the same steps from the scenery's own models
-            changed |= ImGui.Checkbox("Ground from the world's models##feet", ref c.FootIkWorld);
-            if (ImGui.IsItemHovered()) Ui.Tip("Finds stair steps in the scenery's own models round the characters, asked before the "
-                + "picture: it can't be hidden by a skirt or a crowd, answers the same frame, and works for Foot IK in cutscenes too. A model "
-                + "is read a second or so after you come near it; until then, and where nothing is found, the picture (if on) and then the "
-                + "collision are used.\nCost: a walk of the zone's scenery once a second, more often while you move fast (about 1 ms in a "
-                + "zone of 16,000 parts; its time is shown below), and up to about 200 MB for the models near you (26 MB where it was tried).");
+            changed |= Ui.Checkbox("Ground from the world's models##feet", ref c.FootIkWorld);
+            if (ImGui.IsItemHovered()) Ui.Tip("Finds stair steps in the scenery's models around characters, so a skirt or a crowd can't hide them; works in "
+                + "cutscenes too.\nCost: about 1 ms once a second (more often while you move fast), and up to about 200 MB for nearby models.");
             if (c.FootIkWorld)
             {
                 var wg = p.worldGround;
@@ -6540,36 +6551,29 @@ public sealed partial class Plugin : IDalamudPlugin
             // small switches, so his build shows them and the public build follows the look (ShowRefinements)
             if (ShowRefinements)
             {
-                changed |= ImGui.Checkbox("Feet tilt sideways on slopes##feet", ref c.FootIkRoll);
-                if (ImGui.IsItemHovered()) Ui.Tip("Standing across a slope, each sole also tilts to the side to lie on the ground, where "
-                    + "before a foot only tilted heel to toe and stayed level sideways (one edge in the ground, the other in the air). "
-                    + "At most 15 degrees. The slope is the collision's, or the world's models' where that switch is on; on stair treads none.\n"
-                    + "Cost: none.");
+                changed |= Ui.Checkbox("Feet tilt sideways on slopes##feet", ref c.FootIkRoll);
+                if (ImGui.IsItemHovered()) Ui.Tip("On a slope, each foot also tilts sideways to lie flat on the ground (up to 15 degrees).\nCost: none.");
                 if (c.FootIkRoll)
                 {
                     ImGui.SameLine();
                     ImGui.SetNextItemWidth(140);
-                    changed |= ImGui.SliderFloat("Strength##feetroll", ref c.FootIkRollStrength, 0f, 1f, "%.2f");
+                    changed |= Ui.SliderFloat("Strength##feetroll", ref c.FootIkRollStrength, 0f, 1f, "%.2f");
                     if (ImGui.IsItemHovered()) Ui.Tip("How much of the ground's side slope the foot takes. 1: all of it (up to 15 degrees).");
                 }
-                changed |= ImGui.Checkbox("Softer knees at full stretch##feet", ref c.FootIkSoftKnee);
-                if (ImGui.IsItemHovered()) Ui.Tip("A leg reaching down for lower ground slows over its last 2.5 % of reach instead of "
-                    + "locking straight and stopping dead (a small pop going down stairs or off a kerb). The foot may stay a centimetre or two "
-                    + "short of ground the leg can barely reach. Gameplay and cutscenes.\nCost: none.");
+                changed |= Ui.Checkbox("Softer knees at full stretch##feet", ref c.FootIkSoftKnee);
+                if (ImGui.IsItemHovered()) Ui.Tip("A leg reaching down eases to a stop instead of locking straight, so stepping down stairs doesn't pop.\nCost: "
+                    + "none.");
                 ImGui.SameLine();
-                changed |= ImGui.Checkbox("In standing emotes##feet", ref c.FootIkEmotes);
-                if (ImGui.IsItemHovered()) Ui.Tip("Foot IK stays on through emotes that stand (leaning, reading, a bard playing), where "
-                    + "before any emote switched it off and the feet went back into the slope. Sitting, kneeling and lying emotes are told "
-                    + "from the pose (hips low, or ankles off their standing height) and stay as they are.\nCost: none.");
+                changed |= Ui.Checkbox("In standing emotes##feet", ref c.FootIkEmotes);
+                if (ImGui.IsItemHovered()) Ui.Tip("Foot IK stays on through standing emotes (leaning, reading, playing). Sitting, kneeling and lying emotes are "
+                    + "left as they are.\nCost: none.");
             }
-            changed |= ImGui.SliderFloat("Skirts follow a raised leg##feet", ref c.FootIkSkirt, 0f, 1f, "%.2f");
-            if (ImGui.IsItemHovered()) Ui.Tip("How much of a raised thigh's turn a skirt's front takes (its side half that), before the "
-                + "game's cloth physics, which then keeps it off the leg as far as it can. 0: the skirt hangs as the animation has it. "
-                + "Long skirts clipped by a leg propped high: raise it.");
-            changed |= ImGui.Checkbox("Show the rays under your feet##feet", ref c.FootIkShow);
-            if (ImGui.IsItemHovered()) Ui.Tip("A check: where the game's collision is found under your body and each heel and toe "
-                + "(green dots; red circles where nothing is found), and with Ground from the screen the heights the screen has shown round "
-                + "you (small cyan dots, one every 5 cm).");
+            changed |= Ui.SliderFloat("Skirts follow a raised leg##feet", ref c.FootIkSkirt, 0f, 1f, "%.2f");
+            if (ImGui.IsItemHovered()) Ui.Tip("How far a skirt's front follows a raised thigh before the game's cloth takes over. 0: as animated. Raise it if a "
+                + "long skirt clips a raised leg.");
+            changed |= Ui.Checkbox("Show the rays under your feet##feet", ref c.FootIkShow);
+            if (ImGui.IsItemHovered()) Ui.Tip("Shows where the ground is found under your body and feet: green dots found, red circles not found, small cyan "
+                + "dots the screen's heights.");
             changed |= DrawFeetInCutscenes(p, c);   // (1.63 F)
         }
 
@@ -6595,15 +6599,15 @@ public sealed partial class Plugin : IDalamudPlugin
             else if (!(c.Skin && c.Enabled)) st = "Off: the game's own blur.";
             else st = b.SkinDraws > 0 ? "Active." : "Ready (no skin on screen).";
             ImGui.TextDisabled(st);
-            changed |= ImGui.Checkbox("Lightwarden skin", ref c.Skin);
+            changed |= Ui.Checkbox("Lightwarden skin", ref c.Skin);
             ImGui.SameLine();
             changed |= CompareBox("Compare (left half: game, right half: Lightwarden)##skin", ref c.SkinCompare);
-            changed |= ImGui.SliderFloat("Softness##skin", ref c.SkinSoftness, 0.25f, 2.5f, "%.2f");
+            changed |= Ui.SliderFloat("Softness##skin", ref c.SkinSoftness, 0.25f, 2.5f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("How far light spreads under the skin, relative to the game's own setting for that skin. "
                 + "1.00 = the game's width. Lower keeps more detail, higher looks waxier.");
             var q = Math.Clamp(c.SkinQuality, 0, SkinQualities.Length - 1);
             ImGui.SetNextItemWidth(220);
-            if (ImGui.BeginCombo("Quality##skin", SkinQualities[q]))
+            if (Ui.BeginCombo("Quality##skin", SkinQualities[q]))
             {
                 for (var i = 0; i < SkinQualities.Length; i++)
                     if (ImGui.Selectable(SkinQualities[i], i == q)) { c.SkinQuality = i; changed = true; }
@@ -6612,32 +6616,31 @@ public sealed partial class Plugin : IDalamudPlugin
             if (ImGui.IsItemHovered()) Ui.Tip("More samples = less grain in the blur (DLAA/TAA smooths most of it anyway).");
             if (ImGui.SmallButton("Reset skin")) { c.SkinSoftness = Defaults.SkinSoftness; c.SkinQuality = Defaults.SkinQuality; changed = true; }
 
-            ImGui.Separator();
-            ImGui.TextUnformatted("Sunlight through thin skin");
+            Ui.Heading("Sunlight through thin skin");
             Help("With the sun behind a character, ears, fingers and the edges of the nose glow red where the light comes "
                 + "through. For every bit of skin facing away from the sun, Lightwarden measures how much of the character is between it "
                 + "and the sun (from its own sharp copy of the game's character shadow map) and lets through what that much skin would: "
                 + "through a millimetre mostly red, through a few nothing. The skin blur then spreads it like any other light. "
                 + "Walls and roofs in the way, and cloud shadows, stop it.");
             ImGui.TextDisabled(TransmissionStatusText(p, c));
-            changed |= ImGui.Checkbox("Light through thin skin##trans", ref c.SkinTransmission);
-            changed |= ImGui.SliderFloat("Strength##trans", ref c.SkinTransmissionStrength, 0f, 4f, "%.2f");
+            changed |= Ui.Checkbox("Light through thin skin##trans", ref c.SkinTransmission);
+            changed |= Ui.SliderFloat("Strength##trans", ref c.SkinTransmissionStrength, 0f, 4f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("1 = the light skin of that thickness lets through. Higher to exaggerate it.");
-            changed |= ImGui.SliderFloat("Reach (mm)##trans", ref c.SkinTransmissionReach, 1f, 20f, "%.1f");
+            changed |= Ui.SliderFloat("Reach (mm)##trans", ref c.SkinTransmissionReach, 1f, 20f, "%.1f");
             if (ImGui.IsItemHovered()) Ui.Tip("How thick skin can be and still glow (where the red is down to a tenth). Real skin: about 2 mm. "
                 + "The default 6 lets ears and fingers glow clearly; higher reaches thicker parts (the nose, a hand's edge).");
-            changed |= ImGui.Checkbox("Test: skin and hair show only the light coming through##trans", ref c.SkinTransmissionTest);
+            changed |= Ui.Checkbox("Test: skin and hair show only the light coming through##trans", ref c.SkinTransmissionTest);
             if (ImGui.IsItemHovered()) Ui.Tip("Skin and hair get only this light (four times brighter), black where none comes through, so you "
                 + "can see where it lands. Needs the sun behind the character.");
             if (ImGui.SmallButton("Reset##trans")) { c.SkinTransmissionStrength = Defaults.SkinTransmissionStrength; c.SkinTransmissionReach = Defaults.SkinTransmissionReach; changed = true; }
             // (1.79 TL) the lamps' light through thin skin too
-            changed |= ImGui.Checkbox("Lamps shine through thin skin too##translamps", ref c.SkinTransmissionLamps);
+            changed |= Ui.Checkbox("Lamps shine through thin skin too##translamps", ref c.SkinTransmissionLamps);
             if (ImGui.IsItemHovered()) Ui.Tip("Lamps shine through ears and fingers like the sun does, from up to four lamps with character shadow maps.\nCost: about "
                 + "0.1-0.3 ms, only on skin.");
             if (c.SkinTransmissionLamps)
             {
                 ImGui.Indent();
-                changed |= ImGui.SliderFloat("Lamps' strength##translamps", ref c.SkinTransmissionLampsStrength, 0f, 4f, "%.2f");
+                changed |= Ui.SliderFloat("Lamps' strength##translamps", ref c.SkinTransmissionLampsStrength, 0f, 4f, "%.2f");
                 if (ImGui.IsItemHovered()) Ui.Tip("x the skin's Strength above, for the lamps' light only. 1: as the lamps light the skin's other side.");
                 CompareBox("Compare (left half without the lamps')##translamps", ref p.transLampsCompare);
                 if (ImGui.IsItemHovered()) Ui.Tip("The left half of the screen without the lamps' light through skin, the right half with it. Not saved.");
@@ -6649,14 +6652,14 @@ public sealed partial class Plugin : IDalamudPlugin
 
             // (1.131) faces, stage 4: the game's own lights (placed lamps, GPose and Brio lights) through thin skin
             ImGui.BeginDisabled(p.AddonMinorNow < TransLightsAddonMinor);
-            changed |= ImGui.Checkbox("GPose lights and the game's lamps shine through thin skin too##translights", ref c.SkinTransmissionLights);
+            changed |= Ui.Checkbox("GPose lights and the game's lamps shine through thin skin too##translights", ref c.SkinTransmissionLights);
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("GPose lights, Brio's and the game's lamps shine through thin skin like the sun. Needs their character shadows through "
                 + "\"Soft lamp shadows\".\nCost: under 0.05 ms in play, up to 0.1 ms a light in a close-up.");
             if (c.SkinTransmissionLights)
             {
                 ImGui.Indent();
                 ImGui.SetNextItemWidth(220);
-                changed |= ImGui.SliderInt("Lights at most##translights", ref c.SkinTransmissionLightsMax, 1, 8);
+                changed |= Ui.SliderInt("Lights at most##translights", ref c.SkinTransmissionLightsMax, 1, 8);
                 if (ImGui.IsItemHovered()) Ui.Tip("The lights that give it, brightest and nearest to the camera first. The rest are left "
                     + "out and counted on the line below. Cost: as above, per light.");
                 CompareBox("Compare (left half without these lights')##translights", ref p.transLightsCompare);
@@ -6672,81 +6675,78 @@ public sealed partial class Plugin : IDalamudPlugin
         }
         if (Ui.Pg("hair"))
         {
-            ImGui.TextUnformatted("Sunlight through hair");
+            Ui.Heading("Sunlight through hair");
             Help("With the sun behind a character and the camera looking towards it, hair lights up along its outline in its own "
                 + "colour: bright on light hair, dim on black. Fur and fluffy ears too. Lightwarden measures how much hair lies between each "
                 + "strand and the sun (from the same sharp copy of the character shadow map) and lets light through centimetres of it, "
                 + "strongest when you look into the light. Nothing gets through the head. The game draws hair twice, a solid core and soft "
                 + "blended edges; both get it. Only characters in the character shadow map (around you) do.");
             ImGui.TextDisabled(HairStatusText(p, c));
-            changed |= ImGui.Checkbox("Light through hair##hairt", ref c.HairTransmission);
-            changed |= ImGui.SliderFloat("Strength##hairt", ref c.HairTransmissionStrength, 0f, 4f, "%.2f");
+            changed |= Ui.Checkbox("Light through hair##hairt", ref c.HairTransmission);
+            changed |= Ui.SliderFloat("Strength##hairt", ref c.HairTransmissionStrength, 0f, 4f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("1 = at full backlight, thin strands get as much light as the sun gives a surface facing it.");
-            changed |= ImGui.SliderFloat("Reach (cm)##hairt", ref c.HairTransmissionReach, 0.3f, 6f, "%.1f");
+            changed |= Ui.SliderFloat("Reach (cm)##hairt", ref c.HairTransmissionReach, 0.3f, 6f, "%.1f");
             if (ImGui.IsItemHovered()) Ui.Tip("How much hair the light gets through (down to about a third). Low: only the outermost strands glow. "
                 + "High: thicker parts glow too.");
-            changed |= ImGui.SliderFloat("Spread##hairt", ref c.HairTransmissionSpread, 0f, 1f, "%.2f");
+            changed |= Ui.SliderFloat("Spread##hairt", ref c.HairTransmissionSpread, 0f, 1f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("0: only when you look straight into the light through the hair. 1: side light makes it glow too.");
             if (ImGui.SmallButton("Reset##hairt")) { c.HairTransmissionStrength = Defaults.HairTransmissionStrength; c.HairTransmissionReach = Defaults.HairTransmissionReach; c.HairTransmissionSpread = Defaults.HairTransmissionSpread; changed = true; }
 
             // (plugin 1.18) hair in the sun as a volume
-            ImGui.Separator();
-            ImGui.TextUnformatted("Sunlight in hair as a volume");
+            Ui.Heading("Sunlight in hair as a volume");
             Help("The game lights each hair card like a flat sheet: a card facing away from the sun goes dark along a hard line, "
                 + "and hair under hair gets a hard-edged shadow. These options light hair as a volume: no dark card facets, light "
                 + "through a centimetre or so of hair, and a deeper colour inside. Fur and fluffy ears count as hair.\nThe soft "
                 + "light reaches all hair on screen; the soft shadows your own character's; the deeper colour characters near "
                 + "you.\nNeeds \"Soft sun shadows\" and the game's Shadow Softening at Weak or Strong.");
             ImGui.TextDisabled(HairSunStatusText(p, c));
-            changed |= ImGui.Checkbox("Soft light in hair (no card facets)##hairsun", ref c.HairSoftLight);
+            changed |= Ui.Checkbox("Soft light in hair (no card facets)##hairsun", ref c.HairSoftLight);
             if (ImGui.IsItemHovered()) Ui.Tip("Replaces part of the sun's light on hair with light scattered through the strands: smooth over the head, no dark card "
                 + "facets.\nCost: about 0.02-0.05 ms, up to 0.2 ms in a close-up.");
             ImGui.Indent();
-            changed |= ImGui.SliderFloat("Share##hairsun", ref c.HairSoftLightShare, 0f, 1f, "%.2f");
+            changed |= Ui.SliderFloat("Share##hairsun", ref c.HairSoftLightShare, 0f, 1f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("How much of the game's own sunlight on hair is replaced: 0 none (the game's look), 1 all of it. "
                 + "0.75 keeps a little of the cards' shape. No cost.");
-            changed |= ImGui.SliderFloat("Brightness##hairsun", ref c.HairSoftLightBrightness, 0.5f, 1.5f, "%.2f");
+            changed |= Ui.SliderFloat("Brightness##hairsun", ref c.HairSoftLightBrightness, 0.5f, 1.5f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("How bright the soft light is. 1.15 keeps sunlit hair as bright as the game's on average (measured "
                 + "with the sun behind the camera). Lower it if hair looks too bright from the side. No cost.");
-            changed |= ImGui.SliderFloat("Card shape##hairsun", ref c.HairSoftLightShape, 0f, 1f, "%.2f");
+            changed |= Ui.SliderFloat("Card shape##hairsun", ref c.HairSoftLightShape, 0f, 1f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("How much of each card's own direction the soft light keeps: 0 only the strands' (smoothest), "
                 + "1 the cards' (their facets, softened). 0.33 is Unreal's mix. No cost.");
             ImGui.BeginDisabled(!c.HairSoftLight);
-            changed |= ImGui.Checkbox("Test: hair's sunlight only##hairsun", ref c.HairSunTest);
+            changed |= Ui.Checkbox("Test: hair's sunlight only##hairsun", ref c.HairSunTest);
             ImGui.EndDisabled();
-            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Hair gets only the soft light, none of the game's own sunlight, so you can see whether it's smooth. "
-                + "Hair whose model stores no strand direction falls back to its cards here, and shows their facets. Needs the soft light on.");
+            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Hair gets only the soft light, no game sunlight, to check its shading. Needs the soft light on.");
             ImGui.Unindent();
-            changed |= ImGui.Checkbox("Soft shadows inside hair##hairsun", ref c.HairSoftShadows);
+            changed |= Ui.Checkbox("Soft shadows inside hair##hairsun", ref c.HairSoftShadows);
             if (ImGui.IsItemHovered()) Ui.Tip("Light gets through hair, so hair under hair is shaded softly, while heads and hats still cast hard shadows. Your own "
                 + "character.\nCost: 32 MB of video memory and about 0.02 ms.");
             ImGui.Indent();
-            changed |= ImGui.SliderFloat("Light gets through (cm)##hairsun", ref c.HairSoftShadowReach, 0.3f, 4f, "%.1f");
-            if (ImGui.IsItemHovered()) Ui.Tip("How far into hair the sunlight reaches: after this much hair about a third of it is left, after "
-                + "twice as much about a seventh. Low: hair shades itself almost as hard as before. High: light goes deep into the hair. No cost.");
+            changed |= Ui.SliderFloat("Light gets through (cm)##hairsun", ref c.HairSoftShadowReach, 0.3f, 4f, "%.1f");
+            if (ImGui.IsItemHovered()) Ui.Tip("How far sunlight reaches into hair. Low: hair shades itself hard. High: light goes deep.\nCost: none.");
             ImGui.Unindent();
             // (1.129, add-on 1.128) the sun's wider maps
             ImGui.BeginDisabled(p.AddonMinorNow < HairWideAddonMinor);
-            changed |= ImGui.Checkbox("Lighter hair-on-hair shadows (the sun's wider maps, cutscenes' close maps)##hairsun", ref c.HairWideSoft);
+            changed |= Ui.Checkbox("Lighter hair-on-hair shadows (the sun's wider maps, cutscenes' close maps)##hairsun", ref c.HairWideSoft);
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("In the sun's wider shadow maps, hair's own cards shade hair only as dark as Darkness below. For everyone, cutscenes "
                 + "too. Needs \"Soft sun shadows\".\nCost: 0.02-0.05 ms, up to 0.2 ms in close-ups.");
             ImGui.Indent();
             if (c.HairWideSoft)
             {
-                changed |= ImGui.SliderFloat("Darkness##hairwide", ref c.HairWideDark, 0f, 1f, "%.2f");
+                changed |= Ui.SliderFloat("Darkness##hairwide", ref c.HairWideDark, 0f, 1f, "%.2f");
                 if (ImGui.IsItemHovered()) Ui.Tip("How dark hair's own near shadow stays. 0: none of it (and no cost). 1: as before. "
                     + "Between: lighter, at the cost above.");
-                changed |= ImGui.SliderFloat("Nearer than (cm)##hairwide", ref c.HairWideStart, 0.5f, 10f, "%.1f");
+                changed |= Ui.SliderFloat("Nearer than (cm)##hairwide", ref c.HairWideStart, 0.5f, 10f, "%.1f");
                 if (ImGui.IsItemHovered()) Ui.Tip("Hair nearer than this in front of hair casts no hard shadow on it. Higher: fewer blots from "
                     + "ponytails and thick fringes, but an ear's or a hat brim's shadow on the hair starts that far from where they touch. No cost.");
             }
             ImGui.EndDisabled();
             ImGui.Unindent();
-            changed |= ImGui.Checkbox("Deeper colour inside hair##hairsun", ref c.HairDepthColour);
+            changed |= Ui.Checkbox("Deeper colour inside hair##hairsun", ref c.HairDepthColour);
             if (ImGui.IsItemHovered()) Ui.Tip("Light that came through hair takes on more of its colour (blonde turns golden) without getting brighter.\nCost: well "
                 + "under 0.1 ms.");
             ImGui.Indent();
-            changed |= ImGui.SliderFloat("Colour depth (cm)##hairsun", ref c.HairDepthColourReach, 0.5f, 6f, "%.1f");
+            changed |= Ui.SliderFloat("Colour depth (cm)##hairsun", ref c.HairDepthColourReach, 0.5f, 6f, "%.1f");
             if (ImGui.IsItemHovered()) Ui.Tip("How much hair the light must come through to take on the full deeper colour. Low: the colour "
                 + "deepens just under the surface. High: only deep inside. No cost.");
             ImGui.Unindent();
@@ -6761,17 +6761,16 @@ public sealed partial class Plugin : IDalamudPlugin
             if (ImGui.IsItemHovered()) Ui.Tip("The sliders back to their defaults (the checkboxes stay as they are).");
 
             // (plugin 1.40) hair's see-through shadows
-            ImGui.Separator();
-            ImGui.TextUnformatted("Hair's shadow on the face and body");
+            Ui.Heading("Hair's shadow on the face and body");
             Help("The game cuts hair's shadow at half coverage: a few stray strands over the forehead cast as dark a shadow as the whole fringe, "
                 + "and thinner wisps cast none. With this on, Lightwarden makes hair's shadow from how much hair the sunlight crosses: thin hair "
                 + "casts a light shadow, dense hair a dark one, with soft inner edges. Your own character and those around you (the character "
                 + "shadow map). Needs Lightwarden's soft sun shadows and the game's Shadow Softening at Weak or Strong.");
-            changed |= ImGui.Checkbox("Hair's see-through shadows##hairop", ref c.HairOpacity);
+            changed |= Ui.Checkbox("Hair's see-through shadows##hairop", ref c.HairOpacity);
             if (ImGui.IsItemHovered()) Ui.Tip("Hair's shadow by how much hair the light crosses, instead of yes or no.\nCost: about 38 MB and 0.1-0.3 ms (estimated).");
             ImGui.Indent();
             ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderFloat("Strength##hairop", ref c.HairOpacityStrength, 0.25f, 4f, "%.2f", ImGuiSliderFlags.Logarithmic);
+            changed |= Ui.SliderFloat("Strength##hairop", ref c.HairOpacityStrength, 0.25f, 4f, "%.2f", ImGuiSliderFlags.Logarithmic);
             if (ImGui.IsItemHovered()) Ui.Tip("1: each strand blocks as much light as its texture covers. Lower: all hair lets more "
                 + "light through. Higher: thin hair shades more. No cost.");
             changed |= CompareBox("Compare (left half: a plain yes or no, as the game makes it)##hairop", ref c.HairOpacityCompare);
@@ -6780,12 +6779,11 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.Unindent();
             ImGui.TextDisabled(HairOpacityStatusText(p, c));
 
-            ImGui.Separator();
-            ImGui.TextUnformatted("The soft edges of hair");
+            Ui.Heading("The soft edges of hair");
             Help("FFXIV draws the soft edges of hair in a later pass, with their own depth that never reaches the depth buffer "
                 + "ReShade's effects read. So DoF and AO effects treat the edges as background (a halo around the hair), and Lightwarden's own "
                 + "GI and AO lit them from whatever was behind them.");
-            changed |= ImGui.Checkbox("Edges get the core's GI and AO##hedge", ref c.HairEdgesMatch);
+            changed |= Ui.Checkbox("Edges get the core's GI and AO##hedge", ref c.HairEdgesMatch);
             if (ImGui.IsItemHovered()) Ui.Tip("Each edge pixel takes Lightwarden's GI and AO from the nearest pixel of the same hair in the solid core. "
                 + "Needs Lightwarden's GI or AO on.");
             ImGui.TextDisabled(HairEdgeStatusText(p, c));
@@ -6793,7 +6791,7 @@ public sealed partial class Plugin : IDalamudPlugin
             {
                 // (1.75.1 HS) the tips take the solid hair's shadow
                 ImGui.BeginDisabled(!c.HairEdgesMatch);
-                changed |= ImGui.Checkbox("The tips take the hair's shadow##htips", ref c.HairTipsShadow);
+                changed |= Ui.Checkbox("The tips take the hair's shadow##htips", ref c.HairTipsShadow);
                 if (ImGui.IsItemHovered()) Ui.Tip("Holds the see-through tips of hair to the light on the hair they grow from, so shadowed hair doesn't get bright tips. " + "Needs \"Edges get the core's GI and AO\" and add-on 1.76.2.");
                 if (c.HairTipsShadow)
                 {
@@ -6804,17 +6802,16 @@ public sealed partial class Plugin : IDalamudPlugin
                 }
                 ImGui.EndDisabled();
             }
-            changed |= ImGui.Checkbox("Edges in ReShade's depth (DoF, AO effects)##hedge", ref c.HairEdgesInDepth);
+            changed |= Ui.Checkbox("Edges in ReShade's depth (DoF, AO effects)##hedge", ref c.HairEdgesInDepth);
             if (ImGui.IsItemHovered()) Ui.Tip("ReShade's effects get a depth buffer with the hair edges in it, so DoF keeps them sharp with the hair "
                 + "and AO effects treat them as hair. Sheer parts of gear count the same way; water and scenery stay as before.");
-            changed |= ImGui.SliderFloat("Counts as hair from##hedge", ref c.HairEdgesDepthCoverage, 0.1f, 1f, "%.2f");
-            if (ImGui.IsItemHovered()) Ui.Tip("How solid an edge pixel must be to count as hair in ReShade's depth (1 = as solid as the core). "
-                + "Fainter wisps stay background: one pixel can only have one depth. Lower: more of the edge stays sharp with the hair; "
-                + "higher: more of it blurs with what's behind.");
+            changed |= Ui.SliderFloat("Counts as hair from##hedge", ref c.HairEdgesDepthCoverage, 0.1f, 1f, "%.2f");
+            if (ImGui.IsItemHovered()) Ui.Tip("How solid a hair edge must be to count as hair in ReShade's depth. Lower: more edge stays sharp with the hair; "
+                + "higher: more blurs with the background.");
             ImGui.TextDisabled(HairDepthStatusText(p, c));
             if (ImGui.SmallButton("Reset##hedge")) { c.HairEdgesDepthCoverage = Defaults.HairEdgesDepthCoverage; changed = true; }
             ImGui.BeginDisabled(!c.HairEdgesInDepth);
-            changed |= ImGui.Checkbox("...and their motion and normals (Crashpad)##hedge", ref c.HairEdgesSource);
+            changed |= Ui.Checkbox("...and their motion and normals (Crashpad)##hedge", ref c.HairEdgesSource);
             ImGui.EndDisabled();
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
                 Ui.Tip("Hair's soft edges take the solid hair's motion and normals in ReShade, so motion blur moves them with the hair. Needs "
@@ -6822,9 +6819,8 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.TextDisabled(HairSourceStatusText(p, c));
             // (1.128) faces, stage 1: the eyes (Faces.cs)
         }
-        ImGui.Separator();
-        if (Ui.Pg("skin") && ImGui.CollapsingHeader("Eyes (close-ups)##face", ImGuiTreeNodeFlags.DefaultOpen)) changed |= DrawFaces(p, c);
-        if (Ui.Pg("skin") && ImGui.CollapsingHeader("Skin highlights (close-ups)##skinshine", ImGuiTreeNodeFlags.DefaultOpen)) changed |= DrawSkinShine(p, c);   // (1.130)
+        if (Ui.Pg("skin")) { Ui.Heading("Eyes (close-ups)##face"); changed |= DrawFaces(p, c); }
+        if (Ui.Pg("skin")) { Ui.Heading("Skin highlights (close-ups)##skinshine"); changed |= DrawSkinShine(p, c); }   // (1.130)
         return changed;
     }
 
@@ -6972,27 +6968,27 @@ public sealed partial class Plugin : IDalamudPlugin
         var changed = false;
         if (Ui.Pg("flare"))
         {
-            ImGui.TextUnformatted("Lens flare");
+            Ui.Heading("Lens flare");
             Help("A soft camera lens flare made from the game's HDR light, before its tonemap: blurred, tinted copies of anything far "
                 + "brighter than the rest of the picture (the sun's glow, strong lamps at night), mirrored and scaled through the centre of "
                 + "the screen, and a halo. Only light that really is that bright flares, not white walls or a bright sky, and it fades as the "
                 + "sun goes behind something. The game's own flare (a row of flat coloured discs) can be hidden; its sun glow and bloom stay.");
             ImGui.TextDisabled(FlareStatusText(p, c));
-            changed |= ImGui.Checkbox("Lightwarden lens flare##lens", ref c.LensFlare);
+            changed |= Ui.Checkbox("Lightwarden lens flare##lens", ref c.LensFlare);
             changed |= DrawFlarePhysChoice(p, c);   // (plugin 1.118) Physical / Manual (FlarePhys.cs)
-            changed |= ImGui.Checkbox("Hide the game's lens flare##lens", ref c.LensHideGameFlare);
+            changed |= Ui.Checkbox("Hide the game's lens flare##lens", ref c.LensHideGameFlare);
             if (ImGui.IsItemHovered()) Ui.Tip("The game's flare: flat coloured discs in a row from the sun. Works with Lightwarden's flare off too.");
-            changed |= ImGui.SliderFloat("The game's glare (bloom)##lens", ref c.GameGlare, 0f, 1f, "%.2f");
+            changed |= Ui.SliderFloat("The game's glare (bloom)##lens", ref c.GameGlare, 0f, 1f, "%.2f");
             if (ImGui.IsItemHovered())
                 Ui.Tip("The game's own bloom round lamps, windows, crystals and spells. 1 as the game draws it, 0 none. No cost.");
-            changed |= ImGui.SliderFloat("Aetherytes' own glow (the blue column)##lens", ref c.AetheryteGlow, 0f, 1f, "%.2f");
+            changed |= Ui.SliderFloat("Aetherytes' own glow (the blue column)##lens", ref c.AetheryteGlow, 0f, 1f, "%.2f");
             if (ImGui.IsItemHovered())
                 Ui.Tip("The glow column the game draws at aetherytes and shards, which isn't dimmed at night or in fog. 1 as drawn, 0 "
                     + "none.\nCost: a fraction of a ms while one is in view.");
             // (1.79.1 AP) the way: only the aetheryte's own draws (a fix, on), or 1.48's cylinder; shown once the add-on knows both (status bit 14)
             if (c.AetheryteGlow < 0.9995f && p.AeOwnKnown())
             {
-                changed |= ImGui.Checkbox("Only the aetheryte's own glow##lens", ref c.AetheryteOwnOnly);
+                changed |= Ui.Checkbox("Only the aetheryte's own glow##lens", ref c.AetheryteOwnOnly);
                 if (ImGui.IsItemHovered())
                     Ui.Tip("On: only the aetheryte's own glow is dimmed. Off: the old way, everything the effect pass adds round it.");
             }
@@ -7000,7 +6996,7 @@ public sealed partial class Plugin : IDalamudPlugin
             // effect draws carry no place)
             if (c.AetheryteGlow < 0.9995f)
             {
-                changed |= ImGui.Checkbox("Only the small aetherytes (aethernet shards)##lens", ref c.AetheryteShardsOnly);
+                changed |= Ui.Checkbox("Only the small aetherytes (aethernet shards)##lens", ref c.AetheryteShardsOnly);
                 if (ImGui.IsItemHovered())
                     Ui.Tip("On: the slider dims only the aethernet shards; large aetherytes keep their glow. No cost.");
             }
@@ -7010,14 +7006,14 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.TextUnformatted("Add it:");
             ImGui.SameLine();
             if (ImGui.RadioButton("in the game's picture##lens", !c.LensInReshade)) { c.LensInReshade = false; changed = true; }
-            if (ImGui.IsItemHovered()) Ui.Tip("Added to the game's HDR picture before its tonemap, like real light. Every ReShade effect after it "
-                + "sees it as part of the scene: bloom and grading treat it like any light, and depth of field blurs it with what's behind it.");
+            if (ImGui.IsItemHovered()) Ui.Tip("Added to the game's picture before its tonemap, like real light, so bloom, grading and depth of field treat it "
+                + "as part of the scene.");
             ImGui.SameLine();
             if (ImGui.RadioButton("in ReShade (Lightwarden_LensFlare.fx)##lens", c.LensInReshade)) { c.LensInReshade = true; changed = true; }
             if (ImGui.IsItemHovered()) Ui.Tip("The flare is added in ReShade by Lightwarden_LensFlare.fx, after depth of field and motion blur, so it isn't blurred. "
                 + "Copy it to reshade-shaders\\Shaders and enable it.");
             ImGui.BeginDisabled(c.LensInReshade);
-            changed |= ImGui.Checkbox("Show the flare alone (test view)##lens", ref c.LensTest);
+            changed |= Ui.Checkbox("Show the flare alone (test view)##lens", ref c.LensTest);
             ImGui.EndDisabled();
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
                 Ui.Tip("The game's picture replaced by the flare alone, to see what it does. Not saved for ReShade: the effect has its own.");
@@ -7027,49 +7023,49 @@ public sealed partial class Plugin : IDalamudPlugin
                 DrawFxLensSections(p);
                 return changed;
             }
-            changed |= ImGui.SliderFloat("Strength##lens", ref c.LensStrength, 0f, 3f, "%.2f");
-            changed |= ImGui.SliderFloat("Threshold##lens", ref c.LensThreshold, 1.5f, 16f, "%.1f x");
+            changed |= Ui.SliderFloat("Strength##lens", ref c.LensStrength, 0f, 3f, "%.2f");
+            changed |= Ui.SliderFloat("Threshold##lens", ref c.LensThreshold, 1.5f, 16f, "%.1f x");
             if (ImGui.IsItemHovered()) Ui.Tip("How many times brighter than the picture's average light must be to flare. Lower: a bright sky, "
                 + "clouds and sunlit walls flare too. Higher: only the sun's glow and strong lamps.");
-            changed |= ImGui.SliderFloat("Ghosts##lens", ref c.LensGhosts, 0f, 3f, "%.2f");
+            changed |= Ui.SliderFloat("Ghosts##lens", ref c.LensGhosts, 0f, 3f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("Soft, tinted copies of the bright light, scaled through the centre of the screen: most mirrored "
                 + "across it, some on the same side, from small to large.");
-            changed |= ImGui.SliderFloat("Halo##lens", ref c.LensHalo, 0f, 3f, "%.2f");
+            changed |= Ui.SliderFloat("Halo##lens", ref c.LensHalo, 0f, 3f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("A soft ring round the centre of the screen: an arc for light off to the side, a full ring for light in the middle.");
-            changed |= ImGui.SliderFloat("Softness##lens", ref c.LensSoftness, 0.25f, 3f, "%.2f");
+            changed |= Ui.SliderFloat("Softness##lens", ref c.LensSoftness, 0.25f, 3f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("How blurred the ghosts are. Every ghost is equally soft on screen, small or large.");
-            changed |= ImGui.SliderFloat("Colour##lens", ref c.LensColour, 0f, 2f, "%.2f");
+            changed |= Ui.SliderFloat("Colour##lens", ref c.LensColour, 0f, 2f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("The ghosts' tints: 0 white (the colour of the light itself), 1 pastel, 2 full colour.");
-            changed |= ImGui.SliderFloat("Colour fringing##lens", ref c.LensFringe, 0f, 2f, "%.2f");
+            changed |= Ui.SliderFloat("Colour fringing##lens", ref c.LensFringe, 0f, 2f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("How far red and blue part at the ghosts' and the halo's edges.");
             ImGui.Spacing();
-            ImGui.TextUnformatted("Anamorphic");
+            Ui.Heading("Anamorphic");
             var aspect = ImGui.GetIO().DisplaySize.Y > 0f ? ImGui.GetIO().DisplaySize.X / ImGui.GetIO().DisplaySize.Y : 16f / 9f;
-            changed |= ImGui.SliderFloat("Oval##lens", ref c.LensOval, 0f, 1.5f, "%.2f");
+            changed |= Ui.SliderFloat("Oval##lens", ref c.LensOval, 0f, 1.5f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("Stretches the ghosts and the halo sideways, like an anamorphic lens: 0 round, 1 the shape of "
                 + $"your screen ({Math.Max(aspect, 1f):0.00} times as wide as tall here), past 1 wider still.");
-            changed |= ImGui.SliderFloat("Streak##lens", ref c.LensStreak, 0f, 3f, "%.2f");
+            changed |= Ui.SliderFloat("Streak##lens", ref c.LensStreak, 0f, 3f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("A long horizontal line through every bright light, the classic anamorphic flare. 0 off.");
             ImGui.BeginDisabled(!(c.LensStreak > 0f));
-            changed |= ImGui.SliderFloat("Streak length##lens", ref c.LensStreakLength, 0.25f, 4f, "%.2f");
+            changed |= Ui.SliderFloat("Streak length##lens", ref c.LensStreakLength, 0.25f, 4f, "%.2f");
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("How far the streak reaches: at 1 it fades to a third over a tenth of the screen's width.");
-            changed |= ImGui.SliderFloat("Streak colour##lens", ref c.LensStreakColour, 0f, 1f, "%.2f");
+            changed |= Ui.SliderFloat("Streak colour##lens", ref c.LensStreakColour, 0f, 1f, "%.2f");
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("0 the colour of the light itself, 1 the anamorphic blue.");
             ImGui.EndDisabled();
             ImGui.Spacing();
-            ImGui.TextUnformatted("Sun and other lights");
-            changed |= ImGui.Checkbox("Ghosts and halo from the sun only##lens", ref c.LensSunOnlyGhosts);
+            Ui.Heading("Sun and other lights");
+            changed |= Ui.Checkbox("Ghosts and halo from the sun only##lens", ref c.LensSunOnlyGhosts);
             if (ImGui.IsItemHovered()) Ui.Tip("Lamps, spell effects and mounts make no ghosts or halo: only their streak (and the game's own "
                 + "glow). The sun keeps its full flare. At night or with the sun out of view there are no ghosts at all.");
-            changed |= ImGui.SliderFloat("Sun##lens", ref c.LensSun, 0f, 6f, "%.2f x");
+            changed |= Ui.SliderFloat("Sun##lens", ref c.LensSun, 0f, 6f, "%.2f x");
             if (ImGui.IsItemHovered()) Ui.Tip("The sun's flare (its ghosts, halo and streak) times Strength. Raise it to keep a strong sun "
                 + "flare with Strength turned down for everything else.");
-            changed |= ImGui.SliderFloat("Lamps and effects##lens", ref c.LensOther, 0f, 3f, "%.2f x");
+            changed |= Ui.SliderFloat("Lamps and effects##lens", ref c.LensOther, 0f, 3f, "%.2f x");
             if (ImGui.IsItemHovered()) Ui.Tip("Every other light's flare times Strength: lamps, glowing windows, spell effects, mounts' particles, the moon.");
-            changed |= ImGui.SliderFloat("Favour the brightest##lens", ref c.LensFavour, 0f, 1f, "%.2f");
+            changed |= Ui.SliderFloat("Favour the brightest##lens", ref c.LensFavour, 0f, 1f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("Cuts the flare of lights that only just pass the threshold much more than the brightest ones, "
                 + "so ghosts come mostly from small intense lights (the sun, a bright spell flash) and not from every lamp. 0 off.");
-            changed |= ImGui.SliderFloat("Crowded-scene limit##lens", ref c.LensCrowd, 0f, 1f, "%.2f");
+            changed |= Ui.SliderFloat("Crowded-scene limit##lens", ref c.LensCrowd, 0f, 1f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("When lots of the screen flares at once (a mount covered in particles, a big spell, a street "
                 + "of lamps), the flare is turned down smoothly so it doesn't max out. One light or the sun alone isn't affected. 0 off.");
             if (ImGui.SmallButton("Suggested##lenssun"))
@@ -7099,7 +7095,7 @@ public sealed partial class Plugin : IDalamudPlugin
     {
         var changed = false;
         ImGui.Spacing();
-        ImGui.TextUnformatted("Feet in cutscenes");
+        Ui.Heading("Feet in cutscenes");
         Help("Puts the planted feet of a cutscene's own characters on the ground when they are a few centimetres off it: "
             + "sinking into or floating over a slope, steps or rough ground. Feet only: the body, framing, eye lines and hands "
             + "stay as animated. A foot that moves, is far from the ground (sitting, carried, jumping) or is on tiptoe is left "
@@ -7118,17 +7114,17 @@ public sealed partial class Plugin : IDalamudPlugin
         ImGui.PushTextWrapPos(0f);
         ImGui.TextDisabled(st);
         ImGui.PopTextWrapPos();
-        changed |= ImGui.Checkbox("Foot IK in cutscenes##feetcut", ref c.FootIkCut);
+        changed |= Ui.Checkbox("Foot IK in cutscenes##feetcut", ref c.FootIkCut);
         if (ImGui.IsItemHovered()) Ui.Tip("Off by default. Off: in cutscenes the feet are exactly as the game animates them.");
         var mx = c.FootIkCutMax * 100f;
-        if (ImGui.SliderFloat("Largest correction##feetcut", ref mx, CutFeetRules.MinMax * 100f, CutFeetRules.MaxMax * 100f, "%.0f cm"))
+        if (Ui.SliderFloat("Largest correction##feetcut", ref mx, CutFeetRules.MinMax * 100f, CutFeetRules.MaxMax * 100f, "%.0f cm"))
         { c.FootIkCutMax = CutFeetRules.ClampMax(mx / 100f); changed = true; }
         if (ImGui.IsItemHovered()) Ui.Tip("A planted foot at most this far above or below the ground is put on it; one farther off is "
             + "left as animated (6 cm to start). Larger catches deeper sinking, but also feet the animators lifted on purpose.");
-        changed |= ImGui.SliderInt("Characters##feetcut", ref c.FootIkCutChars, 1, CutFeetRules.MaxChars);
+        changed |= Ui.SliderInt("Characters##feetcut", ref c.FootIkCutChars, 1, CutFeetRules.MaxChars);
         if (ImGui.IsItemHovered()) Ui.Tip("How many of the characters in view are followed, the nearest to the camera first (6 to start).");
         // (1.69.1) the feet's corrections carry over camera cuts unless this is ticked
-        changed |= ImGui.Checkbox("Start afresh at every camera cut##feetcut", ref c.FootIkCutResetAtCuts);
+        changed |= Ui.Checkbox("Start afresh at every camera cut##feetcut", ref c.FootIkCutResetAtCuts);
         if (ImGui.IsItemHovered()) Ui.Tip("On: feet's corrections are forgotten at every camera cut and ease back in. Off: they're kept, so feet don't pop.");
         if (ImGui.SmallButton("Reset feet in cutscenes"))
         { c.FootIkCutMax = Defaults.FootIkCutMax; c.FootIkCutChars = Defaults.FootIkCutChars; c.FootIkCutResetAtCuts = Defaults.FootIkCutResetAtCuts; changed = true; }
@@ -7136,9 +7132,9 @@ public sealed partial class Plugin : IDalamudPlugin
     }
 
     // (1.134) a page of the second row: its tab, the part of its function to draw, and the experimental options' foot
-    private static bool PageBegin(string label, string page)
+    private static bool PageBegin(string label, string page, ImGuiTabItemFlags flags = ImGuiTabItemFlags.None)
     {
-        if (!ImGui.BeginTabItem(label)) return false;
+        if (!ImGui.BeginTabItem(label, flags)) return false;
         Ui.Page = page; Ui.ExpHidden = 0; Ui.ExpSeen = 0;
         return true;
     }
@@ -7183,8 +7179,8 @@ public sealed partial class Plugin : IDalamudPlugin
             4 => "Not running: the glare pass's settings come with an offset (see ReShade.log).",
             6 => "Not drawn: something else in Lightwarden skipped the game's glare pass. See ReShade.log.",
             7 => "Waiting for ReShade to take the flare's texture (it does at its next effects).",
-            8 => "Not handed over: ReShade draws its effects in another graphics API's window here (OptiScaler's frame "
-                + "generation?), which can't take the flare's texture. Use \"in the game's picture\".",
+            8 => "Not handed over: ReShade draws its effects in another graphics API's window here (frame generation?), which "
+                + "can't take the flare's texture. Use \"in the game's picture\".",
             _ => "Starting.",
         } + hidden;
     }
@@ -7274,23 +7270,22 @@ public sealed partial class Plugin : IDalamudPlugin
         else if (b.ReflRuns > 0) status = $"Active ({b.ReflDraws} material draws use it).";
         else status = "Waiting: keep the game's Screen Space Ambient Occlusion on GTAO. If it already is, see ReShade.log (and Lightwarden-Reflections-errors.txt if it exists).";
         ImGui.TextDisabled(status);
-        changed |= ImGui.Checkbox("Lightwarden reflections", ref c.Refl);
-        changed |= ImGui.SliderFloat("Intensity##refl", ref c.ReflIntensity, 0f, 3f, "%.2f");
-        changed |= ImGui.SliderFloat("Max roughness for screen-space##refl", ref c.ReflMaxRough, 0f, 1f, "%.2f");
+        changed |= Ui.Checkbox("Lightwarden reflections", ref c.Refl);
+        changed |= Ui.SliderFloat("Intensity##refl", ref c.ReflIntensity, 0f, 3f, "%.2f");
+        changed |= Ui.SliderFloat("Max roughness for screen-space##refl", ref c.ReflMaxRough, 0f, 1f, "%.2f");
         if (ImGui.IsItemHovered()) Ui.Tip("Rougher surfaces only use the blurred probe (cheaper, no grain).");
         if (ShowRefinements)   // (1.197) the public build has no box for this: it follows the look (PublicBuild.cs)
         {
-            changed |= ImGui.Checkbox("Rough reflections keep their brightness##refl", ref c.ReflBright);
+            changed |= Ui.Checkbox("Rough reflections keep their brightness##refl", ref c.ReflBright);
             if (ImGui.IsItemHovered()) Ui.Tip("Rough reflections keep more of their brightness instead of coming out too dark; smooth surfaces are unchanged.\nCost: "
                 + "none.");
         }
         if (ShowRefinements)   // (1.197) the public build has no box for this: it follows the look (PublicBuild.cs)
         {
             // (plugin 1.172, add-on 1.162; audit S3-E3)
-            changed |= ImGui.Checkbox("History kept inside edges##refl", ref c.ReflHistEdges);
-            if (ImGui.IsItemHovered()) Ui.Tip("On rough surfaces, the reflection along a character's or an object's outline no longer picks up a little of what's behind or in "
-                + "front of it.\nLook at rough floors and walls along silhouettes while the camera moves.\nCost: about 6 more texture reads a pixel in one "
-                + "reflection pass.");
+            changed |= Ui.Checkbox("History kept inside edges##refl", ref c.ReflHistEdges);
+            if (ImGui.IsItemHovered()) Ui.Tip("On rough surfaces, reflections along outlines stop picking up what's behind or in front.\nCost: about 6 more "
+                + "reads a pixel in one pass.");
             if (c.ReflHistEdges && c.Refl && c.Enabled && p.AddonMinorNow < 262) ImGui.TextDisabled("This needs the ReShade add-on 1.162 (it's older: nothing changes).");
         }
         if (ShowRefinements)   // (1.196) the public build has no box for this: it follows the look (PublicBuild.cs)
@@ -7299,11 +7294,9 @@ public sealed partial class Plugin : IDalamudPlugin
             if (c.ReflHistEdges)
             {
                 ImGui.Indent();
-                changed |= ImGui.Checkbox("... on mirror-like surfaces too##reflhistmore", ref c.ReflHistMore);
-                if (ImGui.IsItemHovered()) Ui.Tip("The option above only covered rough surfaces. On smooth ones, where reflections are sharpest, an "
-                    + "outline could still pick up its neighbour, and one bad pixel could drop the whole build-up.\nOn: the same check there, "
-                    + "and a rough surface's blur no longer takes in a different surface beside it.\nCost: about 0.02 ms (estimated). Needs "
-                    + "add-on 1.186.");
+                changed |= Ui.Checkbox("... on mirror-like surfaces too##reflhistmore", ref c.ReflHistMore);
+                if (ImGui.IsItemHovered()) Ui.Tip("The same outline check on smooth surfaces, where reflections are sharpest; rough blur also stops mixing in "
+                    + "neighbouring surfaces.\nCost: about 0.02 ms.");
                 if (c.ReflHistMore)
                 {
                     var hmCmp = p.reflHistMoreCompare;
@@ -7315,11 +7308,11 @@ public sealed partial class Plugin : IDalamudPlugin
         }
         if (Ui.Exp(c.ReflReuse))   // (1.134) experimental: hidden while off, unless shown
         {
-            changed |= ImGui.Checkbox("Rough surfaces: half-resolution rays, re-used between pixels (experimental)##refl", ref c.ReflReuse);
+            changed |= Ui.Checkbox("Rough surfaces: half-resolution rays, re-used between pixels (experimental)##refl", ref c.ReflReuse);
             if (ImGui.IsItemHovered()) Ui.Tip("Rough surfaces trace one ray per 2x2 pixels and share them: a quarter of the rays, slightly more grain.");
         }
         // (plugin 1.0, add-on 1.0) characters' gear
-        changed |= ImGui.Checkbox("Characters' gear reflects the screen##refl", ref c.ReflGear);
+        changed |= Ui.Checkbox("Characters' gear reflects the screen##refl", ref c.ReflGear);
         if (ImGui.IsItemHovered()) Ui.Tip("Armour, weapons and jewellery reflect what's on screen, as strongly as their material says. Skin and hair are "
             + "untouched.\nCost: 0.2-1 ms of CPU; \"In the game's own draw\" cuts most of it.");
         if (c.ReflGear && c.Refl && c.Enabled) ImGui.TextDisabled(GearReflStatusText(p.atmos));
@@ -7328,23 +7321,23 @@ public sealed partial class Plugin : IDalamudPlugin
         {
             ImGui.Indent();
             if (p.AddonMinorNow < GearOneDrawAddonMinor) ImGui.BeginDisabled();
-            changed |= ImGui.Checkbox("In the game's own draw (faster)##refl", ref c.ReflGearOneDraw);
+            changed |= Ui.Checkbox("In the game's own draw (faster)##refl", ref c.ReflGearOneDraw);
             if (p.AddonMinorNow < GearOneDrawAddonMinor) ImGui.EndDisabled();
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Gear gets its reflection in the game's own draw instead of being drawn twice more. Same picture, much cheaper.");
             ImGui.Unindent();
         }
         // (plugin 1.2, add-on 1.2) gear polish and shine
-        changed |= ImGui.SliderFloat("Gear polish##refl", ref c.GearPolish, 0f, 1f, "%.2f");
+        changed |= Ui.SliderFloat("Gear polish##refl", ref c.GearPolish, 0f, 1f, "%.2f");
         if (ImGui.IsItemHovered()) Ui.Tip("Metal gear gets glossier: smaller, sharper highlights and sharper reflections. Cloth, leather and skin are untouched. "
             + "0 off.");
         ImGui.BeginDisabled(!c.ReflGear);
-        changed |= ImGui.SliderFloat("Gear shine##refl", ref c.GearShine, 1f, 4f, "%.2f");
+        changed |= Ui.SliderFloat("Gear shine##refl", ref c.GearShine, 1f, 4f, "%.2f");
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Gear's reflections brighter than the game's shaders make them, never past a full mirror. 1 as the game's. Needs "
             + "\"Characters' gear reflects the screen\".");
         // (plugin 1.4, add-on 1.4) older gear's metal like newer gear's
         ImGui.BeginDisabled(!c.ReflGear);
-        changed |= ImGui.Checkbox("Older gear's metal like newer gear's##refl", ref c.OlderMetalLikeNewer);
+        changed |= Ui.Checkbox("Older gear's metal like newer gear's##refl", ref c.OlderMetalLikeNewer);
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Older gear's metal reflects like newer gear's, in the metal's own colour. Needs \"Characters' gear reflects the "
             + "screen\".");
@@ -7352,12 +7345,12 @@ public sealed partial class Plugin : IDalamudPlugin
         // (plugin 1.5, add-on 1.5) older gear's metal lit like newer gear's: its sun highlight, and its painted-on colour taken off
         ImGui.Indent();
         ImGui.BeginDisabled(!c.ReflGear || !c.OlderMetalLikeNewer);
-        changed |= ImGui.Checkbox("Sun highlight like newer gear's##refl", ref c.OlderMetalSun);
+        changed |= Ui.Checkbox("Sun highlight like newer gear's##refl", ref c.OlderMetalSun);
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Older gear's metal gets small bright sun highlights like newer gear, instead of a broad dim sheen. Needs \"Older "
             + "gear's metal like newer gear's\".");
         ImGui.BeginDisabled(!c.ReflGear || !c.OlderMetalLikeNewer);
-        changed |= ImGui.Checkbox("Bare metal (no painted-on colour)##refl", ref c.OlderMetalBare);
+        changed |= Ui.Checkbox("Bare metal (no painted-on colour)##refl", ref c.OlderMetalBare);
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Takes the painted-on colour off older gear's metal, so it shows only its reflection. 1 takes it all off.\nCost: each "
             + "older gear draw is drawn once more.");
@@ -7365,25 +7358,25 @@ public sealed partial class Plugin : IDalamudPlugin
         {
             ImGui.BeginDisabled(!c.ReflGear || !c.OlderMetalLikeNewer);
             ImGui.SetNextItemWidth(180);
-            changed |= ImGui.SliderFloat("How much##olderbare", ref c.OlderMetalBareAmount, 0f, 1f, "%.2f");
+            changed |= Ui.SliderFloat("How much##olderbare", ref c.OlderMetalBareAmount, 0f, 1f, "%.2f");
             ImGui.EndDisabled();
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("How much of older metal's painted-on colour comes off: "
                 + "1 all of it (as newer gear's metal), 0.5 half.");
         }
         // (plugin 1.6, add-on 1.6) older gear's metal's reflections as sharp as newer gear's
         ImGui.BeginDisabled(!c.ReflGear || !c.OlderMetalLikeNewer);
-        changed |= ImGui.Checkbox("Sharp reflections like newer gear's##refl", ref c.OlderMetalSharp);
+        changed |= Ui.Checkbox("Sharp reflections like newer gear's##refl", ref c.OlderMetalSharp);
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Older gear's metal reflects as sharply as newer gear's, instead of an even blur. Needs \"Older gear's metal like newer "
             + "gear's\".");
         // (plugin 1.18, add-on 1.18) older gear's metal's lamp and camera light highlights like newer gear's
         ImGui.BeginDisabled(!c.ReflGear || !c.OlderMetalLikeNewer);
-        changed |= ImGui.Checkbox("Lamp highlights like newer gear's##refl", ref c.OlderMetalLamps);
+        changed |= Ui.Checkbox("Lamp highlights like newer gear's##refl", ref c.OlderMetalLamps);
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Older gear's metal gets small bright lamp highlights like newer gear.\nCost: about 0.1 ms and 140-220 MB of video "
             + "memory.");
         ImGui.BeginDisabled(!c.ReflGear || !c.OlderMetalLikeNewer);
-        changed |= ImGui.Checkbox("Camera light highlight like newer gear's##refl", ref c.OlderMetalCamera);
+        changed |= Ui.Checkbox("Camera light highlight like newer gear's##refl", ref c.OlderMetalCamera);
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Older gear's metal gets the camera light's small bright spot like newer gear.\nCost: each older gear draw twice more; "
             + "about 60 MB.");
@@ -7392,17 +7385,17 @@ public sealed partial class Plugin : IDalamudPlugin
         ImGui.Unindent();
         // (plugin 1.3.1, add-on 1.3.1) the gear's metal, shown
         ImGui.BeginDisabled(!c.ReflGear);
-        changed |= ImGui.Checkbox("Show gear's metal (test)##refl", ref c.GearMetalView);
+        changed |= Ui.Checkbox("Show gear's metal (test)##refl", ref c.GearMetalView);
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Test view: magenta for older gear's metal, cyan for newer gear's. Turn it off for play.");
         if (c.GearMetalView && c.ReflGear && c.Refl && c.Enabled) ImGui.TextDisabled(GearMetalViewStatusText(p.atmos));
         // (plugin 1.3, add-on 1.3) hair polish
-        changed |= ImGui.SliderFloat("Hair polish##refl", ref c.HairPolish, 0f, 1f, "%.2f");
+        changed |= Ui.SliderFloat("Hair polish##refl", ref c.HairPolish, 0f, 1f, "%.2f");
         if (ImGui.IsItemHovered()) Ui.Tip("Hair's highlights get narrower and brighter (ears, tails and fur too). 0 off. \"Less shimmer\" calms any sparkle.");
         if (c.Enabled && (c.GearPolish > 0f || c.HairPolish > 0f || (c.ReflGear && c.Refl && c.GearShine > 1f))) ImGui.TextDisabled(GearPolishStatusText(p.atmos, c));
         // ((1.22 prune) "Rough surfaces: half-resolution rays, not re-used (faster, speckles)" (plugin 0.68, add-on 0.73): parked)
         // (plugin 1.9, add-on 1.9) the research plan's first reflection fixes
-        changed |= ImGui.Checkbox("Reflect as the game's materials do##refl", ref c.ReflFixes);
+        changed |= Ui.Checkbox("Reflect as the game's materials do##refl", ref c.ReflFixes);
         if (ImGui.IsItemHovered()) Ui.Tip("Scenery reflects only as much as its material says (no shine on leaves or dirt), walls darken only the probe part, and "
             + "back-face hits are ignored.");
         if (c.ReflFixes)
@@ -7415,16 +7408,16 @@ public sealed partial class Plugin : IDalamudPlugin
         if (c.ReflFixes)
         {
             ImGui.Indent();
-            changed |= ImGui.Checkbox("Where the screen has nothing: the game's probe##reflprobe", ref c.ReflProbe);
+            changed |= Ui.Checkbox("Where the screen has nothing: the game's probe##reflprobe", ref c.ReflProbe);
             if (ImGui.IsItemHovered()) Ui.Tip("Where the screen has nothing to reflect, the game's probe reflection is used, so shiny scenery reflects the sky.");
             if (c.ReflProbe && c.Refl && c.Enabled && p.AddonMinorNow < 110) ImGui.TextDisabled("This needs the ReShade add-on 1.10 (it's older: nothing changes).");
             ImGui.Unindent();
         }
-        changed |= ImGui.SliderFloat("Thickness (m)##refl", ref c.ReflThickness, 0.05f, 2f, "%.2f");
+        changed |= Ui.SliderFloat("Thickness (m)##refl", ref c.ReflThickness, 0.05f, 2f, "%.2f");
         if (ImGui.IsItemHovered()) Ui.Tip("How thick objects are assumed to be when a reflection ray passes behind them.");
         var q = Math.Clamp(c.ReflQuality, 0, ReflQualities.Length - 1);
         ImGui.SetNextItemWidth(220);
-        if (ImGui.BeginCombo("Quality##refl", ReflQualities[q]))
+        if (Ui.BeginCombo("Quality##refl", ReflQualities[q]))
         {
             for (var i = 0; i < ReflQualities.Length; i++)
                 if (ImGui.Selectable(ReflQualities[i], i == q)) { c.ReflQuality = i; changed = true; }
@@ -7446,7 +7439,7 @@ public sealed partial class Plugin : IDalamudPlugin
         changed |= DrawSurfacesRest(p, c);
         ImGui.Separator();
         ImGui.PushTextWrapPos(0f);
-        ImGui.TextDisabled("Also for rain: rings on lakes and the sea (Water & Surfaces, Mirror: \"Ripples, wakes and bow waves\"); rain lit by "
+        ImGui.TextDisabled("Also for rain: rings on lakes and the sea (Water & Surfaces, Mirror: \"Ripples on water\"); rain lit by "
             + "lamps and shade (Fog, Effects in fog: \"Rain and snow lit by the fog's light\", now " + (c.Fog && c.FogPrecip ? "on" : "off")
             + "); rain leaning with the wind (Wind & air).");
         ImGui.PopTextWrapPos();
@@ -7456,7 +7449,6 @@ public sealed partial class Plugin : IDalamudPlugin
     private static bool DrawSnowPage(Plugin p, Configuration c)
     {
         var changed = DrawGameSnow(p, c);
-        ImGui.Separator();
         changed |= DrawSnowFall(p, c);
         ImGui.Separator();
         changed |= DrawSurfacesRest(p, c);
@@ -7474,11 +7466,11 @@ public sealed partial class Plugin : IDalamudPlugin
         var changed = false;
         var b = p.bridge;
         // (1.156) wet streets and lying snow: the Rain and Snow pages (Sky & Weather); the sparkle on snow and sand: Materials
-        if (Ui.Pg("rain") && ImGui.CollapsingHeader("Wet streets##surf", ImGuiTreeNodeFlags.DefaultOpen)) changed |= DrawWet(p, c, b);
-        if (Ui.Pg("snow") && ImGui.CollapsingHeader("Snow on the ground##surf", ImGuiTreeNodeFlags.DefaultOpen)) changed |= DrawSnow(p, c);
-        if (Ui.Pg("materials") && ImGui.CollapsingHeader("Sparkle on snow and sand##surf", ImGuiTreeNodeFlags.DefaultOpen)) changed |= DrawSparkle(p, c);   // ((1.82 SS) Sparkle.cs)
-        if (Ui.Pg("materials") && ImGui.CollapsingHeader("Sharper highlights (specular anti-aliasing)##surf", ImGuiTreeNodeFlags.DefaultOpen)) changed |= DrawSpecAa(p, c);
-        if (Ui.Pg("materials") && ImGui.CollapsingHeader("Relief and hex tiling##surf", ImGuiTreeNodeFlags.DefaultOpen)) changed |= DrawPom(p, c);   // ((plugin 1.38; 1.104.6 from Lighting)
+        if (Ui.Pg("rain")) { changed |= DrawWet(p, c, b); }
+        if (Ui.Pg("snow")) { changed |= DrawSnow(p, c); }
+        if (Ui.Pg("materials")) { changed |= DrawSparkle(p, c); }   // ((1.82 SS) Sparkle.cs)
+        if (Ui.Pg("materials")) { changed |= DrawSpecAa(p, c); }
+        if (Ui.Pg("materials")) { changed |= DrawPom(p, c); }   // ((plugin 1.38; 1.104.6 from Lighting)
         return changed;
     }
 
@@ -7488,8 +7480,9 @@ public sealed partial class Plugin : IDalamudPlugin
     {
         var changed = false;
         var b = p.bridge;
-        if (Ui.Pg("waterrefl") && ImGui.CollapsingHeader("Water reflections##wtab", ImGuiTreeNodeFlags.DefaultOpen))
+        if (Ui.Pg("waterrefl"))
         {
+        Ui.Heading("Water reflections##wtab");
         Help("The game reflects the scene in water through a half-resolution, 8-bit, heavily blurred map. "
             + "This makes that map at full resolution, unblurred, from the full-resolution scene; the water's own waves still "
             + "distort it. Works on its own (Lightwarden reflections can be off). Uses Quality and Thickness from the Water & Surfaces tab's reflections. "
@@ -7515,15 +7508,17 @@ public sealed partial class Plugin : IDalamudPlugin
                     : (fog & 128) != 0 ? " Pixel-projected reflections: compiling (a few seconds, the first time only)."
                     : " Pixel-projected reflections: waiting.";
         }
+        else if ((b.PlanarStatus & (1u << 22)) != 0)   // (1.207.3: the add-on's planar status bit 22)
+            ws = "Off on this AMD Radeon RX 9000: its driver crashes building Lightwarden's water pass, so water keeps the game's own reflections for now.";
         else ws = "Waiting: no water on screen, or the game's Real-Time Reflections are off.";
         ImGui.TextDisabled(ws);
-        changed |= ImGui.Checkbox("Lightwarden water reflections", ref c.ReflWater);
+        changed |= Ui.Checkbox("Lightwarden water reflections", ref c.ReflWater);
         // (plugin 1.48) the flicker under piers and decks fixed (the add-on's WaterCS; on by default, a fix)
         if (ShowRefinements)   // (1.197) the public build has no box for this: it follows the look (PublicBuild.cs)
         {
             if (p.AddonMinorNow >= SteadyAddonMinor)
             {
-                changed |= ImGui.Checkbox("Steady under piers and decks##water", ref c.WaterSteady);
+                changed |= Ui.Checkbox("Steady under piers and decks##water", ref c.WaterSteady);
                 if (ImGui.IsItemHovered()) Ui.Tip("Under piers and awnings, water shows a steady underside instead of flickering between guesses. Costs next to nothing.");
             }
             else ImGui.TextDisabled($"Steady under piers and decks: needs the ReShade add-on 1.48 (this one is 1.{p.AddonMinorNow % 100:00}).");
@@ -7531,22 +7526,21 @@ public sealed partial class Plugin : IDalamudPlugin
         if (ShowRefinements)   // (1.197) the public build has no box for this: it follows the look (PublicBuild.cs)
         {
             // (plugin 1.84.1) the blank patch round the sun and moon filled (the add-on's WaterCS, 1.84.2; on by default, a fix)
-            changed |= ImGui.Checkbox("The sky stays in the water round the sun and moon##water", ref c.WaterSunSky);
+            changed |= Ui.Checkbox("The sky stays in the water round the sun and moon##water", ref c.WaterSunSky);
             if (ImGui.IsItemHovered()) Ui.Tip("Keeps the sky in the water round the sun and moon instead of leaving a dark patch.\nCost: none.");
         }
         // (plugin 1.170, add-on 1.160) pixel-projected reflections on level water, and steady sloped water (both new: off by default)
         if (p.AddonMinorNow < PprAddonMinor) ImGui.BeginDisabled();
-        changed |= ImGui.Checkbox("Pixel-projected reflections on level water##water", ref c.WaterPpr);
+        changed |= Ui.Checkbox("Pixel-projected reflections on level water##water", ref c.WaterPpr);
         if (p.AddonMinorNow < PprAddonMinor) ImGui.EndDisabled();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-            Ui.Tip("On flat water, each reflection is placed exactly by mirroring the screen across the water's surface, instead of being "
-                + "searched for along a ray. Up to three water levels at once (a river's upper and lower reaches); sloped water keeps the "
-                + "search.\nCost: about 0.2-0.5 ms, less search work in return. Needs add-on 1.160.");
+            Ui.Tip("Flat water mirrors the screen exactly instead of searching along rays, for up to three water levels; sloped "
+                + "water keeps the search.\nCost: about 0.2-0.5 ms.");
         if (c.WaterPpr)
         {
             ImGui.SetNextItemWidth(220);
             if (p.AddonMinorNow < PprAddonMinor) ImGui.BeginDisabled();
-            changed |= ImGui.SliderInt("Fill gaps up to (px)##waterppr", ref c.WaterPprFill, 0, 7);
+            changed |= Ui.SliderInt("Fill gaps up to (px)##waterppr", ref c.WaterPprFill, 0, 7);
             if (p.AddonMinorNow < PprAddonMinor) ImGui.EndDisabled();
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
                 Ui.Tip("Where no pixel of the screen lands on a water pixel, the nearest one this many pixels away is used. 2 to start; "
@@ -7555,17 +7549,16 @@ public sealed partial class Plugin : IDalamudPlugin
         if (ShowRefinements)   // (1.197) the public build has no box for this: it follows the look (PublicBuild.cs)
         {
             if (p.AddonMinorNow < PprAddonMinor) ImGui.BeginDisabled();
-            changed |= ImGui.Checkbox("Steady sloped water##water", ref c.WaterSteadySlopes);
+            changed |= Ui.Checkbox("Steady sloped water##water", ref c.WaterSteadySlopes);
             if (p.AddonMinorNow < PprAddonMinor) ImGui.EndDisabled();
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-                Ui.Tip("Rivers with angled sections (rapids between level stretches) can flicker where the water is near the line between "
-                    + "\"level\" and \"sloped\". This blends the two, so the reflection doesn't jump between them.\nCost: none. Needs add-on "
-                    + "1.160.");
+                Ui.Tip("Blends level and sloped water on rivers with rapids, so the reflection doesn't flicker between them.\nCost: "
+                    + "none.");
             if (c.WaterSteadySlopes)
             {
                 ImGui.SetNextItemWidth(220);
                 if (p.AddonMinorNow < PprAddonMinor) ImGui.BeginDisabled();
-                if (ImGui.SliderInt("Blend width (degrees)##waterslope", ref c.WaterSlopeBlend, 0, 21))
+                if (Ui.SliderInt("Blend width (degrees)##waterslope", ref c.WaterSlopeBlend, 0, 21))
                 {
                     c.WaterSlopeBlend = Math.Clamp((c.WaterSlopeBlend + 1) / 3 * 3, 0, 21);   // (the add-on takes steps of 3)
                     changed = true;
@@ -7576,39 +7569,39 @@ public sealed partial class Plugin : IDalamudPlugin
                         + "switch. Steps of 3.\nCost: none.");
             }
         }
-        changed |= ImGui.SliderFloat("Roughness##water", ref c.WaterRough, 0f, 0.3f, "%.3f");
+        changed |= Ui.SliderFloat("Roughness##water", ref c.WaterRough, 0f, 0.3f, "%.3f");
         if (ImGui.IsItemHovered()) Ui.Tip("0 = perfect mirror. Higher blurs reflections more the farther the reflected thing is from the water "
             + "(sharp where it touches the surface, soft far away), like rippled water.");
-        changed |= ImGui.SliderFloat("Reflection haze##water", ref c.WaterHaze, 0f, 2f, "%.2f");
+        changed |= Ui.SliderFloat("Reflection haze##water", ref c.WaterHaze, 0f, 2f, "%.2f");
         if (ImGui.IsItemHovered()) Ui.Tip("Adds the fog of a reflection's own path, so distant reflections look as hazy as they should. 1 matches the game's fog.");
-        changed |= ImGui.SliderFloat("Effects up to (m)##water", ref c.WaterSharp, 5f, 200f, "%.0f m");
+        changed |= Ui.SliderFloat("Effects up to (m)##water", ref c.WaterSharp, 5f, 200f, "%.0f m");
         if (ImGui.IsItemHovered()) Ui.Tip("Reflections of things nearer than this include particles, spells and flames from last frame.");
         // ((1.22 prune) "Game's own reflections for distant water" with "Lightwarden up to (m)" (add-on 0.24): parked; Lightwarden's
         // reflections everywhere and the game's own water reflection work skipped, as with it off)
-        changed |= ImGui.SliderFloat("Ripple smoothing (px)##water", ref c.WaterRipple, 0f, 16f, "%.1f");
+        changed |= Ui.SliderFloat("Ripple smoothing (px)##water", ref c.WaterRipple, 0f, 16f, "%.1f");
         if (ImGui.IsItemHovered()) Ui.Tip("Blurs the water's reflection sideways so wave shifts don't break it into slats. 0 off.");
-        changed |= ImGui.Checkbox("Reflect the sky seen on screen##water", ref c.WaterSky);
+        changed |= Ui.Checkbox("Reflect the sky seen on screen##water", ref c.WaterSky);
         if (ImGui.IsItemHovered()) Ui.Tip("Where a reflection finds nothing on screen, it shows the real sky from last frame instead of the game's blurry "
             + "cubemap.");
         if (c.WaterSky)
         {
-            changed |= ImGui.SliderFloat("Sky brightness##water", ref c.WaterSkyBrightness, 0.25f, 2f, "%.2f");
+            changed |= Ui.SliderFloat("Sky brightness##water", ref c.WaterSkyBrightness, 0.25f, 2f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("1 = the reflected sky as bright as the sky itself (the water's own reflectance still applies). "
                 + "Lower it if reflected sky looks brighter than the water around it.");
             if (ShowRefinements)   // (1.197) the public build has no box for this: it follows the look (PublicBuild.cs)
             {
-                changed |= ImGui.Checkbox("Remember the sky##water", ref c.WaterSkyMemory);
+                changed |= Ui.Checkbox("Remember the sky##water", ref c.WaterSkyMemory);
                 if (ImGui.IsItemHovered()) Ui.Tip("Remembers the sky the screen has shown, so reflections whose sky is off screen still get it. Restarts in a new zone.");
             }
         }
-        changed |= ImGui.Checkbox("Show where reflections come from##water", ref c.WaterSourceView);
+        changed |= Ui.Checkbox("Show where reflections come from##water", ref c.WaterSourceView);
         if (ImGui.IsItemHovered()) Ui.Tip("Test view: each water reflection coloured by its source (green screen, blue mirror, cyan sky, magenta remembered sky, "
             + "checkered green pixel-projected, dark none).");
         if (ImGui.SmallButton("Reset water")) { c.WaterPpr = Defaults.WaterPpr; c.WaterPprFill = Defaults.WaterPprFill; c.WaterSteadySlopes = Defaults.WaterSteadySlopes; c.WaterSlopeBlend = Defaults.WaterSlopeBlend; c.WaterSourceView = Defaults.WaterSourceView; c.WaterRough = Defaults.WaterRough; c.WaterSharp = Defaults.WaterSharp; c.WaterRipple = Defaults.WaterRipple; c.WaterHaze = Defaults.WaterHaze; c.WaterSky = Defaults.WaterSky; c.WaterSkyBrightness = Defaults.WaterSkyBrightness; c.WaterSkyMemory = Defaults.WaterSkyMemory; changed = true; }
         }
-        if ((Ui.Pg("water") || Ui.Pg("waves")) && ImGui.CollapsingHeader("Lightwarden's water: waves, the moving surface, caustics##wtab", ImGuiTreeNodeFlags.DefaultOpen)) changed |= DrawWaterOwn(p, c, b);   // (1.21 water)
-        if (Ui.Pg("mirror") && ImGui.CollapsingHeader("Planar mirror##wtab", ImGuiTreeNodeFlags.DefaultOpen)) changed |= DrawPlanar(p, c, b);   // ((1.21 mirror) p: the cull's status)
-        if (Ui.Pg("mirror") && ImGui.CollapsingHeader("Ripples, wakes and bow waves##wtab", ImGuiTreeNodeFlags.DefaultOpen)) changed |= DrawRipples(p, c, b);
+        if ((Ui.Pg("water") || Ui.Pg("waves"))) { changed |= DrawWaterOwn(p, c, b); }   // (1.21 water)
+        if (Ui.Pg("mirror")) { changed |= DrawPlanar(p, c, b); }   // ((1.21 mirror) p: the cull's status)
+        if (Ui.Pg("mirror")) { changed |= DrawRipples(p, c, b); }
         return changed;
     }
 
@@ -7616,81 +7609,80 @@ public sealed partial class Plugin : IDalamudPlugin
     private static bool DrawWaterOwn(Plugin p, Configuration c, SharedBridge? b)
     {
         var changed = false;
-        ImGui.Separator();
-        ImGui.TextUnformatted("The water's own shaders");
+        Ui.Heading("The water's own shaders");
         Help("Lightwarden draws the water's surface with its own copies of the game's water shaders, each checked to give the "
             + "same picture. On its own it changes nothing you can see: it is what the upgrades below need. A water shader "
             + "Lightwarden doesn't know keeps the game's (the status names it).\nThe first time each kind of water is drawn, "
             + "the game pauses briefly while its copy is compiled (kept on disk after that).\nSeen from under the water, the "
             + "upgrades below don't apply.");   // (1.21.1 water)
         ImGui.TextDisabled(WaterOwnStatusText(p, c, b));
-        changed |= ImGui.Checkbox("Lightwarden's own water shaders##wown", ref c.WaterOwn);
+        changed |= Ui.Checkbox("Lightwarden's own water shaders##wown", ref c.WaterOwn);
         if (c.WaterOwn)
         {
             if (Ui.Pg("water"))
             {
-                changed |= ImGui.Checkbox("Ripples and rain rings in the full normal##wown", ref c.WaterOwnRipples);
+                changed |= Ui.Checkbox("Ripples and rain rings in the full normal##wown", ref c.WaterOwnRipples);
                 if (ImGui.IsItemHovered()) Ui.Tip("Ripples and rain rings tilt the whole water surface, so its brightness, the sky's reflection and the sun's glint "
                     + "follow them.");
                 if (c.WaterOwnRipples)
                 {
                     ImGui.SetNextItemWidth(220);
-                    changed |= ImGui.SliderFloat("Their strength##wown", ref c.WaterOwnRippleStrength, 0f, 2f, "%.2f");
+                    changed |= Ui.SliderFloat("Their strength##wown", ref c.WaterOwnRippleStrength, 0f, 2f, "%.2f");
                 }
-                changed |= ImGui.Checkbox("Sun glint the size of the sun##wown", ref c.WaterOwnGlint);
+                changed |= Ui.Checkbox("Sun glint the size of the sun##wown", ref c.WaterOwnGlint);
                 if (ImGui.IsItemHovered()) Ui.Tip("The sun's glint becomes its real reflection on the waves: a small disc on calm water, a glitter path on rough.");   // (1.21.1 water)
                 if (c.WaterOwnGlint)
                 {
                     ImGui.SetNextItemWidth(220);
-                    changed |= ImGui.SliderFloat("Glint brightness##wown", ref c.WaterOwnGlintStrength, 0f, 4f, "%.2f");
+                    changed |= Ui.SliderFloat("Glint brightness##wown", ref c.WaterOwnGlintStrength, 0f, 4f, "%.2f");
                     ImGui.SetNextItemWidth(220);
-                    changed |= ImGui.SliderFloat("Sun size (degrees)##wown", ref c.WaterOwnSunDeg, 0.05f, 3f, "%.2f");
+                    changed |= Ui.SliderFloat("Sun size (degrees)##wown", ref c.WaterOwnSunDeg, 0.05f, 3f, "%.2f");
                     if (ImGui.IsItemHovered()) Ui.Tip("The sun's (or moon's) radius in the sky. The real one is about 0.27; larger gives a "
                         + "bigger, softer glint.");
                 }
-                changed |= ImGui.Checkbox("Refraction to the real depth##wown", ref c.WaterOwnRefract);
+                changed |= Ui.Checkbox("Refraction to the real depth##wown", ref c.WaterOwnRefract);
                 if (ImGui.IsItemHovered()) Ui.Tip("What you see through the water bends to the floor it really meets, so the floor seems shallower and wavers with the "
                     + "waves.");   // (1.21.1 water)
                 if (c.WaterOwnRefract)
                 {
                     ImGui.SetNextItemWidth(220);
-                    changed |= ImGui.SliderFloat("Searched up to (m)##wown", ref c.WaterOwnDepthMax, 1f, 200f, "%.0f m");
+                    changed |= Ui.SliderFloat("Searched up to (m)##wown", ref c.WaterOwnDepthMax, 1f, 200f, "%.0f m");
                 }
-                changed |= ImGui.Checkbox("Absorption along the path##wown", ref c.WaterOwnAbsorb);
+                changed |= Ui.Checkbox("Absorption along the path##wown", ref c.WaterOwnAbsorb);
                 if (ImGui.IsItemHovered()) Ui.Tip("The floor under water fades colour by colour along the light's real path, red first, as real water does.");
                 if (c.WaterOwnAbsorb)
                 {
                     ImGui.SetNextItemWidth(220);
-                    changed |= ImGui.SliderFloat("Clarity##wown", ref c.WaterOwnClarity, 0.25f, 4f, "%.2f");
+                    changed |= Ui.SliderFloat("Clarity##wown", ref c.WaterOwnClarity, 0.25f, 4f, "%.2f");
                     if (ImGui.IsItemHovered()) Ui.Tip("1: matched to the zone's own water. Higher: clearer water, the floor shown further.");   // (1.21.1 water)
                 }
                 // (1.44) caustics from the real waves
-                changed |= ImGui.Checkbox("Caustics from the real waves##wown", ref c.WaterOwnCaustics);
+                changed |= Ui.Checkbox("Caustics from the real waves##wown", ref c.WaterOwnCaustics);
                 if (ImGui.IsItemHovered()) Ui.Tip("The light pattern on the floor under water comes from the real waves, moving and blurring with depth.\nCost: about "
                     + "0.3-0.9 ms where water fills the screen.");
                 if (c.WaterOwnCaustics)
                 {
                     ImGui.SetNextItemWidth(220);
-                    changed |= ImGui.SliderFloat("Caustics strength##wown", ref c.WaterOwnCausticsStrength, 0f, 4f, "%.2f");
+                    changed |= Ui.SliderFloat("Caustics strength##wown", ref c.WaterOwnCausticsStrength, 0f, 4f, "%.2f");
                     if (ImGui.IsItemHovered()) Ui.Tip("How bright the lines are against the game's own strength for the zone. 1 to start.");
                     ImGui.SetNextItemWidth(220);
-                    changed |= ImGui.SliderFloat("Caustics depth scale##wown", ref c.WaterOwnCausticsDepth, 0.25f, 4f, "%.2f");
+                    changed |= Ui.SliderFloat("Caustics depth scale##wown", ref c.WaterOwnCausticsDepth, 0.25f, 4f, "%.2f");
                     if (ImGui.IsItemHovered()) Ui.Tip("The waves focus the light more the deeper the floor lies. Above 1 the pattern is "
                         + "drawn as if the floor were that many times deeper: tighter, busier lines in the shallows. Below 1: broader and calmer. "
                         + "1 is the real depth.");
                 }
                 // (1.46) the same with the camera under water
-                changed |= ImGui.Checkbox("Caustics from the real waves under water##wown", ref c.WaterOwnDiveCaustics);
+                changed |= Ui.Checkbox("Caustics from the real waves under water##wown", ref c.WaterOwnDiveCaustics);
                 if (ImGui.IsItemHovered()) Ui.Tip("Under water, the caustics come from the real waves, following the sun.\nCost: well under 0.1 ms, only under water.");
                 if (c.WaterOwnDiveCaustics)
                 {
                     ImGui.SetNextItemWidth(220);
-                    changed |= ImGui.SliderFloat("Under water strength##wown", ref c.WaterOwnDiveStrength, 0f, 4f, "%.2f");
+                    changed |= Ui.SliderFloat("Under water strength##wown", ref c.WaterOwnDiveStrength, 0f, 4f, "%.2f");
                     if (ImGui.IsItemHovered()) Ui.Tip("x the pattern's brightness. 1: as bright on average as the game's own pattern.");
                     if (!c.WaterOwnCaustics)
                     {
                         ImGui.SetNextItemWidth(220);
-                        changed |= ImGui.SliderFloat("Caustics depth scale##wowndive", ref c.WaterOwnCausticsDepth, 0.25f, 4f, "%.2f");
+                        changed |= Ui.SliderFloat("Caustics depth scale##wowndive", ref c.WaterOwnCausticsDepth, 0.25f, 4f, "%.2f");
                         if (ImGui.IsItemHovered()) Ui.Tip("Above 1 the pattern focuses as in deeper water: tighter, busier lines. Below 1: broader and calmer.");
                     }
                 }
@@ -7726,11 +7718,9 @@ public sealed partial class Plugin : IDalamudPlugin
     {
         var changed = false;
         ImGui.Spacing();
-        ImGui.TextUnformatted("Cinematic water");
-        if (ImGui.IsItemHovered()) Ui.Tip("Made to look good rather than to be exact: strong light shafts under water, sparkling, "
-            + "crystalline water. Each part off by default; every slider goes well past subtle. Needs the ReShade add-on 1.48.");
+        Ui.Heading("Cinematic water", "Made to look good rather than to be exact: strong light shafts under water, sparkling, "
+            + "crystalline water. Each part off by default; every slider goes well past subtle.");
         if (p.AddonMinorNow < Plugin.WaterCineAddonMinor) { ImGui.TextDisabled("(needs the ReShade add-on 1.48)"); }
-        ImGui.SameLine();
         if (ImGui.SmallButton("Cinematic##wcine"))
         {
             c.WaterCineShafts = c.WaterCineSparkle = c.WaterCineDetail = c.WaterCineColour = c.WaterCineCrisp = true;
@@ -7740,71 +7730,70 @@ public sealed partial class Plugin : IDalamudPlugin
             changed = true;
         }
         if (ImGui.IsItemHovered()) Ui.Tip("Turns every part below on at a strong starting look (the one in the round's pictures).");
-        changed |= ImGui.Checkbox("Light shafts under water##wcine", ref c.WaterCineShafts);
+        changed |= Ui.Checkbox("Light shafts under water##wcine", ref c.WaterCineShafts);
         if (ImGui.IsItemHovered()) Ui.Tip("Beams of sunlight through the water while you dive, moving with the waves.\nCost: about 0.5-1.5 ms under water at 4K. "
             + "Needs add-on 1.48.");
         if (c.WaterCineShafts)
         {
-            ImGui.SetNextItemWidth(220); changed |= ImGui.SliderFloat("Shafts strength##wcine", ref c.WaterCineShaftStrength, 0f, 10f, "%.2f");
-            ImGui.SetNextItemWidth(220); changed |= ImGui.SliderFloat("Shafts width##wcine", ref c.WaterCineShaftWidth, 1f, 10f, "%.1f");
+            ImGui.SetNextItemWidth(220); changed |= Ui.SliderFloat("Shafts strength##wcine", ref c.WaterCineShaftStrength, 0f, 10f, "%.2f");
+            ImGui.SetNextItemWidth(220); changed |= Ui.SliderFloat("Shafts width##wcine", ref c.WaterCineShaftWidth, 1f, 10f, "%.1f");
             if (ImGui.IsItemHovered()) Ui.Tip("Wider beams, fewer of them (the caustics' pattern spread this many times).");
-            ImGui.SetNextItemWidth(220); changed |= ImGui.SliderFloat("Shafts reach (m)##wcine", ref c.WaterCineShaftReach, 10f, 300f, "%.0f m");
-            ImGui.SetNextItemWidth(220); changed |= ImGui.SliderFloat("Shafts quality (steps)##wcine", ref c.WaterCineShaftSteps, 8f, 96f, "%.0f");
+            ImGui.SetNextItemWidth(220); changed |= Ui.SliderFloat("Shafts reach (m)##wcine", ref c.WaterCineShaftReach, 10f, 300f, "%.0f m");
+            ImGui.SetNextItemWidth(220); changed |= Ui.SliderFloat("Shafts quality (steps)##wcine", ref c.WaterCineShaftSteps, 8f, 96f, "%.0f");
             if (ImGui.IsItemHovered()) Ui.Tip("More steps: smoother beams, more cost (about in proportion).");
         }
         // (1.97) under water: the game's warp left out, the colour by distance
-        changed |= ImGui.Checkbox("No wavy warp under water##wuw", ref c.UnderwaterNoWarp);
+        changed |= Ui.Checkbox("No wavy warp under water##wuw", ref c.UnderwaterNoWarp);
         if (ImGui.IsItemHovered()) Ui.Tip("Leaves out the game's wobbling screen warp under water. No measurable cost.");
         if (ShowRetired)   // (1.133) hidden: retired, stays off
         {
-            changed |= ImGui.Checkbox("Water swallows colour with distance##wuw", ref c.UnderwaterColour);
+            changed |= Ui.Checkbox("Water swallows colour with distance##wuw", ref c.UnderwaterColour);
             if (ImGui.IsItemHovered()) Ui.Tip("Under water, distant things lose red first, then green, as in real water.\nCost: about 0.1 ms under water. Needs "
                 + "add-on 1.96.");
             if (c.UnderwaterColour)
             {
-                ImGui.SetNextItemWidth(220); changed |= ImGui.SliderFloat("Colour loss strength##wuw", ref c.UnderwaterColourStrength, 0f, 4f, "%.2f");
+                ImGui.SetNextItemWidth(220); changed |= Ui.SliderFloat("Colour loss strength##wuw", ref c.UnderwaterColourStrength, 0f, 4f, "%.2f");
                 if (ImGui.IsItemHovered()) Ui.Tip("1: red fades to a third in about 3 m of water. Higher: murkier water.");
                 changed |= CompareBox("Compare: left half as the game draws it##wuw", ref c.UnderwaterColourCompare);
             }
         }
         if (Ui.Exp(c.WaterCineSparkle))   // (1.134) experimental: hidden while off, unless shown
         {
-            changed |= ImGui.Checkbox("Sparkle on the surface (experimental)##wcine", ref c.WaterCineSparkle);
+            changed |= Ui.Checkbox("Sparkle on the surface (experimental)##wcine", ref c.WaterCineSparkle);
             if (ImGui.IsItemHovered()) Ui.Tip("Glitter on sunlit water: tiny facets that flash and twinkle with the waves.\nCost: a few steps a water pixel. Needs "
                 + "add-on 1.48.");
             if (c.WaterCineSparkle)
             {
-                ImGui.SetNextItemWidth(220); changed |= ImGui.SliderFloat("Sparkle strength##wcine", ref c.WaterCineSparkleStrength, 0f, 10f, "%.2f");
-                ImGui.SetNextItemWidth(220); changed |= ImGui.SliderFloat("Sparkle size##wcine", ref c.WaterCineSparkleSize, 0.25f, 4f, "%.2f");
+                ImGui.SetNextItemWidth(220); changed |= Ui.SliderFloat("Sparkle strength##wcine", ref c.WaterCineSparkleStrength, 0f, 10f, "%.2f");
+                ImGui.SetNextItemWidth(220); changed |= Ui.SliderFloat("Sparkle size##wcine", ref c.WaterCineSparkleSize, 0.25f, 4f, "%.2f");
             }
         }
         if (Ui.Exp(c.WaterCineDetail))   // (1.134) experimental: hidden while off, unless shown
         {
-            changed |= ImGui.Checkbox("Fine detail on the waves (experimental)##wcine", ref c.WaterCineDetail);
-            if (ImGui.IsItemHovered()) Ui.Tip("A layer of small, fast ripples over the game's waves (its own wave map, smaller and crossing): "
-                + "a livelier, textured surface in the reflections and the glint. Two more texture reads a water pixel. Needs the ReShade add-on 1.48.\n"
-                + "It rides on the game's own wave texture: with that at 0 (the waves' section) it shows nothing.");
-            if (c.WaterCineDetail) { ImGui.SetNextItemWidth(220); changed |= ImGui.SliderFloat("Detail strength##wcine", ref c.WaterCineDetailStrength, 0f, 3f, "%.2f"); }
+            changed |= Ui.Checkbox("Fine detail on the waves (experimental)##wcine", ref c.WaterCineDetail);
+            if (ImGui.IsItemHovered()) Ui.Tip("Small, fast ripples over the game's waves, for a livelier surface in reflections and glints. Shows nothing with "
+                + "the game's wave texture at 0.\nCost: two reads per water pixel.");
+            if (c.WaterCineDetail) { ImGui.SetNextItemWidth(220); changed |= Ui.SliderFloat("Detail strength##wcine", ref c.WaterCineDetailStrength, 0f, 3f, "%.2f"); }
             // ((1.190, the water's audit W-H) said where it can't show)
             if (c.WaterCineDetail && c.WaterWaves && c.WaterGameWaves <= 0f) ImGui.TextDisabled("(nothing to see now: \"The game's own wave texture\" is at 0)");
         }
-        changed |= ImGui.Checkbox("Clearer, richer colour##wcine", ref c.WaterCineColour);
+        changed |= Ui.Checkbox("Clearer, richer colour##wcine", ref c.WaterCineColour);
         if (ImGui.IsItemHovered()) Ui.Tip("Crystalline water: more of the floor shows through (a little cool), and the water's colours "
             + "are deeper and more saturated. Nothing measurable in cost. Needs the ReShade add-on 1.48.");
         if (c.WaterCineColour)
         {
-            ImGui.SetNextItemWidth(220); changed |= ImGui.SliderFloat("Richness##wcine", ref c.WaterCineRichness, 0f, 2f, "%.2f");
-            ImGui.SetNextItemWidth(220); changed |= ImGui.SliderFloat("Clarity##wcine", ref c.WaterCineClarity, 0f, 1f, "%.2f");
+            ImGui.SetNextItemWidth(220); changed |= Ui.SliderFloat("Richness##wcine", ref c.WaterCineRichness, 0f, 2f, "%.2f");
+            ImGui.SetNextItemWidth(220); changed |= Ui.SliderFloat("Clarity##wcine", ref c.WaterCineClarity, 0f, 1f, "%.2f");
         }
         if (Ui.Exp(c.WaterCineCrisp))   // (1.134) experimental: hidden while off, unless shown
         {
-            changed |= ImGui.Checkbox("Crisper caustics, colour fringes (experimental)##wcine", ref c.WaterCineCrisp);
+            changed |= Ui.Checkbox("Crisper caustics, colour fringes (experimental)##wcine", ref c.WaterCineCrisp);
             if (ImGui.IsItemHovered()) Ui.Tip("Sharper, brighter caustics with rainbow edges above water.\nCost: up to three times the caustics' cost (1-3 ms where "
                 + "water fills the screen). Needs add-on 1.48.");
             if (c.WaterCineCrisp)
             {
-                ImGui.SetNextItemWidth(220); changed |= ImGui.SliderFloat("Crispness##wcine", ref c.WaterCineCrispPower, 1f, 6f, "%.2f");
-                ImGui.SetNextItemWidth(220); changed |= ImGui.SliderFloat("Colour fringes##wcine", ref c.WaterCineFringe, 0f, 3f, "%.2f");
+                ImGui.SetNextItemWidth(220); changed |= Ui.SliderFloat("Crispness##wcine", ref c.WaterCineCrispPower, 1f, 6f, "%.2f");
+                ImGui.SetNextItemWidth(220); changed |= Ui.SliderFloat("Colour fringes##wcine", ref c.WaterCineFringe, 0f, 3f, "%.2f");
                 if (ImGui.IsItemHovered()) Ui.Tip("0: none (and no extra cost above water).");
             }
         }
@@ -7834,58 +7823,56 @@ public sealed partial class Plugin : IDalamudPlugin
         var changed = false;
         var inv = System.Globalization.CultureInfo.InvariantCulture;
         ImGui.Spacing();
-        ImGui.TextUnformatted("Waves");
-        if (ImGui.IsItemHovered()) Ui.Tip("The water, stage 1: waves of Lightwarden's own by the weather and the wind, and the game's own wave "
-            + "texture turned down with a finer layer of ours in its place. Each off by default. Needs the ReShade add-on 1.83.");
-        if (p.AddonMinorNow < Plugin.WaterWavesAddonMinor) { ImGui.SameLine(); ImGui.TextDisabled("(needs the ReShade add-on 1.83)"); }
-        changed |= ImGui.Checkbox("Waves by weather and wind##wwave", ref c.WaterWaves);
+        Ui.Heading("Waves", "Waves of Lightwarden's own by the weather and the wind, and the game's wave texture turned down with a "
+            + "finer layer of ours in its place. Each off by default.");
+        if (p.AddonMinorNow < Plugin.WaterWavesAddonMinor) { ImGui.TextDisabled("(needs the ReShade add-on 1.83)"); }
+        changed |= Ui.Checkbox("Waves by weather and wind##wwave", ref c.WaterWaves);
         if (ImGui.IsItemHovered()) Ui.Tip("Lightwarden's own waves on seas, lakes and rivers, by the weather and the wind; reflections and glints follow "
             + "them.\nCost: about 0.1-0.3 ms where water fills the screen.");
         if (c.WaterWaves)
         {
             ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderFloat("Height##wwave", ref c.WaterWavesHeight, 0f, 3f, "%.2f");
+            changed |= Ui.SliderFloat("Height##wwave", ref c.WaterWavesHeight, 0f, 3f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("x the waves' height, and so how steep they are: 1 to start.");
             ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderFloat("Choppiness##wwave", ref c.WaterWavesChop, 0f, 1f, "%.2f");
+            changed |= Ui.SliderFloat("Choppiness##wwave", ref c.WaterWavesChop, 0f, 1f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("0: round, rolling swells. 1: sharp crests between wide troughs. Rises a little with the weather.");
             // (1.87 OC) the simulated sea
-            changed |= ImGui.Checkbox("Simulated sea (seas and lakes)##wocean", ref c.WaterOcean);
+            changed |= Ui.Checkbox("Simulated sea (seas and lakes)##wocean", ref c.WaterOcean);
             if (ImGui.IsItemHovered()) Ui.Tip("Seas and lakes worked out from thousands of wind waves, with no visible pattern.\nCost: about 0.3-0.5 ms more than the "
                 + "wave trains.");
             // (1.90) the rivers on the simulated field
             if (c.WaterOcean)
             {
                 ImGui.Indent();
-                changed |= ImGui.Checkbox("Rivers too (no wave trains)##wriverocean", ref c.WaterRiverOcean);
+                changed |= Ui.Checkbox("Rivers too (no wave trains)##wriverocean", ref c.WaterRiverOcean);
                 if (ImGui.IsItemHovered()) Ui.Tip("Rivers use the simulated sea's finer layers instead of wave trains, carried down the river. Untick to compare.");
                 ImGui.SetNextItemWidth(220);
-                changed |= ImGui.SliderFloat("Wave size on rivers##wriversize", ref c.WaterRiverSize, 0.25f, 2f, "%.2f");
-                if (ImGui.IsItemHovered()) Ui.Tip("Each river's texture has its own scale, so the same setting gives larger waves on one river and "
-                    + "smaller on another. At 0.5, on a river whose texture tile is 4 m wide, the waves run from about 2.2 m down to 1 cm. "
-                    + "Lower: smaller, busier. Higher: longer, calmer.");
+                changed |= Ui.SliderFloat("Wave size on rivers##wriversize", ref c.WaterRiverSize, 0.25f, 2f, "%.2f");
+                if (ImGui.IsItemHovered()) Ui.Tip("The waves' size on rivers (each river's texture has its own scale). Lower: smaller, busier. Higher: longer, "
+                    + "calmer.");
                 // (1.91 W3) foam, and light through the crests
-                changed |= ImGui.Checkbox("Foam on breaking crests##wfoam", ref c.WaterFoam);
+                changed |= Ui.Checkbox("Foam on breaking crests##wfoam", ref c.WaterFoam);
                 if (ImGui.IsItemHovered()) Ui.Tip("Foam forms on sharp crests and trails behind the wave, from about Rain's waves up.\nCost: one small pass and three "
                     + "reads a pixel (not measured).");
                 if (c.WaterFoam)
                 {
                     ImGui.SetNextItemWidth(220);
-                    changed |= ImGui.SliderFloat("Foam's strength##wfoam", ref c.WaterFoamStrength, 0f, 1f, "%.2f");
+                    changed |= Ui.SliderFloat("Foam's strength##wfoam", ref c.WaterFoamStrength, 0f, 1f, "%.2f");
                     ImGui.SetNextItemWidth(220);
-                    changed |= ImGui.SliderFloat("How much foam##wfoam", ref c.WaterFoamAmount, 0f, 1f, "%.2f");
+                    changed |= Ui.SliderFloat("How much foam##wfoam", ref c.WaterFoamAmount, 0f, 1f, "%.2f");
                     if (ImGui.IsItemHovered()) Ui.Tip("0: only the sharpest crests break. 1: most crests do. 0.5 to start.");
                 }
-                changed |= ImGui.Checkbox("Light through the crests##wcrest", ref c.WaterCrestLight);
+                changed |= Ui.Checkbox("Light through the crests##wcrest", ref c.WaterCrestLight);
                 if (ImGui.IsItemHovered()) Ui.Tip("Looking toward a low sun across the sea, wave faces glow with the water's colour. Needs add-on 1.92. Not seen in game "
                     + "yet.");
                 if (c.WaterCrestLight)
                 {
                     ImGui.SetNextItemWidth(220);
-                    changed |= ImGui.SliderFloat("Crest light's strength##wcrest", ref c.WaterCrestStrength, 0f, 2f, "%.2f");
+                    changed |= Ui.SliderFloat("Crest light's strength##wcrest", ref c.WaterCrestStrength, 0f, 2f, "%.2f");
                     // (plugin 1.167, add-on 1.157) the crest light in the sun's colour
                     if (p.AddonMinorNow < Plugin.WaterReviewAddonMinor) ImGui.BeginDisabled();
-                    changed |= ImGui.Checkbox("In the sun's colour##wcrestsun", ref c.WaterCrestSun);
+                    changed |= Ui.Checkbox("In the sun's colour##wcrestsun", ref c.WaterCrestSun);
                     if (p.AddonMinorNow < Plugin.WaterReviewAddonMinor) ImGui.EndDisabled();
                     if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
                         Ui.Tip("The crests' glow takes the sun's colour mixed with the water's, twice as bright, as sunlight through the water. "
@@ -7894,42 +7881,42 @@ public sealed partial class Plugin : IDalamudPlugin
                 ImGui.Unindent();
             }
             // (1.86 W2) the waves move the surface
-            changed |= ImGui.Checkbox("The waves move the surface (seas and lakes)##wtess", ref c.WaterTess);
+            changed |= Ui.Checkbox("The waves move the surface (seas and lakes)##wtess", ref c.WaterTess);
             if (ImGui.IsItemHovered()) Ui.Tip("The water's surface really rises and falls with the longer waves, through the game's own tessellation.\nCost: small at "
                 + "4; 8 is about four times that.");
             if (c.WaterTess)
             {
                 ImGui.SetNextItemWidth(220);
-                changed |= ImGui.SliderFloat("Surface detail##wtess", ref c.WaterTessDensity, 1f, 8f, "%.1f");
+                changed |= Ui.SliderFloat("Surface detail##wtess", ref c.WaterTessDensity, 1f, 8f, "%.1f");
                 if (ImGui.IsItemHovered()) Ui.Tip("How much finer than the game's the surface is split near you. 4 to start.");
                 if (true)   // (1.186) no longer marked experimental: part of the shipped look
                 {
-                    changed |= ImGui.Checkbox("Also where the game marks the water as still##wtess", ref c.WaterTessAll);
+                    changed |= Ui.Checkbox("Also where the game marks the water as still##wtess", ref c.WaterTessAll);
                     if (ImGui.IsItemHovered()) Ui.Tip("Waves move all sea and lake water within 100 m, even where the game marks it still; it may rise through quays. Needs "
                         + "add-on 1.86.1.");
                 }
             }
             // (1.112 WS2) the water's second stage: the rivers' flow, water parallax (add-on 1.111)
             ImGui.Spacing();
-            ImGui.TextUnformatted("Second stage");
-            if (p.AddonMinorNow < Plugin.WaterStage2AddonMinor) { ImGui.SameLine(); ImGui.TextDisabled("(needs the ReShade add-on 1.111)"); }
+            Ui.Heading("Second stage");
+            if (p.AddonMinorNow < Plugin.WaterStage2AddonMinor) { ImGui.TextDisabled("(needs the ReShade add-on 1.111)"); }
             // (1.112.1 review) the add-on 1.111.1 says so in its water status (bit 15); its minor stays 211, so this is how the fix is told
             var stage2Fix = p.atmos.TryReadWaterOwn(out var s2r) && s2r.Stage2Fix;
             void NeedsFix() { if (!stage2Fix) { ImGui.SameLine(); ImGui.TextDisabled("(needs the ReShade add-on 1.111.1)"); } }
-            changed |= ImGui.Checkbox("Rivers flow round rocks and banks##wflow", ref c.WaterFlow);
+            changed |= Ui.Checkbox("Rivers flow round rocks and banks##wflow", ref c.WaterFlow);
             if (ImGui.IsItemHovered()) Ui.Tip("Rivers flow round rocks and banks: slower in the shallows, swirling in wakes.\nCost: about 0.1-0.3 ms where a river "
                 + "fills the screen (estimated).");
             if (c.WaterFlow)
             {
                 ImGui.Indent();
                 ImGui.SetNextItemWidth(220);
-                changed |= ImGui.SliderFloat("Flow's strength##wflow", ref c.WaterFlowStrength, 0.25f, 3f, "%.2f");
+                changed |= Ui.SliderFloat("Flow's strength##wflow", ref c.WaterFlowStrength, 0.25f, 3f, "%.2f");
                 if (ImGui.IsItemHovered()) Ui.Tip("x how far the flow differs from the game's one speed. 1 as worked out. Higher: the "
                     + "turns round rocks and the speed changes stronger (it never runs upstream); very high values can stretch the waves.");
                 changed |= CompareBox("Compare: left half without it##wflow", ref c.WaterFlowCompare);
                 if (true)   // (1.186) no longer marked experimental: part of the shipped look
                 {
-                    changed |= ImGui.Checkbox("Foam on the flow##wflowfoam", ref c.WaterFlowFoam);
+                    changed |= Ui.Checkbox("Foam on the flow##wflowfoam", ref c.WaterFlowFoam);
                     var foamHovered = ImGui.IsItemHovered();
                     NeedsFix();
                     if (foamHovered) Ui.Tip("Streaks of foam carried along a river's flow, thickest behind rocks.\nCost: about 0.05-0.1 ms more where a river fills "
@@ -7938,37 +7925,35 @@ public sealed partial class Plugin : IDalamudPlugin
                     {
                         ImGui.Indent();
                         ImGui.SetNextItemWidth(220);
-                        changed |= ImGui.SliderFloat("Foam's strength##wflowfoam", ref c.WaterFlowFoamStrength, 0.25f, 3f, "%.2f");
+                        changed |= Ui.SliderFloat("Foam's strength##wflowfoam", ref c.WaterFlowFoamStrength, 0.25f, 3f, "%.2f");
                         if (ImGui.IsItemHovered()) Ui.Tip("How much foam gathers where the flow is disturbed. 1 to start; higher reaches further "
                             + "from rocks and covers more.");
                         ImGui.Unindent();
                     }
                 }
-                changed |= ImGui.Checkbox("Show the flow as colour (a test view)##wflowview", ref c.WaterFlowView);
+                changed |= Ui.Checkbox("Show the flow as colour (a test view)##wflowview", ref c.WaterFlowView);
                 var flowViewHovered = ImGui.IsItemHovered();
                 NeedsFix();
                 if (flowViewHovered) Ui.Tip("Test view: rivers coloured by flow direction, brightness by speed. Turn it off after.");
                 ImGui.Unindent();
             }
-            changed |= ImGui.Checkbox("Water parallax##wparallax", ref c.WaterParallax);
+            changed |= Ui.Checkbox("Water parallax##wparallax", ref c.WaterParallax);
             if (ImGui.IsItemHovered()) Ui.Tip("Gives the finer waves depth at low angles.\nCost: under 0.05 ms (estimated).\n"
                 + "Seas and lakes whose surface is moved for real (\"The waves move the surface\") don't use it: there the surface itself has the depth.");   // (1.190, W-H)
             if (c.WaterParallax)
             {
                 ImGui.Indent();
                 ImGui.SetNextItemWidth(220);
-                changed |= ImGui.SliderFloat("Parallax's strength##wparallax", ref c.WaterParallaxStrength, 0.25f, 8f, "%.2f");
-                if (ImGui.IsItemHovered()) Ui.Tip("x how far the detail is moved by the waves' height. 1: as the height says; up to 8 "
-                    + "to make it show on low waves (no longer true to the height then). The move stays under 4 m. Above 3 needs the "
-                    + "ReShade add-on 1.111.1 (1.111.0 stops at 3).");
+                changed |= Ui.SliderFloat("Parallax's strength##wparallax", ref c.WaterParallaxStrength, 0.25f, 8f, "%.2f");
+                if (ImGui.IsItemHovered()) Ui.Tip("How far waves move the detail. 1 is true to the wave height; up to 8 makes it show on low waves.");
                 changed |= CompareBox("Compare: left half without it##wparallax", ref c.WaterParallaxCompare);
-                changed |= ImGui.Checkbox("Show the parallax's move as colour (a test view)##wparallaxview", ref c.WaterParallaxView);
+                changed |= Ui.Checkbox("Show the parallax's move as colour (a test view)##wparallaxview", ref c.WaterParallaxView);
                 var parViewHovered = ImGui.IsItemHovered();
                 NeedsFix();
                 if (parViewHovered) Ui.Tip("Test view: water coloured by how far the parallax moves the detail. Turn it off after.");
                 ImGui.Unindent();
             }
-            if (ImGui.TreeNode("Waves per weather##wwave"))
+            if (Ui.TreeNode("Waves per weather##wwave"))
             {
                 Help("How rough each weather makes the water, from 0 (calm) to 1 (a storm). Each starts at Lightwarden's first guess (never "
                     + "tuned); move one and it is saved as yours, and \"as before\" beside it puts the guess back. The weather you are in now "
@@ -7981,7 +7966,7 @@ public sealed partial class Plugin : IDalamudPlugin
                     var has = c.WaterWavesOf.TryGetValue(key, out var own) && float.IsFinite(own);
                     var v = has ? Math.Clamp(own, 0f, 1f) : WaterWaves.TableLevel(id);
                     ImGui.SetNextItemWidth(220);
-                    if (ImGui.SliderFloat($"{name}##wwaveof{id}", ref v, 0f, 1f, "%.2f"))
+                    if (Ui.SliderFloat($"{name}##wwaveof{id}", ref v, 0f, 1f, "%.2f"))
                     {
                         c.WaterWavesOf[key] = Math.Clamp(v, 0f, 1f); changed = true;
                         if (id == p.ovWeather) p.waterWavesSnap = true;
@@ -7996,39 +7981,37 @@ public sealed partial class Plugin : IDalamudPlugin
                     if (id == p.ovWeather && p.ovReadOk) { ImGui.SameLine(); ImGui.TextDisabled("<- now"); }
                 }
                 if (c.WaterWavesOf.Count > 0 && ImGui.SmallButton("All as before (the first guesses)##wwaveall")) { c.WaterWavesOf.Clear(); changed = true; p.waterWavesSnap = true; }
-                ImGui.TreePop();
+                Ui.TreePop();
             }
         }
         ImGui.SetNextItemWidth(220);
-        changed |= ImGui.SliderFloat("The game's own wave texture##wwave", ref c.WaterGameWaves, 0f, 1f, "%.2f");
+        changed |= Ui.SliderFloat("The game's own wave texture##wwave", ref c.WaterGameWaves, 0f, 1f, "%.2f");
         if (ImGui.IsItemHovered()) Ui.Tip("The game's own tiling wave maps: 1 as now, 0 none. Needs add-on 1.83.");
         if (ShowRefinements)   // (1.196) the public build has no box for this: it follows the look (PublicBuild.cs)
         {
             // (1.190, the water's audit W-G; add-on 1.182) the game's own heave of the moved surface follows the slider above
             if (c.WaterTess)
             {
-                changed |= ImGui.Checkbox("... its heave and crest foam on moved seas too##wwave", ref c.WaterGameHeaveShare);
-                if (ImGui.IsItemHovered()) Ui.Tip("Where \"The waves move the surface\" is on, the game still lifts the surface by its own wave texture and "
-                    + "draws its own foam on those crests, whatever the slider above says. With the texture turned down that leaves a diagonal heave and foam "
-                    + "patches under waves that no longer show.\nOn: both follow the slider (at 0: none of either).\nOff: as before.\nIts strength is the "
-                    + "slider above. Cost: none. Needs add-on 1.182. Tried in game (Dec 3): no difference seen where it was tried.");
+                changed |= Ui.Checkbox("... its heave and crest foam on moved seas too##wwave", ref c.WaterGameHeaveShare);
+                if (ImGui.IsItemHovered()) Ui.Tip("The game's own wave lift and foam follow the slider above too, so turning the texture down removes both.\nCost: "
+                    + "none.");
                 if (c.WaterGameHeaveShare && p.AddonMinorNow < WaterHeaveAddonMinor)
                     ImGui.TextDisabled($"(needs the ReShade add-on 1.182; this one is {AddonVer(p.AddonMinorNow)})");
             }
         }
         if (true)   // (1.186) no longer marked experimental: part of the shipped look
         {
-            changed |= ImGui.Checkbox("Our finer waves in its place##wwave", ref c.WaterFineWaves);
-            if (ImGui.IsItemHovered()) Ui.Tip("Our own small waves in place of the game's texture, growing as you turn it down.\nCost: about as much again as the "
-                + "waves above. Needs add-on 1.83.\nWith the simulated sea on, seas and lakes take their small waves from it: these then only roughen rivers.");   // (1.190, W-H)
+            changed |= Ui.Checkbox("Our finer waves in its place##wwave", ref c.WaterFineWaves);
+            if (ImGui.IsItemHovered()) Ui.Tip("Our own small waves replace the game's texture as you turn it down. With the simulated sea on, they only roughen "
+                + "rivers.\nCost: about as much as the waves above.");   // (1.190, W-H)
             if (c.WaterFineWaves)
             {
                 ImGui.SetNextItemWidth(220);
-                changed |= ImGui.SliderFloat("Finer waves' strength##wwave", ref c.WaterFineStrength, 0f, 3f, "%.2f");
+                changed |= Ui.SliderFloat("Finer waves' strength##wwave", ref c.WaterFineStrength, 0f, 3f, "%.2f");
                 if (ImGui.IsItemHovered()) Ui.Tip("x how steep the finer waves are: 1 to start.");
             }
         }
-        changed |= ImGui.Checkbox("The game's waves slide with the wind##wwave", ref c.WaterGameWavesWind);
+        changed |= Ui.Checkbox("The game's waves slide with the wind##wwave", ref c.WaterGameWavesWind);
         if (ImGui.IsItemHovered()) Ui.Tip("The game's wave maps slide with the wind instead of always west and north. Needs add-on 1.83.\n"
             + "Nothing to slide while the texture above is at 0.");
         if (c.WaterGameWavesWind && c.WaterGameWaves <= 0f) { ImGui.SameLine(); ImGui.TextDisabled("(nothing to slide: the texture is at 0)"); }   // (1.190, W-H)
@@ -8194,27 +8177,26 @@ public sealed partial class Plugin : IDalamudPlugin
     private static bool DrawSnow(Plugin p, Configuration c)
     {
         var changed = false;
-        ImGui.Separator();
-        ImGui.TextUnformatted("Snow on surfaces");
-        changed |= ImGui.Checkbox("Snow settles##snow", ref c.Snow);
+        Ui.Heading("Snow on surfaces");
+        changed |= Ui.Checkbox("Snow settles##snow", ref c.Snow);
         if (ImGui.IsItemHovered()) Ui.Tip("In Snow and Blizzards, snow settles on what faces up over about a minute and melts over five. The game lights it.");
         if (c.Snow)
         {
             ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderFloat("How much##snow", ref c.SnowStrength, 0f, 1f, "%.2f");
+            changed |= Ui.SliderFloat("How much##snow", ref c.SnowStrength, 0f, 1f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("How much lies at full snow: 1 covers flat ground and most slopes; lower leaves patches.");
             ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderFloat("Whiteness##snow", ref c.SnowWhite, 0.3f, 1f, "%.2f");
+            changed |= Ui.SliderFloat("Whiteness##snow", ref c.SnowWhite, 0.3f, 1f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("The snow's own brightness before the game lights it (0.8: fresh snow). Lower for older, "
                 + "greyer snow, or if it glares.");
-            changed |= ImGui.Checkbox("Not under roofs##snow", ref c.SnowRoofs);
+            changed |= Ui.Checkbox("Not under roofs##snow", ref c.SnowRoofs);
             if (ImGui.IsItemHovered()) Ui.Tip("Keeps snow out from under roofs and awnings, using the game's roof map (about 30 m round the camera).");
             if (ShowRefinements)   // (1.197) the public build has no box for this: it follows the look (PublicBuild.cs)
             {
                 if (c.SnowRoofs)
                 {
                     ImGui.Indent();
-                    changed |= ImGui.Checkbox("Hold the roof's edge still as the camera moves##snow", ref c.SnowRoofSteady);
+                    changed |= Ui.Checkbox("Hold the roof's edge still as the camera moves##snow", ref c.SnowRoofSteady);
                     if (ImGui.IsItemHovered()) Ui.Tip("Holds the snow's edge at a roof still as the camera moves, instead of creeping and snapping back.\nCost: under 0.05 ms "
                         + "(estimated). Needs add-on 1.142.");
                     ImGui.Unindent();
@@ -8222,12 +8204,12 @@ public sealed partial class Plugin : IDalamudPlugin
             }
             if (ShowRetired)   // (1.105) hidden: stays off (the snow leaves ground that is white already)
             {
-            changed |= ImGui.Checkbox("On ground that is white already too (as before)##snow", ref c.SnowOnWhite);
+            changed |= Ui.Checkbox("On ground that is white already too (as before)##snow", ref c.SnowOnWhite);
             if (ImGui.IsItemHovered()) Ui.Tip("Off: snow leaves ground that is already white (like Coerthas). On: everywhere that faces up. No cost. " + (p.AddonMinorNow < Plugin.WaterSeaKeptAddonMinor ? "Needs add-on 1.92." : ""));
             }
-            ImGui.Checkbox("Test: as if it were snowing (not saved)##snow", ref p.snowTest);
+            Ui.Checkbox("Test: as if it were snowing (not saved)##snow", ref p.snowTest);
             if (ImGui.IsItemHovered()) Ui.Tip("Lets the snow lie now, whatever the weather.");
-            ImGui.Checkbox("Show where it lies (not saved)##snow", ref p.snowView);
+            Ui.Checkbox("Show where it lies (not saved)##snow", ref p.snowView);
             if (ImGui.IsItemHovered()) Ui.Tip("A test view: the snow pink (where full snow would lie, if none is lying now), and blue "
                 + "where a roof keeps it off.");
             if (ImGui.SmallButton("Reset##snow")) { c.SnowStrength = Defaults.SnowStrength; c.SnowWhite = Defaults.SnowWhite; c.SnowRoofs = Defaults.SnowRoofs; c.SnowRoofSteady = Defaults.SnowRoofSteady; c.SnowOnWhite = Defaults.SnowOnWhite; changed = true; }
@@ -8275,21 +8257,20 @@ public sealed partial class Plugin : IDalamudPlugin
     private static bool DrawSpecAa(Plugin p, Configuration c)
     {
         var changed = false;
-        ImGui.Separator();
-        ImGui.TextUnformatted("Less shimmer on glossy surfaces");
-        changed |= ImGui.Checkbox("Specular anti-aliasing##saa", ref c.SpecAa);
+        Ui.Heading("Less shimmer on glossy surfaces");
+        changed |= Ui.Checkbox("Specular anti-aliasing##saa", ref c.SpecAa);
         if (ImGui.IsItemHovered()) Ui.Tip("Roughens highlights where detail is finer than a pixel, so cobbles and armour don't sparkle as the camera moves.");
         if (c.SpecAa)
         {
             ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderFloat("Strength##saa", ref c.SpecAaStrength, 0f, 4f, "%.2f");
+            changed |= Ui.SliderFloat("Strength##saa", ref c.SpecAaStrength, 0f, 4f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("1 = the filter as published (Tokuyoshi and Kaplanyan). Higher calms more shimmer and "
                 + "softens more highlights.");
             ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderFloat("At most##saa", ref c.SpecAaMax, 0.02f, 0.5f, "%.2f");
+            changed |= Ui.SliderFloat("At most##saa", ref c.SpecAaMax, 0.02f, 0.5f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("The most roughness it may add (as GGX alpha squared; 0.18 as published), so a very "
                 + "bumpy surface can't go fully matte.");
-            changed |= ImGui.Checkbox("On characters too##saa", ref c.SpecAaCharacters);
+            changed |= Ui.Checkbox("On characters too##saa", ref c.SpecAaCharacters);
             if (ImGui.IsItemHovered()) Ui.Tip("Armour, jewellery and hair highlights too. Off by default: characters are left as the "
                 + "game draws them.");
             if (ImGui.SmallButton("Reset##saa")) { c.SpecAaStrength = Defaults.SpecAaStrength; c.SpecAaMax = Defaults.SpecAaMax; c.SpecAaCharacters = Defaults.SpecAaCharacters; changed = true; }
@@ -8310,36 +8291,33 @@ public sealed partial class Plugin : IDalamudPlugin
     private static bool DrawWet(Plugin p, Configuration c, SharedBridge? b)
     {
         var changed = false;
-        ImGui.Separator();
-        ImGui.TextUnformatted("Wet surfaces in rain");
-        changed |= ImGui.Checkbox("Wet streets##wet", ref c.Wet);
+        Ui.Heading("Wet surfaces in rain");
+        changed |= Ui.Checkbox("Wet streets##wet", ref c.Wet);
         if (ImGui.IsItemHovered()) Ui.Tip("In rain, surfaces facing up get darker and glossier, with puddles on flat ground. Builds up over about 20 s and dries "
             + "over 2.5 minutes.");
         if (c.Wet)
         {
             ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderFloat("How wet##wet", ref c.WetStrength, 0f, 1f, "%.2f");
+            changed |= Ui.SliderFloat("How wet##wet", ref c.WetStrength, 0f, 1f, "%.2f");
             ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderFloat("Puddles##wet", ref c.WetPuddles, 0f, 1f, "%.2f");
+            changed |= Ui.SliderFloat("Puddles##wet", ref c.WetPuddles, 0f, 1f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("How much of flat ground gets puddles (fixed in the world, so they stay put as you move). "
                 + "0 = none; puddles are near mirrors.");
             ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderFloat("Puddle size (m)##wet", ref c.WetPuddleSize, 0.5f, 10f, "%.1f");
+            changed |= Ui.SliderFloat("Puddle size (m)##wet", ref c.WetPuddleSize, 0.5f, 10f, "%.1f");
             ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderFloat("Darker when wet##wet", ref c.WetDarken, 0f, 1f, "%.2f");
+            changed |= Ui.SliderFloat("Darker when wet##wet", ref c.WetDarken, 0f, 1f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("Wet stone, earth and wood soak up water and get darker (1 = about half as bright, as real "
                 + "wet stone); metal doesn't. 0 = only glossier.");
-            changed |= ImGui.Checkbox("Only where the game makes it wet##wet", ref c.WetGameMask);
-            if (ImGui.IsItemHovered()) Ui.Tip("The game marks the surfaces rain reaches (its own, subtle wet look). With this on, only "
-                + "those get wet, so covered spots under roofs and awnings should stay dry. If nothing gets wet in rain, turn it off: then "
-                + "everything facing up does (covered spots too).");
-            changed |= ImGui.Checkbox("Rings where drops land##wet", ref c.WetRings);
-            if (ImGui.IsItemHovered()) Ui.Tip("Rings in the puddles where drops land, while it rains: they thin out and stop within a few "
-                + "seconds of the rain stopping, while the puddles themselves dry over a few minutes. (Needs add-on 1.20.2; older add-ons "
-                + "keep the rings until the puddles are dry.)");
+            changed |= Ui.Checkbox("Only where the game makes it wet##wet", ref c.WetGameMask);
+            if (ImGui.IsItemHovered()) Ui.Tip("Only surfaces the game marks as rained on get wet, so covered spots stay dry. If nothing gets wet in rain, turn "
+                + "this off.");
+            changed |= Ui.Checkbox("Rings where drops land##wet", ref c.WetRings);
+            if (ImGui.IsItemHovered()) Ui.Tip("Rings where drops land in puddles while it rains. They stop soon after the rain; the puddles dry over a few "
+                + "minutes.");
             changed |= DrawStepRipples(p, c);   // (1.82 SS) Sparkle.cs
             // (plugin 1.31) the game's own wetness, and the first drops
-            changed |= ImGui.Checkbox("How wet follows the game's own wetness##wet", ref c.WetFollowGame);
+            changed |= Ui.Checkbox("How wet follows the game's own wetness##wet", ref c.WetFollowGame);
             if (ImGui.IsItemHovered()) Ui.Tip("How wet the streets are follows the game's own wetness measure instead of Lightwarden's timing. Needs add-on 1.31.");
             if (c.WetFollowGame)
             {
@@ -8349,7 +8327,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 ImGui.PopTextWrapPos();
                 ImGui.Unindent();
             }
-            changed |= ImGui.Checkbox("First drops: wet spots before the ground is evenly wet##wet", ref c.WetFirstDrops);
+            changed |= Ui.Checkbox("First drops: wet spots before the ground is evenly wet##wet", ref c.WetFirstDrops);
             if (ImGui.IsItemHovered()) Ui.Tip("As rain starts, small round dark spots appear before the ground is evenly wet. Needs add-on 1.31.");
             if (c.WetFirstDrops)
             {
@@ -8360,10 +8338,10 @@ public sealed partial class Plugin : IDalamudPlugin
                 if (ImGui.IsItemHovered()) Ui.Tip("Plays half a minute of rain from dry, holds it wet for 15 s, then lets go (not saved). Watch flat ground near you.");
                 if (playing) { ImGui.SameLine(); ImGui.TextDisabled($"spots {p.wetDrops * 100f:0} %, film {p.wetFilm * 100f:0} %"); }
             }
-            ImGui.Checkbox("Test: as if it were raining (not saved)##wet", ref p.wetTest);
+            Ui.Checkbox("Test: as if it were raining (not saved)##wet", ref p.wetTest);
             if (ImGui.IsItemHovered()) Ui.Tip("Makes it wet now, whatever the weather (the game's own wet marks only exist while it "
                 + "rains, so this test ignores \"Only where the game makes it wet\").");
-            ImGui.Checkbox("Show where it's wet (not saved)##wet", ref p.wetView);
+            Ui.Checkbox("Show where it's wet (not saved)##wet", ref p.wetView);
             if (ImGui.IsItemHovered()) Ui.Tip("A test view: wet surfaces blue (stronger where wetter), puddles white.");
             if (ImGui.SmallButton("Reset##wet")) { c.WetStrength = Defaults.WetStrength; c.WetPuddles = Defaults.WetPuddles; c.WetPuddleSize = Defaults.WetPuddleSize; c.WetDarken = Defaults.WetDarken; c.WetGameMask = Defaults.WetGameMask; c.WetRings = Defaults.WetRings; changed = true; }
             ImGui.TextDisabled(p.WetStatusText(b));
@@ -8375,46 +8353,43 @@ public sealed partial class Plugin : IDalamudPlugin
     private static bool DrawRipples(Plugin p, Configuration c, SharedBridge? b)
     {
         var changed = false;
-        ImGui.Separator();
-        ImGui.TextUnformatted("Ripples on water");
-        changed |= ImGui.Checkbox("Ripples from characters and rain##rip", ref c.Ripples);
+        Ui.Heading("Ripples on water");
+        changed |= Ui.Checkbox("Ripples from characters and rain##rip", ref c.Ripples);
         if (ImGui.IsItemHovered()) Ui.Tip("Characters wading or swimming push rings and wakes into the water, and rain makes rings all over it. Needs Water "
             + "reflections on.");
         if (c.Ripples)
         {
             ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderFloat("Strength##rip", ref c.RipplesStrength, 0f, 2f, "%.2f");
+            changed |= Ui.SliderFloat("Strength##rip", ref c.RipplesStrength, 0f, 2f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("How hard bodies push the water, and how much the waves bend the reflections.");
-            changed |= ImGui.Checkbox("Rain makes rings##rip", ref c.RipplesRain);
+            changed |= Ui.Checkbox("Rain makes rings##rip", ref c.RipplesRain);
             // (1.175, add-on 1.165) the rain's rings past the near water
             if (c.RipplesRain)
             {
-                changed |= ImGui.Checkbox("Rain rings past the near water##rip", ref c.RipplesFar);
-                if (ImGui.IsItemHovered()) Ui.Tip("The ripples are worked out for 16 m round you, so in rain on calm water the rings stopped at a square. With this the "
-                    + "same rain goes on past it, the near water's own waves fade out in a circle instead of ending at an edge, and far away the rings "
-                    + "ease out where they'd be smaller than a pixel.\nCost: about 0.05 ms while it rains (estimated), 5 MB of video memory; nothing when it "
-                    + "doesn't rain.");
+                changed |= Ui.Checkbox("Rain rings past the near water##rip", ref c.RipplesFar);
+                if (ImGui.IsItemHovered()) Ui.Tip("Rain rings carry on past the 16 m around you, and the near waves fade out in a circle instead of at a square "
+                    + "edge.\nCost: about 0.05 ms and 5 MB while it rains.");
                 if (c.RipplesFar && p.AddonMinorNow < RipplesFarAddonMinor) ImGui.TextDisabled($"(needs the ReShade add-on 1.165; this one is {AddonVer(p.AddonMinorNow)})");
                 if (c.RipplesFar)
                 {
                     ImGui.SetNextItemWidth(220);
-                    changed |= ImGui.SliderFloat("Far rings' strength##rip", ref c.RipplesFarStrength, 0f, 2f, "%.2f");
+                    changed |= Ui.SliderFloat("Far rings' strength##rip", ref c.RipplesFarStrength, 0f, 2f, "%.2f");
                     if (ImGui.IsItemHovered()) Ui.Tip("How much the rings past the near water bend the reflections. 1: as the near ones.\nCost: none.");
                 }
             }
             // (1.104) the wakes
-            changed |= ImGui.Checkbox("Wakes (deep water's waves)##rip", ref c.RipplesWakes);
+            changed |= Ui.Checkbox("Wakes (deep water's waves)##rip", ref c.RipplesWakes);
             if (ImGui.IsItemHovered()) Ui.Tip("The feathered V of a real wake behind swimmers and waders, reaching about 32 m.\nCost: about 0.05 ms (estimated). "
                 + "Needs add-on 1.103.");
             if (c.RipplesWakes && p.AddonMinorNow < RipplesWakesAddonMinor) ImGui.TextDisabled($"(needs the ReShade add-on 1.103; this one is {AddonVer(p.AddonMinorNow)})");
             // (1.104.4) bow waves
-            changed |= ImGui.Checkbox("Bow waves##rip", ref c.RipplesBow);
+            changed |= Ui.Checkbox("Bow waves##rip", ref c.RipplesBow);
             if (ImGui.IsItemHovered()) Ui.Tip("Swimmers and waders push the water up in front and leave a dip behind, taller the faster they go.\nCost: well under "
                 + "0.1 ms (estimated). Needs add-on 1.103.6.");
             if (c.RipplesBow)
             {
                 ImGui.SetNextItemWidth(220);
-                changed |= ImGui.SliderFloat("Bow wave strength##rip", ref c.RipplesBowStrength, 0f, 2.5f, "%.2f");
+                changed |= Ui.SliderFloat("Bow wave strength##rip", ref c.RipplesBowStrength, 0f, 2.5f, "%.2f");
             }
             if (ImGui.SmallButton("Reset##rip")) { c.RipplesStrength = Defaults.RipplesStrength; c.RipplesRain = Defaults.RipplesRain; c.RipplesWakes = Defaults.RipplesWakes; c.RipplesBow = Defaults.RipplesBow; c.RipplesBowStrength = Defaults.RipplesBowStrength; c.RipplesFar = Defaults.RipplesFar; c.RipplesFarStrength = Defaults.RipplesFarStrength; changed = true; }
             ImGui.TextDisabled(p.RippleStatusText(b));
@@ -8456,37 +8431,40 @@ public sealed partial class Plugin : IDalamudPlugin
         var changed = false;
         var addonOk = b != null && b.AddonMinor >= 89;
         if (!addonOk) ImGui.TextColored(new Vector4(1f, 0.6f, 0.3f, 1f), "Needs the Lightwarden add-on 0.89 or later.");
-        ImGui.TextUnformatted("Effects before the UI");
-        changed |= ImGui.Checkbox("Draw ReShade's effects before the game's UI##post", ref c.PostBeforeUi);
+        Ui.Heading("Effects before the UI");
+        changed |= Ui.Checkbox("Draw ReShade's effects before the game's UI##post", ref c.PostBeforeUi);
         if (ImGui.IsItemHovered()) Ui.Tip("Lightwarden runs all your ReShade effects, in your usual order, right before the game draws its UI, "
-            + "so they stay off it. This replaces the effect toggler (REST). With frame generation, the finished frame without its UI also goes to OptiScaler (below).");
+            + "so they stay off it. This replaces the effect toggler (REST).");
         ImGui.BeginDisabled(!c.PostBeforeUi);
-        changed |= ImGui.Checkbox("Keep the picture's alpha##post", ref c.PostKeepAlpha);
+        changed |= Ui.Checkbox("Keep the picture's alpha##post", ref c.PostKeepAlpha);
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Puts the picture's alpha back after the effects, as your toggler group did. Leave it on.");
-        // (1.28) the frame before the UI handed to OptiScaler (add-on handoff.hpp)
-        changed |= ImGui.Checkbox("Hand this frame to OptiScaler (frame generation's UI fix)##handoff", ref c.PostHandOff);
-        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Hands the finished frame without the UI to OptiScaler, so frame generation doesn't smear the UI. Needs OptiScaler with "
-            + "the Lightwarden patch and \"External HUD-less\" on.");
+        // (1.28) the frame before the UI handed to OptiScaler (add-on handoff.hpp). ((1.207.3) The public build shows the box only once
+        // an OptiScaler that takes the frame was found (the add-on's codes 1 and 3-6), or with the box unticked, under a name of its
+        // own; and the line only in the first case)
+        var handOff = b != null && b.AddonMinor >= 128 ? (b.PostStatus >> 16) & 0xFFu : 0u;
+        var handOffTaker = handOff is 1u or 3u or 4u or 5u or 6u;
+        if (handOffTaker || !c.PostHandOff)
+        {
+            changed |= Ui.Checkbox("Hand this frame on (frame generation's UI fix)##handoff", ref c.PostHandOff);
+            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Hands the finished frame without the UI to frame generation "
+                + "that takes it, so it doesn't smear the UI.");
+        }
         ImGui.EndDisabled();
         ImGui.TextDisabled(PostStatusText(c, b));
-        ImGui.TextDisabled(HandOffStatusText(c, b));
+        if (handOffTaker) ImGui.TextDisabled(HandOffStatusText(c, b));
         Help("Setup, once:\n1. Quit the game. In the game folder rename ReshadeEffectShaderToggler.addon64 to "
             + "ReshadeEffectShaderToggler.addon64.off.\n2. Start the game and tick \"Draw ReShade's effects before the game's "
             + "UI\".\n3. In ReShade turn off Crashpad and ReBlur and turn on Lightwarden Motion Blur right after your depth of "
-            + "field.\n\nFrames with the UI hidden get ReShade's usual timing at the end of the frame.\n\nFrame generation's "
-            + "UI fix: with \"Hand this frame to OptiScaler\" on, Lightwarden gives OptiScaler the finished frame right before "
-            + "the UI, and DLSS-G puts the real UI back on each generated frame. In OptiScaler turn on \"External HUD-less\" "
-            + "(Frame Generation; or ExternalHudless=true under [FrameGen] in OptiScaler.ini). Needs OptiScaler with the "
-            + "Lightwarden patch.");
+            + "field.\n\nFrames with the UI hidden get ReShade's usual timing at the end of the frame.");
         ImGui.Spacing();
-        ImGui.TextUnformatted("The game's motion");
-        changed |= ImGui.Checkbox("Hand the game's motion to ReShade (Lightwarden Motion Blur)##motion", ref c.PostMotion);
+        Ui.Heading("The game's motion");
+        changed |= Ui.Checkbox("Hand the game's motion to ReShade (Lightwarden Motion Blur)##motion", ref c.PostMotion);
         if (ImGui.IsItemHovered()) Ui.Tip("The game's own motion vectors, copied for Lightwarden_MotionBlur.fx each frame (only while an effect reads them), "
             + "with the soft edges of hair moving with their core. No Crashpad needed.");
         ImGui.TextDisabled(MotionStatusText(c, b));
         ImGui.Spacing();
-        ImGui.TextUnformatted("Effects on the game's light");
-        changed |= ImGui.Checkbox("Draw light effects before the game's tonemap##scene", ref c.PostScene);
+        Ui.Heading("Effects on the game's light");
+        changed |= Ui.Checkbox("Draw light effects before the game's tonemap##scene", ref c.PostScene);
         if (ImGui.IsItemHovered()) Ui.Tip("ReShade effects made for it (Lightwarden Light, and the light versions of Halation and Diffusion) "
             + "run on the game's HDR light, just before the game turns it into the picture: real highlights instead of clipped ones.");
         ImGui.TextDisabled(SceneStatusText(c, b));
@@ -8499,7 +8477,7 @@ public sealed partial class Plugin : IDalamudPlugin
             + "use it).\nThe first time a light effect is turned on, ReShade compiles it once (a few "
             + "seconds without effects).");
         ImGui.Spacing();
-        ImGui.TextUnformatted("LUTs for Lightwarden Grade");
+        Ui.Heading("LUTs for Lightwarden Grade");
         ImGui.TextDisabled("(plugin 1.116) In the Grade page's LUT browser now: the folder's PNG strips and .cube files, and the .cube slots A and B.");
         ImGui.TextDisabled(LutStatusText(p, c, b));
         return changed;
@@ -9151,19 +9129,18 @@ public sealed partial class Plugin : IDalamudPlugin
     private static bool DrawPlanar(Plugin p, Configuration c, SharedBridge? b)   // ((1.21 mirror) p)
     {
         var changed = false;
-        ImGui.Separator();
-        ImGui.TextUnformatted("Planar reflections (prototype)");
+        Ui.Heading("Planar reflections (prototype)");
         Help("The scene drawn a second time from a camera mirrored under the water, so the water can reflect what the screen "
             + "doesn't show: the tops of masts and cliffs above the screen, the undersides of things, what's hidden behind something "
             + "else. Where the reflections above find nothing on screen, the water takes what this mirror shows. Needs Lightwarden water "
             + "reflections.");
         ImGui.TextDisabled(PlanarStatusText(c, b));
-        changed |= ImGui.Checkbox("Planar reflections##planar", ref c.Planar);
+        changed |= Ui.Checkbox("Planar reflections##planar", ref c.Planar);
         if (ImGui.IsItemHovered()) Ui.Tip("Redraws the scenery from the mirrored camera at half resolution for still water's reflection. Costs about what the "
             + "game spends drawing that pass.");
         if (c.Planar)
         {
-            changed |= ImGui.Checkbox("Use in the water##planar", ref c.PlanarWater);
+            changed |= Ui.Checkbox("Use in the water##planar", ref c.PlanarWater);
             if (ImGui.IsItemHovered()) Ui.Tip("Where the screen's water reflections find nothing, use what the mirror shows, lit to match the scene. Off: the mirror "
                 + "is only made for the debug view.");
             // (plugin 1.125) the mirror's gaps: the order screen space, mirror, (stage 2) remembered scenery, sky; the hand-overs softened
@@ -9172,12 +9149,12 @@ public sealed partial class Plugin : IDalamudPlugin
                 ImGui.BeginDisabled(p.AddonMinorNow < PlanarFillAddonMinor);
                 if (ShowRefinements)   // (1.197) the public build has no box for this: it follows the look (PublicBuild.cs)
                 {
-                    changed |= ImGui.Checkbox("Fill the mirror's gaps##planar", ref c.PlanarFillGaps);
+                    changed |= Ui.Checkbox("Fill the mirror's gaps##planar", ref c.PlanarFillGaps);
                     if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
                         Ui.Tip("Blends the mirror's edges against its sky over a few pixels instead of a hard line.\nCost: a few reads at the mirror's edges." + (p.AddonMinorNow < PlanarFillAddonMinor ? "\nNeeds add-on 1.124." : ""));
                     ImGui.SameLine();
                 }
-                ImGui.Checkbox("Where the mirror's picture comes from##planar", ref c.PlanarWhereView);
+                Ui.Checkbox("Where the mirror's picture comes from##planar", ref c.PlanarWhereView);
                 if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
                     Ui.Tip("Debug view: the water's reflection tinted by its source (none mirror, green remembered, cyan far, blue screen, red "
                         + "sky, yellow the game's).");
@@ -9186,22 +9163,19 @@ public sealed partial class Plugin : IDalamudPlugin
                 {
                     // (plugin 1.166, add-on 1.156) the mirror read 2 x 2 by depth
                     if (p.AddonMinorNow < ReflReviewAddonMinor) ImGui.BeginDisabled();
-                    changed |= ImGui.Checkbox("Smoother mirror on calm water##planarsmooth", ref c.PlanarSmooth);
+                    changed |= Ui.Checkbox("Smoother mirror on calm water##planarsmooth", ref c.PlanarSmooth);
                     if (p.AddonMinorNow < ReflReviewAddonMinor) ImGui.EndDisabled();
                     if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-                        Ui.Tip("The mirror is half size: on calm water its pixels showed as small steps. This blends each spot from the mirror's four "
-                            + "pixels round it, only those on the same surface, so edges stay sharp.\nCost: a few more reads per water pixel. "
-                            + "Needs add-on 1.156. Tried in game (Dec 3): no difference seen where it was tried.");
+                        Ui.Tip("Smooths the half-size mirror's steps on calm water, keeping edges sharp.\nCost: a few more reads per water "
+                            + "pixel.");
                 }
                 if (ShowRefinements)   // (1.196) the public build has no box for this: it follows the look (PublicBuild.cs)
                 {
                     // (1.195, add-on 1.186; the reflections' audit, items 4 and 6) the mirror's own light on more of it
-                    changed |= ImGui.Checkbox("Sun and lamp light on more of the mirror##planarlightmore", ref c.PlanarLightMore);
+                    changed |= Ui.Checkbox("Sun and lamp light on more of the mirror##planarlightmore", ref c.PlanarLightMore);
                     if (ImGui.IsItemHovered())
-                        Ui.Tip("Two places where reflected scenery had no sun shadow or lamp light: what is behind you while you look down at the "
-                            + "water (fully sunlit, whatever shaded it), and the shore, piers and posts that rain or wading ripples bend into "
-                            + "view (bright bands by day, dark by night).\nOn: both get their light.\nCost: under 0.05 ms, a little more in rain "
-                            + "(estimated). Needs add-on 1.186.");
+                        Ui.Tip("Reflected scenery behind you and along the shore gets its sun shadows and lamp light.\nCost: under 0.05 ms, a "
+                            + "little more in rain.");
                     if (c.PlanarLightMore)
                     {
                         ImGui.Indent();
@@ -9216,14 +9190,14 @@ public sealed partial class Plugin : IDalamudPlugin
                 {
                     ImGui.Indent();
                     ImGui.BeginDisabled(p.AddonMinorNow < PlanarMemAddonMinor);
-                    changed |= ImGui.Checkbox("Remember scenery that's out of view##planar", ref c.PlanarMemory);
+                    changed |= Ui.Checkbox("Remember scenery that's out of view##planar", ref c.PlanarMemory);
                     if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
                         Ui.Tip("Keeps the mirror's picture from the last few seconds, so a cliff that leaves the screen stays in its reflection.\nCost: under 0.1 ms (estimated)." + (p.AddonMinorNow < PlanarMemAddonMinor ? "\nNeeds add-on 1.125." : ""));
                     if (c.PlanarMemory)
                     {
                         ImGui.SetNextItemWidth(160);
                         var maxS = p.AddonMinorNow >= FarMemAddonMinor ? 60 : 15;
-                        if (ImGui.SliderInt("For how long (s)##planarmem", ref c.PlanarMemorySeconds, 1, maxS))
+                        if (Ui.SliderInt("For how long (s)##planarmem", ref c.PlanarMemorySeconds, 1, maxS))
                         {
                             // (1.127) past 10 s in steps of 10
                             if (c.PlanarMemorySeconds > 10 && maxS == 60) c.PlanarMemorySeconds = (int)Math.Round(c.PlanarMemorySeconds / 10.0) * 10;
@@ -9235,12 +9209,10 @@ public sealed partial class Plugin : IDalamudPlugin
                         if (ShowRefinements)   // (1.196) the public build has no box for this: it follows the look (PublicBuild.cs)
                         {
                             // (1.195, add-on 1.186; the reflections' audit, item 3)
-                            changed |= ImGui.Checkbox("Remember more##planarmemmore", ref c.PlanarMemoryMore);
+                            changed |= Ui.Checkbox("Remember more##planarmemmore", ref c.PlanarMemoryMore);
                             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-                                Ui.Tip("Pieces still vanish from the water as you tilt down: a tree in front of a cliff the game still draws, things just "
-                                    + "past the screen's edge, roofs and treetops, anything hidden behind a nearer rock.\nOn: those are kept too, and a "
-                                    + "quick look away from the water no longer empties the memory.\nWatch for: something that moved away may linger "
-                                    + "in the water.\nCost: about 0.02 ms (estimated). Needs add-on 1.186.");
+                                Ui.Tip("Keeps more of the scenery in the water as you tilt down. Something that moved away may linger in the "
+                                    + "reflection.\nCost: about 0.02 ms.");
                             if (c.PlanarMemoryMore)
                             {
                                 ImGui.Indent();
@@ -9254,7 +9226,7 @@ public sealed partial class Plugin : IDalamudPlugin
                     ImGui.EndDisabled();
                     // (plugin 1.127) the far scenery remembered (beside the remembered sky; also without the mirror)
                     ImGui.BeginDisabled(p.AddonMinorNow < FarMemAddonMinor || !(c.WaterSky && c.WaterSkyMemory));
-                    changed |= ImGui.Checkbox("Remember far scenery##farmem", ref c.FarMemory);
+                    changed |= Ui.Checkbox("Remember far scenery##farmem", ref c.FarMemory);
                     if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
                         Ui.Tip("Mountains and islands beyond about 80 m are remembered by direction after they leave the screen, so the water keeps reflecting them.\nCost: about 0.05 ms (estimated)." + (p.AddonMinorNow < FarMemAddonMinor ? "\nNeeds add-on 1.126." : ""));
                     ImGui.EndDisabled();
@@ -9266,13 +9238,13 @@ public sealed partial class Plugin : IDalamudPlugin
                 ImGui.SameLine();
                 if (Ui.Exp(c.PlanarFirst))   // (1.134) experimental: hidden while off, unless shown
                 {
-                    changed |= ImGui.Checkbox("Mirror first (experimental)##planar", ref c.PlanarFirst);
+                    changed |= Ui.Checkbox("Mirror first (experimental)##planar", ref c.PlanarFirst);
                     if (ImGui.IsItemHovered()) Ui.Tip("The water takes the mirror first and the screen search only where the mirror shows nothing. Compare on calm water.");
                 }
             }
             if (c.PlanarWater)
             {
-                changed |= ImGui.Checkbox("Sky in the mirror##planar", ref c.PlanarSky);
+                changed |= Ui.Checkbox("Sky in the mirror##planar", ref c.PlanarSky);
                 if (ImGui.IsItemHovered()) Ui.Tip("The game's sky (colour, stars, moon, clouds) drawn into the mirror, so the far water reflects it cleanly.\nCost: about "
                     + "0.05 ms.");
             }
@@ -9280,7 +9252,7 @@ public sealed partial class Plugin : IDalamudPlugin
             {
                 if (Ui.Exp(c.PlanarGlows))   // (1.134) experimental: hidden while off, unless shown
                 {
-                    changed |= ImGui.Checkbox("Glows in the mirror (experimental)##planar", ref c.PlanarGlows);
+                    changed |= Ui.Checkbox("Glows in the mirror (experimental)##planar", ref c.PlanarGlows);
                     if (ImGui.IsItemHovered()) Ui.Tip("Glows seen on screen (lanterns, fires) are remembered and drawn into the mirror, so their reflections stay when they "
                         + "leave the screen.");
                 }
@@ -9291,13 +9263,13 @@ public sealed partial class Plugin : IDalamudPlugin
             {
                 if (ShowRefinements)   // (1.197) the public build has no box for this: it follows the look (PublicBuild.cs)
                 {
-                    changed |= ImGui.Checkbox("Keep the mirror on one water##planar", ref c.PlanarHoldPlane);
+                    changed |= Ui.Checkbox("Keep the mirror on one water##planar", ref c.PlanarHoldPlane);
                     if (ImGui.IsItemHovered()) Ui.Tip("With two waters at different heights in view, the mirror stays on one until another covers clearly more, so neither "
                         + "flickers. No cost.");
                 }
             }
             // (1.96, add-on 1.95) the mirror only for large water: smaller water keeps the screen-space reflections (a fix he asked for, on)
-            changed |= ImGui.SliderFloat("Only for water this wide (m)##planar", ref c.PlanarMinSize, 0f, 60f, "%.0f");
+            changed |= Ui.SliderFloat("Only for water this wide (m)##planar", ref c.PlanarMinSize, 0f, 60f, "%.0f");
             if (ImGui.IsItemHovered()) Ui.Tip("The mirror only for water at least this wide on screen; fountains and puddles keep screen reflections and save the "
                 + "mirror's cost. 0 any size. Needs add-on 1.95.");
             if (p.AddonMinorNow >= 195 && p.atmos.TryReadMirror(out var ms2))
@@ -9309,12 +9281,12 @@ public sealed partial class Plugin : IDalamudPlugin
             }
             if (true)   // (1.186) no longer marked experimental: part of the shipped look
             {
-                changed |= ImGui.Checkbox("Full resolution##planar", ref c.PlanarFull);
+                changed |= Ui.Checkbox("Full resolution##planar", ref c.PlanarFull);
                 if (ImGui.IsItemHovered()) Ui.Tip("The mirror at full resolution: sharper edges, four times the pixels and about 180 MB of video memory.");
             }
             var dv = Math.Clamp(c.PlanarDebug, 0, PlanarDebugViews.Length - 1);
             ImGui.SetNextItemWidth(220);
-            if (ImGui.BeginCombo("Debug view##planar", PlanarDebugViews[dv]))
+            if (Ui.BeginCombo("Debug view##planar", PlanarDebugViews[dv]))
             {
                 for (var i = 0; i < PlanarDebugViews.Length; i++)
                     if (ImGui.Selectable(PlanarDebugViews[i], i == dv)) { c.PlanarDebug = i; changed = true; }
@@ -9330,34 +9302,34 @@ public sealed partial class Plugin : IDalamudPlugin
     private static bool DrawPlanarMirror(Plugin p, Configuration c)
     {
         var changed = false;
-        changed |= ImGui.Checkbox("Cull the mirror's redraws##planar", ref c.PlanarCull);
+        changed |= Ui.Checkbox("Cull the mirror's redraws##planar", ref c.PlanarCull);
         if (ImGui.IsItemHovered()) Ui.Tip("Skips redrawing scenery the mirror can't see (outside its view or under the water); the reflection is the same. Saves part of its CPU time.");
         if (c.PlanarCull)
         {
             ImGui.TextDisabled(MirrorCullStatusText(c, p.atmos));
             ImGui.Indent();
-            changed |= ImGui.Checkbox("Also outside the water's part of the screen##planar", ref c.PlanarCullRect);
+            changed |= Ui.Checkbox("Also outside the water's part of the screen##planar", ref c.PlanarCullRect);
             if (ImGui.IsItemHovered()) Ui.Tip("Also skips what would show only where the screen has no water, while the camera stands still. Saves more; lighting may "
                 + "shift slightly.");
-            changed |= ImGui.Checkbox("Also what is tiny in the mirror##planar", ref c.PlanarCullTiny);   // (1.98)
+            changed |= Ui.Checkbox("Also what is tiny in the mirror##planar", ref c.PlanarCullTiny);   // (1.98)
             if (ImGui.IsItemHovered()) Ui.Tip("Also skips scenery under about 1.5 pixels across in the mirror. Needs add-on 1.98.");
             ImGui.Unindent();
         }
         if (ShowRetired)   // (1.105) hidden: a prototype that stayed off
         {
         // the remembered world (step 1: what the sun's cascades place that the pass didn't draw, counted)
-        changed |= ImGui.Checkbox("Reflect what the camera doesn't see (prototype)##planar", ref c.PlanarRemember);
+        changed |= Ui.Checkbox("Reflect what the camera doesn't see (prototype)##planar", ref c.PlanarRemember);
         if (ImGui.IsItemHovered()) Ui.Tip("Places scenery from the sun's shadow pass into the mirror, so things behind or above you can reflect too. A prototype.");
         if (c.PlanarRemember)
         {
             ImGui.TextDisabled(MirrorRememberStatusText(c, p.atmos));
             ImGui.Indent();
-            changed |= ImGui.Checkbox("Only count it (don't draw)##planar", ref c.PlanarRememberCount);
+            changed |= Ui.Checkbox("Only count it (don't draw)##planar", ref c.PlanarRememberCount);
             if (ImGui.IsItemHovered()) Ui.Tip("Places and counts what the sun's shadows draw that the camera didn't (the numbers above), "
                 + "without drawing anything into the mirror: to see what it would find, and its cost alone.");
-            changed |= ImGui.Checkbox("Also what the game left out in front of the camera##planar", ref c.PlanarRememberFront);   // (1.21 review)
+            changed |= Ui.Checkbox("Also what the game left out in front of the camera##planar", ref c.PlanarRememberFront);   // (1.21 review)
             if (ImGui.IsItemHovered()) Ui.Tip("Also draws scenery the game left out in front of the camera (far or hidden).");
-            changed |= ImGui.Checkbox("Tint it in the planar debug view##planar", ref c.PlanarRememberTint);
+            changed |= Ui.Checkbox("Tint it in the planar debug view##planar", ref c.PlanarRememberTint);
             if (ImGui.IsItemHovered()) Ui.Tip("In the planar debug view, the scenery drawn this way is tinted magenta, to check where it sits.");
             ImGui.Unindent();
         }
@@ -9440,6 +9412,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 ? ((st & 131072u) != 0 ? $"; used in the water, its light with the sun's shadows{lamps}."
                     : (st & 262144u) != 0 ? "; used in the water (its sun shadows and lamps unavailable: see Lightwarden-Planar-errors.txt)."
                     : $"; used in the water, its light with no sun shadows this frame{lamps} (no sun, or Lightwarden's soft-shadow shader didn't replace the game's shadow mask; see the soft shadows' status).")
+                : (st & (1u << 22)) != 0 ? "; not used in the water: an AMD Radeon RX 9000 has no water pass for now (its driver crashes building it)."   // (1.207.3)
                 : (st & 65536u) != 0 ? "; not used in the water: its part of the reflection shaders failed to compile (the rest works); see Lightwarden-Reflections-errors.txt."
                 : (c.PlanarWater ? "; not used in the water this frame." : ".");
             // plugin 0.65: the sky drawn into the mirror and read by the water this frame (add-on 0.68, status bit 20)
@@ -10009,9 +9982,9 @@ public sealed partial class Plugin : IDalamudPlugin
             // (1.51) while a cost sweep runs: its banner and Stop above, and every control below greyed out (a change would stop it)
             var sweeping = p.SweepRunning;
             if (sweeping) { DrawSweepBanner(p); ImGui.BeginDisabled(); }
-            var changed = ImGui.Checkbox("Enable Lightwarden", ref c.Enabled);
+            var changed = Ui.Checkbox("Enable Lightwarden", ref c.Enabled);
             ImGui.SameLine();
-            changed |= ImGui.Checkbox("Keep effects on through fades##hold", ref c.HoldThroughFade);   // (1.103)
+            changed |= Ui.Checkbox("Keep effects on through fades##hold", ref c.HoldThroughFade);   // (1.103)
             if (ImGui.IsItemHovered()) Ui.Tip($"Keeps Lightwarden's effects on through a loading fade (up to {HoldFadeSeconds:0.0} s), so the plain picture doesn't flash. No cost. Frames kept so far: {p.betweenHeldFrames}.");
             ImGui.SameLine();
             var addon = p.bridge?.AddonStatus ?? 0;
@@ -10059,6 +10032,8 @@ public sealed partial class Plugin : IDalamudPlugin
                     catch (Exception ex) { Plugin.Log.Warning(ex, "Lightwarden: the releases page couldn't be opened."); }
                 }
             }
+            p.DrawInstallWarnings();     // (1.207.3) what stands in Lightwarden's way, each with its fix: REST, the add-on's install,
+                                         // ReShade's files, conflicts, the game's settings (Problems.cs)
             DrawPresetWriteWarning(p);   // (1.207.2) a ReShade preset or ReShade.ini Windows won't let the game write (FxTabs.cs)
             var tests = p.TestsOnText();
             if (tests.Length > 0)
@@ -10081,178 +10056,43 @@ public sealed partial class Plugin : IDalamudPlugin
             Ui.Page = "";
             // ((1.183) "Show all settings" off: the one simple page (SimplePage.cs). On: the tabs as before, with that page as their last
             // tab; (1.205.4) in the public build as their first, so the window opens on it, and on by default there too)
-            if (!c.ShowAllSettings) changed |= DrawSimplePage(p, c);
+            Ui.SeekTick();
+            changed |= DrawSearch(p, c);   // (1.207.4) the settings search, above the tabs
+            if (!c.ShowAllSettings) { Ui.At("Simple", ""); changed |= DrawSimplePage(p, c); }
             else if (ImGui.BeginTabBar("LightwardenTabs"))
             {
-                if (Plugin.PublicBuild && ImGui.BeginTabItem("Simple"))   // (1.205.4) first: the tab the window opens on
+                // ((1.207.4) the tabs from one table (Pages), which the search's index pass draws too)
+                foreach (var top in TopTabs)
                 {
-                    changed |= DrawSimplePage(p, c);
-                    ImGui.EndTabItem();
-                }
-                if (ImGui.BeginTabItem("Camera"))
-                {
-                    if (ImGui.BeginTabBar("lwcam", ImGuiTabBarFlags.FittingPolicyScroll))
+                    if (!ImGui.BeginTabItem(top, Ui.TabFlags(top, ""))) continue;
+                    if (top == "Simple") { Ui.At("Simple", ""); changed |= DrawSimplePage(p, c); ImGui.EndTabItem(); continue; }
+                    if (ImGui.BeginTabBar(TopBarIds[top], ImGuiTabBarFlags.FittingPolicyScroll))
                     {
-                        if (PageBegin("Camera", "")) { changed |= DrawCamera(p, c); changed |= PageEnd(c); }
-                        if (PageBegin("Depth of field", "dof")) { changed |= DrawDepthOfField(p, c); changed |= PageEnd(c); }
-                        if (PageBegin("Autofocus", "af")) { changed |= DrawDepthOfField(p, c); changed |= PageEnd(c); }
-                        if (PageBegin("Lens flare", "flare")) { changed |= DrawLens(p, c); changed |= PageEnd(c); }
-                        if (PageBegin("Lens", "lens")) { changed |= DrawLens(p, c); changed |= PageEnd(c); }
-                        ImGui.EndTabBar();
-                    }
-                    ImGui.EndTabItem();
-                }
-                if (ImGui.BeginTabItem("Light & Shadow"))
-                {
-                    if (ImGui.BeginTabBar("lwlight", ImGuiTabBarFlags.FittingPolicyScroll))
-                    {
-                        if (PageBegin("Lighting", "")) { changed |= DrawLighting(p, c); changed |= PageEnd(c); }
-                        if (PageBegin("Sun shadows", "sun")) { changed |= DrawShadows(p, c); changed |= PageEnd(c); }
-                        if (PageBegin("Lamp shadows", "lamp")) { changed |= DrawShadows(p, c); changed |= PageEnd(c); }
-                        if (PageBegin("AO", "ao")) { changed |= DrawShadows(p, c); changed |= PageEnd(c); }
-                        if (PageBegin("GI", "gi")) { changed |= DrawGi(p, c); changed |= PageEnd(c); }
-                        if (PageBegin("GI lamps", "gilamps")) { changed |= DrawGi(p, c); changed |= PageEnd(c); }
-                        ImGui.EndTabBar();
-                    }
-                    ImGui.EndTabItem();
-                }
-                // (1.156) Sky & Fog split in two: the sky and the weather (with rain, snow and the air), and the fog
-                if (ImGui.BeginTabItem("Sky & Weather"))
-                {
-                    if (ImGui.BeginTabBar("lwsky", ImGuiTabBarFlags.FittingPolicyScroll))
-                    {
-                        if (PageBegin("Sky", "sky")) { changed |= DrawSkyWeather(p, c); changed |= PageEnd(c); }
-                        if (PageBegin("Weather", "weather")) { changed |= DrawSkyWeather(p, c); changed |= PageEnd(c); }
-                        if (PageBegin("Rain", "rain")) { changed |= DrawRainPage(p, c); changed |= PageEnd(c); }
-                        if (PageBegin("Snow", "snow")) { changed |= DrawSnowPage(p, c); changed |= PageEnd(c); }
-                        if (PageBegin("Wind & air", "air")) { changed |= DrawSkyWeather(p, c); changed |= PageEnd(c); }
-                        ImGui.EndTabBar();
-                    }
-                    ImGui.EndTabItem();
-                }
-                if (ImGui.BeginTabItem("Fog"))
-                {
-                    if (ImGui.BeginTabBar("lwfog", ImGuiTabBarFlags.FittingPolicyScroll))
-                    {
-                        if (PageBegin("Fog", "fog")) { changed |= DrawAtmosphere(p, c); changed |= PageEnd(c); }
-                        if (PageBegin("Effects in fog", "fogfx")) { changed |= DrawAtmosphere(p, c); changed |= PageEnd(c); }
-                        if (PageBegin("Lights in fog", "foglights")) { changed |= DrawAtmosphere(p, c); changed |= PageEnd(c); }
-                        if (PageBegin("Mist", "mist")) { changed |= DrawAtmosphere(p, c); changed |= PageEnd(c); }
-                        ImGui.EndTabBar();
-                    }
-                    ImGui.EndTabItem();
-                }
-                if (ImGui.BeginTabItem("Water & Surfaces"))
-                {
-                    if (ImGui.BeginTabBar("lwwater", ImGuiTabBarFlags.FittingPolicyScroll))
-                    {
-                        if (PageBegin("Water reflections", "waterrefl")) { changed |= DrawWaterTab(p, c); changed |= PageEnd(c); }
-                        if (PageBegin("Water", "water")) { changed |= DrawWaterTab(p, c); changed |= PageEnd(c); }
-                        if (PageBegin("Waves", "waves")) { changed |= DrawWaterTab(p, c); changed |= PageEnd(c); }
-                        if (PageBegin("Mirror", "mirror")) { changed |= DrawWaterTab(p, c); changed |= PageEnd(c); }
-                        if (PageBegin("Reflections", "")) { changed |= DrawReflections(p, c); changed |= PageEnd(c); }
-                        if (PageBegin("Materials", "materials")) { changed |= DrawSurfacesRest(p, c); changed |= PageEnd(c); }
-                        ImGui.EndTabBar();
-                    }
-                    ImGui.EndTabItem();
-                }
-                if (ImGui.BeginTabItem("Characters"))
-                {
-                    if (ImGui.BeginTabBar("lwchar", ImGuiTabBarFlags.FittingPolicyScroll))
-                    {
-                        if (PageBegin("Body", "body")) { changed |= DrawCharacters(p, c); changed |= PageEnd(c); }
-                        if (PageBegin("Skin and eyes", "skin")) { changed |= DrawSkin(p, c); changed |= PageEnd(c); }
-                        if (PageBegin("Hair", "hair")) { changed |= DrawSkin(p, c); changed |= PageEnd(c); }
-                        ImGui.EndTabBar();
-                    }
-                    ImGui.EndTabItem();
-                }
-                // (plugin 1.116) ReShade controls: Lightwarden's own effects (FxTabs.cs); Lens and Depth of field have theirs on their pages
-                if (ImGui.BeginTabItem("Picture"))
-                {
-                    if (ImGui.BeginTabBar("lwpic", ImGuiTabBarFlags.FittingPolicyScroll))
-                    {
-                        if (ImGui.BeginTabItem("Grade"))
+                        foreach (var pg in Pages)
                         {
-                            changed |= DrawFxGradeTab(p, c);
-                            ImGui.EndTabItem();
-                        }
-                        if (ImGui.BeginTabItem("Finish"))
-                        {
-                            changed |= DrawFxFinishTab(p, c);
-                            ImGui.EndTabItem();
-                        }
-                        if (ImGui.BeginTabItem("Light"))
-                        {
-                            DrawFxSingleTab(p, FxLight, "light", "Lightwarden Light", "Exposure, white balance, highlights and shadows, and dehaze on the "
-                                + "game's HDR light, before its tonemap (with \"Draw light effects before the game's tonemap\" on the ReShade page). Not the "
-                                + "game's lights: those are on the Lighting page.");
-                            ImGui.EndTabItem();
-                        }
-                        if (ImGui.BeginTabItem("Tonemap"))
-                        {
-                            DrawFxSingleTab(p, FxTonemap, "tonemap", "Lightwarden Tonemap", "Lightwarden's own tonemap in place of the game's (with \"Draw "
-                                + "light effects before the game's tonemap\" on the ReShade page). With Lightwarden's camera on (Camera page) its exposure "
-                                + "comes from the camera.");
-                            ImGui.EndTabItem();
-                        }
-                        if (ImGui.BeginTabItem("Bloom"))
-                        {
-                            DrawFxSingleTab(p, FxBloom, "bloom", "Lightwarden Bloom", "");
-                            ImGui.EndTabItem();
-                        }
-                        if (ImGui.BeginTabItem("Motion blur"))
-                        {
-                            DrawFxSingleTab(p, FxMotion, "motion", "Lightwarden Motion Blur", "Needs \"Hand the game's motion to ReShade\" on the ReShade page. "
-                                + "With Lightwarden's camera on (Camera page) its shutter comes from the camera.");
-                            ImGui.EndTabItem();
-                        }
-                        if (ImGui.BeginTabItem("Diffusion"))
-                        {
-                            DrawFxSingleTab(p, FxDiffusion, "diffusion", "Lightwarden Diffusion", "");
-                            ImGui.EndTabItem();
+                            if (pg.Top != top) continue;
+                            if (pg.Paged)
+                            {
+                                if (!PageBegin(pg.Sub, pg.Page, Ui.TabFlags(top, pg.Sub))) continue;
+                                Ui.At(top, pg.Sub);
+                                changed |= pg.Draw(p, c);
+                                changed |= PageEnd(c);
+                            }
+                            else if (ImGui.BeginTabItem(pg.Sub, Ui.TabFlags(top, pg.Sub)))
+                            {
+                                Ui.At(top, pg.Sub);
+                                changed |= pg.Draw(p, c);
+                                ImGui.EndTabItem();
+                            }
                         }
                         ImGui.EndTabBar();
                     }
-                    ImGui.EndTabItem();
-                }
-                if (ImGui.BeginTabItem("Tools"))
-                {
-                    if (ImGui.BeginTabBar("lwtools", ImGuiTabBarFlags.FittingPolicyScroll))
-                    {
-                        if (ImGui.BeginTabItem("ReShade"))
-                        {
-                            changed |= DrawReShade(p, c, p.bridge);
-                            ImGui.EndTabItem();
-                        }
-                        if (ImGui.BeginTabItem("Upscaling"))   // (plugin 1.136)
-                        {
-                            changed |= DrawUpscaling(p, c);
-                            ImGui.EndTabItem();
-                        }
-                        if (ImGui.BeginTabItem("Presets"))   // (plugin 1.135)
-                        {
-                            DrawPresetsPage(p, c);
-                            ImGui.EndTabItem();
-                        }
-                        // ((1.22 prune) the Ray tracing (prototype) tab: parked)
-                        if (ImGui.BeginTabItem("Diagnostics"))
-                        {
-                            // (1.169) the public build: the performance readings, the compare switches and what a patch turned off
-                            changed |= DrawPublicDiagnostics(p, c);   // (PublicBuild.cs)
-                            ImGui.EndTabItem();
-                        }
-                        ImGui.EndTabBar();
-                    }
-                    ImGui.EndTabItem();
-                }
-                if (!Plugin.PublicBuild && ImGui.BeginTabItem("Simple"))   // (1.183) the public build's one page, to look at and use from here too
-                {
-                    changed |= DrawSimplePage(p, c);
                     ImGui.EndTabItem();
                 }
                 ImGui.EndTabBar();
             }
+            Ui.At("", "");
+            DrawSearchIndex(p, c);   // (1.207.4) a page a frame into the search's index, while the search is in use
             if (sweeping) ImGui.EndDisabled();
             if (changed && p.SweepRunning) p.StopSweep("you changed a setting");   // (1.51) his change is kept, the rest put back
             // saved by the frame update once the change has settled (not on every frame of a slider drag)
@@ -10275,28 +10115,26 @@ public sealed partial class Plugin : IDalamudPlugin
                     + "below; Manual: its aperture; Auto: its own, or none).");
             if (Ui.Pg("dof"))
             {
-                ImGui.TextUnformatted("Cutscenes");
-                changed |= ImGui.Checkbox("Hide the game's own blur while ReShade does the blur##cut", ref c.HideInCutscenes);
-                changed |= ImGui.Checkbox("Find the speaking character (for 'Focus on Speaker' in ReShade)", ref c.FindSpeaker);
+                Ui.Heading("Cutscenes");
+                changed |= Ui.Checkbox("Hide the game's own blur while ReShade does the blur##cut", ref c.HideInCutscenes);
+                changed |= Ui.Checkbox("Find the speaking character (for 'Focus on Speaker' in ReShade)", ref c.FindSpeaker);
                 ImGui.BeginDisabled(!c.FindSpeaker);
-                changed |= ImGui.Checkbox("Focus on the speaker's eyes (from the skeleton)", ref c.EyeFocus);
+                changed |= Ui.Checkbox("Focus on the speaker's eyes (from the skeleton)", ref c.EyeFocus);
                 ImGui.EndDisabled();
                 if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
                     Ui.Tip("The eye nearer the camera, read from the face's bones; without eyes, the head bone. Off: an estimate from the character's height.");
-                ImGui.Separator();
-                ImGui.TextUnformatted("GPose");
-                changed |= ImGui.Checkbox("Use GPose's depth of field focus in ReShade", ref c.BridgeGpose);
+                Ui.Heading("GPose");
+                changed |= Ui.Checkbox("Use GPose's depth of field focus in ReShade", ref c.BridgeGpose);
                 ImGui.BeginDisabled(!c.BridgeGpose);
-                changed |= ImGui.Checkbox("Hide the game's own blur while ReShade does the blur##gpose", ref c.HideInGpose);
+                changed |= Ui.Checkbox("Hide the game's own blur while ReShade does the blur##gpose", ref c.HideInGpose);
                 ImGui.EndDisabled();
                 ImGui.TextWrapped("In GPose, turn on the game's depth of field and move its focus as usual; ReShade does the blur. Turn GPose depth of field off to use your own ReShade focus settings instead.");
                 ImGui.TextDisabled(c.GposeFocus != 0
                     ? "Camera page, \"Focus in GPose\": Lightwarden is choosing the focus in GPose (a point or a distance), in place of both."
                     : "Or choose the focus yourself on the Camera page (\"Focus in GPose\": click a point on the picture, or set a distance).");
-                ImGui.Separator();
                 // (0.99.8, effects DoF) plugin 0.98, Lightwarden_DoF.fx 3.2
-                ImGui.TextUnformatted("Effects (Lightwarden_DoF.fx)");
-                changed |= ImGui.Checkbox("Effects keep their own depth##fxdepth", ref c.DofEffectsDepth);
+                Ui.Heading("Effects (Lightwarden_DoF.fx)");
+                changed |= Ui.Checkbox("Effects keep their own depth##fxdepth", ref c.DofEffectsDepth);
                 if (ImGui.IsItemHovered())
                     Ui.Tip("Lightwarden DoF blurs each effect (spells, glows) by its own distance, not by what's behind it. Needs Lightwarden DoF.");
                 var fxNote = FxDepthStatusText(p, c);
@@ -10331,7 +10169,7 @@ public sealed partial class Plugin : IDalamudPlugin
                     ImGui.TextUnformatted($"  aimed at: {(p.speaker.PointSource == EyeFinder.Source.Eyes ? "the nearer eye" : p.speaker.PointSource == EyeFinder.Source.HeadBone ? "the head bone (no eye bones)" : "the height estimate")}"
                         + (p.speaker.EyeMisses > 0 ? $"; skeleton unreadable for {p.speaker.EyeMisses}" : ""));
                 ImGui.TextUnformatted($"Camera cuts detected: {p.cutCounter}" + (c.CutSwingsNotCuts ? $" (frames of fast swings and zooms taken as camera moves: {p.cutDetector.Swings})" : ""));
-                changed |= ImGui.Checkbox("Fast swings and zooms aren't cuts", ref c.CutSwingsNotCuts);
+                changed |= Ui.Checkbox("Fast swings and zooms aren't cuts", ref c.CutSwingsNotCuts);
                 if (ImGui.IsItemHovered())
                     Ui.Tip("A frame that jumps like a cut but carries on the camera's motion is a move, not a cut. Cuts drive the autofocus, "
                         + "motion blur and exposure.");
@@ -10339,59 +10177,59 @@ public sealed partial class Plugin : IDalamudPlugin
             }
             if (Ui.Pg("af"))
             {
-                ImGui.TextUnformatted("Autofocus (for Lightwarden_DoF.fx, cutscenes)");
+                Ui.Heading("Autofocus (for Lightwarden_DoF.fx, cutscenes)");
                 if (p.afBroken) WarnText("The autofocus stopped after an error (see the Dalamud log); it comes back when Lightwarden reloads.");
-                changed |= ImGui.Checkbox("Pick the subject and the f-stop like a focus puller", ref c.Autofocus);
+                changed |= Ui.Checkbox("Pick the subject and the f-stop like a focus puller", ref c.Autofocus);
                 if (ImGui.IsItemHovered())
                     Ui.Tip("Faces in frame by size, facing and placement; the speaker; the listener in an over-the-shoulder shot; the cutscene's own focus as a hint.\n"
                         + "Racks with an S-curve, jumps at cuts. Used by Lightwarden_DoF.fx.");
                 ImGui.BeginDisabled(!c.Autofocus);
-                ImGui.SetNextItemWidth(220); changed |= ImGui.SliderFloat("f-stop: close-ups", ref c.AfFClose, 1.0f, 8f, "f/%.1f");
-                ImGui.SetNextItemWidth(220); changed |= ImGui.SliderFloat("f-stop: medium shots", ref c.AfFMedium, 1.0f, 11f, "f/%.1f");
-                ImGui.SetNextItemWidth(220); changed |= ImGui.SliderFloat("f-stop: full shots", ref c.AfFFull, 1.0f, 16f, "f/%.1f");
-                ImGui.SetNextItemWidth(220); changed |= ImGui.SliderFloat("f-stop: wide shots", ref c.AfFWide, 1.0f, 22f, "f/%.1f");
-                ImGui.SetNextItemWidth(220); changed |= ImGui.SliderFloat("Stop down to hold two faces, at most", ref c.AfFHoldTwo, 0f, 16f, c.AfFHoldTwo < 0.5f ? "never" : "f/%.1f");
-                ImGui.SetNextItemWidth(220); changed |= ImGui.SliderFloat("Rack time", ref c.AfRackSeconds, 0.2f, 3f, "%.1f s");
-                changed |= ImGui.Checkbox("Over the shoulder: focus on the listener", ref c.AfListener);
-                changed |= ImGui.Checkbox("Use the cutscene's own focus as a hint (Dawntrail)", ref c.AfAuthoredHint);
-                changed |= ImGui.Checkbox("Follow the cutscene's own rack onto things that aren't faces", ref c.AfFollowAuthoredRacks);
+                ImGui.SetNextItemWidth(220); changed |= Ui.SliderFloat("f-stop: close-ups", ref c.AfFClose, 1.0f, 8f, "f/%.1f");
+                ImGui.SetNextItemWidth(220); changed |= Ui.SliderFloat("f-stop: medium shots", ref c.AfFMedium, 1.0f, 11f, "f/%.1f");
+                ImGui.SetNextItemWidth(220); changed |= Ui.SliderFloat("f-stop: full shots", ref c.AfFFull, 1.0f, 16f, "f/%.1f");
+                ImGui.SetNextItemWidth(220); changed |= Ui.SliderFloat("f-stop: wide shots", ref c.AfFWide, 1.0f, 22f, "f/%.1f");
+                ImGui.SetNextItemWidth(220); changed |= Ui.SliderFloat("Stop down to hold two faces, at most", ref c.AfFHoldTwo, 0f, 16f, c.AfFHoldTwo < 0.5f ? "never" : "f/%.1f");
+                ImGui.SetNextItemWidth(220); changed |= Ui.SliderFloat("Rack time", ref c.AfRackSeconds, 0.2f, 3f, "%.1f s");
+                changed |= Ui.Checkbox("Over the shoulder: focus on the listener", ref c.AfListener);
+                changed |= Ui.Checkbox("Use the cutscene's own focus as a hint (Dawntrail)", ref c.AfAuthoredHint);
+                changed |= Ui.Checkbox("Follow the cutscene's own rack onto things that aren't faces", ref c.AfFollowAuthoredRacks);
                 if (ImGui.IsItemHovered())
-                    Ui.Tip("When the game's own focus (cutscenes with their own depth of field) racks a quarter or more away from where the shot\n"
-                        + "began, onto something no face in frame is near, focus follows it until it comes back to a face or the shot cuts.");
-                changed |= ImGui.Checkbox("No face to focus on: the cutscene's own focus", ref c.AfAuthoredWhenNoFace);
+                    Ui.Tip("When the game's own cutscene focus moves away from the faces, focus follows it until it returns to a face or the "
+                        + "shot cuts.");
+                changed |= Ui.Checkbox("No face to focus on: the cutscene's own focus", ref c.AfAuthoredWhenNoFace);
                 if (ImGui.IsItemHovered())
                     Ui.Tip("When the faces leave the frame mid-shot, focus goes to the cutscene's own focus instead of holding the last face's "
                         + "distance.");
-                changed |= ImGui.Checkbox("Snap to a face after a stretch without one", ref c.AfSnapAfterNoFace);
+                changed |= Ui.Checkbox("Snap to a face after a stretch without one", ref c.AfSnapAfterNoFace);
                 if (ImGui.IsItemHovered())
                     Ui.Tip("A face that comes into a shot after 0.6 s or more without one (or after the autofocus had nothing to choose) is\n"
                         + "focused at once, with its shot's f-stop, as at a cut, instead of racked in from wherever focus was.");
                 // (plugin 0.99)
-                changed |= ImGui.Checkbox("Close-ups: keep the eye sharp", ref c.AfCloseUps);
+                changed |= Ui.Checkbox("Close-ups: keep the eye sharp", ref c.AfCloseUps);
                 if (ImGui.IsItemHovered())
                     Ui.Tip("In extreme close-ups, focus goes on the nearer eye and the f-stop rises until it is sharp (up to f/22).");
                 var thirds = Math.Clamp((int)MathF.Round(c.AfFreedom * 3f), 0, 6);
                 ImGui.SetNextItemWidth(220);
-                if (ImGui.SliderInt("f-stop freedom", ref thirds, 0, 6, thirds == 0 ? "off (exactly the f-stops above)" : StopsText(thirds)))
+                if (Ui.SliderInt("f-stop freedom", ref thirds, 0, 6, thirds == 0 ? "off (exactly the f-stops above)" : StopsText(thirds)))
                 {
                     c.AfFreedom = thirds / 3f; changed = true;
                 }
                 if (ImGui.IsItemHovered())
                     Ui.Tip("How far the autofocus may move from the f-stops above when it has a reason (night, a busy shot, motion). 0: exactly "
                         + "them.");
-                changed |= ImGui.Checkbox("Focus on whoever acts (hands and head)", ref c.AfActor);
+                changed |= Ui.Checkbox("Focus on whoever acts (hands and head)", ref c.AfActor);
                 if (ImGui.IsItemHovered())
                     Ui.Tip("Focus goes to someone moving their hands or head clearly more than everyone else in frame. The speaker and cutscene "
                         + "racks still win.");
                 if (c.AfActor)
                 {
                     ImGui.SetNextItemWidth(220);
-                    changed |= ImGui.SliderFloat("Movement that counts as acting", ref c.AfActorSpeed, 0.15f, 1.0f, "%.2f m/s");
+                    changed |= Ui.SliderFloat("Movement that counts as acting", ref c.AfActorSpeed, 0.15f, 1.0f, "%.2f m/s");
                     if (ImGui.IsItemHovered())
                         Ui.Tip("How fast a hand has to move against the body, smoothed over a quarter second (a deliberate gesture is 0.5-1.5 m/s,\n"
                             + "idle sway about 0.05). Lower: smaller gestures take the focus. 0.35 by default.");
                 }
-                changed |= ImGui.Checkbox("Sometimes rack along a row of faces", ref c.AfRowRack);
+                changed |= Ui.Checkbox("Sometimes rack along a row of faces", ref c.AfRowRack);
                 if (ImGui.IsItemHovered())
                     Ui.Tip("In a held shot with nobody talking and several faces at different distances, sometimes one slow rack to the next face "
                         + "along.");
@@ -10399,20 +10237,20 @@ public sealed partial class Plugin : IDalamudPlugin
                 {
                     ImGui.SetNextItemWidth(220);
                     var pct = c.AfRowChance * 100f;
-                    if (ImGui.SliderFloat("How often", ref pct, 5f, 100f, "%.0f %% of the shots that allow it")) { c.AfRowChance = pct / 100f; changed = true; }
+                    if (Ui.SliderFloat("How often", ref pct, 5f, 100f, "%.0f %% of the shots that allow it")) { c.AfRowChance = pct / 100f; changed = true; }
                 }
                 if (ShowRetired)   // (1.105) hidden: the three stay on
                 {
                 // (plugin 0.99.1) four fixes from the clips saved with Ctrl+Shift+F9
-                changed |= ImGui.Checkbox("Fixes from your saved clips (0.99.1)", ref c.AfClipFixes);
+                changed |= Ui.Checkbox("Fixes from your saved clips (0.99.1)", ref c.AfClipFixes);
                 if (ImGui.IsItemHovered())
                     Ui.Tip("Four fixes from your saved clips (0.99.1). Off: exactly as 0.99.");
                 // (plugin 1.27.2) two fixes to the target-distance hint, from the Nov 7-9 clips
-                changed |= ImGui.Checkbox("Fixes from your Nov 7-9 clips (1.27.2)", ref c.AfHintFixes);
+                changed |= Ui.Checkbox("Fixes from your Nov 7-9 clips (1.27.2)", ref c.AfHintFixes);
                 if (ImGui.IsItemHovered())
                     Ui.Tip("Two fixes for speaking faces left blurred in older cutscenes (1.27.2). Off: exactly as 1.27.1.");
                 // (1.72 AF) the calmer focus: the main switch and its fixes
-                changed |= ImGui.Checkbox("Calmer focus, from all your clips (1.72)", ref c.AfCalm);
+                changed |= Ui.Checkbox("Calmer focus, from all your clips (1.72)", ref c.AfCalm);
                 if (ImGui.IsItemHovered())
                     Ui.Tip("Calmer focus from a study of all your clips: a third fewer switches and a steadier aperture. Untick to compare with "
                         + "1.71.");
@@ -10421,65 +10259,64 @@ public sealed partial class Plugin : IDalamudPlugin
                 if (c.AfCalm)
                 {
                     ImGui.Indent();
-                    changed |= ImGui.Checkbox("Whoever acts: only a clear, lasting gesture", ref c.AfCalmActor);
+                    changed |= Ui.Checkbox("Whoever acts: only a clear, lasting gesture", ref c.AfCalmActor);
                     if (ImGui.IsItemHovered())
                         Ui.Tip("\"Focus on whoever acts\" takes over only after half a second of a clear gesture, and keeps it at least 2.5 s.");
-                    changed |= ImGui.Checkbox("Another face takes over only when clearly ahead", ref c.AfCalmWinner);
+                    changed |= Ui.Checkbox("Another face takes over only when clearly ahead", ref c.AfCalmWinner);
                     if (ImGui.IsItemHovered())
                         Ui.Tip("A face with no reason in the story takes the focus only after a second clearly ahead; a new speaker facing the camera "
                             + "takes it at once.");
-                    changed |= ImGui.Checkbox("What a character holds: follow it with the hand", ref c.AfCalmDepthFollow);
+                    changed |= Ui.Checkbox("What a character holds: follow it with the hand", ref c.AfCalmDepthFollow);
                     if (ImGui.IsItemHovered())
                         Ui.Tip("Something held is followed with the hand as it moves, instead of measured afresh every frame.");
-                    changed |= ImGui.Checkbox("No jumps in the middle of a shot", ref c.AfCalmNoSnaps);
+                    changed |= Ui.Checkbox("No jumps in the middle of a shot", ref c.AfCalmNoSnaps);
                     if (ImGui.IsItemHovered())
                         Ui.Tip("Where the focus used to jump in one frame in the middle of a shot (a face coming in after a stretch without one),\n"
                             + "it now pulls there quickly. At a camera cut it still jumps, as a real cut does.");
-                    changed |= ImGui.Checkbox("The aperture moves smoothly", ref c.AfCalmFNumber);
+                    changed |= Ui.Checkbox("The aperture moves smoothly", ref c.AfCalmFNumber);
                     if (ImGui.IsItemHovered())
                         Ui.Tip("The f-number changes at a steady pace (at most a stop and a half a second), so background blur doesn't pump.");
-                    changed |= ImGui.Checkbox("Objects take and let go of the focus calmly", ref c.AfCalmDepthHysteresis);
+                    changed |= Ui.Checkbox("Objects take and let go of the focus calmly", ref c.AfCalmDepthHysteresis);
                     if (ImGui.IsItemHovered())
                         Ui.Tip("Objects take the focus after 0.5-0.7 s and let go after 0.8 s, instead of flicking on and off.");
-                    changed |= ImGui.Checkbox("Longer pulls for big focus changes", ref c.AfCalmRackLength);
+                    changed |= Ui.Checkbox("Longer pulls for big focus changes", ref c.AfCalmRackLength);
                     if (ImGui.IsItemHovered())
                         Ui.Tip("A pull that throws the old subject far out of focus takes a little longer (at most 1.6 s), like a focus puller's.\n"
                             + "Small pulls stay as quick as before.");
-                    changed |= ImGui.Checkbox("Nothing where the cutscene focuses: the object in the middle", ref c.AfCalmEmptyAir);
+                    changed |= Ui.Checkbox("Nothing where the cutscene focuses: the object in the middle", ref c.AfCalmEmptyAir);
                     if (ImGui.IsItemHovered())
                         Ui.Tip("With no face and the cutscene's focus on empty air, focus goes on the compact thing nearest the middle. Needs \"See "
                             + "the scene's depth\".");
                     ImGui.Unindent();
                 }
                 // (plugin 0.99.1) the scene's depth, from the add-on
-                changed |= ImGui.Checkbox("See the scene's depth: objects, what characters hold, faces behind things", ref c.AfDepth);
+                changed |= Ui.Checkbox("See the scene's depth: objects, what characters hold, faces behind things", ref c.AfDepth);
                 if (ImGui.IsItemHovered())
                     Ui.Tip("Reads a coarse depth map back for the autofocus in cutscenes, so it knows what's in front of what. Needs add-on "
                         + "0.99.9.\nCost: next to nothing.");
                 if (c.AfDepth)
                 {
                     ImGui.Indent();
-                    changed |= ImGui.Checkbox("Faces hidden behind something don't count", ref c.AfDepthHidden);
+                    changed |= Ui.Checkbox("Faces hidden behind something don't count", ref c.AfDepthHidden);
                     if (ImGui.IsItemHovered())
                         Ui.Tip("A face with something clearly nearer covering it (a pillar, a shoulder, a door frame) isn't chosen, so the focus\n"
                             + "doesn't go to someone you can't see.");
-                    changed |= ImGui.Checkbox("An object at the cutscene's own distance", ref c.AfDepthObjects);
+                    changed |= Ui.Checkbox("An object at the cutscene's own distance", ref c.AfDepthObjects);
                     if (ImGui.IsItemHovered())
                         Ui.Tip("When the cutscene's focus falls on a small object near the middle (a cup, a letter), the focus goes on it for the "
                             + "shot.");
-                    changed |= ImGui.Checkbox("Over the shoulder: what a character is holding", ref c.AfDepthHeld);
+                    changed |= Ui.Checkbox("Over the shoulder: what a character is holding", ref c.AfDepthHeld);
                     if (ImGui.IsItemHovered())
-                        Ui.Tip("Someone with their back or side to the camera, looking at their hands, with the hands in frame and nothing in\n"
-                            + "front of them: the focus goes on what they hold, after 0.3 s. Not when another face in frame faces the camera\n"
-                            + "(the shot is about them then).");
-                    changed |= ImGui.Checkbox("A quick rack to an object held up to the camera", ref c.AfDepthShown);
+                        Ui.Tip("Someone turned away and looking at their hands: focus goes to what they hold after 0.3 s, unless another face "
+                            + "looks at the camera.");
+                    changed |= Ui.Checkbox("A quick rack to an object held up to the camera", ref c.AfDepthShown);
                     if (ImGui.IsItemHovered())
                         Ui.Tip("A short rack to something held up to the camera, and back when it's lowered. Off by default: usual practice is to stay "
                             + "on the face.");
                     ImGui.Unindent();
                     ImGui.TextWrapped("  " + DepthStatusText(p));
                 }
-                changed |= ImGui.Checkbox("Older cutscenes: the camera's target distance as the hint", ref c.AfTargetHint);
+                changed |= Ui.Checkbox("Older cutscenes: the camera's target distance as the hint", ref c.AfTargetHint);
                 if (ImGui.IsItemHovered())
                     Ui.Tip("In older cutscenes, faces near the camera's aim distance count more. Needs \"Use the cutscene's own focus as a hint\".");
                 ImGui.EndDisabled();
@@ -10576,7 +10413,7 @@ public sealed partial class Plugin : IDalamudPlugin
             var changed = false;
             var mi = Math.Clamp(mode, 0, 3);
             ImGui.SetNextItemWidth(260);
-            if (ImGui.BeginCombo(label, CameraRig.ModeNames[mi]))
+            if (Ui.BeginCombo(label, CameraRig.ModeNames[mi]))
             {
                 for (var i = 0; i < CameraRig.ModeNames.Length; ++i)
                     if (ImGui.Selectable(CameraRig.ModeNames[i], i == mi)) { mode = i; changed = true; }
@@ -10591,7 +10428,7 @@ public sealed partial class Plugin : IDalamudPlugin
         {
             k = Math.Clamp(k, 0, labels.Length - 1);
             ImGui.SetNextItemWidth(260);
-            var changed = ImGui.SliderInt(label, ref k, 0, labels.Length - 1, labels[k]);
+            var changed = Ui.SliderInt(label, ref k, 0, labels.Length - 1, labels[k]);
             k = Math.Clamp(k, 0, labels.Length - 1);
             if (ImGui.IsItemHovered()) Ui.Tip(tip);
             return changed;
@@ -10632,28 +10469,26 @@ public sealed partial class Plugin : IDalamudPlugin
         private static bool DrawHdr(Plugin p, Configuration c)
         {
             var changed = false;
-            if (!ImGui.CollapsingHeader("HDR output (through OptiScaler, or Lightwarden's own)###hdr")) return false;
+            if (!Ui.CollapsingHeader("HDR output###hdr")) return false;
             if (p.AddonMinorNow < HdrAddonMinor)
             {
                 ImGui.TextDisabled($"Needs the ReShade add-on 1.60 (this one is 1.{p.AddonMinorNow % 100:00}).");
                 return false;
             }
-            changed |= ImGui.Checkbox("HDR output##hdr", ref c.HdrOutput);
-            if (ImGui.IsItemHovered()) Ui.Tip("Lightwarden's own HDR picture, up to your screen's peak: through OptiScaler's HDR10 output, or "
-                + "without OptiScaler through the box below. Needs Windows HDR and Lightwarden Tonemap; with OptiScaler its \"FFXIV HDR10 output\"; RTX HDR and Auto HDR off.");
+            changed |= Ui.Checkbox("HDR output##hdr", ref c.HdrOutput);
+            if (ImGui.IsItemHovered()) Ui.Tip("Lightwarden's own HDR picture, up to your screen's peak. Needs Windows HDR, Lightwarden Tonemap and "
+                + "\"Lightwarden shows HDR itself\" below (from the next game start); RTX HDR and Auto HDR off.");
             changed |= DrawHdrOwn(p, c);         // (1.174, add-on 1.164)
             ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderFloat("Peak (nits)##hdr", ref c.HdrPeakNits, 400f, 2000f, "%.0f");
+            changed |= Ui.SliderFloat("Peak (nits)##hdr", ref c.HdrPeakNits, 400f, 2000f, "%.0f");
             if (ImGui.IsItemHovered()) Ui.Tip("The brightest your screen shows (the Windows HDR Calibration tool's number: 510 on the "
                 + "AW3423DWF in True Black 400). Highlights roll off to this. Too high: the brightest lights clip to flat white.");
             ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderFloat("Paper white (nits)##hdr", ref c.HdrPaperNits, 80f, 400f, "%.0f");
+            changed |= Ui.SliderFloat("Paper white (nits)##hdr", ref c.HdrPaperNits, 80f, 400f, "%.0f");
             if (ImGui.IsItemHovered()) Ui.Tip("How bright the SDR picture's white is: a white wall in daylight, and later the UI. "
                 + "Lower: a dimmer picture with more room for highlights above it (peak / paper white: 510 / 203 is 1.3 stops).");
             c.HdrPeakNits = float.IsFinite(c.HdrPeakNits) ? Math.Clamp(c.HdrPeakNits, 400f, 4000f) : 510f;
             c.HdrPaperNits = float.IsFinite(c.HdrPaperNits) ? Math.Clamp(c.HdrPaperNits, 80f, MathF.Min(400f, c.HdrPeakNits)) : 203f;
-            changed |= DrawHdrDeep(p, c);        // (1.68 T)
-            changed |= DrawHdrFinerDark(p, c);   // (1.67 H)
             changed |= DrawHdrUi(p, c);   // (1.62 P)
             if (c.HdrOutput)
             {
@@ -10666,7 +10501,8 @@ public sealed partial class Plugin : IDalamudPlugin
                             "On: Lightwarden's HDR picture, written as HDR10 by Lightwarden (paper white {0:0}, peak {1:0} nits; {2:0.0} stops over white).",
                             c.HdrPaperNits, c.HdrPeakNits, MathF.Log2(MathF.Max(c.HdrPeakNits / MathF.Max(c.HdrPaperNits, 1f), 1f)));
                 else if ((st & 2u) == 0 && (rd.HdrOwnStatus & 2u) != 0) line = "Lightwarden's own output: " + HdrOwnWhyNot(rd.HdrOwnStatus) + ".";
-                else if ((st & 2u) == 0) line = "OptiScaler's HDR exports weren't found: this needs the OptiScaler build with Lightwarden's HDR patch (Nov 13).";
+                else if ((st & 2u) == 0) line = c.HdrOwn ? "Not shown yet: Lightwarden's own HDR starts with the next game start."
+                    : "Not shown yet: tick \"Lightwarden shows HDR itself\" above, then restart the game.";
                 else if ((st & 4u) == 0) line = "OptiScaler's HDR10 output is off, so the picture stays SDR. Windows HDR on, then OptiScaler's menu, OptiFG, \"FFXIV HDR10 output\", save, restart.";
                 else if ((st & 8u) != 0) line = string.Format(System.Globalization.CultureInfo.InvariantCulture,
                     "On: Lightwarden's HDR picture, decoded by OptiScaler (paper white {0:0}, peak {1:0} nits; {2:0.0} stops over white).",
@@ -10688,15 +10524,15 @@ public sealed partial class Plugin : IDalamudPlugin
         {
             if (p.AddonMinorNow < HdrOwnAddonMinor)
             {
-                ImGui.TextDisabled($"HDR without OptiScaler: needs the ReShade add-on 1.164 (this one is {AddonVer(p.AddonMinorNow)}).");
+                ImGui.TextDisabled($"Lightwarden's own HDR: needs the ReShade add-on 1.164 (this one is {AddonVer(p.AddonMinorNow)}).");
                 return false;
             }
-            var changed = ImGui.Checkbox("Lightwarden shows HDR itself when OptiScaler isn't there (from the next game start)##hdr", ref c.HdrOwn);
-            if (ImGui.IsItemHovered()) Ui.Tip("For playing without OptiScaler: at the game's start Lightwarden asks for a 10-bit, flip-model picture and then "
-                + "writes each finished frame as HDR10 itself. With OptiScaler's bridge loaded nothing changes. A start that doesn't reach its first "
-                + "frames turns it off again.\nCost: one full-screen pass and a copy of the frame (about 20 MB).");
+            var changed = Ui.Checkbox("Lightwarden shows HDR itself (from the next game start)##hdr", ref c.HdrOwn);
+            if (ImGui.IsItemHovered()) Ui.Tip("Lightwarden writes the picture as HDR10 itself, from the next game start. A start that doesn't get going turns "
+                + "it off again.\nCost: one full-screen pass and about 20 MB.");
             var own = p.atmos.TryReadCamera(out var rd) ? rd.HdrOwnStatus : 0u;
-            ImGui.TextDisabled(HdrOwnStatusText(c, own, rd.HdrBbStatus, rd.HdrOwnNits));
+            if (c.HdrOwn && p.GameFullScreen()) WarnText(HdrFullScreenText);   // (1.207.4)
+            else ImGui.TextDisabled(HdrOwnStatusText(c, own, rd.HdrBbStatus, rd.HdrOwnNits));
             return changed;
         }
 
@@ -10739,54 +10575,6 @@ public sealed partial class Plugin : IDalamudPlugin
             return (s & 1u) != 0 ? "Off from the next game start." : "Off.";
         }
 
-        // (1.68 T) HDR, stage 3b: a 10-bit back buffer between the game and OptiScaler (the add-on's bb10.hpp; decided at the game's start)
-        private static bool DrawHdrDeep(Plugin p, Configuration c)
-        {
-            if (p.AddonMinorNow < HdrBbAddonMinor)
-            {
-                ImGui.TextDisabled($"10-bit picture: needs the ReShade add-on 1.68 (this one is 1.{p.AddonMinorNow % 100:00}).");
-                return false;
-            }
-            var changed = ImGui.Checkbox("10-bit picture between the game and OptiScaler (takes effect at the next start of the game)##hdr", ref c.HdrDeepBackBuffer);
-            if (ImGui.IsItemHovered()) Ui.Tip("Asks the game for a 10-bit picture at start, so dark skies and fog don't band in HDR. Restart the game after ticking "
-                + "it.\nCost: none. The game's own screenshots may come out blank: use ReShade's.");
-            var bb = p.atmos.TryReadCamera(out var rd) ? rd.HdrBbStatus : 0u;
-            ImGui.TextDisabled(HdrDeepStatusText(c, bb, rd.HdrOwnStatus));
-            return changed;
-        }
-
-        // (1.68 T) the back buffer's status line (bb10.hpp status(): 0-7 bits now, 8 the file wants 10-bit, 9 this start asked, 10 tripped,
-        // 11 it didn't take, 12 waits for OptiScaler's HDR10 output, 13 the file can't be written, 14 good, 16-23 the start's decision)
-        private static string HdrDeepStatusText(Configuration c, uint s, uint own = 0u)
-        {
-            var bits = s & 0xFFu;
-            var now = bits == 10u ? "The game's picture is 10-bit now" : bits == 8u ? "The game's picture is 8-bit now" : "The game's picture: not seen yet";
-            if ((s & (1u << 13)) != 0) return now + ". Lightwarden-backbuffer.txt can't be written (in " + LwData.Shown + ", or next to the game), so 10-bit isn't asked for (it needs its start guard).";
-            // (1.174) this start's picture is Lightwarden's own (the box above): 10-bit comes with it, whatever this box says
-            if ((own & 2u) != 0) return now + ": Lightwarden's own HDR output asked for it at this start (the box above). This box is for OptiScaler's setup.";
-            if (!c.HdrDeepBackBuffer && (((s >> 16) & 0xFFu) == 2u || (s & (1u << 10)) != 0)) return now + ".";   // (the guard's lines are the box above's then)
-            if ((s & (1u << 11)) != 0) return now + ": 10-bit was asked for at this start but didn't take (OptiScaler or ReShade changed it). Untick the box" + (PublicBuild ? "." : " and tell the build chat.");
-            if (((s >> 16) & 0xFFu) == 2u) return now + ": the last start with 10-bit never reached its first frames, so this start didn't ask. Untick and tick the box to try again.";
-            if ((s & (1u << 10)) != 0 && c.HdrDeepBackBuffer) return now + ": held off after a start that didn't get far. Untick and tick the box to try again.";
-            var next = c.HdrDeepBackBuffer
-                ? ((s & (1u << 12)) != 0 ? "; 10-bit from a start after OptiScaler's HDR10 output has been seen on (HDR output ticked, then restart)" : (bits == 10u ? "" : "; 10-bit from the next start"))
-                : (bits == 10u ? "; 8-bit from the next start" : "");
-            return now + next + ((s & (1u << 14)) != 0 && bits == 10u ? " (its start guard: passed)." : ".");
-        }
-
-        // (1.67 H) HDR, stage 3a: the PQ-shaped signal through the game's 8-bit back buffer (the add-on's hdr.hpp, OptiScaler's Mode 2)
-        private static bool DrawHdrFinerDark(Plugin p, Configuration c)
-        {
-            if (p.AddonMinorNow < HdrPqAddonMinor)
-            {
-                ImGui.TextDisabled($"Finer steps in the dark: needs the ReShade add-on 1.67 (this one is 1.{p.AddonMinorNow % 100:00}).");
-                return false;
-            }
-            var changed = ImGui.Checkbox("Finer steps in the dark (needs the OptiScaler build of Nov 14)##hdr", ref c.HdrFinerDark);
-            if (ImGui.IsItemHovered()) Ui.Tip("Spreads the 8-bit picture's steps like HDR10 does, so dark scenes band far less. Effects after Lightwarden Tonemap see "
-                + "a brighter, flatter picture.\nCost: none.");
-            return changed;
-        }
 
         // (1.67 H) which signal the frame went through, for the HDR status line (hdr.hpp's bits: 64 PQ-shaped, 128 OptiScaler speaks V2)
         private static string HdrSignalText(Plugin p, Configuration c, uint st)
@@ -10808,13 +10596,13 @@ public sealed partial class Plugin : IDalamudPlugin
                 ImGui.TextDisabled($"The UI at paper white: needs the ReShade add-on 1.62 (this one is 1.{p.AddonMinorNow % 100:00}): the UI comes out at the peak.");
                 return false;
             }
-            changed |= ImGui.Checkbox("The UI at paper white##hdr", ref c.HdrUiPaper);
+            changed |= Ui.Checkbox("The UI at paper white##hdr", ref c.HdrUiPaper);
             if (ImGui.IsItemHovered()) Ui.Tip("Draws the game's UI at paper white in HDR instead of at the screen's peak. Needs \"Effects before the UI\".\nCost: two "
                 + "full-screen passes and about 40 MB.");
             if (c.HdrUiPaper)
             {
                 ImGui.SetNextItemWidth(220);
-                changed |= ImGui.SliderFloat("UI brightness (% of paper white)##hdr", ref c.HdrUiBrightness, 50f, 200f, "%.0f");
+                changed |= Ui.SliderFloat("UI brightness (% of paper white)##hdr", ref c.HdrUiBrightness, 50f, 200f, "%.0f");
                 if (ImGui.IsItemHovered()) Ui.Tip("How bright the UI's white is, as a share of paper white: 100 = paper white. Higher if the "
                     + "UI looks dim next to the picture, lower if it glares at night. Never above the screen's peak.");
             }
@@ -10857,7 +10645,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 + "It sets Lightwarden Tonemap's exposure, Lightwarden DoF's aperture, Lightwarden Motion Blur's shutter and Lightwarden Finish's "
                 + "sensor noise; with it off each effect uses its own settings again. Lightwarden Light's exposure stays a trim on top.");
             ImGui.Separator();
-            changed |= ImGui.Checkbox("Lightwarden's camera##cam", ref c.Camera);
+            changed |= Ui.Checkbox("Lightwarden's camera##cam", ref c.Camera);
             if (ImGui.IsItemHovered()) Ui.Tip("Needs Lightwarden Tonemap for the exposure, and Lightwarden DoF, Motion Blur and Finish for the aperture, shutter and "
                 + "noise.");
             ImGui.TextDisabled(CameraStatusText(p, c));
@@ -10869,20 +10657,20 @@ public sealed partial class Plugin : IDalamudPlugin
                 + "tab), a fixed shutter angle, each shot's exposure settled after a cut and then held. An f-stop change never changes the brightness.");
             changed |= CamModeCombo("GPose##cam", ref c.CamGpose, "Manual: aperture, shutter and ISO like a photo camera, with a meter.");
 
-            if (ImGui.CollapsingHeader("Auto##camauto"))
+            if (Ui.CollapsingHeader("Auto##camauto"))
             {
                 ImGui.Indent();
                 ImGui.SetNextItemWidth(260);
-                changed |= ImGui.SliderFloat("Exposure compensation (EV)##camauto", ref c.CamAutoEv, -3f, 3f, "%+.2f");
+                changed |= Ui.SliderFloat("Exposure compensation (EV)##camauto", ref c.CamAutoEv, -3f, 3f, "%+.2f");
                 ImGui.SetNextItemWidth(260);
-                changed |= ImGui.SliderFloat("Adaptation (s)##camauto", ref c.CamAutoAdapt, 0.1f, 10f, "%.1f");
+                changed |= Ui.SliderFloat("Adaptation (s)##camauto", ref c.CamAutoAdapt, 0.1f, 10f, "%.1f");
                 if (ImGui.IsItemHovered()) Ui.Tip("How long the exposure takes to follow a change in light (about two thirds of the way in this time).");
                 ImGui.SetNextItemWidth(260);
-                changed |= ImGui.SliderFloat("Centre weighting##camauto", ref c.CamAutoCentre, 0f, 1f, "%.2f");
+                changed |= Ui.SliderFloat("Centre weighting##camauto", ref c.CamAutoCentre, 0f, 1f, "%.2f");
                 ImGui.SetNextItemWidth(260);
-                changed |= ImGui.SliderFloat("Shutter angle##camauto", ref c.CamAutoAngle, 0f, 360f, "%.0f deg");
+                changed |= Ui.SliderFloat("Shutter angle##camauto", ref c.CamAutoAngle, 0f, 360f, "%.0f deg");
                 if (ImGui.IsItemHovered()) Ui.Tip("The motion blur: 180 is half of each frame's motion (film), 0 none.");
-                changed |= ImGui.Checkbox("Depth of field##camauto", ref c.CamAutoDof);
+                changed |= Ui.Checkbox("Depth of field##camauto", ref c.CamAutoDof);
                 if (ImGui.IsItemHovered()) Ui.Tip("Off: Lightwarden DoF draws nothing in this mode (and costs next to nothing).");
                 if (c.CamAutoDof) changed |= StopSlider("Aperture##camauto", ref c.CamAutoAperture, CameraRig.ApertureLabels, "Focus: Lightwarden DoF's own (the middle of the frame).");
                 if (ImGui.SmallButton("Reset Auto##camauto"))
@@ -10891,21 +10679,21 @@ public sealed partial class Plugin : IDalamudPlugin
                 }
                 ImGui.Unindent();
             }
-            if (ImGui.CollapsingHeader("Cinema##camcin"))
+            if (Ui.CollapsingHeader("Cinema##camcin"))
             {
                 ImGui.Indent();
                 ImGui.SetNextItemWidth(260);
-                changed |= ImGui.SliderFloat("Exposure compensation (EV)##camcin", ref c.CamCinemaEv, -3f, 3f, "%+.2f");
+                changed |= Ui.SliderFloat("Exposure compensation (EV)##camcin", ref c.CamCinemaEv, -3f, 3f, "%+.2f");
                 ImGui.SetNextItemWidth(260);
-                changed |= ImGui.SliderFloat("Adaptation within a shot (s)##camcin", ref c.CamCinemaAdapt, 0.1f, 20f, "%.1f");
+                changed |= Ui.SliderFloat("Adaptation within a shot (s)##camcin", ref c.CamCinemaAdapt, 0.1f, 20f, "%.1f");
                 if (ImGui.IsItemHovered()) Ui.Tip("Slow: the exposure holds steady through a shot, as a camera operator would ride it.");
-                changed |= ImGui.Checkbox("Settle each shot at a cut##camcin", ref c.CamCinemaSettle);
+                changed |= Ui.Checkbox("Settle each shot at a cut##camcin", ref c.CamCinemaSettle);
                 if (ImGui.IsItemHovered()) Ui.Tip("Right after a camera cut the exposure finds the new shot's in a few frames, instead of drifting into it.");
                 ImGui.SetNextItemWidth(260);
-                changed |= ImGui.SliderFloat("Centre weighting##camcin", ref c.CamCinemaCentre, 0f, 1f, "%.2f");
+                changed |= Ui.SliderFloat("Centre weighting##camcin", ref c.CamCinemaCentre, 0f, 1f, "%.2f");
                 ImGui.SetNextItemWidth(260);
-                changed |= ImGui.SliderFloat("Shutter angle##camcin", ref c.CamCinemaAngle, 0f, 360f, "%.0f deg");
-                changed |= ImGui.Checkbox("Depth of field##camcin", ref c.CamCinemaDof);
+                changed |= Ui.SliderFloat("Shutter angle##camcin", ref c.CamCinemaAngle, 0f, 360f, "%.0f deg");
+                changed |= Ui.Checkbox("Depth of field##camcin", ref c.CamCinemaDof);
                 if (c.CamCinemaDof)
                     changed |= StopSlider("Aperture without the director##camcin", ref c.CamCinemaAperture, CameraRig.ApertureLabels,
                         "When the autofocus director isn't choosing (it's off, or nothing to focus on); its own f-stops are on the Depth of field page.");
@@ -10916,7 +10704,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 }
                 ImGui.Unindent();
             }
-            if (ImGui.CollapsingHeader("Manual##camman", ImGuiTreeNodeFlags.DefaultOpen))
+            if (Ui.CollapsingHeader("Manual##camman", ImGuiTreeNodeFlags.DefaultOpen))   // (kept a fold-out, as Auto and Cinema beside it)
             {
                 ImGui.Indent();
                 changed |= StopSlider("Aperture##camman", ref c.CamAperture, CameraRig.ApertureLabels,
@@ -10926,18 +10714,18 @@ public sealed partial class Plugin : IDalamudPlugin
                     ImGui.BeginDisabled();
                     var k = CameraRig.ClampShutter((int)MathF.Round(r.AutoShutter));
                     ImGui.SetNextItemWidth(260);
-                    ImGui.SliderInt("Shutter (automatic)##camman", ref k, 0, CameraRig.ShutterLabels.Length - 1, CameraRig.ShutterLabels[k]);
+                    Ui.SliderInt("Shutter (automatic)##camman", ref k, 0, CameraRig.ShutterLabels.Length - 1, CameraRig.ShutterLabels[k]);
                     ImGui.EndDisabled();
                     if (r.AutoShutterLimit) { ImGui.SameLine(); ImGui.TextDisabled("(at its limit)"); }
                 }
                 else changed |= StopSlider("Shutter##camman", ref c.CamShutter, CameraRig.ShutterLabels,
                     "A slower shutter (longer) lets in more light and blurs motion longer; past two frames' time, with long exposures on, frames add up.");
                 changed |= StopSlider("ISO##camman", ref c.CamIso, CameraRig.IsoLabels, "A higher ISO brightens the picture and, with ISO noise on, adds sensor noise.");
-                changed |= ImGui.Checkbox("Aperture priority (the shutter follows the meter)##camman", ref c.CamAperturePriority);
+                changed |= Ui.Checkbox("Aperture priority (the shutter follows the meter)##camman", ref c.CamAperturePriority);
                 if (c.CamAperturePriority)
                 {
                     ImGui.SetNextItemWidth(260);
-                    changed |= ImGui.SliderFloat("Exposure compensation (EV)##camman", ref c.CamManualEv, -3f, 3f, "%+.2f");
+                    changed |= Ui.SliderFloat("Exposure compensation (EV)##camman", ref c.CamManualEv, -3f, 3f, "%+.2f");
                 }
                 ImGui.TextUnformatted("Meter:");
                 ImGui.SameLine();
@@ -10951,25 +10739,25 @@ public sealed partial class Plugin : IDalamudPlugin
                 if (ImGui.SmallButton("Meter again##camman")) r.Remeter(c);
                 if (ImGui.IsItemHovered()) Ui.Tip("The exposure the meter chooses now becomes these settings' exposure: the picture jumps to the "
                     + "meter's, and the settings move it from there.");
-                changed |= ImGui.Checkbox("Meter again when GPose begins##camman", ref c.CamRemeter);
+                changed |= Ui.Checkbox("Meter again when GPose begins##camman", ref c.CamRemeter);
                 if (ImGui.IsItemHovered()) Ui.Tip("On: each GPose starts at the meter's exposure for your settings. Off: the same settings give the "
                     + "same exposure as last time, wherever you are (like a real camera left in manual).");
-                changed |= ImGui.Checkbox("Long exposures##camman", ref c.CamLongExposure);
+                changed |= Ui.Checkbox("Long exposures##camman", ref c.CamLongExposure);
                 if (ImGui.IsItemHovered()) Ui.Tip("For shutters longer than two frames, Lightwarden Motion Blur adds the frames up over the exposure: "
                     + "moving lights draw trails, water and smoke smooth out, spell effects blur. It starts again whenever the camera moves.");
-                changed |= ImGui.Checkbox("ISO noise##camman", ref c.CamIsoNoise);
+                changed |= Ui.Checkbox("ISO noise##camman", ref c.CamIsoNoise);
                 if (ImGui.IsItemHovered()) Ui.Tip("Lightwarden Finish adds a digital sensor's noise for the ISO: clean up to about 400, visible from about "
                     + "3200, heavy from 25600; the deepest shadows the noisiest.");
                 if (c.CamIsoNoise)
                 {
                     ImGui.SameLine();
                     ImGui.SetNextItemWidth(140);
-                    changed |= ImGui.SliderFloat("Strength##camnoise", ref c.CamIsoNoiseStrength, 0f, 3f, "%.2f");
+                    changed |= Ui.SliderFloat("Strength##camnoise", ref c.CamIsoNoiseStrength, 0f, 3f, "%.2f");
                 }
                 ImGui.SetNextItemWidth(260);
-                changed |= ImGui.SliderFloat("Meter's speed (s)##camman", ref c.CamMeterSpeed, 0.05f, 2f, "%.2f");
+                changed |= Ui.SliderFloat("Meter's speed (s)##camman", ref c.CamMeterSpeed, 0.05f, 2f, "%.2f");
                 ImGui.SetNextItemWidth(260);
-                changed |= ImGui.SliderFloat("Meter's centre weighting##camman", ref c.CamManualCentre, 0f, 1f, "%.2f");
+                changed |= Ui.SliderFloat("Meter's centre weighting##camman", ref c.CamManualCentre, 0f, 1f, "%.2f");
                 ImGui.TextDisabled($"{CameraRig.ApertureLabels[CameraRig.ClampAperture(c.CamAperture)]}, "
                     + $"{CameraRig.ShutterLabels[c.CamAperturePriority ? CameraRig.ClampShutter((int)MathF.Round(r.AutoShutter)) : CameraRig.ClampShutter(c.CamShutter)]}, "
                     + $"{CameraRig.IsoLabels[CameraRig.ClampIso(c.CamIso)]}: {r.ManualEv:+0.00;-0.00;0.00} EV from the base"
@@ -10996,11 +10784,10 @@ public sealed partial class Plugin : IDalamudPlugin
         private static bool DrawGposeFocus(Plugin p, Configuration c)
         {
             var changed = false;
-            ImGui.Separator();
-            ImGui.TextUnformatted("Focus in GPose");
+            Ui.Heading("Focus in GPose");
             var mode = Math.Clamp(c.GposeFocus, 0, GposeFocusItems.Length - 1);
             ImGui.SetNextItemWidth(420);
-            if (ImGui.BeginCombo("Focus##gpfocus", GposeFocusItems[mode]))
+            if (Ui.BeginCombo("Focus##gpfocus", GposeFocusItems[mode]))
             {
                 for (var i = 0; i < GposeFocusItems.Length; ++i)
                     if (ImGui.Selectable(GposeFocusItems[i], i == mode))
@@ -11033,22 +10820,22 @@ public sealed partial class Plugin : IDalamudPlugin
                 }
                 var x = Math.Clamp(c.GposeFocusX, 0f, 1f) * 100f; var y = Math.Clamp(c.GposeFocusY, 0f, 1f) * 100f;
                 ImGui.SetNextItemWidth(260);
-                if (ImGui.SliderFloat("Across##gpfocus", ref x, 0f, 100f, "%.1f %%")) { c.GposeFocusX = x / 100f; changed = true; p.gposeFocusMarkUntil = Environment.TickCount64 + 1500; }
+                if (Ui.SliderFloat("Across##gpfocus", ref x, 0f, 100f, "%.1f %%")) { c.GposeFocusX = x / 100f; changed = true; p.gposeFocusMarkUntil = Environment.TickCount64 + 1500; }
                 ImGui.SetNextItemWidth(260);
-                if (ImGui.SliderFloat("Down##gpfocus", ref y, 0f, 100f, "%.1f %%")) { c.GposeFocusY = y / 100f; changed = true; p.gposeFocusMarkUntil = Environment.TickCount64 + 1500; }
+                if (Ui.SliderFloat("Down##gpfocus", ref y, 0f, 100f, "%.1f %%")) { c.GposeFocusY = y / 100f; changed = true; p.gposeFocusMarkUntil = Environment.TickCount64 + 1500; }
                 var area = Math.Clamp(c.GposeFocusArea, 0.002f, 0.5f) * 100f;
                 ImGui.SetNextItemWidth(260);
-                if (ImGui.SliderFloat("Area##gpfocus", ref area, 0.5f, 25f, "%.1f %% of the height")) { c.GposeFocusArea = area / 100f; changed = true; p.gposeFocusMarkUntil = Environment.TickCount64 + 1500; }
+                if (Ui.SliderFloat("Area##gpfocus", ref area, 0.5f, 25f, "%.1f %% of the height")) { c.GposeFocusArea = area / 100f; changed = true; p.gposeFocusMarkUntil = Environment.TickCount64 + 1500; }
                 if (ImGui.IsItemHovered()) Ui.Tip("How much of the picture round the point is read. Small: just what's under the point (an eye).\n"
                     + "Larger: steadier on something that moves. Nearer things inside the area count for more.");
-                changed |= ImGui.Checkbox("Ctrl+Shift+F10 puts the point under the mouse##gpfocus", ref c.GposeFocusHotkey);
+                changed |= Ui.Checkbox("Ctrl+Shift+F10 puts the point under the mouse##gpfocus", ref c.GposeFocusHotkey);
             }
             else if (mode == 3) changed |= DrawGposeAfSettings(p, c);
             else
             {
                 var d = float.IsFinite(c.GposeFocusDistance) ? Math.Clamp(c.GposeFocusDistance, 0.05f, 10000f) : 3f;
                 ImGui.SetNextItemWidth(260);
-                if (ImGui.SliderFloat("Distance (m)##gpfocus", ref d, 0.2f, 100f, "%.2f", ImGuiSliderFlags.Logarithmic)) { c.GposeFocusDistance = d; changed = true; }
+                if (Ui.SliderFloat("Distance (m)##gpfocus", ref d, 0.2f, 100f, "%.2f", ImGuiSliderFlags.Logarithmic)) { c.GposeFocusDistance = d; changed = true; }
                 if (ImGui.IsItemHovered()) Ui.Tip("Ctrl+click to type a distance (0.05 m to 10 km).");
             }
             if (ImGui.SmallButton("Reset the focus##gpfocus"))
@@ -11099,7 +10886,7 @@ public sealed partial class Plugin : IDalamudPlugin
             var changed = false;
             var ls = p.lensStack;
             ImGui.Separator();
-            changed |= ImGui.Checkbox("Stacked depth of field (GPose)##stack", ref c.Stack);
+            changed |= Ui.Checkbox("Stacked depth of field (GPose)##stack", ref c.Stack);
             if (ImGui.IsItemHovered()) Ui.Tip("For stills: Take moves the camera across the lens for a couple of seconds and adds the frames up, for a real lens's "
                 + "blur. Pause GPose's motion first.");
             if (!c.Stack) return changed;
@@ -11123,7 +10910,7 @@ public sealed partial class Plugin : IDalamudPlugin
             }
             var fi = Math.Clamp(c.StackFrames, 0, LensStack.FrameCounts.Length - 1);
             ImGui.SetNextItemWidth(260);
-            if (ImGui.SliderInt("Frames##stack", ref fi, 0, LensStack.FrameCounts.Length - 1, LensStack.FrameCounts[fi].ToString()))
+            if (Ui.SliderInt("Frames##stack", ref fi, 0, LensStack.FrameCounts.Length - 1, LensStack.FrameCounts[fi].ToString()))
             {
                 c.StackFrames = fi; changed = true;
             }
@@ -11131,13 +10918,13 @@ public sealed partial class Plugin : IDalamudPlugin
             if (ImGui.IsItemHovered()) Ui.Tip($"More frames: smoother bokeh, longer to take ({LensStack.FrameCounts[fi] / fps:0.0} s at {fps:0} fps). "
                 + "128 is good for most shots; 256-512 for big bright bokeh.");
             ImGui.SetNextItemWidth(260);
-            changed |= ImGui.SliderFloat("Each frame's own blur##stack", ref c.StackSmooth, 0f, 3f, "%.2f");
+            changed |= Ui.SliderFloat("Each frame's own blur##stack", ref c.StackSmooth, 0f, 3f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("Adds a small share of Lightwarden DoF's own blur to each frame so the stacked bokeh comes out smooth. 0 none; 1.2 "
                 + "default.");
-            changed |= ImGui.Checkbox("Even lens pattern (1.161)##stack", ref c.StackEven);
+            changed |= Ui.Checkbox("Even lens pattern (1.161)##stack", ref c.StackEven);
             if (ImGui.IsItemHovered()) Ui.Tip("Spreads the frames evenly over the lens and softens each frame's own blur, so big bokeh comes out "
                 + "smooth instead of dotted. Needs Lightwarden DoF 4.3 for the soft blur.\nCost: none. Off: as before, to compare.");
-            changed |= ImGui.Checkbox("Ctrl+Shift+F11 takes one##stack", ref c.StackHotkey);
+            changed |= Ui.Checkbox("Ctrl+Shift+F11 takes one##stack", ref c.StackHotkey);
             ImGui.TextDisabled(StackStatusText(p, c));
             ImGui.Unindent();
             return changed;
@@ -11183,8 +10970,8 @@ public sealed partial class Plugin : IDalamudPlugin
                     + "through the fog and haze, and (stage 2) the game's lamps light the fog around them. The fog's amount and colour are still the "
                     + "game's, set by the zone, the time and the weather.");
                 ImGui.Separator();
-                if (ImGui.CollapsingHeader("Indoors##indoor")) { changed |= DrawIndoors(p, c); ImGui.Separator(); }   // (1.132) Indoors.cs
-                changed |= ImGui.Checkbox("Light shafts in the fog##fog", ref c.Fog);
+                if (Ui.CollapsingHeader("Indoors##indoor")) { changed |= DrawIndoors(p, c); ImGui.Separator(); }   // (1.132) Indoors.cs
+                changed |= Ui.Checkbox("Light shafts in the fog##fog", ref c.Fog);
                 if (ImGui.IsItemHovered()) Ui.Tip("Lightwarden's fog dims where the sun is blocked along your view, and lights a haze where it reaches: shafts of "
                     + "light.\nCost: about 0.5 ms (estimated). Needs add-on 0.95.");
             }
@@ -11194,26 +10981,24 @@ public sealed partial class Plugin : IDalamudPlugin
                 ImGui.Indent();
                 if (Ui.Pg("fog"))
                 {
-                    changed |= ImGui.SliderFloat("Shadow in the fog##fog", ref c.FogShadow, 0f, 1f, "%.2f");
+                    changed |= Ui.SliderFloat("Shadow in the fog##fog", ref c.FogShadow, 0f, 1f, "%.2f");
                     if (ImGui.IsItemHovered()) Ui.Tip("How much the game's fog darkens where the sun is blocked along your view (under trees, behind "
                         + "buildings). 0 = the game's flat fog.");
-                    changed |= ImGui.SliderFloat("Haze (per km)##fog", ref c.FogHaze, 0f, 40f, "%.1f");
+                    changed |= Ui.SliderFloat("Haze (per km)##fog", ref c.FogHaze, 0f, 40f, "%.1f");
                     if (ImGui.IsItemHovered()) Ui.Tip("Extra haze in the air near you, lit by the sun where it reaches: what makes shafts show in clear "
                         + "weather. 0 = none, 3 a light morning haze, 10 and up a misty forest. It goes as far as the volume's reach.");
-                    changed |= ImGui.SliderFloat("Haze brightness##fog", ref c.FogHazeBright, 0f, 4f, "%.2f");
+                    changed |= Ui.SliderFloat("Haze brightness##fog", ref c.FogHazeBright, 0f, 4f, "%.2f");
                     if (ImGui.IsItemHovered()) Ui.Tip("The haze takes the fog's own colour (the zone's, for the time of day); this scales it.");
                     if (ShowRefinements)   // (1.196) the public build has no box for this: it follows the look (PublicBuild.cs)
                     {
                         // (1.195, add-on 1.186; the fog's audit F-H) the sun's colour in the sun-lit share
-                        changed |= ImGui.Checkbox("The sun's colour where the sun lights it##foghazesun", ref c.FogHazeSunColour);
-                        if (ImGui.IsItemHovered()) Ui.Tip("Haze and mist are one colour all through: the zone's fog colour. So morning mist is the same "
-                            + "grey toward the sun as away from it.\nOn: the part the sun lights takes the game's own colour for its fog toward the sun "
-                            + "(warm at dawn and dusk); the part the sky lights stays as it is. The brightness doesn't change.\nCost: none. Needs "
-                            + "add-on 1.186.");
+                        changed |= Ui.Checkbox("The sun's colour where the sun lights it##foghazesun", ref c.FogHazeSunColour);
+                        if (ImGui.IsItemHovered()) Ui.Tip("The sunlit part of haze and mist takes the game's fog colour toward the sun (warm at dawn and dusk). Brightness "
+                            + "doesn't change.\nCost: none.");
                         if (c.FogHazeSunColour)
                         {
                             ImGui.Indent();
-                            changed |= ImGui.SliderFloat("How much##foghazesun", ref c.FogHazeSunColourStrength, 0f, 1f, "%.2f");
+                            changed |= Ui.SliderFloat("How much##foghazesun", ref c.FogHazeSunColourStrength, 0f, 1f, "%.2f");
                             if (ImGui.IsItemHovered()) Ui.Tip("0: the haze's own colour, as before. 1: the sun-lit part fully in the sun's colour. 0.5 to start.\nCost: none.");
                             var hsCmp = p.hazeSunCompare;
                             if (CompareBox("Compare (left half as before)##foghazesun", ref hsCmp)) p.hazeSunCompare = hsCmp;
@@ -11221,15 +11006,15 @@ public sealed partial class Plugin : IDalamudPlugin
                             ImGui.Unindent();
                         }
                     }
-                    changed |= ImGui.SliderFloat("Glow toward the light##fog", ref c.FogHazeG, 0f, 0.9f, "%.2f");
+                    changed |= Ui.SliderFloat("Glow toward the light##fog", ref c.FogHazeG, 0f, 0.9f, "%.2f");
                     if (ImGui.IsItemHovered()) Ui.Tip("How much brighter the haze looks toward the light (forward scattering): 0 = the same every way.");
-                    changed |= ImGui.SliderFloat("Sky light in the haze##fog", ref c.FogHazeAmbient, 0f, 1f, "%.2f");
+                    changed |= Ui.SliderFloat("Sky light in the haze##fog", ref c.FogHazeAmbient, 0f, 1f, "%.2f");
                     if (ImGui.IsItemHovered()) Ui.Tip("The share of the haze's light that comes from the sky, everywhere, rather than from the sun, only in its shafts.");
-                    changed |= ImGui.SliderFloat("Reach (m)##fog", ref c.FogReach, 30f, 400f, "%.0f");
+                    changed |= Ui.SliderFloat("Reach (m)##fog", ref c.FogReach, 30f, 400f, "%.0f");
                     if (ImGui.IsItemHovered()) Ui.Tip("How far the volume goes. Further spreads its cells thinner; beyond it the fog is the game's.");
                     string[] q = { "Low (160 x 64 x 64)", "Medium (240 x 96 x 96)", "High (240 x 96 x 128)", "Ultra (320 x 128 x 160)" };
                     var qi = Math.Clamp(c.FogQuality, 0, 3);
-                    if (ImGui.BeginCombo("Quality##fog", q[qi]))
+                    if (Ui.BeginCombo("Quality##fog", q[qi]))
                     {
                         for (var i = 0; i < q.Length; ++i) if (ImGui.Selectable(q[i], i == qi)) { c.FogQuality = i; changed = true; }
                         ImGui.EndCombo();
@@ -11237,16 +11022,16 @@ public sealed partial class Plugin : IDalamudPlugin
                     if (ShowRefinements)   // (1.197) the public build has no box for this: it follows the look (PublicBuild.cs)
                     {
                         // (1.18) smooth lookups
-                        changed |= ImGui.Checkbox("Smooth edges (bicubic)##fog", ref c.FogSmooth);
+                        changed |= Ui.Checkbox("Smooth edges (bicubic)##fog", ref c.FogSmooth);
                         if (ImGui.IsItemHovered()) Ui.Tip("Reads the fog with a smooth curve instead of a straight blend, so shaft and lamp-cone edges don't show blocks.\nCost: "
                             + "about 0.1-0.2 ms (estimated). Needs add-on 1.18.");
                     }
-                    changed |= ImGui.SliderFloat("Steadiness##fog", ref c.FogHistory, 0f, 0.95f, "%.2f");
+                    changed |= Ui.SliderFloat("Steadiness##fog", ref c.FogHistory, 0f, 0.95f, "%.2f");
                     if (ImGui.IsItemHovered()) Ui.Tip("How much of the last frames each frame keeps: smoother shafts, but a moving shadow trails a little.");
                     if (ShowRefinements)   // (1.197) the public build has no box for this: it follows the look (PublicBuild.cs)
                     {
                         // (1.18) the steadier history
-                        changed |= ImGui.Checkbox("Steady at cuts and moving shadows##fog", ref c.FogHistoryClamp);
+                        changed |= Ui.Checkbox("Steady at cuts and moving shadows##fog", ref c.FogHistoryClamp);
                         if (ImGui.IsItemHovered()) Ui.Tip("Keeps the fog's memory close to this frame, so moving shadows and lamps turning off leave shorter trails.\nCost: about "
                             + "0.05-0.15 ms (estimated). Needs add-on 1.18.");
                     }
@@ -11255,20 +11040,19 @@ public sealed partial class Plugin : IDalamudPlugin
                     {
                         if (c.FogHistoryClamp)
                         {
-                            changed |= ImGui.SliderFloat("Ghost limit##fog", ref c.FogClampWidth, 0.5f, 4f, "%.2f");
+                            changed |= Ui.SliderFloat("Ghost limit##fog", ref c.FogClampWidth, 0.5f, 4f, "%.2f");
                             if (ImGui.IsItemHovered()) Ui.Tip("How far the remembered fog may differ from this frame's. Lower: shorter trails, grainier shade. 2 to start. No cost.");
                         }
                     }
-                    changed |= ImGui.SliderInt("Samples where the fog is new##fog", ref c.FogMissSamples, 1, 8);
-                    if (ImGui.IsItemHovered()) Ui.Tip("Where the fog has nothing to remember (after a cut, at the screen's edges as you turn) it takes this "
-                        + "many samples at once instead of one, so the new view starts smooth. Costs only on those frames and cells (a cut: about 1 ms at "
-                        + "4). 1: as in 1.17.");
+                    changed |= Ui.SliderInt("Samples where the fog is new##fog", ref c.FogMissSamples, 1, 8);
+                    if (ImGui.IsItemHovered()) Ui.Tip("Where the fog has no history (after a cut, at the screen's edges) it takes this many samples at once, so the new "
+                        + "view starts smooth.\nCost: only on those frames (about 1 ms at 4 after a cut).");
                     ImGui.Unindent();
                     changed |= CompareBox("Compare (left half: the game's fog)##fog", ref c.FogCompare);
                     string[] dv = { "Off", "Where the sun reaches along the view", "The haze's light", "The lamps' light (with Lamps light the fog)",
                         "How much the haze and mist hide (with the weather's fog)" };
                     var di = Math.Clamp(c.FogDebug, 0, 4);
-                    if (ImGui.BeginCombo("Debug view##fog", dv[di]))
+                    if (Ui.BeginCombo("Debug view##fog", dv[di]))
                     {
                         for (var i = 0; i < dv.Length; ++i) if (ImGui.Selectable(dv[i], i == di)) { c.FogDebug = i; changed = true; }
                         ImGui.EndCombo();
@@ -11279,60 +11063,59 @@ public sealed partial class Plugin : IDalamudPlugin
                 }
                 if (Ui.Pg("fogfx"))
                 {
-                    changed |= ImGui.Checkbox("Hair edges, feathers and sheer cloth in our fog##fog", ref c.FogTransparents);
+                    changed |= Ui.Checkbox("Hair edges, feathers and sheer cloth in our fog##fog", ref c.FogTransparents);
                     if (ImGui.IsItemHovered()) Ui.Tip("Hair edges, feathers, sheer cloth and the sea of clouds get Lightwarden's fog instead of the game's, so they don't "
                         + "look clear in mist.\nCost: about 0.3-0.8 ms per group (estimated).");
                     // (0.99.5, effects in our fog)
-                    changed |= ImGui.Checkbox("Smoke, mist and spray in our fog##fog", ref c.FogEffects);
+                    changed |= Ui.Checkbox("Smoke, mist and spray in our fog##fog", ref c.FogEffects);
                     if (ImGui.IsItemHovered()) Ui.Tip("The game's smoke, mist and spray get Lightwarden's fog at their own distance, so they don't show through thick "
                         + "fog.\nCost: about 0.3-0.5 ms GPU and 0.3-0.9 ms CPU in busy towns (estimated).");
                     if (c.FogEffects)   // (0.99.6, lit by the fog's light)
                     {
                         ImGui.Indent();
-                        changed |= ImGui.Checkbox("Lit by the fog's light##fogfx", ref c.FogEffectsLit);
+                        changed |= Ui.Checkbox("Lit by the fog's light##fogfx", ref c.FogEffectsLit);
                         if (ImGui.IsItemHovered()) Ui.Tip("That smoke and spray also take the fog's light: lamps light them, shade dims them. Needs \"Lamps light the "
                             + "fog\".\nCost: well under 0.1 ms. Needs add-on 0.99.9.7.");
                         if (c.FogEffectsLit)
                         {
-                            changed |= ImGui.SliderFloat("Lamps' light on them##fogfx", ref c.FogEffectsLamps, 0f, 4f, "%.2f");
+                            changed |= Ui.SliderFloat("Lamps' light on them##fogfx", ref c.FogEffectsLamps, 0f, 4f, "%.2f");
                             if (ImGui.IsItemHovered()) Ui.Tip("1 = the light the lamps and glows give the fog where an effect is (\"Lamp light in the "
                                 + "fog\" included), as much as on fog as dense as the effect; 0 = none.");
-                            changed |= ImGui.SliderFloat("Shade on them##fogfx", ref c.FogEffectsShade, 0f, 1f, "%.2f");
+                            changed |= Ui.SliderFloat("Shade on them##fogfx", ref c.FogEffectsShade, 0f, 1f, "%.2f");
                             if (ImGui.IsItemHovered()) Ui.Tip("1 = they dim in shade as much as the fog's colour does (\"Shadow in the fog\"); 0 = not "
                                 + "at all. Only where the sun's (or the moon's) shadows are drawn.");
                             // (1.168, add-on 1.158) the smoke shades itself
                             if (p.AddonMinorNow >= SmokeSelfAddonMinor)
                             {
-                                changed |= ImGui.Checkbox("The smoke shades itself##fogself", ref c.FogSmokeSelf);
-                                if (ImGui.IsItemHovered()) Ui.Tip("Smoke, steam and dust get a sunlit side and a side in their own shade, from how much of them "
-                                    + "lies toward the sun. Works on the effects lit here, and on the smoke below when that's on.\nCost: about 0.05-0.2 ms with "
-                                    + "smoke over a fifth of the screen (estimated).");
+                                changed |= Ui.Checkbox("The smoke shades itself##fogself", ref c.FogSmokeSelf);
+                                if (ImGui.IsItemHovered()) Ui.Tip("Smoke, steam and dust get a sunlit side and a shaded side.\nCost: about 0.05-0.2 ms with smoke over a fifth of "
+                                    + "the screen.");
                                 if (c.FogSmokeSelf)
                                 {
                                     ImGui.Indent();
-                                    changed |= ImGui.SliderFloat("Strength##fogself", ref c.FogSmokeSelfStrength, 0.05f, 1f, "%.2f");
+                                    changed |= Ui.SliderFloat("Strength##fogself", ref c.FogSmokeSelfStrength, 0.05f, 1f, "%.2f");
                                     if (ImGui.IsItemHovered()) Ui.Tip("How dark the side away from the sun gets: at 1 it loses up to 70 % of the sun's light, "
                                         + "at 0.5 up to 35 %. Only where the sun (or the moon) reaches the smoke.");
                                     ImGui.Unindent();
                                 }
                             }
                             // (1.18) smoke and steam that don't fog themselves
-                            changed |= ImGui.Checkbox("Smoke and steam that don't fog themselves too##fogsmoke", ref c.FogSmokeLit);
+                            changed |= Ui.Checkbox("Smoke and steam that don't fog themselves too##fogsmoke", ref c.FogSmokeLit);
                             if (ImGui.IsItemHovered()) Ui.Tip("Campfire smoke and pot steam, drawn unlit by the game, get lit by lamps and dimmed by shade.\nCost: 0.1-0.3 ms GPU, "
                                 + "some CPU by many fires, and about 50 MB (estimated).");
                             if (c.FogSmokeLit)
                             {
                                 ImGui.Indent();
-                                changed |= ImGui.SliderFloat("Lamps' light on them##fogsmoke", ref c.FogSmokeLamps, 0f, 4f, "%.2f");
+                                changed |= Ui.SliderFloat("Lamps' light on them##fogsmoke", ref c.FogSmokeLamps, 0f, 4f, "%.2f");
                                 if (ImGui.IsItemHovered()) Ui.Tip("1 = the light the lamps and glows give the fog where the smoke is (\"Lamp light in the fog\" "
                                     + "included); 0 = none.");
-                                changed |= ImGui.SliderFloat("Shade on them##fogsmoke", ref c.FogSmokeShade, 0f, 1f, "%.2f");
+                                changed |= Ui.SliderFloat("Shade on them##fogsmoke", ref c.FogSmokeShade, 0f, 1f, "%.2f");
                                 if (ImGui.IsItemHovered()) Ui.Tip("1 = the smoke dims in shade as much as the fog's colour does (\"Shadow in the fog\"); 0 = not "
                                     + "at all. Only where the sun's (or the moon's) shadows are drawn.");
-                                changed |= ImGui.SliderFloat("Own glow at night##fogsmoke", ref c.FogSmokeOwnNight, 0f, 1f, "%.2f");
+                                changed |= Ui.SliderFloat("Own glow at night##fogsmoke", ref c.FogSmokeOwnNight, 0f, 1f, "%.2f");
                                 if (ImGui.IsItemHovered()) Ui.Tip("How much of its own colour the smoke keeps at night: 1 = all of it (the game's look), 0 = dark "
                                     + "at night except where lamps, fires and glows light it. Eased in as night falls; by day it keeps its own colour.");
-                                changed |= ImGui.Checkbox("Show them (tinted)##fogsmoke", ref c.FogSmokeView);
+                                changed |= Ui.Checkbox("Show them (tinted)##fogsmoke", ref c.FogSmokeView);
                                 if (ImGui.IsItemHovered()) Ui.Tip("Tints the smoke and steam lit this way magenta, to check which effects Lightwarden picks. "
                                     + "The status line below names their shaders. For checking only.");
                                 ImGui.SetNextItemWidth(260);
@@ -11351,16 +11134,16 @@ public sealed partial class Plugin : IDalamudPlugin
                         // (1.76 WF) waterfalls and fountains take the light: the map's placed see-through effects that read no light
                         if (p.AddonMinorNow >= SceneryFxAddonMinor)
                         {
-                            changed |= ImGui.Checkbox("Waterfalls and fountains take the light##scenefx", ref c.SceneryFxLit);
+                            changed |= Ui.Checkbox("Waterfalls and fountains take the light##scenefx", ref c.SceneryFxLit);
                             if (ImGui.IsItemHovered()) Ui.Tip("Fountains and waterfalls the game draws unlit take the light where they stand, so they don't glow at night.\nCost: "
                                 + "about 0.02-0.05 ms. Needs Lightwarden's fog.");
                             if (c.SceneryFxLit)
                             {
                                 ImGui.Indent();
-                                changed |= ImGui.SliderFloat("Strength##scenefx", ref c.SceneryFxStrength, 0f, 1f, "%.2f");
+                                changed |= Ui.SliderFloat("Strength##scenefx", ref c.SceneryFxStrength, 0f, 1f, "%.2f");
                                 if (ImGui.IsItemHovered()) Ui.Tip("1 = as bright as the light where they stand makes them (a clear day's light keeps the "
                                     + "game's look); 0 = the game's look everywhere.");
-                                changed |= ImGui.Checkbox("Show them (tinted)##scenefx", ref c.SceneryFxView);
+                                changed |= Ui.Checkbox("Show them (tinted)##scenefx", ref c.SceneryFxView);
                                 if (ImGui.IsItemHovered()) Ui.Tip("Tints the pixels lit this way cyan, to check what is picked. For checking only.");
                                 ImGui.SameLine();
                                 changed |= CompareBox("Compare (left half the game's)##scenefx", ref c.SceneryFxCompare);
@@ -11371,13 +11154,13 @@ public sealed partial class Plugin : IDalamudPlugin
                         // (1.56 X) what else the game draws after the fog pass, in ours
                         if (p.AddonMinorNow >= FogAfterAddonMinor)
                         {
-                            changed |= ImGui.Checkbox("Glowing effects fade in the fog##fogglow", ref c.FogGlowFade);
+                            changed |= Ui.Checkbox("Glowing effects fade in the fog##fogglow", ref c.FogGlowFade);
                             if (ImGui.IsItemHovered()) Ui.Tip("Spells, glows and sparks fade with Lightwarden's fog at their own distance instead of shining through thick "
                                 + "fog.\nCost: 0.1-0.3 ms GPU and about 79 MB (estimated).");
                             if (c.FogGlowFade)
                             {
                                 ImGui.Indent();
-                                changed |= ImGui.SliderFloat("Strength##fogglow", ref c.FogGlowStrength, 0f, 1f, "%.2f");
+                                changed |= Ui.SliderFloat("Strength##fogglow", ref c.FogGlowStrength, 0f, 1f, "%.2f");
                                 if (ImGui.IsItemHovered()) Ui.Tip("1 = they lose as much light as the fog takes from anything at their distance; 0 = the "
                                     + "game's look. Lower it to keep spell effects easier to read in thick fog.");
                                 ImGui.SetNextItemWidth(260);
@@ -11387,18 +11170,18 @@ public sealed partial class Plugin : IDalamudPlugin
                                     + "attack markers.");
                                 ImGui.Unindent();
                             }
-                            changed |= ImGui.Checkbox("Dust and other effects that don't fog themselves take the fog##fogdust", ref c.FogDustFog);
+                            changed |= Ui.Checkbox("Dust and other effects that don't fog themselves take the fog##fogdust", ref c.FogDustFog);
                             if (ImGui.IsItemHovered()) Ui.Tip("Walk dust, dark smoke and feathers get Lightwarden's fog over them, so they don't stand out dark in thick fog.\nCost: "
                                 + "each draw once more and about 79 MB. Needs add-on 1.56.");
                             // (1.57 R) the glows' and dust's extra draws skipped while the fog is too thin to change them
                             if (ShowRetired && p.AddonMinorNow >= FogRollAddonMinor && (c.FogGlowFade || c.FogDustFog))   // (1.133) hidden: retired, stays off
                             {
-                                changed |= ImGui.Checkbox("Skip the effects' fix-ups in thin fog##fogthin", ref c.FogThinSkip);
+                                changed |= Ui.Checkbox("Skip the effects' fix-ups in thin fog##fogthin", ref c.FogThinSkip);
                                 if (ImGui.IsItemHovered()) Ui.Tip("Skips those effect fix-ups while the fog is too thin to change them, saving draws in busy towns. Needs add-on 1.57.");
                                 if (c.FogThinSkip)
                                 {
                                     ImGui.Indent();
-                                    changed |= ImGui.SliderFloat("Thin below (% hidden at 150 m)##fogthin", ref c.FogThinBelow, 0.5f, 20f, "%.1f");
+                                    changed |= Ui.SliderFloat("Thin below (% hidden at 150 m)##fogthin", ref c.FogThinBelow, 0.5f, 20f, "%.1f");
                                     if (ImGui.IsItemHovered()) Ui.Tip("How much the fog may hide at 150 m and still count as thin: 5 % means a glow 150 m away "
                                         + "would have lost at most 5 % of its light. Lower = the fix-ups are made more often.");
                                     ImGui.Unindent();
@@ -11408,16 +11191,16 @@ public sealed partial class Plugin : IDalamudPlugin
                         ImGui.Unindent();
                     }
                     // (1.1) rain and snow lit by the fog's light
-                    changed |= ImGui.Checkbox("Rain and snow lit by the fog's light##fog", ref c.FogPrecip);
+                    changed |= Ui.Checkbox("Rain and snow lit by the fog's light##fog", ref c.FogPrecip);
                     if (ImGui.IsItemHovered()) Ui.Tip("Each raindrop and snowflake takes the fog's light where it is: rain lights up past a street lamp, snow glows by a "
                         + "fire.\nCost: well under 0.1 ms. Needs \"Lamps light the fog\".");
                     if (c.FogPrecip)
                     {
                         ImGui.Indent();
-                        changed |= ImGui.SliderFloat("Lamps' light on them##fogprecip", ref c.FogPrecipLamps, 0f, 4f, "%.2f");
+                        changed |= Ui.SliderFloat("Lamps' light on them##fogprecip", ref c.FogPrecipLamps, 0f, 4f, "%.2f");
                         if (ImGui.IsItemHovered()) Ui.Tip("1 = the light the lamps and glows give the fog where a drop or flake is (\"Lamp light in "
                             + "the fog\" included), on a drop of the game's own colour; 0 = none.");
-                        changed |= ImGui.SliderFloat("Shade on them##fogprecip", ref c.FogPrecipShade, 0f, 1f, "%.2f");
+                        changed |= Ui.SliderFloat("Shade on them##fogprecip", ref c.FogPrecipShade, 0f, 1f, "%.2f");
                         if (ImGui.IsItemHovered()) Ui.Tip("1 = in full shade the sun's (or the moon's) direct light on them is gone, leaving the game's "
                             + "ambient part; 0 = not at all. Only where the sun's (or the moon's) shadows are drawn.");
                         ImGui.Unindent();
@@ -11436,39 +11219,38 @@ public sealed partial class Plugin : IDalamudPlugin
                 }
                 if (Ui.Pg("foglights"))
                 {
-                    changed |= ImGui.Checkbox("Lamps light the fog##fog", ref c.FogLamps);
+                    changed |= Ui.Checkbox("Lamps light the fog##fog", ref c.FogLamps);
                     if (ImGui.IsItemHovered()) Ui.Tip("The game's lamps light the fog round them: glows, pools under street lamps, spot cones, shadowed where they have "
                         + "shadow maps.\nCost: about 0.3-0.6 ms at night in town and 40 MB (estimated). Needs add-on 0.97.");
                     if (c.FogLamps)
                     {
                         ImGui.Indent();
-                        changed |= ImGui.SliderFloat("Lamp light in the fog##fog", ref c.FogLampBright, 0f, 16f, "%.2f");
+                        changed |= Ui.SliderFloat("Lamp light in the fog##fog", ref c.FogLampBright, 0f, 16f, "%.2f");
                         if (ImGui.IsItemHovered()) Ui.Tip("How bright the lamps' light in the fog is. 1 as the fog's own amount gives it; raise it to see it in clear weather.");
-                        changed |= ImGui.SliderFloat("Glow toward the lamps##fog", ref c.FogLampG, 0f, 0.95f, "%.2f");
+                        changed |= Ui.SliderFloat("Glow toward the lamps##fog", ref c.FogLampG, 0f, 0.95f, "%.2f");
                         if (ImGui.IsItemHovered()) Ui.Tip("How much brighter the fog looks around a lamp you look toward (forward scattering, as fog "
                             + "droplets do): 0 = the same every way, 0.6 a fog's halo, 0.9 a tight glow.");
-                        changed |= ImGui.SliderFloat("Fog near you##fog", ref c.FogLampNear, 0f, 1f, "%.2f");
-                        if (ImGui.IsItemHovered()) Ui.Tip("The game's fog starts some way from the camera (20 m in fog weather): there is none nearer. "
-                            + "1 = the lamps light the fog's density there all the same (lanterns beside you glow), 0 = only past where the game's fog starts "
-                            + "(and the haze).");
-                        changed |= ImGui.Checkbox("Lamps' shadows in the fog##fog", ref c.FogLampShadows);
+                        changed |= Ui.SliderFloat("Fog near you##fog", ref c.FogLampNear, 0f, 1f, "%.2f");
+                        if (ImGui.IsItemHovered()) Ui.Tip("The game's fog starts some way from the camera. 1: lamps light the fog near you too (lanterns beside you glow). "
+                            + "0: only past where the game's fog starts.");
+                        changed |= Ui.Checkbox("Lamps' shadows in the fog##fog", ref c.FogLampShadows);
                         if (ImGui.IsItemHovered()) Ui.Tip("Shadow the lamps' light in the air with the game's own shadow maps of the scenery (the lamps "
                             + "that have one). Characters' shadows from lamps aren't included (each lamp has its own map for them).");
                         if (c.FogLampShadows)   // (1.18)
                         {
                             ImGui.Indent();
-                            changed |= ImGui.Checkbox("With the lamp bake (every lamp near you)##fog", ref c.FogLampBake);
+                            changed |= Ui.Checkbox("With the lamp bake (every lamp near you)##fog", ref c.FogLampBake);
                             if (ImGui.IsItemHovered()) Ui.Tip("Uses the lamp bake for the lamps' light in the fog, so it doesn't pass through walls and railings cut shafts.\nCost: "
                                 + "about 0.05-0.2 ms at night in town (estimated). Needs add-on 1.18.");
                             ImGui.Unindent();
                         }
                         ImGui.TextDisabled(LampFogStatusText(c, p.atmos));
-                        changed |= ImGui.Checkbox("Glows light the fog too##fog", ref c.FogGlows);
+                        changed |= Ui.Checkbox("Glows light the fog too##fog", ref c.FogGlows);
                         if (ImGui.IsItemHovered()) Ui.Tip("Fires, spells and glowing surfaces light the fog as lamps do (the 32 brightest, unshadowed). Needs the GI's glow "
                             + "light.\nCost: about 0.1-0.3 ms. Needs add-on 0.99.3.");
                         if (c.FogGlows)
                         {
-                            changed |= ImGui.SliderFloat("Glow light in the fog##fog", ref c.FogGlowBright, 0f, 8f, "%.2f");
+                            changed |= Ui.SliderFloat("Glow light in the fog##fog", ref c.FogGlowBright, 0f, 8f, "%.2f");
                             if (ImGui.IsItemHovered()) Ui.Tip("1 = as much as the GI's glow light gives a surface facing it (already scaled by the GI pages's "
                                 + "strengths, falling off with its \"Glow and effect falloff\"), times \"Lamp light in the fog\".");
                             ImGui.TextDisabled(GlowFogStatusText(c, p.atmos));
@@ -11476,11 +11258,11 @@ public sealed partial class Plugin : IDalamudPlugin
                         // (1.114.1) the shade itself as a view; the spells' own light in the mist; the mist pushed by spells
                         if (c.FogSpellLight)
                         {
-                            changed |= ImGui.Checkbox("Show the shade itself##fogshade", ref c.FogShadeView);
+                            changed |= Ui.Checkbox("Show the shade itself##fogshade", ref c.FogShadeView);
                             if (ImGui.IsItemHovered()) Ui.Tip("Debug view of the shade: white open, black blocked, dark blue unreached. Needs add-on 1.113.1.");
                             if (!p.AddonSpells) { ImGui.SameLine(); ImGui.TextDisabled("(needs the ReShade add-on 1.113.1)"); }
                         }
-                        changed |= ImGui.Checkbox("Spells light the mist##fogspell", ref c.FogSpellLight);
+                        changed |= Ui.Checkbox("Spells light the mist##fogspell", ref c.FogSpellLight);
                         if (ImGui.IsItemHovered()) Ui.Tip("Your spells light the mist from where they are, shaded by what stands between. Needs \"Lamps light the fog\".\nCost: "
                             + "about 0.2-0.7 ms in a big fight and 60 MB (estimated).");
                         if (!p.AddonSpells) { ImGui.SameLine(); ImGui.TextDisabled("(needs the ReShade add-on 1.113.1)"); }
@@ -11488,7 +11270,7 @@ public sealed partial class Plugin : IDalamudPlugin
                         {
                             ImGui.Indent();
                             ImGui.SetNextItemWidth(220);
-                            changed |= ImGui.SliderFloat("Their light in the mist##fogspell", ref c.FogSpellLightStrength, 0f, p.AddonSpells3 ? 15.5f : 3.875f, "x%.2f");
+                            changed |= Ui.SliderFloat("Their light in the mist##fogspell", ref c.FogSpellLightStrength, 0f, p.AddonSpells3 ? 15.5f : 3.875f, "x%.2f");
                             if (ImGui.IsItemHovered()) Ui.Tip("How bright the spells' light in the mist is (1 as the GI takes it); try 4-8 in thin mist.");
                             if (!p.AddonSpells3 && c.FogSpellLightStrength > 3.875f) { ImGui.SameLine(); ImGui.TextDisabled("(3.9 with this add-on)"); }
                             // (1.114.3) the test light: does the path light the mist at all?
@@ -11499,10 +11281,10 @@ public sealed partial class Plugin : IDalamudPlugin
                                 + "add-on 1.113.3.");
                             if (!p.AddonSpells3) { ImGui.SameLine(); ImGui.TextDisabled("(needs the ReShade add-on 1.113.3)"); }
                             changed |= CompareBox("Compare: left half without##fogspell", ref c.FogSpellLightCompare);
-                            changed |= ImGui.Checkbox("Show only their light##fogspell", ref c.FogSpellLightView);
+                            changed |= Ui.Checkbox("Show only their light##fogspell", ref c.FogSpellLightView);
                             if (ImGui.IsItemHovered()) Ui.Tip("The picture shows only the light the spells add to the mist (the lamps' light view, every "
                                 + "lamp and glow left out), 16 x as bright as it is (with the add-on 1.113.4), so even a faint spell shows where it lights.");
-                            changed |= ImGui.Checkbox("The mist reacts to spells##fogpush", ref c.FogSpellPush);
+                            changed |= Ui.Checkbox("The mist reacts to spells##fogpush", ref c.FogSpellPush);
                             if (ImGui.IsItemHovered()) Ui.Tip("Spells near your height push the mist's air outward, clearing it for a moment. Needs the mist's fluid.\nCost: about "
                                 + "0.05-0.15 ms (estimated).");
                             if (c.FogSpellPush)
@@ -11513,19 +11295,19 @@ public sealed partial class Plugin : IDalamudPlugin
                                 if (p.AddonPush40)
                                 {
                                     // (1.114.5) to x40 on a log scale, in the add-on's 32 steps (about 18 % each)
-                                    if (ImGui.SliderFloat("Push strength##fogpush", ref c.FogSpellPushStrength, 0f, 40f, "x%.2f", ImGuiSliderFlags.Logarithmic))
+                                    if (Ui.SliderFloat("Push strength##fogpush", ref c.FogSpellPushStrength, 0f, 40f, "x%.2f", ImGuiSliderFlags.Logarithmic))
                                     { c.FogSpellPushStrength = AtmosBridge.PushLogValue(AtmosBridge.PushLogCode(c.FogSpellPushStrength)); changed = true; }
                                 }
                                 else
                                 {
-                                    changed |= ImGui.SliderFloat("Push strength##fogpush", ref c.FogSpellPushStrength, 0f, 3.875f, "x%.2f");
+                                    changed |= Ui.SliderFloat("Push strength##fogpush", ref c.FogSpellPushStrength, 0f, 3.875f, "x%.2f");
                                 }
                                 if (ImGui.IsItemHovered()) Ui.Tip("How hard spells push the air (1 is gentle, up to x40). Same cost at any setting." + (p.AddonPush40 ? "" : " Over x3.88 needs add-on 1.113.5."));
                                 if (!p.AddonPush40) { ImGui.SameLine(); ImGui.TextDisabled("(to x40 with the ReShade add-on 1.113.5)"); }
-                                changed |= ImGui.Checkbox("Their heat thins the mist##fogpush", ref c.FogSpellPushHeat);
+                                changed |= Ui.Checkbox("Their heat thins the mist##fogpush", ref c.FogSpellPushHeat);
                                 if (ImGui.IsItemHovered()) Ui.Tip("The mist also thins where a spell is, as long as it lasts (it closes again as the fluid's "
                                     + "mist does). Off: only the push and the swirl move it.");
-                                changed |= ImGui.Checkbox("Show the pushes##fogpush", ref c.FogSpellPushView);
+                                changed |= Ui.Checkbox("Show the pushes##fogpush", ref c.FogSpellPushView);
                                 if (ImGui.IsItemHovered()) Ui.Tip("The fluid's view from above (the square at the top left) with the spells' pushes in magenta, "
                                     + "as strong as they push, white while one bursts, a ring at each one's size.");
                                 ImGui.Unindent();
@@ -11569,9 +11351,8 @@ public sealed partial class Plugin : IDalamudPlugin
                         c.FogThinSkip = Defaults.FogThinSkip; c.FogThinBelow = Defaults.FogThinBelow;   // (1.57 R)
                         ResetFogWeather(c);
                     }
-                    if (ImGui.IsItemHovered()) Ui.Tip("Puts the fog's settings back to their defaults. With 1.18 that includes its fixes (back on) and "
-                        + "smoke lit by the fog: off again, its amounts reset and its \"Never light\" and \"Also light\" lists emptied (copy them first "
-                        + "to keep them).");   // (1.18)
+                    if (ImGui.IsItemHovered()) Ui.Tip("Puts the fog's settings back to their defaults, including smoke lit by the fog (off) and its \"Never light\" and "
+                        + "\"Also light\" lists (emptied: copy them first).");   // (1.18)
                 }
                 ImGui.Unindent();
             }
@@ -11585,13 +11366,12 @@ public sealed partial class Plugin : IDalamudPlugin
         private static bool DrawSkyWeather(Plugin p, Configuration c)
         {
             var changed = false;
-            if (Ui.Pg("weather") && ImGui.CollapsingHeader("Weather changes##sky", ImGuiTreeNodeFlags.DefaultOpen)) changed |= DrawWeatherRamp(p, c);   // (1.80.1 WX)
-            if (Ui.Pg("weather") && ImGui.CollapsingHeader("Overcast light##sky", ImGuiTreeNodeFlags.DefaultOpen)) changed |= DrawOvercast(p, c);   // (plugin 1.32)
-            if (Ui.Pg("sky") && ImGui.CollapsingHeader("Clouds##sky", ImGuiTreeNodeFlags.DefaultOpen))
-                changed |= DrawSunMoonGaps(p, c) | DrawClouds(p, c);   // (plugin 1.48; (1.111) the sun and moon through gaps first)
-            if (Ui.Pg("weather") && ImGui.CollapsingHeader("Weather layers##sky", ImGuiTreeNodeFlags.DefaultOpen)) changed |= DrawWeatherLayers(p, c);   // (plugin 1.50)
-            if (Ui.Pg("air") && ImGui.CollapsingHeader("Wind##sky", ImGuiTreeNodeFlags.DefaultOpen)) changed |= DrawWind(p, c);   // (1.62 W)
-            if (Ui.Pg("air") && ImGui.CollapsingHeader("The air: trees, grass, gusts, motes##sky", ImGuiTreeNodeFlags.DefaultOpen)) changed |= DrawAir(p, c);   // (1.95)
+            if (Ui.Pg("weather")) { Ui.Heading("Weather changes##sky"); changed |= DrawWeatherRamp(p, c); }   // (1.80.1 WX)
+            if (Ui.Pg("weather")) { changed |= DrawOvercast(p, c); }   // (plugin 1.32)
+            if (Ui.Pg("sky")) { Ui.Heading("Clouds##sky"); changed |= DrawSunMoonGaps(p, c) | DrawClouds(p, c); }   // (plugin 1.48; (1.111) the sun and moon through gaps first)
+            if (Ui.Pg("weather")) { changed |= DrawWeatherLayers(p, c); }   // (plugin 1.50)
+            if (Ui.Pg("air")) { changed |= DrawWind(p, c); }   // (1.62 W)
+            if (Ui.Pg("air")) { changed |= DrawAir(p, c); }   // (1.95)
             return changed;
         }
 
@@ -11628,220 +11408,228 @@ public sealed partial class Plugin : IDalamudPlugin
             return r;
         }
 
+        // ((1.207.4, the window's clean-up: the sample page) one heading per part, in place of everything nested under the first box:
+        // the parts after it are greyed out while it's off, and each part's own settings show while its box is ticked. Tooltips cut
+        // to what each does and its cost)
         private static bool DrawFogWeather(Plugin p, Configuration c)
         {
             var changed = false;
-            ImGui.Separator();
-            changed |= ImGui.Checkbox("The weather's fog, ground mist and drifting fog##fog", ref c.FogWeather);
-            if (ImGui.IsItemHovered()) Ui.Tip("The weather sets the fog's thickness: haze and a low ground mist that drift with the wind, eased as the weather "
-                + "changes.\nCost: about 0.05-0.1 ms (estimated).");
-            if (c.FogWeather)
+            c.FogWeatherFog = FogArray(c.FogWeatherFog, 1f);
+            c.FogWeatherHaze = FogArray(c.FogWeatherHaze, 1f);
+            c.FogWeatherMist = FogArray(c.FogWeatherMist, 0f);
+
+            // ---------------------------------------------------------------------------------------- the weather's fog
+            Ui.Heading("Weather fog and mist##mistpage");
+            changed |= Ui.Checkbox("The weather's fog, ground mist and drifting fog##fog", ref c.FogWeather);
+            if (ImGui.IsItemHovered()) Ui.Tip("The weather sets how thick the haze and ground mist are, and they drift with the wind.\n"
+                + "Cost: about 0.05-0.1 ms.");
+            ImGui.BeginDisabled(!c.FogWeather);
+            if (Ui.TreeNode("Per weather##fogw"))
             {
-                ImGui.Indent();
-                c.FogWeatherFog = FogArray(c.FogWeatherFog, 1f);
-                c.FogWeatherHaze = FogArray(c.FogWeatherHaze, 1f);
-                c.FogWeatherMist = FogArray(c.FogWeatherMist, 0f);
+                ImGui.TextWrapped("The game's fog, the haze and the ground mist (per km) in each weather. The weather now is marked.");
                 var now = Plugin.FogWeatherGroup(p.fogW3Weather);
-                if (ImGui.TreeNode("Per weather##fogw"))
+                if (ImGui.BeginTable("##fogweather", 4, ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.RowBg))
                 {
-                    ImGui.TextWrapped("The game's fog x, the haze x (of Haze above), and the ground mist (per km) in each weather. The weather now is marked.");
-                    if (ImGui.BeginTable("##fogweather", 4, ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.RowBg))
+                    ImGui.TableSetupColumn("Weather", ImGuiTableColumnFlags.WidthStretch, 1.6f);
+                    ImGui.TableSetupColumn("Fog x", ImGuiTableColumnFlags.WidthStretch, 1f);
+                    ImGui.TableSetupColumn("Haze x", ImGuiTableColumnFlags.WidthStretch, 1f);
+                    ImGui.TableSetupColumn("Mist", ImGuiTableColumnFlags.WidthStretch, 1f);
+                    ImGui.TableHeadersRow();
+                    for (var i = 0; i < Plugin.FogWeatherNames.Length; ++i)
                     {
-                        ImGui.TableSetupColumn("Weather", ImGuiTableColumnFlags.WidthStretch, 1.6f);
-                        ImGui.TableSetupColumn("Fog x", ImGuiTableColumnFlags.WidthStretch, 1f);
-                        ImGui.TableSetupColumn("Haze x", ImGuiTableColumnFlags.WidthStretch, 1f);
-                        ImGui.TableSetupColumn("Mist", ImGuiTableColumnFlags.WidthStretch, 1f);
-                        ImGui.TableHeadersRow();
-                        for (var i = 0; i < Plugin.FogWeatherNames.Length; ++i)
-                        {
-                            ImGui.TableNextRow();
-                            ImGui.TableNextColumn();
-                            ImGui.TextUnformatted(Plugin.FogWeatherNames[i] + (i == now && p.fogW3Weather >= 0 ? "  (now)" : ""));
-                            ImGui.TableNextColumn();
-                            ImGui.SetNextItemWidth(-1f);
-                            changed |= ImGui.SliderFloat($"##fogwf{i}", ref c.FogWeatherFog[i], 0f, 4f, "%.2f");
-                            ImGui.TableNextColumn();
-                            ImGui.SetNextItemWidth(-1f);
-                            changed |= ImGui.SliderFloat($"##fogwh{i}", ref c.FogWeatherHaze[i], 0f, 6f, "%.2f");
-                            ImGui.TableNextColumn();
-                            ImGui.SetNextItemWidth(-1f);
-                            changed |= ImGui.SliderFloat($"##fogwm{i}", ref c.FogWeatherMist[i], 0f, 200f, "%.0f");
-                        }
-                        ImGui.EndTable();
+                        ImGui.TableNextRow();
+                        ImGui.TableNextColumn();
+                        ImGui.TextUnformatted(Plugin.FogWeatherNames[i] + (i == now && p.fogW3Weather >= 0 ? "  (now)" : ""));
+                        ImGui.TableNextColumn();
+                        ImGui.SetNextItemWidth(-1f);
+                        changed |= Ui.SliderFloat($"##fogwf{i}", ref c.FogWeatherFog[i], 0f, 4f, "%.2f");
+                        ImGui.TableNextColumn();
+                        ImGui.SetNextItemWidth(-1f);
+                        changed |= Ui.SliderFloat($"##fogwh{i}", ref c.FogWeatherHaze[i], 0f, 6f, "%.2f");
+                        ImGui.TableNextColumn();
+                        ImGui.SetNextItemWidth(-1f);
+                        changed |= Ui.SliderFloat($"##fogwm{i}", ref c.FogWeatherMist[i], 0f, 200f, "%.0f");
                     }
-                    ImGui.TreePop();
+                    ImGui.EndTable();
                 }
-                changed |= ImGui.SliderFloat("Morning mist (per km)##fog", ref c.FogMorningMist, 0f, 200f, "%.0f");
-                if (ImGui.IsItemHovered()) Ui.Tip("More ground mist at dawn, in every weather: from 4:00 Eorzea time, most from 5:30 to 7:00, gone by 9:00.");
-                changed |= ImGui.SliderFloat("Mist height (m)##fog", ref c.FogMistHeight, 0.5f, 30f, "%.1f");
-                if (ImGui.IsItemHovered()) Ui.Tip("How high the ground mist reaches: about a third of it is left this far above its level, about a seventh at twice that.");
-                changed |= ImGui.SliderFloat("Mist level (m from your feet)##fog", ref c.FogMistLevel, -20f, 20f, "%.1f");
-                if (ImGui.IsItemHovered()) Ui.Tip("The height (from your feet) where the mist is densest; below 0 it sits in hollows. It fades while you fly or dive.");
-                changed |= ImGui.Checkbox("Keep the mist under you while flying##fog", ref c.FogMistFlight);
-                if (ImGui.IsItemHovered()) Ui.Tip("While flying, the mist stays on the ground below you instead of fading out.");
-                changed |= ImGui.SliderFloat("Drifting##fog", ref c.FogDrift, 0f, 1f, "%.2f");
-                if (ImGui.IsItemHovered()) Ui.Tip("How much the haze and mist break into patches that drift: 0 = even, 0.5 = patches with a few clear gaps, 1 = clear gaps (about a quarter of the fog) between thick wisps. The fog's amount stays the same on average.");
-                changed |= ImGui.SliderFloat("Patch size (m)##fog", ref c.FogDriftSize, 5f, 150f, "%.0f");
-                changed |= ImGui.SliderFloat("Drift speed (x the wind)##fog", ref c.FogDriftSpeed, 0f, 5f, "%.2f");
-                if (ImGui.IsItemHovered()) Ui.Tip("1 = with the wind the game's grass and trees sway in (calm days about 1.5, windy weather 4 or more).");
-                if (ShowRetired)   // (1.133) hidden: retired, stays off
-                {
-                    changed |= ImGui.Checkbox("Your own wind##fog", ref c.FogOwnWind);
-                    if (ImGui.IsItemHovered()) Ui.Tip("Drift with a wind set here instead of the game's.");
-                    if (c.FogOwnWind)
-                    {
-                        ImGui.Indent();
-                        changed |= ImGui.SliderFloat("Toward (degrees: 0 north, 90 east)##fog", ref c.FogWindDir, 0f, 360f, "%.0f");
-                        changed |= ImGui.SliderFloat("Wind speed (m/s)##fog", ref c.FogWindSpeed, 0f, 15f, "%.1f");
-                        ImGui.Unindent();
-                    }
-                }
-                // (1.57 R) rolling mist; mist that gathers in low ground and over water (need add-on 1.57)
-                if (p.AddonMinorNow >= FogRollAddonMinor)
-                {
-                    changed |= ImGui.Checkbox("Rolling mist##fogroll", ref c.FogRolling);
-                    if (ImGui.IsItemHovered()) Ui.Tip("The ground mist lies in slow, large banks that heave and drift with the wind, fixed to the world. Needs add-on 1.57.");
-                    if (c.FogRolling)
-                    {
-                        ImGui.Indent();
-                        changed |= ImGui.SliderFloat("Strength##fogroll", ref c.FogRollStrength, 0f, 1f, "%.2f");
-                        if (ImGui.IsItemHovered()) Ui.Tip("How much the mist's top and thickness heave: 0 = a flat sheet (as before), 1 = deep banks with clear gaps.");
-                        changed |= ImGui.SliderFloat("Bank size (m)##fogroll", ref c.FogRollSize, 20f, 400f, "%.0f");
-                        if (ImGui.IsItemHovered()) Ui.Tip("How large the banks are, from one to the next (the billows on top are about a third of this).");
-                        changed |= ImGui.SliderFloat("Speed (x the wind)##fogroll", ref c.FogRollSpeed, 0f, 5f, "%.2f");
-                        if (ImGui.IsItemHovered()) Ui.Tip("1 = they drift with the wind the grass and trees sway in, and change shape slowly; 0 = they stand still.");
-                        ImGui.Unindent();
-                    }
-                    changed |= ImGui.Checkbox("Mist gathers in low ground and over water##fogpool", ref c.FogPools);
-                    if (ImGui.IsItemHovered()) Ui.Tip("Mist also gathers in hollows, valley floors and over water, wherever you stand.\nCost: three small passes and 1.3 MB.");
-                    if (c.FogPools)
-                    {
-                        ImGui.Indent();
-                        changed |= ImGui.SliderFloat("In low ground (x the mist)##fogpool", ref c.FogPoolStrength, 0f, 3f, "%.2f");
-                        if (ImGui.IsItemHovered()) Ui.Tip("How thick the mist in hollows is, against the ground mist's own thickness (1 = as thick).");
-                        changed |= ImGui.SliderFloat("How far up it fills##fogpool", ref c.FogPoolFill, 0f, 1.5f, "%.2f");
-                        if (ImGui.IsItemHovered()) Ui.Tip("How high it fills a hollow: 1 = up to the height of the ground round it, 0.5 = half way.");
-                        changed |= ImGui.SliderFloat("Over water (x the mist)##fogpool", ref c.FogPoolWater, 0f, 3f, "%.2f");
-                        if (ImGui.IsItemHovered()) Ui.Tip("How thick the mist lying on water is: 1 = as thick as on the ground round it, 2 = twice (needs the water's height: \"Planar reflections\" on, with water in view; without it a lake still counts as low ground).");
-                        changed |= ImGui.SliderFloat("Surroundings (m)##fogpool", ref c.FogPoolReach, 8f, 64f, "%.0f");
-                        if (ImGui.IsItemHovered()) Ui.Tip("How far round a place the ground is taken as its surroundings: larger finds wide valleys, smaller small dips.");
-                        // ((1.104.7, his word of Nov 20 08:20) the three boxes for the ways before are gone from the window: "Learn the
-                        // ground the old way (1.80)", "Far mist as before (1.87.0)", "One water height for the whole map (1.85.1)". Their
-                        // settings stayed in the file until 1.133, which removed them from the plugin: the add-on is always sent "off".)
-                        if ((p.atmos.Fog157Status & 1u) != 0)
-                            ImGui.TextDisabled((p.atmos.Fog157Status & 4096u) != 0 ? "Water: square by square (the add-on is marking it)." : "Water: one height for now (no water marked on this map yet, or the add-on is before 1.85.2).");
-                        // (1.85.0 MT) the ground from the zone's terrain
-                        if (p.AddonMinorNow >= MistTerrain.AddonMinor)
-                        {
-                            changed |= ImGui.Checkbox("Its ground from the zone's terrain##fogpool", ref c.FogPoolsTerrain);
-                            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("The mist's ground comes from the zone's terrain files, so far mist doesn't shift as slopes come into view.\nCost: "
-                                + "nothing to measure; 0.5 MB.");
-                            if (c.FogPoolsTerrain && p.mistTerrain.Line() is { Length: > 0 } mtl)
-                            {
-                                // (the add-on's word: the 1.57 status bit 11, the terrain bound for this frame's map)
-                                ImGui.PushTextWrapPos(0f);
-                                ImGui.TextDisabled(mtl + ((p.atmos.Fog157Status & 2048u) != 0 ? " The add-on is using it." : p.mistTerrain.Sent ? " The add-on isn't using it (yet)." : ""));
-                                ImGui.PopTextWrapPos();
-                            }
-                        }
-                        else ImGui.TextDisabled($"Its ground from the zone's terrain: needs the ReShade add-on 1.85 (this one is 1.{p.AddonMinorNow % 100:00}).");
-                        // (1.94 CF) the floors from the game's collision
-                        {
-                            changed |= ImGui.Checkbox("Its ground from the game's collision##fogpool", ref c.FogPoolsFloors);
-                            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Every floor the mist sits on comes from the game's collision, so it's the same from every view.\nCost: up to 0.25 ms "
-                                + "while it gathers, then nothing.");
-                            if (c.FogPoolsFloors)
-                            {
-                                ImGui.Indent();
-                                changed |= ImGui.Checkbox("On the other floor too##fogpool", ref c.FogPoolsFloorsSecond);
-                                if (ImGui.IsItemHovered()) Ui.Tip("On: where one floor lies over another, the mist lies on both. Untick if mist shows where there's nothing to lie on.");
-                                ImGui.PushTextWrapPos(0f);
-                                ImGui.TextDisabled(p.AddonMinorNow < MistFloors.AddonMinor ? $"Needs the ReShade add-on 1.93 (this one is 1.{p.AddonMinorNow % 100:00})." : p.mistFloors.Line(p.mistFeet));
-                                ImGui.PopTextWrapPos();
-                                ImGui.Unindent();
-                            }
-                        }
-                        ImGui.Unindent();
-                    }
-                    var rl = FogRollStatusText(p, c, p.atmos);
-                    if (rl.Length > 0) ImGui.TextDisabled(rl);
-                }
-                // (1.80 FM) the mist moves round you (needs add-on 1.80)
-                if (p.AddonMinorNow >= FogFluidAddonMinor)
-                {
-                    changed |= ImGui.Checkbox("The mist moves round you (fluid)##fogfm", ref c.FogFluid);
-                    if (ImGui.IsItemHovered()) Ui.Tip("The air near the ground moves like a fluid round you: walking through the mist opens a trail that curls closed. Paused "
-                        + "in GPose.\nCost: about 0.2 ms; 10 MB.");
-                    if (c.FogFluid)
-                    {
-                        ImGui.Indent();
-                        changed |= ImGui.SliderFloat("Strength##fogfm", ref c.FogFluidStrength, 0f, 2f, "%.2f");
-                        if (ImGui.IsItemHovered()) Ui.Tip("How much a body moving through the mist parts it: 1 = a clear trail behind a runner, 0 = none "
-                            + "(the air still moves). No cost.");
-                        changed |= ImGui.SliderFloat("Closes again after (s)##fogfm", ref c.FogFluidClose, 3f, 60f, "%.0f");
-                        if (ImGui.IsItemHovered()) Ui.Tip("How long a parted patch of mist takes to fill in again (nineteen-twentieths of the way). No cost.");
-                        changed |= ImGui.SliderFloat("Curl##fogfm", ref c.FogFluidCurl, 0f, 1f, "%.2f");
-                        if (ImGui.IsItemHovered()) Ui.Tip("Keeps the air's small swirls going (vorticity confinement), so a trail's edges roll up into curls "
-                            + "instead of smoothing out: 0 = the solver's own (smooth), 0.5 = curling, 1 = many small eddies. Costs a few more reads in one pass.");
-                        // (plugin 1.121, his ask) the window's size and its edge
-                        changed |= ImGui.SliderFloat("Size##fogfm", ref c.FogFluidSize, 1f, 2f, "%.2f x", ImGuiSliderFlags.None);
-                        if (ImGui.IsItemHovered()) Ui.Tip("How far round you the mist moves (1 = 48 m across). Same cost; larger is a little softer.");
-                        changed |= ImGui.SliderFloat("Edge softness##fogfm", ref c.FogFluidEdgeSoft, 0f, 1f, "%.2f");
-                        if (ImGui.IsItemHovered()) Ui.Tip("How gently the moving mist hands over to the still mist at its edge: 0 = over the last 3 m "
-                            + "(as before), 1 = over the outer half of its radius. No cost.");
-                        changed |= ImGui.Checkbox("Test view: the air from above##fogfm", ref c.FogFluidView);
-                        if (ImGui.IsItemHovered()) Ui.Tip("A square at the top left: the air round you from above (mist, speed, characters).");
-                        // (1.81 FM) stage 2 (needs add-on 1.81)
-                        if (p.AddonMinorNow >= FogFluid2AddonMinor)
-                        {
-                            changed |= ImGui.Checkbox("The scenery blocks the air##fogfm2", ref c.FogFluidScenery);
-                            if (ImGui.IsItemHovered()) Ui.Tip("Walls, trunks and rocks stop the air, so mist streams round them.\nCost: about 0.03 ms; 2 MB.");
-                            changed |= ImGui.Checkbox("The rolling banks move with the air##fogfm2", ref c.FogFluidBanks);
-                            if (ImGui.IsItemHovered()) Ui.Tip("The rolling banks are carried by the air round you, swirling behind you and round scenery.\nCost: about 0.04 ms; 4 MB.");
-                            changed |= ImGui.Checkbox("Fine ground fog##fogfm2", ref c.FogFine);
-                            if (ImGui.IsItemHovered()) Ui.Tip("The bottom of the mist drawn at each pixel's own detail within 40 m: a crisp layer with drifting wisps.\nCost: about "
-                                + "0.3-0.6 ms; 2 MB.");
-                            if (c.FogFine)
-                            {
-                                ImGui.Indent();
-                                changed |= ImGui.SliderFloat("Density##fogfine", ref c.FogFineDensity, 0f, 6f, "x%.2f");
-                                if (ImGui.IsItemHovered()) Ui.Tip("How thick it is, x the mist's own (Morning mist, the weather's mist). 1 = as much mist as "
-                                    + "before, only sharper; 2 = a clear layer. No cost.");
-                                changed |= ImGui.SliderFloat("Height##fogfine", ref c.FogFineHeight, 0.3f, 3f, "%.2f m");
-                                if (ImGui.IsItemHovered()) Ui.Tip("How high over the ground it reaches (its top fades over 0.4 m). Above it the mist as before. "
-                                    + "No cost.");
-                                changed |= ImGui.SliderFloat("Wisps##fogfine", ref c.FogFineWisps, 0f, 1f, "%.2f");
-                                if (ImGui.IsItemHovered()) Ui.Tip("How much it is broken into wisps (0 = smooth, 1 = strong wisps with clear gaps). They "
-                                    + "drift with the wind and are carried by the air round you. A little cost (two lookups a step).");
-                                changed |= ImGui.SliderFloat("Brightness##fogfine", ref c.FogFineBright, 0.25f, 3f, "x%.2f");
-                                if (ImGui.IsItemHovered()) Ui.Tip("How bright its light is, x the fog's own (1 = lit as the haze is). No cost.");
-                                // (1.107) its march at half size
-                                if (p.AddonMinorNow < FogFineHalfAddonMinor) ImGui.BeginDisabled();
-                                changed |= ImGui.Checkbox("At half size (faster)##fogfine", ref c.FogFineHalf);
-                                if (p.AddonMinorNow < FogFineHalfAddonMinor) ImGui.EndDisabled();
-                                if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Marches the fine ground fog at half size and spreads it back; wisps may be a little softer. Needs add-on 1.106.");
-                                changed |= CompareBox("Compare: the left half as before##fogfine", ref c.FogFineCompare);
-                                if (ImGui.IsItemHovered()) Ui.Tip("The left half of the picture without the fine ground fog (the mist in the fog's own cells, "
-                                    + "as with it off), the right half with it.");
-                                ImGui.Unindent();
-                            }
-                        }
-                        ImGui.Unindent();
-                    }
-                    var fl = FogFluidStatusText(p, c, p.atmos);
-                    if (fl.Length > 0) ImGui.TextDisabled(fl);
-                    var fl2 = FogFluid2StatusText(p, c, p.atmos);
-                    if (fl2.Length > 0) ImGui.TextDisabled(fl2);
-                }
-                if (ImGui.SmallButton("Reset the weather's fog##fog")) { var keep = c.FogGameShafts; ResetFogWeather(c); c.FogGameShafts = keep; changed = true; }
-                ImGui.Unindent();
+                Ui.TreePop();
             }
-            ImGui.Separator();
+
+            // ---------------------------------------------------------------------------------------- the ground mist
+            Ui.Heading("Ground mist##mistpage");
+            changed |= Ui.SliderFloat("Morning mist (per km)##fog", ref c.FogMorningMist, 0f, 200f, "%.0f");
+            if (ImGui.IsItemHovered()) Ui.Tip("Extra ground mist at dawn, in every weather (Eorzea time 4:00 to 9:00, thickest around 6:00).");
+            changed |= Ui.SliderFloat("Mist height (m)##fog", ref c.FogMistHeight, 0.5f, 30f, "%.1f");
+            if (ImGui.IsItemHovered()) Ui.Tip("How high the mist reaches above its level.");
+            changed |= Ui.SliderFloat("Mist level (m from your feet)##fog", ref c.FogMistLevel, -20f, 20f, "%.1f");
+            if (ImGui.IsItemHovered()) Ui.Tip("Where the mist is thickest. Below 0 it sits in hollows.");
+            changed |= Ui.Checkbox("Keep the mist under you while flying##fog", ref c.FogMistFlight);
+            if (ImGui.IsItemHovered()) Ui.Tip("While flying, the mist stays on the ground instead of fading out.");
+
+            // ---------------------------------------------------------------------------------------- drifting
+            Ui.Heading("Drifting##mistpage");
+            changed |= Ui.SliderFloat("Drifting##fog", ref c.FogDrift, 0f, 1f, "%.2f");
+            if (ImGui.IsItemHovered()) Ui.Tip("How much the haze and mist break into drifting patches. 0 is even; 1 leaves clear gaps between "
+                + "thick wisps. The total amount stays the same.");
+            changed |= Ui.SliderFloat("Patch size (m)##fog", ref c.FogDriftSize, 5f, 150f, "%.0f");
+            changed |= Ui.SliderFloat("Drift speed (x the wind)##fog", ref c.FogDriftSpeed, 0f, 5f, "%.2f");
+            if (ImGui.IsItemHovered()) Ui.Tip("1 moves with the game's wind.");
+            if (ShowRetired)   // (1.133) hidden: retired, stays off
+            {
+                changed |= Ui.Checkbox("Your own wind##fog", ref c.FogOwnWind);
+                if (c.FogOwnWind)
+                {
+                    ImGui.Indent();
+                    changed |= Ui.SliderFloat("Toward (degrees: 0 north, 90 east)##fog", ref c.FogWindDir, 0f, 360f, "%.0f");
+                    changed |= Ui.SliderFloat("Wind speed (m/s)##fog", ref c.FogWindSpeed, 0f, 15f, "%.1f");
+                    ImGui.Unindent();
+                }
+            }
+
+            // (1.57 R) rolling mist; mist that gathers in low ground and over water (need add-on 1.57)
+            if (p.AddonMinorNow >= FogRollAddonMinor)
+            {
+                // ------------------------------------------------------------------------------------ rolling mist
+                Ui.Heading("Rolling mist##mistpage");
+                changed |= Ui.Checkbox("Rolling mist##fogroll", ref c.FogRolling);
+                if (ImGui.IsItemHovered()) Ui.Tip("The mist lies in large, slow banks that heave and drift.\nCost: small.");
+                if (c.FogRolling)
+                {
+                    ImGui.Indent();
+                    changed |= Ui.SliderFloat("Strength##fogroll", ref c.FogRollStrength, 0f, 1f, "%.2f");
+                    if (ImGui.IsItemHovered()) Ui.Tip("0 is a flat sheet; 1 is deep banks with clear gaps.");
+                    changed |= Ui.SliderFloat("Bank size (m)##fogroll", ref c.FogRollSize, 20f, 400f, "%.0f");
+                    changed |= Ui.SliderFloat("Speed (x the wind)##fogroll", ref c.FogRollSpeed, 0f, 5f, "%.2f");
+                    if (ImGui.IsItemHovered()) Ui.Tip("1 moves with the game's wind; 0 stands still.");
+                    ImGui.Unindent();
+                }
+
+                // ------------------------------------------------------------------------------------ low ground and water
+                Ui.Heading("Mist in low ground and over water##mistpage");
+                changed |= Ui.Checkbox("Mist gathers in low ground and over water##fogpool", ref c.FogPools);
+                if (ImGui.IsItemHovered()) Ui.Tip("Mist also fills hollows, valley floors and the water's surface.\nCost: three small passes, 1.3 MB.");
+                if (c.FogPools)
+                {
+                    ImGui.Indent();
+                    changed |= Ui.SliderFloat("In low ground (x the mist)##fogpool", ref c.FogPoolStrength, 0f, 3f, "%.2f");
+                    changed |= Ui.SliderFloat("How far up it fills##fogpool", ref c.FogPoolFill, 0f, 1.5f, "%.2f");
+                    if (ImGui.IsItemHovered()) Ui.Tip("1 fills a hollow to the height of the ground round it; 0.5 half way.");
+                    changed |= Ui.SliderFloat("Over water (x the mist)##fogpool", ref c.FogPoolWater, 0f, 3f, "%.2f");
+                    if (ImGui.IsItemHovered()) Ui.Tip("Needs \"Planar reflections\" on, to know the water's height.");
+                    changed |= Ui.SliderFloat("Surroundings (m)##fogpool", ref c.FogPoolReach, 8f, 64f, "%.0f");
+                    if (ImGui.IsItemHovered()) Ui.Tip("Larger finds wide valleys; smaller finds small dips.");
+                    if ((p.atmos.Fog157Status & 1u) != 0)
+                        ImGui.TextDisabled((p.atmos.Fog157Status & 4096u) != 0 ? "Water: square by square (the add-on is marking it)." : "Water: one height for now (no water marked on this map yet, or the add-on is before 1.85.2).");
+                    // (1.85.0 MT) the ground from the zone's terrain
+                    if (p.AddonMinorNow >= MistTerrain.AddonMinor)
+                    {
+                        changed |= Ui.Checkbox("Its ground from the zone's terrain##fogpool", ref c.FogPoolsTerrain);
+                        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Far mist stays put as slopes come into view.\nCost: 0.5 MB.");
+                        if (c.FogPoolsTerrain && p.mistTerrain.Line() is { Length: > 0 } mtl)
+                        {
+                            // (the add-on's word: the 1.57 status bit 11, the terrain bound for this frame's map)
+                            ImGui.PushTextWrapPos(0f);
+                            ImGui.TextDisabled(mtl + ((p.atmos.Fog157Status & 2048u) != 0 ? " The add-on is using it." : p.mistTerrain.Sent ? " The add-on isn't using it (yet)." : ""));
+                            ImGui.PopTextWrapPos();
+                        }
+                    }
+                    else ImGui.TextDisabled($"Its ground from the zone's terrain: needs the ReShade add-on 1.85 (this one is 1.{p.AddonMinorNow % 100:00}).");
+                    // (1.94 CF) the floors from the game's collision
+                    changed |= Ui.Checkbox("Its ground from the game's collision##fogpool", ref c.FogPoolsFloors);
+                    if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("The mist sits on the same floors from every view.\nCost: up "
+                        + "to 0.25 ms while it gathers, then nothing.");
+                    if (c.FogPoolsFloors)
+                    {
+                        ImGui.Indent();
+                        changed |= Ui.Checkbox("On the other floor too##fogpool", ref c.FogPoolsFloorsSecond);
+                        if (ImGui.IsItemHovered()) Ui.Tip("Where one floor lies over another, mist lies on both. Untick if mist shows in mid-air.");
+                        ImGui.PushTextWrapPos(0f);
+                        ImGui.TextDisabled(p.AddonMinorNow < MistFloors.AddonMinor ? $"Needs the ReShade add-on 1.93 (this one is 1.{p.AddonMinorNow % 100:00})." : p.mistFloors.Line(p.mistFeet));
+                        ImGui.PopTextWrapPos();
+                        ImGui.Unindent();
+                    }
+                    ImGui.Unindent();
+                }
+                var rl = FogRollStatusText(p, c, p.atmos);
+                if (rl.Length > 0) ImGui.TextDisabled(rl);
+            }
+
+            // (1.80 FM) the mist moves round you (needs add-on 1.80)
+            if (p.AddonMinorNow >= FogFluidAddonMinor)
+            {
+                // ------------------------------------------------------------------------------------ the mist moves round you
+                Ui.Heading("Mist that moves round you##mistpage");
+                changed |= Ui.Checkbox("The mist moves round you (fluid)##fogfm", ref c.FogFluid);
+                if (ImGui.IsItemHovered()) Ui.Tip("Walking through the mist opens a trail that curls closed behind you. Paused in GPose.\n"
+                    + "Cost: about 0.2 ms, 10 MB.");
+                if (c.FogFluid)
+                {
+                    ImGui.Indent();
+                    changed |= Ui.SliderFloat("Strength##fogfm", ref c.FogFluidStrength, 0f, 2f, "%.2f");
+                    if (ImGui.IsItemHovered()) Ui.Tip("How much you part the mist. 1 leaves a clear trail behind a runner.\nCost: none.");
+                    changed |= Ui.SliderFloat("Closes again after (s)##fogfm", ref c.FogFluidClose, 3f, 60f, "%.0f");
+                    changed |= Ui.SliderFloat("Curl##fogfm", ref c.FogFluidCurl, 0f, 1f, "%.2f");
+                    if (ImGui.IsItemHovered()) Ui.Tip("How much the trail's edges roll into swirls. 0 is smooth.\nCost: tiny.");
+                    // (plugin 1.121, his ask) the window's size and its edge
+                    changed |= Ui.SliderFloat("Size##fogfm", ref c.FogFluidSize, 1f, 2f, "%.2f x", ImGuiSliderFlags.None);
+                    if (ImGui.IsItemHovered()) Ui.Tip("How far round you the mist moves (1 is 48 m across).\nCost: none; larger is a little softer.");
+                    changed |= Ui.SliderFloat("Edge softness##fogfm", ref c.FogFluidEdgeSoft, 0f, 1f, "%.2f");
+                    if (ImGui.IsItemHovered()) Ui.Tip("How gently the moving mist blends into the still mist at its edge.");
+                    // (1.81 FM) stage 2 (needs add-on 1.81)
+                    if (p.AddonMinorNow >= FogFluid2AddonMinor)
+                    {
+                        changed |= Ui.Checkbox("The scenery blocks the air##fogfm2", ref c.FogFluidScenery);
+                        if (ImGui.IsItemHovered()) Ui.Tip("Mist streams round walls, trunks and rocks.\nCost: about 0.03 ms, 2 MB.");
+                        changed |= Ui.Checkbox("The rolling banks move with the air##fogfm2", ref c.FogFluidBanks);
+                        if (ImGui.IsItemHovered()) Ui.Tip("The rolling banks swirl behind you and round scenery.\nCost: about 0.04 ms, 4 MB.");
+                    }
+                    changed |= Ui.Checkbox("Test view: the air from above##fogfm", ref c.FogFluidView);
+                    if (ImGui.IsItemHovered()) Ui.Tip("A square at the top left showing the air round you from above.");
+                    ImGui.Unindent();
+                }
+                var fl = FogFluidStatusText(p, c, p.atmos);
+                if (fl.Length > 0) ImGui.TextDisabled(fl);
+                var fl2 = FogFluid2StatusText(p, c, p.atmos);
+                if (fl2.Length > 0) ImGui.TextDisabled(fl2);
+
+                // ------------------------------------------------------------------------------------ fine ground fog
+                if (p.AddonMinorNow >= FogFluid2AddonMinor)
+                {
+                    Ui.Heading("Fine ground fog##mistpage");
+                    ImGui.BeginDisabled(!c.FogFluid);
+                    changed |= Ui.Checkbox("Fine ground fog##fogfm2", ref c.FogFine);
+                    ImGui.EndDisabled();
+                    if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("A crisp low layer with drifting wisps, within 40 m of you. "
+                        + "Needs \"The mist moves round you\".\nCost: about 0.3-0.6 ms, 2 MB.");
+                    if (c.FogFine && c.FogFluid)
+                    {
+                        ImGui.Indent();
+                        changed |= Ui.SliderFloat("Density##fogfine", ref c.FogFineDensity, 0f, 6f, "x%.2f");
+                        if (ImGui.IsItemHovered()) Ui.Tip("1 keeps the same amount of mist, only sharper; 2 makes a clear layer.");
+                        changed |= Ui.SliderFloat("Height##fogfine", ref c.FogFineHeight, 0.3f, 3f, "%.2f m");
+                        changed |= Ui.SliderFloat("Wisps##fogfine", ref c.FogFineWisps, 0f, 1f, "%.2f");
+                        if (ImGui.IsItemHovered()) Ui.Tip("0 is smooth; 1 is strong wisps with clear gaps.\nCost: tiny.");
+                        changed |= Ui.SliderFloat("Brightness##fogfine", ref c.FogFineBright, 0.25f, 3f, "x%.2f");
+                        // (1.107) its march at half size
+                        ImGui.BeginDisabled(p.AddonMinorNow < FogFineHalfAddonMinor);
+                        changed |= Ui.Checkbox("At half size (faster)##fogfine", ref c.FogFineHalf);
+                        ImGui.EndDisabled();
+                        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Faster; the wisps may be a little softer.");
+                        changed |= CompareBox("Compare: the left half as before##fogfine", ref c.FogFineCompare);
+                        if (ImGui.IsItemHovered()) Ui.Tip("The left half of the picture without the fine ground fog.");
+                        ImGui.Unindent();
+                    }
+                }
+            }
+            ImGui.EndDisabled();
+            if (ImGui.SmallButton("Reset the weather's fog##fog")) { var keep = c.FogGameShafts; ResetFogWeather(c); c.FogGameShafts = keep; changed = true; }
+
+            // ---------------------------------------------------------------------------------------- sand and snow, the game's shafts
             changed |= DrawDust(p, c);   // (1.89) sand and snow on the wind
-            ImGui.Separator();
+            Ui.Heading("The game's own fog##mistpage");
             // ((1.104.6) the air (trees sway more, the game's wind for the dust, motes): the Sky & Fog tab)
-            changed |= ImGui.SliderFloat("The game's own sun shafts##fog", ref c.FogGameShafts, 0f, 1f, "%.2f");
-            if (ImGui.IsItemHovered()) Ui.Tip("Turns down the game's own flat sun shafts, which double up with Lightwarden's. 1 as they are, 0 off.");
+            changed |= Ui.SliderFloat("The game's own sun shafts##fog", ref c.FogGameShafts, 0f, 1f, "%.2f");
+            if (ImGui.IsItemHovered()) Ui.Tip("Turns down the game's flat sun shafts, which double up with Lightwarden's. 1 as they are, 0 off.");
             var line = p.FogWeatherStatusText(c, p.atmos);
             if (line.Length > 0) ImGui.TextDisabled(line);
             return changed;
@@ -11857,16 +11645,16 @@ public sealed partial class Plugin : IDalamudPlugin
                 WarnText("The step right before the scene render stopped after an error (see the Dalamud log): true sun angle, light strengths "
                     + "and capsule shadows now update only at the start of each frame, until Lightwarden reloads.");
             ImGui.Separator();
-            changed |= ImGui.Checkbox("True sun angle: cast the game's shadows from where the sun really is", ref c.TrueSunAngle);
+            changed |= Ui.Checkbox("True sun angle: cast the game's shadows from where the sun really is", ref c.TrueSunAngle);
             if (ImGui.IsItemHovered())
                 Ui.Tip("Long morning and evening shadows: the game's light follows the sun in the sky instead of its own higher light. Very "
                     + "low angles may shimmer.");
             if (c.TrueSunAngle)
             {
                 ImGui.SetNextItemWidth(220);
-                changed |= ImGui.SliderFloat("Lowest sun angle (degrees)", ref c.SunMinElevation, 3f, 45f, "%.0f");
+                changed |= Ui.SliderFloat("Lowest sun angle (degrees)", ref c.SunMinElevation, 3f, 45f, "%.0f");
                 ImGui.SetNextItemWidth(220);
-                changed |= ImGui.SliderFloat("Amount (0 = game, 1 = true sun)", ref c.SunAngleAmount, 0f, 1f, "%.2f");
+                changed |= Ui.SliderFloat("Amount (0 = game, 1 = true sun)", ref c.SunAngleAmount, 0f, 1f, "%.2f");
                 ImGui.SameLine();
                 if (ImGui.SmallButton("Reset##sunangle")) { c.SunMinElevation = Defaults.SunMinElevation; c.SunAngleAmount = Defaults.SunAngleAmount; changed = true; }
                 var a = p.sunAngle;
@@ -11876,7 +11664,7 @@ public sealed partial class Plugin : IDalamudPlugin
                     + (p.beforeSceneBroken[0] ? " (its step right before the scene render stopped after an error; see the Dalamud log)" : ""));
             }
             // (1.21.1 sun) the light glides between the game's steps of the sun (the tooltip as the review asked: no promise of a fix)
-            changed |= ImGui.Checkbox("Smooth the sun's movement", ref c.SmoothSun);
+            changed |= Ui.Checkbox("Smooth the sun's movement", ref c.SmoothSun);
             if (ImGui.IsItemHovered())
                 Ui.Tip("Glides the sun's light between the game's steps instead of jumping, and jumps on big changes.");
             if (c.SmoothSun)
@@ -11886,11 +11674,11 @@ public sealed partial class Plugin : IDalamudPlugin
                 ImGui.PopTextWrapPos();
             }
             ImGui.Separator();
-            changed |= ImGui.Checkbox("Smooth dawn and dusk: fade sun/moon light out and back in around 6:00 / 18:00", ref c.SmoothDawnDusk);
+            changed |= Ui.Checkbox("Smooth dawn and dusk: fade sun/moon light out and back in around 6:00 / 18:00", ref c.SmoothDawnDusk);
             if (c.SmoothDawnDusk)
             {
                 ImGui.SetNextItemWidth(220);
-                changed |= ImGui.SliderFloat("Fade length (Eorzea minutes each side)", ref c.DawnDuskMinutes, 5f, 90f, "%.0f");
+                changed |= Ui.SliderFloat("Fade length (Eorzea minutes each side)", ref c.DawnDuskMinutes, 5f, 90f, "%.0f");
                 ImGui.SameLine();
                 if (ImGui.SmallButton("Reset##dawndusk")) { c.DawnDuskMinutes = Defaults.DawnDuskMinutes; changed = true; }
                 ImGui.TextDisabled($"Eorzea time {(int)p.sunAngle.Hours:00}:{(int)(p.sunAngle.Hours % 1f * 60f):00}, light at {p.sunAngle.LightScale * 100f:0}%");
@@ -11898,7 +11686,7 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.Separator();
             changed |= DrawLeaves(p, c);
             ImGui.Separator();
-            changed |= ImGui.Checkbox("Lighting controls", ref c.LightingTweaks);
+            changed |= Ui.Checkbox("Lighting controls", ref c.LightingTweaks);
             if (c.LightingTweaks)
             {
                 const string wambTip = "The zone's light-probe light: what lights walls, floors, props and characters where no lamp "
@@ -11910,7 +11698,7 @@ public sealed partial class Plugin : IDalamudPlugin
                     + "It lights characters only and ignores shadows (even the moon's), so faces stay readable. At night or in dark places, "
                     + "once Moonlight and World ambient are lower, it's what makes characters glow. Lower it to let characters darken with "
                     + "the scene; its highlight goes with it, and (add-on 1.17.1) skin's own camera light too. 1.00 = the game's. Needs the ReShade add-on 1.15.";
-                changed |= ImGui.Checkbox("Separate night values (blend with the real sun's height)", ref c.DayNight);
+                changed |= Ui.Checkbox("Separate night values (blend with the real sun's height)", ref c.DayNight);
                 if (ImGui.IsItemHovered()) Ui.Tip("Day values while the sun is above 4 degrees, night values once it's 8 degrees below "
                     + "the horizon, blended in between (about an Eorzea hour each side of sunrise and sunset).");
                 if (c.DayNight)
@@ -11929,18 +11717,18 @@ public sealed partial class Plugin : IDalamudPlugin
                 else
                 {
                     ImGui.SetNextItemWidth(220);
-                    changed |= ImGui.SliderFloat("World ambient (fill light on everything)", ref c.WorldAmbient, 0f, 2f, "%.2f");
+                    changed |= Ui.SliderFloat("World ambient (fill light on everything)", ref c.WorldAmbient, 0f, 2f, "%.2f");
                     if (ImGui.IsItemHovered()) Ui.Tip(wambTip);
                     ImGui.SameLine();
                     if (ImGui.SmallButton("Reset##wamb")) { c.WorldAmbient = Defaults.WorldAmbient; changed = true; }
                     ImGui.TextDisabled(WorldAmbientStatusText(p.bridge, c, p.worldAmbientNow));
                     ImGui.SetNextItemWidth(220);
-                    changed |= ImGui.SliderFloat("Character fill (extra light on characters only)", ref c.AmbientStrength, 0f, 2f, "%.2f");
+                    changed |= Ui.SliderFloat("Character fill (extra light on characters only)", ref c.AmbientStrength, 0f, 2f, "%.2f");
                     if (ImGui.IsItemHovered()) Ui.Tip(fillTip);
                     ImGui.SameLine();
                     if (ImGui.SmallButton("Reset##amb")) { c.AmbientStrength = Defaults.AmbientStrength; changed = true; }
                     ImGui.SetNextItemWidth(220);
-                    changed |= ImGui.SliderFloat("Camera light (from your view, on characters only)", ref c.CameraLight, 0f, 2f, "%.2f");
+                    changed |= Ui.SliderFloat("Camera light (from your view, on characters only)", ref c.CameraLight, 0f, 2f, "%.2f");
                     if (ImGui.IsItemHovered()) Ui.Tip(camTip);
                     ImGui.SameLine();
                     if (ImGui.SmallButton("Reset##camlight")) { c.CameraLight = Defaults.CameraLight; changed = true; }
@@ -11948,20 +11736,20 @@ public sealed partial class Plugin : IDalamudPlugin
                     changed |= DrawEyes(p, c);     // (1.73 LX)
                 }
                 ImGui.SetNextItemWidth(220);
-                changed |= ImGui.SliderFloat("Moonlight (the light at night)", ref c.Moonlight, 0f, 2f, "%.2f");
+                changed |= Ui.SliderFloat("Moonlight (the light at night)", ref c.Moonlight, 0f, 2f, "%.2f");
                 if (ImGui.IsItemHovered()) Ui.Tip("Brightness of the moon's light. The game lights the world with the moon from 18:00 to 6:00 "
                     + "(and in dark weather). Lower = darker nights; lamps keep their brightness. 1.00 = the game's.");
                 ImGui.SameLine();
                 if (ImGui.SmallButton("Reset##moon")) { c.Moonlight = Defaults.Moonlight; changed = true; }
                 // (1.8.0) the fake lights at night
                 ImGui.SetNextItemWidth(220);
-                changed |= ImGui.SliderFloat("Lights without a lamp, at night##nightlampless", ref c.NightLampLess, 0f, 1f, "%.2f");
+                changed |= Ui.SliderFloat("Lights without a lamp, at night##nightlampless", ref c.NightLampLess, 0f, 1f, "%.2f");
                 if (ImGui.IsItemHovered()) Ui.Tip("Placed lights with no lamp at them (street fills, floating glows) at this strength at night. 1 the game's.");
                 ImGui.SameLine();
                 if (ImGui.SmallButton("Reset##nightlampless")) { c.NightLampLess = Defaults.NightLampLess; changed = true; }
                 if (c.NightLampLess < 0.995f) ImGui.TextDisabled(NightDimStatusText(p, c));
                 // (1.34) a light by a glowing piece is that piece's light: left on
-                changed |= ImGui.Checkbox("A light by a glowing part keeps its light at night##nightbyglow", ref c.NightKeepByGlow);
+                changed |= Ui.Checkbox("A light by a glowing part keeps its light at night##nightbyglow", ref c.NightKeepByGlow);
                 if (ImGui.IsItemHovered()) Ui.Tip("A light by a lit window keeps its light at night, since it stands in for the window's glow. Needs \"Lamps light the "
                     + "room from their glow\".");
                 if (c.NightKeepByGlow)
@@ -11972,12 +11760,12 @@ public sealed partial class Plugin : IDalamudPlugin
                         : $"{p.lampBake.KeptByGlow} light(s) near you kept by a glowing part.");
                 }
                 // (plugin 1.12, add-on 1.12) a light at 0 truly off
-                changed |= ImGui.Checkbox("Lights at 0 are truly off##trulyoff", ref c.LightsTrulyOff);
+                changed |= Ui.Checkbox("Lights at 0 are truly off##trulyoff", ref c.LightsTrulyOff);
                 if (ImGui.IsItemHovered()) Ui.Tip("A light turned down to 0 also loses its shadow maps and isn't drawn, so it costs nothing. Needs add-on 1.12.");
                 if (c.LightsTrulyOff && p.atmos.TryReadGiLamps(out var tro) && (tro.Status & 32u) != 0)
                     ImGui.TextDisabled($"The add-on skipped {tro.DarkDraws} light draw(s) of lights at 0 last frame.");
                 ImGui.SetNextItemWidth(220);
-                changed |= ImGui.SliderFloat("Fake highlights (the game's painted-on shine)", ref c.FakeSpecular, 0f, 2f, "%.2f");
+                changed |= Ui.SliderFloat("Fake highlights (the game's painted-on shine)", ref c.FakeSpecular, 0f, 2f, "%.2f");
                 if (ImGui.IsItemHovered()) Ui.Tip(FakeSpecTip);
                 ImGui.SameLine();
                 if (ImGui.SmallButton("Reset##fakespec")) { c.FakeSpecular = Defaults.FakeSpecular; changed = true; }
@@ -11992,14 +11780,14 @@ public sealed partial class Plugin : IDalamudPlugin
                         : $"Now {p.nightNow * 100f:0}% night ({sun}): world ambient {p.worldAmbientNow * p.areaAmbientNow:0.00}, character fill {p.lighting.AmbientStrengthScale:0.00}, camera light {p.camLightNow:0.00}");
                 }
                 ImGui.SetNextItemWidth(220);
-                changed |= ImGui.SliderFloat("Shadow tint (lower = warmer, higher = cooler)", ref c.ShadowCoolness, 0f, 3f, "%.2f");
+                changed |= Ui.SliderFloat("Shadow tint (lower = warmer, higher = cooler)", ref c.ShadowCoolness, 0f, 3f, "%.2f");
                 ImGui.SameLine();
                 if (ImGui.SmallButton("Reset##tint")) { c.ShadowCoolness = Defaults.ShadowCoolness; changed = true; }
-                changed |= ImGui.Checkbox("Ease sudden lighting changes", ref c.SmoothLighting);
+                changed |= Ui.Checkbox("Ease sudden lighting changes", ref c.SmoothLighting);
                 if (c.SmoothLighting)
                 {
                     ImGui.SetNextItemWidth(220);
-                    changed |= ImGui.SliderFloat("Ease time (seconds)", ref c.SmoothLightingSeconds, 0.2f, 5f, "%.1f");
+                    changed |= Ui.SliderFloat("Ease time (seconds)", ref c.SmoothLightingSeconds, 0.2f, 5f, "%.1f");
                     ImGui.SameLine();
                     if (ImGui.SmallButton("Reset##ease")) { c.SmoothLightingSeconds = Defaults.SmoothLightingSeconds; changed = true; }
                 }
@@ -12032,42 +11820,41 @@ public sealed partial class Plugin : IDalamudPlugin
         {
             var changed = false;
             ImGui.Separator();
-            if (!ImGui.CollapsingHeader("What lights this place: tests, and the game's placed lights")) return false;
-            p.sceneLightsShown = true;
+            if (!Ui.CollapsingHeader("What lights this place: tests, and the game's placed lights")) return false;
+            if (!Ui.Indexing) p.sceneLightsShown = true;   // ((1.207.4) not from the search's index pass: it starts a scan)
             var sl = p.sceneLights;
             ImGui.TextWrapped("Tests switch one kind of light off until you untick them (never saved). Tick them one at a time: "
                 + "the one that takes a light away is where that light comes from.");
             var t1 = p.testSunMoonOff;
-            if (ImGui.Checkbox("Test: sun and moon off", ref t1)) p.testSunMoonOff = t1;
+            if (Ui.Checkbox("Test: sun and moon off", ref t1)) p.testSunMoonOff = t1;
             if (ImGui.IsItemHovered()) Ui.Tip("The environment's sun and moon light (the main light with real shadows) goes to 0. Settles in about a second.");
             var t2 = p.testFillOff;
-            if (ImGui.Checkbox("Test: environment fill colour off", ref t2)) p.testFillOff = t2;
+            if (Ui.Checkbox("Test: environment fill colour off", ref t2)) p.testFillOff = t2;
             if (ImGui.IsItemHovered()) Ui.Tip("A flat fill colour some environments add (EnvState + 0x38, 0 in most zones; its value is shown below).");
             var t3 = p.testWorldAmbientOff;
-            if (ImGui.Checkbox("Test: world ambient off (light probes and the game's environment reflections)", ref t3)) p.testWorldAmbientOff = t3;
-            if (ImGui.IsItemHovered()) Ui.Tip("The zone's light-probe fill light and the game's cubemap reflections go to 0. Needs the ReShade add-on. "
-                + "Lightwarden's own reflections still use the game's cubemap where the screen has nothing to reflect: tick the reflections test too to remove those.");
+            if (Ui.Checkbox("Test: world ambient off (light probes and the game's environment reflections)", ref t3)) p.testWorldAmbientOff = t3;
+            if (ImGui.IsItemHovered()) Ui.Tip("Test: turns the zone's fill light and the game's cubemap reflections to 0. Tick the reflections test too to take "
+                + "them out of Lightwarden's reflections.");
             var t4 = sl.AllOffTest;
-            if (ImGui.Checkbox("Test: every placed light off (lamps and fill lights)", ref t4)) sl.AllOffTest = t4;
+            if (Ui.Checkbox("Test: every placed light off (lamps and fill lights)", ref t4)) sl.AllOffTest = t4;
             if (ImGui.IsItemHovered()) Ui.Tip("Every light the game's designers placed in the zone goes dark, lamps included.");
             var t4s = sl.SpecOffTest;
-            if (ImGui.Checkbox("Test: every placed light's specular highlights off (\"spec\" flag)", ref t4s)) sl.SpecOffTest = t4s;
+            if (Ui.Checkbox("Test: every placed light's specular highlights off (\"spec\" flag)", ref t4s)) sl.SpecOffTest = t4s;
             if (ImGui.IsItemHovered()) Ui.Tip("Placed lights keep lighting surfaces but stop making shiny highlights on them. "
                 + "If a bright, view-dependent sheen goes away, it is a placed light's specular.");
             var t4f = p.testFakeSpecOff;
-            if (ImGui.Checkbox("Test: the game's fake highlights off", ref t4f)) p.testFakeSpecOff = t4f;
-            if (ImGui.IsItemHovered()) Ui.Tip("The shine the game paints on every surface from fixed directions, whatever lights it "
-                + "(the first draw of its light pass). Needs the ReShade add-on. "
-                + "To keep it lower, use Fake highlights in the Lighting controls (also per area).");
+            if (Ui.Checkbox("Test: the game's fake highlights off", ref t4f)) p.testFakeSpecOff = t4f;
+            if (ImGui.IsItemHovered()) Ui.Tip("Test: removes the shine the game paints on every surface from fixed directions. To keep it lower, use Fake "
+                + "highlights in the Lighting controls.");
             var t5 = p.testGiOff;
-            if (ImGui.Checkbox("Test: Lightwarden GI off (bounce, effect and glow light)", ref t5)) p.testGiOff = t5;
+            if (Ui.Checkbox("Test: Lightwarden GI off (bounce, effect and glow light)", ref t5)) p.testGiOff = t5;
             if (ImGui.IsItemHovered()) Ui.Tip("Everything Lightwarden's GI adds goes: the bounce light, and the light from effects and glowing "
                 + "surfaces. Shows how much of a place they light.");
             var t6 = p.testReflOff;
-            if (ImGui.Checkbox("Test: Lightwarden reflections off (the game's own instead)", ref t6)) p.testReflOff = t6;
+            if (Ui.Checkbox("Test: Lightwarden reflections off (the game's own instead)", ref t6)) p.testReflOff = t6;
             var view = p.sceneView;
             ImGui.SetNextItemWidth(330);
-            if (ImGui.BeginCombo("View##sceneview", SceneViewNames[Math.Clamp(view, 0, SceneViewNames.Length - 1)]))
+            if (Ui.BeginCombo("View##sceneview", SceneViewNames[Math.Clamp(view, 0, SceneViewNames.Length - 1)]))
             {
                 for (var i = 0; i < SceneViewNames.Length; i++)
                     if (ImGui.Selectable(SceneViewNames[i], i == view)) p.sceneView = i;
@@ -12116,14 +11903,14 @@ public sealed partial class Plugin : IDalamudPlugin
                 if (ImGui.SmallButton((str > 0.001f ? "Off" : "On ") + "##lb" + e.Key)) { str = str > 0.001f ? 0f : 1f; set = true; }
                 ImGui.SameLine();
                 ImGui.SetNextItemWidth(110);
-                if (ImGui.SliderFloat("##ls" + e.Key, ref str, 0f, 1.5f, "%.2f")) set = true;
+                if (Ui.SliderFloat("##ls" + e.Key, ref str, 0f, 1.5f, "%.2f")) set = true;
                 ImGui.SameLine();
                 if (e.Auto && e.ShadowApplied && !e.ShadowTest) ImGui.TextDisabled("(lamp shadows) ");
                 else if (e.CastsShadows && !e.ShadowApplied) ImGui.TextDisabled("(shadows) ");
                 else
                 {
                     var sh = e.ShadowTest;
-                    if (ImGui.Checkbox("shadow##lsh" + e.Key, ref sh)) e.ShadowTest = sh;
+                    if (Ui.Checkbox("shadow##lsh" + e.Key, ref sh)) e.ShadowTest = sh;
                     if (ImGui.IsItemHovered()) Ui.Tip("Test: gives this light the game's character and object shadow flags. Try one lamp first; each renders a shadow map.");
                 }
                 // (1.8.0) dimmed at night (no lamp at it): Keep stores 1.00 for it, so the dimming leaves it; a kept one can go back
@@ -12201,17 +11988,17 @@ public sealed partial class Plugin : IDalamudPlugin
             var fake = a?.FakeSpec ?? 1f;
             var edited = false;
             ImGui.SetNextItemWidth(220);
-            edited |= ImGui.SliderFloat("Sunlight in this area", ref sun, 0f, 1.5f, "%.2f");
+            edited |= Ui.SliderFloat("Sunlight in this area", ref sun, 0f, 1.5f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip(tip);
             ImGui.SetNextItemWidth(220);
-            edited |= ImGui.SliderFloat("Moonlight in this area", ref moon, 0f, 1.5f, "%.2f");
+            edited |= Ui.SliderFloat("Moonlight in this area", ref moon, 0f, 1.5f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip(tip + " Multiplies the Moonlight setting above.");
             ImGui.SetNextItemWidth(220);
-            edited |= ImGui.SliderFloat("World ambient in this area", ref amb, 0f, 1.5f, "%.2f");
+            edited |= Ui.SliderFloat("World ambient in this area", ref amb, 0f, 1.5f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("Multiplies World ambient (the light-probe fill light and the game's environment reflections) "
                 + "only while you're in this area, on top of the day/night values above. Needs the ReShade add-on. Saved for this area.");
             ImGui.SetNextItemWidth(220);
-            edited |= ImGui.SliderFloat("Fake highlights in this area", ref fake, 0f, 1.5f, "%.2f");
+            edited |= Ui.SliderFloat("Fake highlights in this area", ref fake, 0f, 1.5f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("Multiplies Fake highlights (above) only while you're in this area. "
                 + "Needs the ReShade add-on. Saved for this area.");
             ImGui.SameLine();
@@ -12243,7 +12030,7 @@ public sealed partial class Plugin : IDalamudPlugin
             var changed = false;
             ImGui.SetNextItemWidth(200);
             var shown = Plugin.MapSize(value, sizes[0]);
-            if (ImGui.BeginCombo(label, shown == sizes[0] ? $"{shown} ({gameNote})" : shown.ToString()))
+            if (Ui.BeginCombo(label, shown == sizes[0] ? $"{shown} ({gameNote})" : shown.ToString()))
             {
                 foreach (var v in sizes)
                     if (ImGui.Selectable(v == sizes[0] ? $"{v} ({gameNote})" : v.ToString(), v == shown)) { value = v; changed = true; }
@@ -12255,13 +12042,13 @@ public sealed partial class Plugin : IDalamudPlugin
         private static bool DrawShadowMaps(Plugin p, Configuration c)
         {
             var changed = false;
-            ImGui.TextUnformatted("Shadow map sizes");
+            Ui.Heading("Shadow map sizes");
             Help("How big the game's shadow maps are: a size for each kind, within your card's memory. The sun keeps 16384 and the "
                 + "lamps' maps get what they use.\nAnother plugin that sizes the game's shadow maps must be off first (Dalamud's "
                 + "plugin installer): both change the same part of the game, and Lightwarden leaves the maps alone while one is "
                 + "loaded.\nChanging a size remakes the maps (a short pause).");
             ImGui.TextDisabled(ShadowMapsStatusText(p, c));
-            changed |= ImGui.Checkbox("Lightwarden sizes the shadow maps##shadowmaps", ref c.ShadowMaps);
+            changed |= Ui.Checkbox("Lightwarden sizes the shadow maps##shadowmaps", ref c.ShadowMaps);
             if (c.ShadowMaps)
             {
                 ImGui.Indent();
@@ -12274,13 +12061,13 @@ public sealed partial class Plugin : IDalamudPlugin
                 changed |= SizeCombo("Lamps on scenery##shadowmapscenery", ref c.ShadowMapScenery, SceneryMapSizes, "the game's High");
                 if (ImGui.IsItemHovered()) Ui.Tip("The shadows the shadowed lamps cast on the scenery: a quarter of this a face for the 4 "
                     + "nearest lamps, an eighth for the other 16 (at most 1024), kept four times over (one per frame in flight). 8192: 1 GB, 16384: 2.5 GB.");
-                changed |= ImGui.Checkbox("Keep within video memory##shadowmapfit", ref c.ShadowMapFit);
+                changed |= Ui.Checkbox("Keep within video memory##shadowmapfit", ref c.ShadowMapFit);
                 if (ImGui.IsItemHovered()) Ui.Tip("If these sizes would exceed your video memory, shrinks lamp maps first, then scenery, then the sun. Needs add-on 1.17.");
-                changed |= ImGui.Checkbox("Lamps on characters at 16384 in GPose##shadowmapgpose", ref c.ShadowMapGposeLamps);
+                changed |= Ui.Checkbox("Lamps on characters at 16384 in GPose##shadowmapgpose", ref c.ShadowMapGposeLamps);
                 if (ImGui.IsItemHovered()) Ui.Tip("The sharpest lamp shadows for GPose; the maps are remade going in and out (a short pause each time).");
                 ImGui.SetNextItemWidth(240);
                 var cm = Math.Clamp(c.ShadowCascades, 0, CascadeModes.Length - 1);
-                if (ImGui.BeginCombo("Sun's zones##shadowcascades", CascadeModes[cm]))
+                if (Ui.BeginCombo("Sun's zones##shadowcascades", CascadeModes[cm]))
                 {
                     for (var i = 0; i < CascadeModes.Length; i++)
                         if (ImGui.Selectable(CascadeModes[i], i == cm)) { c.ShadowCascades = i; changed = true; }
@@ -12289,7 +12076,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 if (ImGui.IsItemHovered()) Ui.Tip("How far each of the sun's five shadow zones reaches. Dynamic suits big maps: the zones are scaled to the map's "
                     + "size, with wider blending between them.");
                 ImGui.SetNextItemWidth(240);
-                changed |= ImGui.SliderFloat("Reach##shadowcascadereach", ref c.ShadowCascadeReach, 0.5f, 2f, "x%.2f");
+                changed |= Ui.SliderFloat("Reach##shadowcascadereach", ref c.ShadowCascadeReach, 0.5f, 2f, "x%.2f");
                 if (ImGui.IsItemHovered()) Ui.Tip("x the zones' distances. Lower: sharper near you, the seams between zones closer. Higher: the reverse.");
                 ImGui.SameLine();
                 if (ImGui.SmallButton("Reset##shadowcascadereach")) { c.ShadowCascadeReach = Defaults.ShadowCascadeReach; changed = true; }
@@ -12334,57 +12121,56 @@ public sealed partial class Plugin : IDalamudPlugin
             if (Ui.Pg("sun"))
             {
                 changed |= DrawShadowMaps(p, c);   // (plugin 1.17)
-                ImGui.Separator();
-                ImGui.TextUnformatted("Soft sun shadows");
+                Ui.Heading("Soft sun shadows");
                 Help("Replaces the game's sun shadows on the Weak and Strong Shadow Softening settings: sharp where an object "
                     + "touches the surface, softer the farther it is from what it shadows. Use Weak or Strong in the game's settings; "
                     + "Strongest keeps the game's own (blurrier) soft shadows.");
                 ImGui.TextDisabled(SoftShadowStatusText(p.bridge));
-                changed |= ImGui.Checkbox("Soft sun shadows", ref c.SoftShadows);
+                changed |= Ui.Checkbox("Soft sun shadows", ref c.SoftShadows);
                 ImGui.SameLine();
                 changed |= CompareBox("Compare (left half: game, right half: Lightwarden)", ref c.SoftShadowCompare);
-                changed |= ImGui.SliderFloat("Sun size", ref c.SoftShadowSize, 0.1f, 3f, "%.2f");
+                changed |= Ui.SliderFloat("Sun size", ref c.SoftShadowSize, 0.1f, 3f, "%.2f");
                 if (ImGui.IsItemHovered()) Ui.Tip("How fast shadows soften with distance. 1.00 = the game's own Strongest setting. The real sun is about 0.36.");
                 ImGui.SameLine();
                 if (ImGui.SmallButton("Game##sunsize")) { c.SoftShadowSize = 1f; changed = true; }
                 ImGui.SameLine();
                 if (ImGui.SmallButton("Real sun##sunsize")) { c.SoftShadowSize = 0.36f; changed = true; }
-                changed |= ImGui.SliderFloat("Sharpest edge (shadow-map texels)", ref c.SoftShadowSharpest, 0.5f, 4f, "%.2f");
+                changed |= Ui.SliderFloat("Sharpest edge (shadow-map texels)", ref c.SoftShadowSharpest, 0.5f, 4f, "%.2f");
                 if (ImGui.IsItemHovered()) Ui.Tip("Smallest blur, used where an object touches the surface. Lower keeps tiny shadows (frills, cuffs); higher hides jagged edges.");
-                changed |= ImGui.SliderFloat("Softest at (metres from the object)", ref c.SoftShadowMaxDistance, 1f, 20f, "%.1f m");
+                changed |= Ui.SliderFloat("Softest at (metres from the object)", ref c.SoftShadowMaxDistance, 1f, 20f, "%.1f m");
                 if (ImGui.IsItemHovered()) Ui.Tip("Shadows stop getting softer beyond this distance from the object casting them. Larger looks more natural on long shadows, costs a little more.");
                 ImGui.SetNextItemWidth(220);
                 var q = Math.Clamp(c.SoftShadowQuality, 0, SoftShadowQualities.Length - 1);
-                if (ImGui.BeginCombo("Quality##softshadow", SoftShadowQualities[q]))
+                if (Ui.BeginCombo("Quality##softshadow", SoftShadowQualities[q]))
                 {
                     foreach (var i in SoftShadowQualityOrder)
                         if (ImGui.Selectable(SoftShadowQualities[i], i == q)) { c.SoftShadowQuality = i; changed = true; }
                     ImGui.EndCombo();
                 }
-                changed |= ImGui.Checkbox("Denoise soft edges##softshadow", ref c.SoftShadowDenoise);
+                changed |= Ui.Checkbox("Denoise soft edges##softshadow", ref c.SoftShadowDenoise);
                 if (ImGui.IsItemHovered()) Ui.Tip("Smooths each soft shadow edge over part of its own width, halving the grain. Needs add-on 0.74.");
-                changed |= ImGui.Checkbox("Change the noise every frame (best with DLAA/DLSS/TAA)", ref c.SoftShadowTemporal);
+                changed |= Ui.Checkbox("Change the noise every frame (best with DLAA/DLSS/TAA)", ref c.SoftShadowTemporal);
                 if (ShowRefinements)   // (1.197) the public build has no box for this: it follows the look (PublicBuild.cs)
                 {
-                    changed |= ImGui.Checkbox("Exact placement##softshadow", ref c.SoftShadowExact);
+                    changed |= Ui.Checkbox("Exact placement##softshadow", ref c.SoftShadowExact);
                     if (ImGui.IsItemHovered()) Ui.Tip("Puts shadows where they really fall on surfaces the sun hits at a shallow angle, without the game's nudge.");
                 }
-                changed |= ImGui.Checkbox("Rays towards the sun##softshadow", ref c.SoftShadowRays);
+                changed |= Ui.Checkbox("Rays towards the sun##softshadow", ref c.SoftShadowRays);
                 if (ImGui.IsItemHovered()) Ui.Tip("Every pixel sends rays across the sun's disc, so each part of a shadow gets the softness of its own caster's height. "
                     + "Grainier and slower than the filter (about 1.2-1.7x its time).");
                 ImGui.TextDisabled(SoftShadowRaysStatusText(c, p.bridge));
-                if (ImGui.CollapsingHeader("Bias (if you see shadow acne or detached shadows)"))
+                if (Ui.CollapsingHeader("Bias (if you see shadow acne or detached shadows)"))
                 {
-                    changed |= ImGui.SliderFloat("Slope bias", ref c.SoftShadowSlopeBias, 0f, 2f, "%.2f");
+                    changed |= Ui.SliderFloat("Slope bias", ref c.SoftShadowSlopeBias, 0f, 2f, "%.2f");
                     if (ImGui.IsItemHovered()) Ui.Tip("Raise if sloped surfaces show stripes or speckles; lower if contact shadows go missing.");
-                    changed |= ImGui.SliderFloat("Constant bias (mm)", ref c.SoftShadowBiasMm, 0f, 20f, "%.1f");
-                    changed |= ImGui.SliderFloat("Caster offset: characters (game = 1.00)", ref c.SoftShadowCasterBias, 0f, 1.5f, "%.2f");
+                    changed |= Ui.SliderFloat("Constant bias (mm)", ref c.SoftShadowBiasMm, 0f, 20f, "%.1f");
+                    changed |= Ui.SliderFloat("Caster offset: characters (game = 1.00)", ref c.SoftShadowCasterBias, 0f, 1.5f, "%.2f");
                     if (ImGui.IsItemHovered()) Ui.Tip("How far the game pushes characters from the sun in their close-up shadow map. Lower restores tiny shadows; too low "
                         + "brings speckles. About 0.2 with Low-poly edges on.");
-                    changed |= ImGui.SliderFloat("Low-poly edges on characters (mm)", ref c.SoftShadowCharaLift, 0f, 5f, "%.1f");
+                    changed |= Ui.SliderFloat("Low-poly edges on characters (mm)", ref c.SoftShadowCharaLift, 0f, 5f, "%.1f");
                     if (ImGui.IsItemHovered()) Ui.Tip("Lifts the shadow test off characters' flat polygons where the sun grazes them, so facets don't shadow each other. 0 "
                         + "off.");
-                    changed |= ImGui.SliderFloat("Caster offset: world and lamps (game = 1.00)", ref c.SoftShadowCasterBiasWorld, 0f, 1.5f, "%.2f");
+                    changed |= Ui.SliderFloat("Caster offset: world and lamps (game = 1.00)", ref c.SoftShadowCasterBiasWorld, 0f, 1.5f, "%.2f");
                     if (ImGui.IsItemHovered()) Ui.Tip("Caster offset for the world's sun cascades and lamp shadows. Keep at 1.00; below about 0.75 terrain gets blocky "
                         + "self-shadowing.");
                     if (ImGui.SmallButton("Reset bias")) { c.SoftShadowSlopeBias = Defaults.SoftShadowSlopeBias; c.SoftShadowBiasMm = Defaults.SoftShadowBiasMm; c.SoftShadowCasterBias = Defaults.SoftShadowCasterBias; c.SoftShadowCasterBiasWorld = Defaults.SoftShadowCasterBiasWorld; c.SoftShadowCharaLift = Defaults.SoftShadowCharaLift; changed = true; }
@@ -12392,27 +12178,23 @@ public sealed partial class Plugin : IDalamudPlugin
                 if (ShowRefinements)   // (1.197) the public build has no box for this: it follows the look (PublicBuild.cs)
                 {
                     // (1.178, add-on 1.167) even soft edges
-                    changed |= ImGui.Checkbox("Even soft edges##softshadow", ref c.SunEvenEdges);
-                    if (ImGui.IsItemHovered()) Ui.Tip("A soft shadow edge is the sun's disc half hidden. The game squares that share, so half the disc gave a quarter "
-                        + "of the light: the inner half of a soft edge stayed nearly dark and the rest rose late, which reads as a dark shadow with a band "
-                        + "round it. With this, half the disc gives half the light: one even ramp from shadow to sun. Soft edges look a little lighter and "
-                        + "shadows a touch slimmer.\nCost: none.");
+                    changed |= Ui.Checkbox("Even soft edges##softshadow", ref c.SunEvenEdges);
+                    if (ImGui.IsItemHovered()) Ui.Tip("Makes a soft shadow edge one even ramp from shadow to sun, instead of a dark core with a band round it. Soft "
+                        + "edges look a little lighter.\nCost: none.");
                     if (c.SunEvenEdges)
                     {
                         ImGui.SameLine();
                         ImGui.SetNextItemWidth(160);
-                        changed |= ImGui.SliderFloat("Strength##evenedges", ref c.SunEvenEdgesStrength, 0f, 1f, "%.2f");
+                        changed |= Ui.SliderFloat("Strength##evenedges", ref c.SunEvenEdgesStrength, 0f, 1f, "%.2f");
                         if (ImGui.IsItemHovered()) Ui.Tip("0 = as the game does it (the share squared), 1 = fully even.");
                         if (p.AddonMinorNow < EvenEdgesAddonMinor) ImGui.TextDisabled($"(needs the ReShade add-on 1.167; this one is {AddonVer(p.AddonMinorNow)})");
                     }
                 }
-                changed |= ImGui.Checkbox("Micro-shadowing##softshadow", ref c.MicroShadows);
-                if (ImGui.IsItemHovered()) Ui.Tip("Lets Lightwarden's ambient occlusion darken direct sunlight a little in crevices and folds too, not only "
-                    + "the fill light: a surface deep in a crease that faces partly away from the sun sees less of it. Needs Lightwarden's "
-                    + "AO on (Ambient occlusion below).");
+                changed |= Ui.Checkbox("Micro-shadowing##softshadow", ref c.MicroShadows);
+                if (ImGui.IsItemHovered()) Ui.Tip("Lightwarden's AO also darkens direct sunlight a little in creases and folds. Needs Lightwarden's AO on.");
                 ImGui.SameLine();
                 ImGui.SetNextItemWidth(160);
-                changed |= ImGui.SliderFloat("Strength##microshadow", ref c.MicroShadowStrength, 0f, 1f, "%.2f");
+                changed |= Ui.SliderFloat("Strength##microshadow", ref c.MicroShadowStrength, 0f, 1f, "%.2f");
                 if (ShowRefinements)   // (1.196) the public build has no box for this: it follows the look (PublicBuild.cs)
                 {
                     // (1.194, add-on 1.185; the sun shadows' audit S-J) micro-shadowing after the denoiser's filter
@@ -12420,17 +12202,15 @@ public sealed partial class Plugin : IDalamudPlugin
                     {
                         ImGui.Indent();
                         ImGui.BeginDisabled(!c.SoftShadowDenoise);
-                        changed |= ImGui.Checkbox("Keep it crisp inside soft edges##microafter", ref c.MicroShadowsAfterDenoise);
+                        changed |= Ui.Checkbox("Keep it crisp inside soft edges##microafter", ref c.MicroShadowsAfterDenoise);
                         ImGui.EndDisabled();
-                        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("\"Denoise soft edges\" smooths a soft shadow's grain, and "
-                            + "the creases' darkening inside that shadow is smoothed flat with it.\nOn: the darkening goes on after the smoothing, so "
-                            + "creases stay crisp inside soft shadows. Outside them nothing changes.\nCost: none. Needs \"Denoise soft edges\" and "
-                            + "add-on 1.185. Tried in game (Dec 3): no difference seen where it was tried.");
+                        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Keeps crease darkening crisp inside soft shadows after \"Denoise soft edges\" smooths them. Needs \"Denoise soft "
+                            + "edges\".\nCost: none.");
                         if (c.MicroShadowsAfterDenoise && c.SoftShadowDenoise)
                         {
                             ImGui.Indent();
                             ImGui.SetNextItemWidth(160);
-                            changed |= ImGui.SliderFloat("How much##microafter", ref c.MicroShadowsAfterStrength, 0f, 1f, "%.2f");
+                            changed |= Ui.SliderFloat("How much##microafter", ref c.MicroShadowsAfterStrength, 0f, 1f, "%.2f");
                             if (ImGui.IsItemHovered()) Ui.Tip("0: smoothed with the shadow, as before. 1: fully after the smoothing.\nCost: none.");
                             var microCmp = p.microAfterCompare;
                             if (CompareBox("Compare (left half as before)##microafter", ref microCmp)) p.microAfterCompare = microCmp;
@@ -12440,28 +12220,27 @@ public sealed partial class Plugin : IDalamudPlugin
                         ImGui.Unindent();
                     }
                 }
-                ImGui.Separator();
 
                 // right after Soft sun shadows, which they're part of (plugin 0.62.x: they came after Lamp shadows)
-                ImGui.TextUnformatted("Contact shadows (part of the sun shadow)");
+                Ui.Heading("Contact shadows (part of the sun shadow)");
                 Help("Small shadows where things touch (fingers, straps, hair against skin), computed from the game's depth "
                     + "inside the sun shadow, so they only block sunlight and not the fill light. Replaces the FFXIV Contact Shadows "
                     + "ReShade effect: turn that one off. Needs Soft sun shadows on.");
-                changed |= ImGui.Checkbox("Contact shadows", ref c.SunContactShadows);
-                changed |= ImGui.SliderFloat("Length (m)##contact", ref c.SunContactLength, 0.02f, 0.5f, "%.2f");
+                changed |= Ui.Checkbox("Contact shadows", ref c.SunContactShadows);
+                changed |= Ui.SliderFloat("Length (m)##contact", ref c.SunContactLength, 0.02f, 0.5f, "%.2f");
                 if (ImGui.IsItemHovered()) Ui.Tip("How far from the surface it looks for something blocking the sun. Short = only tight contact. "
                     + "Its edge softens with the gap by Sun size, like the rest of the sun's shadow (add-on 0.72).");
-                changed |= ImGui.SliderFloat("Strength##contact", ref c.SunContactStrength, 0f, 1f, "%.2f");
-                changed |= ImGui.SliderFloat("Object thickness (m)##contact", ref c.SunContactThickness, 0.02f, 0.5f, "%.2f");
+                changed |= Ui.SliderFloat("Strength##contact", ref c.SunContactStrength, 0f, 1f, "%.2f");
+                changed |= Ui.SliderFloat("Object thickness (m)##contact", ref c.SunContactThickness, 0.02f, 0.5f, "%.2f");
                 if (ImGui.IsItemHovered()) Ui.Tip("How thick things in front of the ray are assumed to be. Lower if thin objects cast shadows that are too long.");
                 changed |= DrawContactByDistance(p, "contact", ref c.SunContactByDistance, ref c.SunContactShare);
                 changed |= DrawRealThickness(p, c);   // (1.46)
-                changed |= ImGui.SliderFloat("Max distance (m)##contact", ref c.SunContactMaxDistance, 5f, 150f, "%.0f");
+                changed |= Ui.SliderFloat("Max distance (m)##contact", ref c.SunContactMaxDistance, 5f, 150f, "%.0f");
                 if (ShowRefinements)   // (1.197) the public build has no box for this: it follows the look (PublicBuild.cs)
                 {
                     // (plugin 1.165, add-on 1.155) the steps closer together near the start
                     if (p.AddonMinorNow < ShadowReviewAddonMinor) ImGui.BeginDisabled();
-                    changed |= ImGui.Checkbox("Finer near the contact##contactfine", ref c.SunContactFine);
+                    changed |= Ui.Checkbox("Finer near the contact##contactfine", ref c.SunContactFine);
                     if (p.AddonMinorNow < ShadowReviewAddonMinor) ImGui.EndDisabled();
                     if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("The search's steps sit closer together near the surface and further "
                         + "apart away from it, so straps, fingers and folds that touch get crisper contact shadows. The same number of steps.\n"
@@ -12479,41 +12258,68 @@ public sealed partial class Plugin : IDalamudPlugin
 
             if (Ui.Pg("ao"))
             {
-                ImGui.TextUnformatted("Ambient occlusion (replaces the game's GTAO)");
+                Ui.Heading("Ambient occlusion (replaces the game's GTAO)");
                 ImGui.TextWrapped("Full-resolution ambient occlusion computed inside the game's frame, so it only darkens the fill light, "
                     + "like the game's own AO. Keep the game's Screen Space Ambient Occlusion on GTAO.");
                 ImGui.TextDisabled(AoStatusText(p.bridge, c.Ao && c.Enabled));
-                changed |= ImGui.Checkbox("Lightwarden ambient occlusion", ref c.Ao);
-                changed |= ImGui.SliderFloat("Radius (m)##ao", ref c.AoRadius, 0.1f, 5f, "%.2f");
-                changed |= ImGui.SliderFloat("Amount##ao", ref c.AoAmount, 0f, 2f, "%.2f");
-                if (ImGui.IsItemHovered()) Ui.Tip("Above 1 it gets darker along a gamma curve. 0 = only the game's AO, scaled by the slider below.");
-                changed |= ImGui.SliderFloat("Keep game AO##ao", ref c.AoGame, 0f, 1f, "%.2f");
-                if (ImGui.IsItemHovered()) Ui.Tip("How much of the game's own GTAO (fine detail: crevices, mortar lines) to keep on top of Lightwarden's. "
-                    + "0 = Lightwarden's only, 1 = both fully. With Amount 0 this is simply a strength dial for the game's AO. Costs nothing extra.");
-                changed |= ImGui.SliderFloat("Thickness##ao", ref c.AoThickness, 0.1f, 4f, "%.2f");
+                changed |= Ui.Checkbox("Lightwarden ambient occlusion", ref c.Ao);
+                changed |= Ui.SliderFloat("Radius (m)##ao", ref c.AoRadius, 0.1f, 5f, "%.2f");
+                changed |= Ui.SliderFloat("Amount##ao", ref c.AoAmount, 0f, 4f, "%.2f");   // ((1.207.3) to 4, was 2)
+                if (ImGui.IsItemHovered()) Ui.Tip("Above 1 it gets darker along a curve (2: the AO squared, 4: to the fourth power). "
+                    + "0 = only the game's AO, scaled by the slider below.\nCost: none at any setting.");
+                changed |= Ui.SliderFloat("Keep game AO##ao", ref c.AoGame, 0f, 1f, "%.2f");
+                if (ImGui.IsItemHovered()) Ui.Tip("How much of the game's own AO (fine crevices, mortar lines) to keep on top of Lightwarden's. 0: Lightwarden's "
+                    + "only; 1: both fully.\nCost: none.");
+                changed |= Ui.SliderFloat("Thickness##ao", ref c.AoThickness, 0.1f, 4f, "%.2f");
                 if (ImGui.IsItemHovered()) Ui.Tip("Bitmask modes: how thick objects are assumed to be. Lower = less darkening behind thin things.");
-                changed |= ImGui.SliderFloat("Ignore shallow creases (degrees)##ao", ref c.AoCrease, 0f, 15f, "%.1f");
+                changed |= Ui.SliderFloat("Ignore shallow creases (degrees)##ao", ref c.AoCrease, 0f, 15f, "%.1f");
                 if (ImGui.IsItemHovered()) Ui.Tip("Anything rising less than this angle over a surface hides nothing of it, so the AO doesn't draw seams along shallow "
                     + "creases. 6 to start; 0 off.\nCost: none.");
                 if (ShowRefinements)   // (1.197) the public build has no box for this: it follows the look (PublicBuild.cs)
                 {
                     // (1.151, add-on 1.146) smoother AO on characters
-                    changed |= ImGui.Checkbox("Smoother AO on characters##ao", ref c.AoSmoothChara);
+                    changed |= Ui.Checkbox("Smoother AO on characters##ao", ref c.AoSmoothChara);
                     if (ImGui.IsItemHovered()) Ui.Tip("On characters, the AO follows the smooth surface the game shades with, so the model's triangles don't show on faces "
                         + "and arms. Contact shade is kept.\nCost: next to nothing. Needs add-on 1.146.");
                     if (c.AoSmoothChara)
                     {
                         ImGui.Indent();
-                        changed |= ImGui.Checkbox("Compare (left half: as before)##aosmooth", ref c.AoSmoothCharaCompare);
+                        changed |= Ui.Checkbox("Compare (left half: as before)##aosmooth", ref c.AoSmoothCharaCompare);
                         if (ImGui.IsItemHovered()) Ui.Tip("The left half of the picture has the characters' AO worked out the old way, the right half "
                             + "the smoother way. Costs nothing.");
                         ImGui.Unindent();
                     }
+                    // (1.207.3) smoother AO on the ground
+                    changed |= Ui.Checkbox("Smoother AO on the ground##ao", ref c.AoSmoothGround);
+                    if (ImGui.IsItemHovered()) Ui.Tip("AO on the ground leans to the smooth surface the game shades it with, so big terrain triangles don't show as "
+                        + "patches.\nCost: small.");
+                    if (c.AoSmoothGround)
+                    {
+                        ImGui.Indent();
+                        changed |= Ui.SliderFloat("How much##aoground", ref c.AoSmoothGroundAmount, 0.1f, 1f, "%.2f");
+                        if (ImGui.IsItemHovered()) Ui.Tip("1 = as smooth as on characters. 0.4 to start. Costs the same at any setting.");
+                        changed |= Ui.Checkbox("Compare (left half: as before)##aoground", ref c.AoSmoothGroundCompare);
+                        if (ImGui.IsItemHovered()) Ui.Tip("The left half of the picture has the ground's AO worked out the old way, the right half "
+                            + "the smoother way. Costs nothing.");
+                        ImGui.Unindent();
+                    }
+                    // (1.208.0, his ask) the AO's strength on grass and on leaves (held back: AoFoliageShown)
+                    if (AoFoliageShown)
+                    {
+                    ImGui.BeginDisabled(p.AddonMinorNow < AoFoliageAddon);
+                    changed |= Ui.SliderFloat("On grass and small plants##ao", ref c.AoGrass, 0f, 2f, "x %.2f");
+                    if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("The AO's strength on grass, as a share of the "
+                        + "Amount above. Lower it if grass looks blotchy or too dark; the ground under it keeps its AO.\nCost: none.");
+                    changed |= Ui.SliderFloat("On tree and bush leaves##ao", ref c.AoLeaves, 0f, 2f, "x %.2f");
+                    if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("The AO's strength on the leaves of trees and "
+                        + "bushes, as a share of the Amount above.\nCost: none.");
+                    ImGui.EndDisabled();
+                    }
                 }
-                changed |= ImGui.SliderFloat("Fade distance (m)##ao", ref c.AoFade, 10f, 500f, "%.0f");
+                changed |= Ui.SliderFloat("Fade distance (m)##ao", ref c.AoFade, 10f, 500f, "%.0f");
                 var aq = Math.Clamp(c.AoQuality, 0, AoQualities.Length - 1);
                 ImGui.SetNextItemWidth(220);
-                if (ImGui.BeginCombo("Quality##ao", AoQualities[aq]))
+                if (Ui.BeginCombo("Quality##ao", AoQualities[aq]))
                 {
                     for (var i = 0; i < AoQualities.Length; i++)
                         if (ImGui.Selectable(AoQualities[i], i == aq)) { c.AoQuality = i; changed = true; }
@@ -12521,16 +12327,16 @@ public sealed partial class Plugin : IDalamudPlugin
                 }
                 var am = Math.Clamp(c.AoMode, 0, AoModes.Length - 1);
                 ImGui.SetNextItemWidth(280);
-                if (ImGui.BeginCombo("Method##ao", AoModes[am]))
+                if (Ui.BeginCombo("Method##ao", AoModes[am]))
                 {
                     for (var i = 0; i < AoModes.Length; i++)
                         if (ImGui.Selectable(AoModes[i], i == am)) { c.AoMode = i; changed = true; }
                     ImGui.EndCombo();
                 }
-                changed |= ImGui.Checkbox("Smooth (edge-aware filter)##ao", ref c.AoFilter);
+                changed |= Ui.Checkbox("Smooth (edge-aware filter)##ao", ref c.AoFilter);
                 if (ShowRetired)   // (1.133) hidden: retired, stays off
                 {
-                    changed |= ImGui.Checkbox("Steadier over time##ao", ref c.AoTemporal);
+                    changed |= Ui.Checkbox("Steadier over time##ao", ref c.AoTemporal);
                     if (ImGui.IsItemHovered()) Ui.Tip("Blends each frame's AO with the last ones: steadier, with more detail. Contact shadows under fast movers can lag a "
                         + "frame. Needs add-on 0.92.");
                 }
@@ -12550,19 +12356,19 @@ public sealed partial class Plugin : IDalamudPlugin
         private static bool DrawLampShadows(Plugin p, Configuration c)
         {
             var changed = false;
-            ImGui.TextUnformatted("Lamp shadows");
+            Ui.Heading("Lamp shadows");
             Help("Most of the game's lamps cast no shadows, so their light goes through walls, crates and people. This "
                 + "switches the game's own lamp shadows on for the few lamps that light the spot around you and the camera most. "
                 + "Each shadowed lamp makes the game draw a shadow map for it: the scenery once when the lamp is picked, "
                 + "characters every frame. Lamps are picked a few metres before you walk into their light and kept a little "
                 + "after you leave it, so the switch happens out of sight.");
-            changed |= ImGui.Checkbox("Shadows on the nearest lamps", ref c.LampShadows);
+            changed |= Ui.Checkbox("Shadows on the nearest lamps", ref c.LampShadows);
             ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderInt("Lamps##lampsh", ref c.LampShadowCount, 1, SceneLights.MaxLamps);
+            changed |= Ui.SliderInt("Lamps##lampsh", ref c.LampShadowCount, 1, SceneLights.MaxLamps);
             if (ImGui.IsItemHovered()) Ui.Tip("How many lamps get shadows at a time (the game has 20 slots in all). More costs frame rate in a crowd.");
             var kind = Math.Clamp(c.LampShadowKind, 0, LampShadowKinds.Length - 1);
             ImGui.SetNextItemWidth(220);
-            if (ImGui.BeginCombo("Shadows from##lampsh", LampShadowKinds[kind]))
+            if (Ui.BeginCombo("Shadows from##lampsh", LampShadowKinds[kind]))
             {
                 for (var i = 0; i < LampShadowKinds.Length; i++)
                     if (ImGui.Selectable(LampShadowKinds[i], i == kind)) { c.LampShadowKind = i; changed = true; }
@@ -12572,19 +12378,19 @@ public sealed partial class Plugin : IDalamudPlugin
                 + "corners get brighter.");
             if (c.LampShadowKind == 0)
             {
-                changed |= ImGui.Checkbox("Find each lamp's fixture##lampfix", ref c.LampFixtureAuto);
+                changed |= Ui.Checkbox("Find each lamp's fixture##lampfix", ref c.LampFixtureAuto);
                 if (ImGui.IsItemHovered()) Ui.Tip("Lamps inside a fixture (a lantern's box, a crystal) cast character shadows only, so the fixture doesn't black out "
                     + "their light. Needs the add-on.");
                 if (!c.LampFixtureAuto)
                 {
                     ImGui.SetNextItemWidth(220);
-                    changed |= ImGui.SliderFloat("Lantern clearance##lampsh", ref c.LampShadowClearance, 0.1f, 2f, "%.2f m");
+                    changed |= Ui.SliderFloat("Lantern clearance##lampsh", ref c.LampShadowClearance, 0.1f, 2f, "%.2f m");
                     if (ImGui.IsItemHovered()) Ui.Tip("Things nearer the lamp than this stay out of its shadow map, so a lantern's walls don't block its light.");
                 }
                 else
                 {
                     ImGui.Indent();
-                    changed |= ImGui.Checkbox("Clear small fixtures instead##lampfixclear", ref c.LampFixtureClear);
+                    changed |= Ui.Checkbox("Clear small fixtures instead##lampfixclear", ref c.LampFixtureClear);
                     if (ImGui.IsItemHovered()) Ui.Tip("Lamps in small fixtures keep their scenery shadows, at the price of straight-edged wedges on the floor round them.");
                     ImGui.Unindent();
                     var fixtureNote = FixtureStatusText(p, c);
@@ -12600,7 +12406,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 }
             }
             ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderFloat("Skip lights reaching farther than##lampsh", ref c.LampShadowMaxRange, 5f, 60f, "%.0f m");
+            changed |= Ui.SliderFloat("Skip lights reaching farther than##lampsh", ref c.LampShadowMaxRange, 5f, 60f, "%.0f m");
             if (ImGui.IsItemHovered()) Ui.Tip("Lights with a longer range are usually fill lights that light a whole room or street "
                 + "evenly. Shadows on those leave big dark patches.");
             ImGui.SameLine();
@@ -12608,29 +12414,29 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.TextDisabled(LampShadowStatusText(p, c));
             // (1.8.0) baked lamp shadows
             ImGui.Spacing();
-            changed |= ImGui.Checkbox("Baked shadows for every lamp##lampbake", ref c.LampBake);
+            changed |= Ui.Checkbox("Baked shadows for every lamp##lampbake", ref c.LampBake);
             if (ImGui.IsItemHovered()) Ui.Tip("Every lamp near you gets scenery shadows baked once from the zone's shapes, so they never switch on and off.\nCost: a "
                 + "one-time bake per lamp; reading is part of lamp shadows.");
             if (c.LampBake)
             {
                 ImGui.Indent();
                 ImGui.SetNextItemWidth(220);
-                changed |= ImGui.SliderFloat("Lamps within##lampbake", ref c.LampBakeReach, 10f, 80f, "%.0f m");
+                changed |= Ui.SliderFloat("Lamps within##lampbake", ref c.LampBakeReach, 10f, 80f, "%.0f m");
                 if (ImGui.IsItemHovered()) Ui.Tip("Lamps this far from the camera or your character are baked (96 at most, 3 MB each at 512).");
-                changed |= ImGui.Checkbox("Lights between two lamps: shadows from each##lampbake", ref c.LampBakeBetween);
+                changed |= Ui.Checkbox("Lights between two lamps: shadows from each##lampbake", ref c.LampBakeBetween);
                 if (ImGui.IsItemHovered()) Ui.Tip("Some places light two lamps with one light between them. Its shadows are baked from each lamp's "
                     + "position and averaged, so shadows fall away from the lamps you see. Off: those lights get no baked shadows.");
-                changed |= ImGui.Checkbox("Lights without a lamp too##lampbake", ref c.LampBakeNoLamp);
+                changed |= Ui.Checkbox("Lights without a lamp too##lampbake", ref c.LampBakeNoLamp);
                 if (ImGui.IsItemHovered()) Ui.Tip("Lights with no lamp near them (art-directed light, or a lamp built into a wall) get baked "
                     + "shadows from where the light is. Off: they light as the game does.");
                 // (plugin 1.11, add-on 1.11) cut-outs
-                changed |= ImGui.Checkbox("Leaves, fences and lattices: their shapes##lampbakecut", ref c.LampBakeCutOuts);
+                changed |= Ui.Checkbox("Leaves, fences and lattices: their shapes##lampbakecut", ref c.LampBakeCutOuts);
                 if (ImGui.IsItemHovered()) Ui.Tip("Leaves, fences and lattices cast the shadow of what you see, with light through the gaps. Lamps are baked again when "
                     + "this changes.");
                 if (c.LampBakeCutOuts && p.atmos.AddonMinor < LampBake.CutAddonMinor)
                     ImGui.TextDisabled("This needs the ReShade add-on 1.11 (it's older: they cast nothing).");
                 // (plugin 1.37) the ground
-                changed |= ImGui.Checkbox("The ground casts too (terrain)##lampbaketerrain", ref c.LampBakeTerrain);
+                changed |= Ui.Checkbox("The ground casts too (terrain)##lampbaketerrain", ref c.LampBakeTerrain);
                 if (ImGui.IsItemHovered()) Ui.Tip("Outdoors, the terrain casts in the baked lamp shadows too, so light doesn't pass through hills. More to bake on "
                     + "entering a zone; nothing per frame.");
                 if (c.LampBakeTerrain && p.lampBake is { } tb && tb.TerrainStatus.Length > 0)
@@ -12639,14 +12445,14 @@ public sealed partial class Plugin : IDalamudPlugin
                     ImGui.TextDisabled(tb.TerrainLine);
                     ImGui.PopTextWrapPos();
                 }
-                changed |= ImGui.Checkbox("Soft##lampbake", ref c.LampBakeSoft);
+                changed |= Ui.Checkbox("Soft##lampbake", ref c.LampBakeSoft);
                 if (ImGui.IsItemHovered()) Ui.Tip("Softened by Lamp size (below), sharp where things touch. Off: one comparison per pixel (hard edges, cheapest).");
                 ImGui.SameLine();
                 var faces = new[] { 256, 512, 1024 };
                 var fi = Array.IndexOf(faces, c.LampBakeFace);
                 if (fi < 0) fi = 1;
                 ImGui.SetNextItemWidth(120);
-                if (ImGui.BeginCombo("Detail##lampbakeface", faces[fi].ToString(System.Globalization.CultureInfo.InvariantCulture)))
+                if (Ui.BeginCombo("Detail##lampbakeface", faces[fi].ToString(System.Globalization.CultureInfo.InvariantCulture)))
                 {
                     for (var i = 0; i < faces.Length; i++)
                         if (ImGui.Selectable(faces[i].ToString(System.Globalization.CultureInfo.InvariantCulture), i == fi)) { c.LampBakeFace = faces[i]; changed = true; }
@@ -12657,16 +12463,14 @@ public sealed partial class Plugin : IDalamudPlugin
                 if (ShowRefinements)   // (1.196) the public build has no box for this: it follows the look (PublicBuild.cs)
                 {
                     // (1.195, add-on 1.186; the lamps' audit L-K)
-                    changed |= ImGui.Checkbox("Shadows closer to what casts them##lampbakecloser", ref c.LampBakeCloser);
-                    if (ImGui.IsItemHovered()) Ui.Tip("Scenery's baked lamp shadows start a little way off the foot of what casts them (about 15 cm at "
-                        + "10 m from the lamp): the safety margin against speckles is doubled where light falls straight on.\nOn: the margin is "
-                        + "halved there, and the soft edge is tested against the surface's own plane so it stays clean.\nWatch for: speckles on "
-                        + "floors far from a lamp.\nCost: none to speak of. Needs add-on 1.186.");
+                    changed |= Ui.Checkbox("Shadows closer to what casts them##lampbakecloser", ref c.LampBakeCloser);
+                    if (ImGui.IsItemHovered()) Ui.Tip("Baked lamp shadows start closer to the foot of what casts them. Watch for speckles on floors far from a "
+                        + "lamp.\nCost: none to speak of.");
                     if (c.LampBakeCloser)
                     {
                         ImGui.Indent();
                         ImGui.SetNextItemWidth(160);
-                        changed |= ImGui.SliderFloat("How much##lampbakecloser", ref c.LampBakeCloserStrength, 0f, 1f, "%.2f");
+                        changed |= Ui.SliderFloat("How much##lampbakecloser", ref c.LampBakeCloserStrength, 0f, 1f, "%.2f");
                         if (ImGui.IsItemHovered()) Ui.Tip("0: the margin as before. 1: halved where the light falls straight on. Lower it if speckles show.\nCost: none.");
                         var lcCmp = p.lampCloserCompare;
                         if (CompareBox("Compare (left half as before)##lampbakecloser", ref lcCmp)) p.lampCloserCompare = lcCmp;
@@ -12674,12 +12478,12 @@ public sealed partial class Plugin : IDalamudPlugin
                         ImGui.Unindent();
                     }
                 }
-                changed |= ImGui.Checkbox("Show the lights' kinds##lampbake", ref c.LampBakeShow);
+                changed |= Ui.Checkbox("Show the lights' kinds##lampbake", ref c.LampBakeShow);
                 if (ImGui.IsItemHovered()) Ui.Tip("Marks each light near you by kind: green at a lamp, cyan beside one, yellow between two, grey none.");
                 ImGui.SameLine();
                 changed |= CompareBox("Compare (left half: without)##lampbake", ref c.LampBakeCompare);
                 ImGui.SameLine();
-                changed |= ImGui.Checkbox("Baked only (grey)##lampbake", ref c.LampBakeView);
+                changed |= Ui.Checkbox("Baked only (grey)##lampbake", ref c.LampBakeView);
                 ImGui.TextDisabled(LampBakeStatusText(p, c));
                 // the light nearest where the camera looks: its kind and an override (per zone)
                 p.lampBake.CopyOverlay(p.lampBakeOverlay);
@@ -12710,31 +12514,29 @@ public sealed partial class Plugin : IDalamudPlugin
             }
             // (1.8.0) the cost limit for lamp-heavy places
             ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderInt("Soft lookups for the nearest##lampcost", ref c.LampSoftNearest, 0, 32, c.LampSoftNearest == 0 ? "every lamp" : "%d lamps");
+            changed |= Ui.SliderInt("Soft lookups for the nearest##lampcost", ref c.LampSoftNearest, 0, 32, c.LampSoftNearest == 0 ? "every lamp" : "%d lamps");
             if (ImGui.IsItemHovered()) Ui.Tip("Only the nearest lamps get soft lookups; the rest get the game's cheaper one. 0 every lamp. Needs add-on 1.8.");
             ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderInt("Full map size for the nearest##lampcost", ref c.LampMapNearest, 0, 20, c.LampMapNearest == 0 ? "every lamp" : "%d lamps");
-            if (ImGui.IsItemHovered()) Ui.Tip("The game draws every shadowed lamp's character map at Map size (below), with every character near it, every "
-                + "frame: up to 25 ms in a crowd. With a number here only the lamps nearest the camera get Map size; the rest at most x2. "
-                + "0 = every lamp (as before).");
+            changed |= Ui.SliderInt("Full map size for the nearest##lampcost", ref c.LampMapNearest, 0, 20, c.LampMapNearest == 0 ? "every lamp" : "%d lamps");
+            if (ImGui.IsItemHovered()) Ui.Tip("Only this many lamps nearest the camera get full Map size for character shadows; the rest at most x2. 0: every "
+                + "lamp (up to 25 ms in a crowd).");
             ImGui.Spacing();
-            changed |= ImGui.Checkbox("Soft lamp shadows", ref c.SoftLampShadows);
+            changed |= Ui.Checkbox("Soft lamp shadows", ref c.SoftLampShadows);
             if (ImGui.IsItemHovered()) Ui.Tip("Lightwarden draws every shadowed lamp's light with soft shadows: sharp where things touch, softer farther away. Needs "
                 + "the add-on.");
             ImGui.SameLine();
             changed |= CompareBox("Compare (left half: the game's, right half: Lightwarden's)##lampcmp", ref c.SoftLampCompare);
             ImGui.SetNextItemWidth(220);
             var cm = c.LampSize * 200f;
-            if (ImGui.SliderFloat("Lamp size##lampsize", ref cm, 0f, 30f, "%.1f cm")) { c.LampSize = cm / 200f; changed = true; }
+            if (Ui.SliderFloat("Lamp size##lampsize", ref cm, 0f, 30f, "%.1f cm")) { c.LampSize = cm / 200f; changed = true; }
             if (ImGui.IsItemHovered()) Ui.Tip("How wide a lamp's glowing part is (candle 2 cm, lantern 10 cm). Wider gives softer shadows. 0 no softening.");
             ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderFloat("Sharpest edge (shadow-map texels)##lampsharp", ref c.LampSharpest, 0f, 4f, "%.2f");
-            if (ImGui.IsItemHovered()) Ui.Tip("The smallest blur, used where an object touches the surface. Hides the stair-steps "
-                + "of lamps whose shadow maps are coarse (long ceiling light strips, lamps far from you). Lower keeps tiny shadows "
-                + "crisp; 0 with Lamp size 0 = the game's own edges.");
+            changed |= Ui.SliderFloat("Sharpest edge (shadow-map texels)##lampsharp", ref c.LampSharpest, 0f, 4f, "%.2f");
+            if (ImGui.IsItemHovered()) Ui.Tip("The smallest blur, where an object touches the surface. Hides stair-steps of coarse shadow maps. Lower keeps "
+                + "tiny shadows crisp.");
             var lq = Math.Clamp(c.LampQuality, 0, LampQualities.Length - 1);
             ImGui.SetNextItemWidth(220);
-            if (ImGui.BeginCombo("Quality##lampq", LampQualities[lq]))
+            if (Ui.BeginCombo("Quality##lampq", LampQualities[lq]))
             {
                 for (var i = 0; i < LampQualities.Length; i++)
                     if (ImGui.Selectable(LampQualities[i], i == lq)) { c.LampQuality = i; changed = true; }
@@ -12744,26 +12546,26 @@ public sealed partial class Plugin : IDalamudPlugin
                 + "(Soft sun shadows) is on, which DLAA, DLSS and TAA smooth out.");
             ImGui.SameLine();
             if (ImGui.SmallButton("Reset##lampsoft")) { c.LampSize = Defaults.LampSize; c.LampSharpest = Defaults.LampSharpest; c.LampQuality = Defaults.LampQuality; changed = true; }
-            changed |= ImGui.Checkbox("Lamp contact shadows##lampcontact", ref c.LampContact);
+            changed |= Ui.Checkbox("Lamp contact shadows##lampcontact", ref c.LampContact);
             if (ImGui.IsItemHovered()) Ui.Tip("Small contact shadows where things touch, from the screen's depth, for what lamp shadow maps are too coarse to catch. "
                 + "Needs the add-on.");
             if (c.LampContact)
             {
                 ImGui.SetNextItemWidth(220);
-                changed |= ImGui.SliderFloat("Length (m)##lampcontact", ref c.LampContactLength, 0.02f, 0.5f, "%.2f");
+                changed |= Ui.SliderFloat("Length (m)##lampcontact", ref c.LampContactLength, 0.02f, 0.5f, "%.2f");
                 if (ImGui.IsItemHovered()) Ui.Tip("How far from the surface it looks for something between it and the lamp. Short = only tight contact. "
                 + "Its edge softens with the gap by Lamp size, like the rest of the lamp's shadow (add-on 0.72).");
                 ImGui.SetNextItemWidth(220);
-                changed |= ImGui.SliderFloat("Strength##lampcontact", ref c.LampContactStrength, 0f, 1f, "%.2f");
+                changed |= Ui.SliderFloat("Strength##lampcontact", ref c.LampContactStrength, 0f, 1f, "%.2f");
                 ImGui.SetNextItemWidth(220);
-                changed |= ImGui.SliderFloat("Object thickness (m)##lampcontact", ref c.LampContactThickness, 0.02f, 0.5f, "%.2f");
+                changed |= Ui.SliderFloat("Object thickness (m)##lampcontact", ref c.LampContactThickness, 0.02f, 0.5f, "%.2f");
                 if (ImGui.IsItemHovered()) Ui.Tip("How thick things in front of the ray are taken to be. Lower if thin objects cast shadows that are too long.");
                 changed |= DrawContactByDistance(p, "lampcontact", ref c.LampContactByDistance, ref c.LampContactShare);
                 // (1.46) the same box as the sun's (one setting for the three marches)
                 ImGui.TextDisabled("Real thickness for characters: " + (c.ContactRealThickness ? "on" : "off") + " (set under the sun's contact shadows); in these shadows: "
                     + (c.ContactRealThickness && c.GiLampsCharaRealThickness ? "on" : "off") + ".");
                 ImGui.SetNextItemWidth(220);
-                changed |= ImGui.SliderFloat("Max distance (m)##lampcontact", ref c.LampContactMaxDistance, 5f, 100f, "%.0f");
+                changed |= Ui.SliderFloat("Max distance (m)##lampcontact", ref c.LampContactMaxDistance, 5f, 100f, "%.0f");
                 ImGui.SameLine();
                 if (ImGui.SmallButton("Reset##lampcontact"))
                 {
@@ -12773,34 +12575,34 @@ public sealed partial class Plugin : IDalamudPlugin
             }
             var contactNote = LampContactStatusText(p, c);
             if (contactNote.Length > 0) ImGui.TextDisabled(contactNote);
-            changed |= ImGui.Checkbox("Sharper lamp shadow maps (drawn by the game)##lampgame", ref c.LampGameMaps);
+            changed |= Ui.Checkbox("Sharper lamp shadow maps (drawn by the game)##lampgame", ref c.LampGameMaps);
             if (ImGui.IsItemHovered()) Ui.Tip("Multiplies the size the game picks for lamps' character shadow maps, so they're sharper and steadier.\nCost: GPU time "
                 + "in crowds (capped by Budget).");
             if (c.LampGameMaps)
             {
                 ImGui.SetNextItemWidth(220);
-                changed |= ImGui.SliderFloat("Map size##lampgamesize", ref c.LampGameMapScale, 1f, 16f, "x%.1f");
+                changed |= Ui.SliderFloat("Map size##lampgamesize", ref c.LampGameMapScale, 1f, 16f, "x%.1f");
                 if (ImGui.IsItemHovered()) Ui.Tip("Multiplies the game's own map size. x16 puts nearly every lamp at the maximum.");
                 ImGui.SameLine();
                 if (ImGui.SmallButton("Reset##lampgamesize")) { c.LampGameMapScale = Defaults.LampGameMapScale; changed = true; }
                 // (1.13.1) the budget
                 ImGui.SetNextItemWidth(220);
-                changed |= ImGui.SliderFloat("Budget##lampgamebudget", ref c.LampGameMapBudget, LampMapBudgetMin, LampMapBudgetMax, "%.0f million pixels", ImGuiSliderFlags.Logarithmic);
+                changed |= Ui.SliderFloat("Budget##lampgamebudget", ref c.LampGameMapBudget, LampMapBudgetMin, LampMapBudgetMax, "%.0f million pixels", ImGuiSliderFlags.Logarithmic);
                 if (ImGui.IsItemHovered()) Ui.Tip("The most extra map area added each frame, nearest lamp first. Too much in a crowd can crash the GPU; 512 is about two "
                     + "lamps.");
                 ImGui.SameLine();
                 if (ImGui.SmallButton("Reset##lampgamebudget")) { c.LampGameMapBudget = Defaults.LampGameMapBudget; changed = true; }
                 // (1.37) by size on screen
-                changed |= ImGui.Checkbox("Share it out by each lamp's size on screen##lampbyshare", ref c.LampMapByShare);
+                changed |= Ui.Checkbox("Share it out by each lamp's size on screen##lampbyshare", ref c.LampMapByShare);
                 if (ImGui.IsItemHovered()) Ui.Tip("The budget serves the lamp taking the most screen first, not simply the nearest. No cost.");
-                changed |= ImGui.Checkbox("Also in GPose and cutscenes (lift the game's 512-pixel limit)##lampcap", ref c.LampLiftGposeCap);
+                changed |= Ui.Checkbox("Also in GPose and cutscenes (lift the game's 512-pixel limit)##lampcap", ref c.LampLiftGposeCap);
                 if (ImGui.IsItemHovered()) Ui.Tip("Lifts the game's 512-pixel limit on lamp character shadow maps in GPose and some cutscenes (a two-byte patch, undone "
                     + "when off).");
             }
             ImGui.TextDisabled(LampGameMapsStatusText(p, c));
             var sm = Math.Clamp(c.LampSharperMaps, 0, LampSharperChoices.Length - 1);
             ImGui.SetNextItemWidth(220);
-            if (ImGui.BeginCombo("Sharper character shadows##lampmirror", LampSharperChoices[sm]))
+            if (Ui.BeginCombo("Sharper character shadows##lampmirror", LampSharperChoices[sm]))
             {
                 for (var i = 0; i < LampSharperChoices.Length; i++)
                     if (ImGui.Selectable(LampSharperChoices[i], i == sm)) { c.LampSharperMaps = i; changed = true; }
@@ -12813,14 +12615,14 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.TextDisabled(LampSharperStatusText(p, c));
             if (ShowRefinements)   // (1.197) the public build has no box for this: it follows the look (PublicBuild.cs)
             {
-                changed |= ImGui.Checkbox("Characters' own caster offset in lamp shadows##lampchara", ref c.LampCharaOwn);
+                changed |= Ui.Checkbox("Characters' own caster offset in lamp shadows##lampchara", ref c.LampCharaOwn);
                 if (ImGui.IsItemHovered()) Ui.Tip("Characters get a smaller push-away in lamp shadow maps, so straps and necklaces keep their shadow.\nCost: none "
                     + "measurable.");
                 if (c.LampCharaOwn)
                 {
                     ImGui.Indent();
                     ImGui.SetNextItemWidth(220);
-                    changed |= ImGui.SliderFloat("Caster offset (game = 1.00)##lampchara", ref c.LampCharaCaster, 0.1f, 1f, "%.2f");
+                    changed |= Ui.SliderFloat("Caster offset (game = 1.00)##lampchara", ref c.LampCharaCaster, 0.1f, 1f, "%.2f");
                     if (ImGui.IsItemHovered()) Ui.Tip("How far characters are pushed from the lamp in its shadow map. About 0.3 keeps small shadows.");
                     ImGui.SameLine();
                     if (ImGui.SmallButton("Reset##lampchara")) { c.LampCharaCaster = Defaults.LampCharaCaster; changed = true; }
@@ -12834,7 +12636,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 ImGui.TextDisabled(charaNote);
                 ImGui.PopTextWrapPos();
             }
-            changed |= ImGui.Checkbox("Show lamp shadows only (grey)##lampdbg", ref c.SoftLampDebug);
+            changed |= Ui.Checkbox("Show lamp shadows only (grey)##lampdbg", ref c.SoftLampDebug);
             if (ImGui.IsItemHovered()) Ui.Tip("Each shadowed lamp's shadow as grey where it lights, without the lamps' own light.");
             ImGui.TextDisabled(LampDrawingStatusText(p, c));
             return changed;
@@ -12975,12 +12777,12 @@ public sealed partial class Plugin : IDalamudPlugin
         private static bool DrawGpuMeter(Plugin p, Configuration c)
         {
             var changed = false;
-            ImGui.TextUnformatted("GPU time per feature");
-            changed |= ImGui.Checkbox("Measure##gpumeter", ref c.GpuMeter);
+            Ui.Heading("GPU time per feature");
+            changed |= Ui.Checkbox("Measure##gpumeter", ref c.GpuMeter);
             if (ImGui.IsItemHovered()) Ui.Tip("GPU timestamps round each feature's work every frame, read a few frames later (they never "
                 + "make the GPU wait). Costs next to nothing; off removes even that.");
             // (plugin 1.26, add-on 1.26: gameplan step 5) the depth pass in one dispatch, and the switch to compare it with the eight
-            changed |= ImGui.Checkbox("The depth pass in one dispatch##gpumeter", ref c.GiDepthOnePass);
+            changed |= Ui.Checkbox("The depth pass in one dispatch##gpumeter", ref c.GiDepthOnePass);
             if (ImGui.IsItemHovered()) Ui.Tip("Makes the shared depth and its pyramid in one dispatch instead of eight; same picture, less GPU time. Needs add-on "
                 + "1.26.");
             var b = p.bridge;
@@ -13028,8 +12830,8 @@ public sealed partial class Plugin : IDalamudPlugin
         private static bool DrawCpuMeter(Plugin p, Configuration c)
         {
             var changed = false;
-            ImGui.TextUnformatted("CPU time and the frame");
-            changed |= ImGui.Checkbox("Measure##cpumeter", ref c.CpuMeter);
+            Ui.Heading("CPU time and the frame");
+            changed |= Ui.Checkbox("Measure##cpumeter", ref c.CpuMeter);
             if (ImGui.IsItemHovered()) Ui.Tip("Times Lightwarden's handlers and writes Lightwarden-perf.txt entries for slow seconds (in " + LwData.ShownOrGame + "). Untick it once the frame drops "
                 + "are found.\nThe timing has a cost of its own on the game's drawing thread: two clock reads at each of some 34,000 handler calls a frame, "
                 + "about half a millisecond to a millisecond (estimated). With add-on 1.181 and this off, the handlers keep no notes at all.");   // (1.190)
@@ -13127,16 +12929,15 @@ public sealed partial class Plugin : IDalamudPlugin
         {
             var changed = false;
             ImGui.Separator();
-            changed |= ImGui.Checkbox("Better noise (FAST)##noise", ref c.BetterNoise);
+            changed |= Ui.Checkbox("Better noise (FAST)##noise", ref c.BetterNoise);
             if (ImGui.IsItemHovered()) Ui.Tip("Blue noise for Lightwarden's samples: 10-40 % less grain in reflections, glow shadows, fog and AO.\nCost: up to 6 MB; "
                 + "no frame time.");
             if (c.BetterNoise)
             {
                 ImGui.SameLine();
                 changed |= CompareBox("Compare (left half: today's noise)##noise", ref c.BetterNoiseCompare);
-                if (ImGui.IsItemHovered()) Ui.Tip("The left half of the screen keeps today's noise, the right half gets the better noise. "
-                    + "Look with the camera still and while moving: the grain and crawl in rough reflections, in the glow light's shadows, in the "
-                    + "fog's light shafts and in the AO.");
+                if (ImGui.IsItemHovered()) Ui.Tip("Left half: today's noise; right half: the better noise. Compare the grain in rough reflections, glow shadows, "
+                    + "fog shafts and AO, still and moving.");
                 ImGui.TextDisabled(NoiseStatusText(c, p.bridge));
             }
             return changed;

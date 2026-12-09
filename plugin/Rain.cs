@@ -104,79 +104,76 @@ public sealed partial class Plugin
     private static bool DrawRainFall(Plugin p, Configuration c)
     {
         var changed = false;
-        ImGui.TextUnformatted("Falling rain");
-        changed |= ImGui.Checkbox("Our own falling rain (in the place of the game's)##rainfall", ref c.RainFall);
-        if (ImGui.IsItemHovered()) Ui.Tip("Lightwarden's own rain in the game's rain weathers: thin streaks lit by the light behind them, none under roofs, with "
-            + "splashes near you.\nCost: about 0.15-0.4 ms at 80,000 drops (estimated). Needs Lightwarden's fog and add-on 1.144.");
+        Ui.Heading("Falling rain");
+        changed |= Ui.Checkbox("Our own falling rain (in the place of the game's)##rainfall", ref c.RainFall);
+        if (ImGui.IsItemHovered()) Ui.Tip("Lightwarden's own rain: thin lit streaks, none under roofs, with splashes near you. Needs Lightwarden's "
+            + "fog.\nCost: about 0.15-0.4 ms at 80,000 drops.");
         if (!c.RainFall) return changed;
         ImGui.Indent();
         var st = RainFallStatusText(p, c);
         if (st.Length > 0) ImGui.TextWrapped(st);
-        changed |= ImGui.SliderFloat("Amount##rainfall", ref c.RainFallAmount, 0.25f, 16f, "%.2f", ImGuiSliderFlags.Logarithmic);
+        changed |= Ui.SliderFloat("Amount##rainfall", ref c.RainFallAmount, 0.25f, 16f, "%.2f", ImGuiSliderFlags.Logarithmic);
         if (ImGui.IsItemHovered()) Ui.Tip("Times the game's own drops per cubic metre; 2 to start. Never more than \"Most drops\".");
         // (1.179, add-on 1.168) the drops' opacity
-        changed |= ImGui.SliderFloat("Visibility##rainfall", ref c.RainFallVisibility, 0.25f, 4f, "%.2f", ImGuiSliderFlags.Logarithmic);
+        changed |= Ui.SliderFloat("Visibility##rainfall", ref c.RainFallVisibility, 0.25f, 4f, "%.2f", ImGuiSliderFlags.Logarithmic);
         if (ImGui.IsItemHovered()) Ui.Tip("How opaque each drop is. 1 = as the game's own rain, which is faint: a streak is about a pixel wide and a few "
             + "percent brighter than what is behind it. 2 to 3 makes rain plain to see; 4 is the most.\nCost: none.");
         if (p.AddonMinorNow < FallVisAddonMinor) { ImGui.SameLine(); ImGui.TextDisabled($"(needs the ReShade add-on 1.168; this one is {AddonVer(p.AddonMinorNow)})"); }
         var shutter = p.cameraRig.ShutterSeconds > 0f;
         if (shutter) ImGui.BeginDisabled();
-        changed |= ImGui.SliderFloat("Streak length (ms)##rainfall", ref c.RainFallStreakMs, 4f, 80f, "%.0f", ImGuiSliderFlags.Logarithmic);
+        changed |= Ui.SliderFloat("Streak length (ms)##rainfall", ref c.RainFallStreakMs, 4f, 80f, "%.0f", ImGuiSliderFlags.Logarithmic);
         if (shutter) ImGui.EndDisabled();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("How long each streak is (the shutter). While the manual camera sets a shutter, that is used.\nCost: none.");
-        changed |= ImGui.SliderFloat("Thickness (mm)##rainfall", ref c.RainFallThickMm, 0.5f, 6f, "%.1f", ImGuiSliderFlags.Logarithmic);
-        if (ImGui.IsItemHovered()) Ui.Tip("A streak's width in the world. On screen it is never wider than about 2.5 pixels (at 1440 rows): "
-            + "a near drop gets fainter, not fatter; and never finer than a pixel: a far one thins out instead. So this mostly sets how "
-            + "strong the rain reads. Cost: none.");
-        changed |= ImGui.SliderFloat("Speed##rainfall", ref c.RainFallSpeed, 0.5f, 1.6f, "%.2f");
+        changed |= Ui.SliderFloat("Thickness (mm)##rainfall", ref c.RainFallThickMm, 0.5f, 6f, "%.1f", ImGuiSliderFlags.Logarithmic);
+        if (ImGui.IsItemHovered()) Ui.Tip("A streak's width. Near drops get fainter, not fatter, so this mostly sets how strongly the rain reads.\nCost: "
+            + "none.");
+        changed |= Ui.SliderFloat("Speed##rainfall", ref c.RainFallSpeed, 0.5f, 1.6f, "%.2f");
         if (ImGui.IsItemHovered()) Ui.Tip("How fast they fall: at 1, each drop between 5 and 9 m/s by its size. Cost: none.");
-        changed |= ImGui.SliderFloat("Carried by the wind##rainfall", ref c.RainFallCarry, 0f, 1f, "%.2f");
+        changed |= Ui.SliderFloat("Carried by the wind##rainfall", ref c.RainFallCarry, 0f, 1f, "%.2f");
         if (ImGui.IsItemHovered()) Ui.Tip("How much of the wind's speed the drops take, leaning them (about 4 degrees in still rain at 0.3, 25 in a gale).\nCost: "
             + "none.");
-        changed |= ImGui.SliderFloat("Brightness against the light##rainfall", ref c.RainFallBright, 0f, 2f, "%.2f");
+        changed |= Ui.SliderFloat("Brightness against the light##rainfall", ref c.RainFallBright, 0f, 2f, "%.2f");
         if (ImGui.IsItemHovered()) Ui.Tip("How much brighter a drop is toward the sun, moon or lamps behind it. It never glows by itself.\nCost: none.");
-        changed |= ImGui.SliderFloat("Splashes (how many)##rainfall", ref c.RainFallSplash, 0f, 1f, "%.2f");
+        changed |= Ui.SliderFloat("Splashes (how many)##rainfall", ref c.RainFallSplash, 0f, 1f, "%.2f");
         if (ImGui.IsItemHovered()) Ui.Tip("The share of drops landing within 15 m that make a small splash. 0 none.\nCost: none to speak of.");
-        changed |= ImGui.SliderFloat("How far (m)##rainfall", ref c.RainFallFar, 10f, 40f, "%.0f");
-        if (ImGui.IsItemHovered()) Ui.Tip("How far from the camera the drops reach; they fade out over the last third. The game's roof map "
-            + "reaches 30 m: farther drops can't be sheltered. A larger reach spreads the same number of drops thinner once the cap is "
-            + "reached.");
-        changed |= ImGui.SliderInt("Most drops##rainfall", ref c.RainFallCap, 5000, 400000);
+        changed |= Ui.SliderFloat("How far (m)##rainfall", ref c.RainFallFar, 10f, 40f, "%.0f");
+        if (ImGui.IsItemHovered()) Ui.Tip("How far the drops reach (they fade over the last third). Past 30 m roofs can't shelter them. A larger reach "
+            + "spreads the same drops thinner.");
+        changed |= Ui.SliderInt("Most drops##rainfall", ref c.RainFallCap, 5000, 400000);
         if (ImGui.IsItemHovered()) Ui.Tip("The cap on the drops drawn. 80,000 to start. Cost: the GPU time goes with the drops drawn "
             + "(estimated 0.15 to 0.4 ms at 80,000; not measured yet).");
         // (1.150) rings from the landings; drops end on what the screen shows
-        changed |= ImGui.Checkbox("Rings start where these drops land##rainfall", ref c.RainFallRings);
+        changed |= Ui.Checkbox("Rings start where these drops land##rainfall", ref c.RainFallRings);
         if (ImGui.IsItemHovered()) Ui.Tip("Puddle and water rings start where these drops land instead of at random: none under roofs, more in heavier "
             + "rain.\nCost: under 0.05 ms (estimated). Needs add-on 1.145.");
-        changed |= ImGui.Checkbox("Drops end on characters and other things on screen##rainfall", ref c.RainFallLand);
+        changed |= Ui.Checkbox("Drops end on characters and other things on screen##rainfall", ref c.RainFallLand);
         if (ImGui.IsItemHovered()) Ui.Tip("Drops within 10 m end on characters and other things on screen with a small splash.\nCost: under 0.1 ms (estimated). "
             + "Needs add-on 1.145.");
         // (1.157) rain, stage 2: drips from roof edges and awnings
         var oldDrips = p.AddonMinorNow < RainDripsAddonMinor;
         if (oldDrips) ImGui.BeginDisabled();
-        changed |= ImGui.Checkbox("Drips from roof edges and awnings##rainfall", ref c.RainFallDrips);
+        changed |= Ui.Checkbox("Drips from roof edges and awnings##rainfall", ref c.RainFallDrips);
         if (oldDrips) ImGui.EndDisabled();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Rows of heavier drips from roof, awning and bridge edges within 12 m, in steady rain or heavier. Check the edges with "
             + "the test view below.\nCost: under 0.1 ms (estimated). Needs add-on 1.151.");
         if (c.RainFallDrips)
         {
             ImGui.Indent();
-            changed |= ImGui.SliderFloat("How much##raindrips", ref c.RainFallDripsAmount, 0f, 2f, "%.2f");
+            changed |= Ui.SliderFloat("How much##raindrips", ref c.RainFallDripsAmount, 0f, 2f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("How fast each edge drips (1: about one drip a second from each dripping spot in steady rain, "
                 + "faster in a downpour). 0: none. Cost: none.");
-            changed |= ImGui.SliderFloat("Edge height (m)##raindrips", ref c.RainFallDripsEdge, 0.5f, 3.6f, "%.2f");
+            changed |= Ui.SliderFloat("Edge height (m)##raindrips", ref c.RainFallDripsEdge, 0.5f, 3.6f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("The least drop from an edge to the surface below it for the edge to drip. Lower: awnings over "
                 + "steps and low ledges drip too (and more terrain ledges); higher: only real roofs and bridges. Cost: none.");
-            changed |= ImGui.Checkbox("Show the edges found (test view)##raindrips", ref c.RainFallDripsView);
-            if (ImGui.IsItemHovered()) Ui.Tip("A marker on each edge the drips found, in place of the drips: yellow where the roof slopes "
-                + "toward the edge (drips most), orange where it is flat or slopes away. Look for edges that shouldn't drip and edges "
-                + "missed. Within 12 m.");
+            changed |= Ui.Checkbox("Show the edges found (test view)##raindrips", ref c.RainFallDripsView);
+            if (ImGui.IsItemHovered()) Ui.Tip("Shows the edges the drips found instead of the drips: yellow where the roof slopes toward the edge, orange where "
+                + "it doesn't. Within 12 m.");
             ImGui.Unindent();
         }
-        changed |= ImGui.Checkbox("Compare (left half: the game's own rain)##rainfall", ref c.RainFallCompare);
+        changed |= Ui.Checkbox("Compare (left half: the game's own rain)##rainfall", ref c.RainFallCompare);
         if (ImGui.IsItemHovered()) Ui.Tip("The game's own rain in the left half of the picture, Lightwarden's in the right half. Costs the "
             + "game's rain draws again while on.");
-        changed |= ImGui.Checkbox("Test view: the shelter##rainfall", ref c.RainFallTest);
+        changed |= Ui.Checkbox("Test view: the shelter##rainfall", ref c.RainFallTest);
         if (ImGui.IsItemHovered()) Ui.Tip("Test view: drops in green in the open, red under the roof map, blue past it.");
         if (ImGui.SmallButton("Reset##rainfall"))
         {

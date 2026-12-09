@@ -506,7 +506,11 @@ internal static class AtmosLayout
         public const int HdrUiFlags = 600;
         public const int HdrUiBright = 604;
         public const int DlssCtl = 612;
-        public const int ReservedP = 616;
+        public const int FsrProbe = 616;       // (1.207.4, by hand) the FSR probe (the full build)
+        public const int FsrProbeGame = 620;   // (1.207.4, by hand) ... the game's render scale
+        public const int FsrCtl = 624;         // (1.207.4, by hand) AMD FSR (both builds since stage 3)
+        public const int FsrReach = 628;       // (1.207.4, by hand) the FSR jitter's reach: the add-on writes this one word of the plugin's half
+        public const int ReservedP = 632;
         public const int ASeq = 640;
         public const int Status = 644;
         public const int Readings = 648;
@@ -529,7 +533,7 @@ internal static class AtmosLayout
         public const int DlssStatus = 740;
         public const int HdrOwnStatus = 756;
         public const int HdrOwnNits = 760;
-        public const int ReservedA = 764;
+        public const int FsrStatus = 764;      // (1.207.4, by hand) fsr_bridge.hpp's status
     }
     /// <summary>stack.hpp Region: bytes 768-1023.</summary>
     internal static class Stack
