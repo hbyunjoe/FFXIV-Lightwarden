@@ -253,6 +253,7 @@ The ReShade effects' own settings, without opening ReShade's overlay.
 - **DLSS controls:** Lightwarden can pick which DLSS model runs and the size the game renders at.
 - **Steady small lights in the distance** and **longer history at a smaller render size,** try and combat the small distant lights flickering (has some severe ghosting and trailing so best for still/slow shots).
 - Frame generation and DLSS neural rendering aren't part of Lightwarden.
+- **AMD FSR 3 and 4:** runs AMD's newer FSR in place of the game's FSR 1, on any card. FSR 3 is tested; FSR 4 needs testers.
 
 ### HDR
 
