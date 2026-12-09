@@ -4,6 +4,7 @@
 
 Video guide here: [Installing Lightwarden from scratch](https://www.youtube.com/watch?v=xdgKnypPvN8). The full written guide is [INSTALL.md](INSTALL.md).
 
+0. Please remember that Lightwarden is 3 parts - the Dalamud plugin, the Reshade addon, and the Reshade Shaders. The plugin auto-updates through Dalamud, but you'll have to manually update everything else.
 1. I cannot possibly account for everyone's unique setups, but remove/rename REST (Reshade Effect Shader Toggler) and rename/backup your existing Reshade.ini and Reshade preset before starting.
 2. Install [XIVLauncher](https://goatcorp.github.io/) (with Dalamud) and ReShade with full add-on support.
 3. Copy what's inside the Lightwarden-x.xxx.x.zip's `game folder` into your game folder.
