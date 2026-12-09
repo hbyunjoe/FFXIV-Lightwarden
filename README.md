@@ -1,7 +1,5 @@
 <p align="center"><img src="images/banner.gif" alt="FFXIV Lightwarden" width="100%"></p>
 
-Please don't feel bad about opening an issue tracker/dming/commenting, etc. I will try to get back to you.
-
 ## Quick start
 
 Video guide here: [Installing Lightwarden from scratch](https://www.youtube.com/watch?v=xdgKnypPvN8). The full written guide is [INSTALL.md](INSTALL.md).
@@ -9,7 +7,7 @@ Video guide here: [Installing Lightwarden from scratch](https://www.youtube.com/
 1. I cannot possibly account for everyone's unique setups, but remove/rename REST (Reshade Effect Shader Toggler) and rename/backup your existing Reshade.ini and Reshade preset before starting.
 2. Install [XIVLauncher](https://goatcorp.github.io/) (with Dalamud) and ReShade with full add-on support.
 3. Copy what's inside the Lightwarden-x.xxx.x.zip's `game folder` into your game folder.
-4. In the Reshade menu, don't enable any effects yet. At the bottom, under "Global Preprocessor Definitions, set 
+4. In the Reshade menu, don't enable any effects yet. At the bottom, under "**Global Preprocessor Definitions**", set 
    - `RESHADE_DEPTH_INPUT_IS_REVERSED` to `1`.
    If it isn't in the list, click **+**, paste the string in and set it to `1`.
    - `RESHADE_DEPTH_INPUT_IS_UPSIDE_DOWN` and `RESHADE_DEPTH_INPUT_IS_LOGARITHMIC` stay at `0`.
@@ -28,9 +26,10 @@ https://raw.githubusercontent.com/hbyunjoe/FFXIV-Lightwarden/main/repo.json
 7. Search for Lightwarden and install. In-game, open Lightwarden with `/lw` (or `/lightwarden`). The shipped look (overall settings, Reshade settings) loads by itself the first time. If the Reshade effects didn't enable themselves, enable and drag into this order:
    
    - Lightwarden Light
-   - Lightwarden Convolution Bloom
+   - Lightwarden Convolution Bloom (pre-tonemap)
    - Lightwarden Diffusion (pre-tonemap)
    - Lightwarden Halation (pre-tonemap)
+   - Lightwarden Tonemap
    - Lightwarden DoF
    - Lightwarden Motion Blur
    - Lightwarden Lens Flare
