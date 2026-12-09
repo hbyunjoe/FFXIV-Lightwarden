@@ -10,7 +10,7 @@ It really only started off because I disliked how bright nights are in FFXIV and
 
 Fair warning: it requires capable hardware, so check [Performance](#performance) before diving in.
 
-**Status: initial public release (Dec. 4). Feature complete. Verified and memeory addresses updated for FFXIV 7.58hf1. Expect bugs and crashes and please provide as much information as possible such as your Dalamud crash log and Reshade crash log at the minimum**
+**Status: Largely feature complete. Verified and memeory addresses updated for FFXIV 7.58hf1. Expect bugs and crashes and please provide as much information as possible such as your Dalamud crash log and Reshade crash log at the minimum**
 
 <p align="center"><a href="https://www.youtube.com/watch?v=k-BZbfJ0gRQ">Showcase video</a> · <a href="#key-features">Key features</a> · <a href="FEATURES.md">Every feature</a> · <a href="#more-comparisons">Comparisons</a> · <a href="HOW-IT-WORKS.md">How it works</a> · <a href="LIMITATIONS.md">Known limitations</a> · <a href="#quick-start">Quick start</a> · <a href="INSTALL.md">Full installation guide</a></p>
 
@@ -33,7 +33,7 @@ Fair warning: it requires capable hardware, so check [Performance](#performance)
 - **Nights and lights:** moonlight, and lamps, lanterns and windows that light the world.
 - **Fantastical volumetrics:** fog with light shafts through it, mist that rolls in and moves around you and your spells, volumetric clouds.
 - **Immersive weather:** new rain and snow, wet streets and puddles that ripple and splash under your feet, snow that settles, and wind through the grass and trees.
-- **Water improvements:** true reflections, wakes, ripples, foam, and caustics above and below the surface.
+- **Water improvements:** hybrid planar + SS + pixel projected reflections, wakes, ripples, foam, and caustics.
 - **Character rendering improvements:** skin that glows where light shines through it, softer hair, eyes that catch the light (pupils react too!), older gear's metal shining like Dawntrail's, and feet that land on stairs and slopes.
 - **A real camera:** a cinematic autofocus for cutscenes that finds the speaker's eye, depth of field and lens flare that behave like a real lens, and tonemappers. GPose, click to focus, or take a stacked depth-of-field still.
 - **Effects separate from DoF:** a common problem with FFXIV Reshade DoF is effects often are excluded from the depth map, Lightwarden avoids this (for the most part - if the effects are too small, they'll still be occluded).
@@ -54,21 +54,20 @@ Remove anything on the [conflicts](INSTALL.md#conflicts) list before installing.
 
 Video guide here: [Installing Lightwarden from scratch](https://www.youtube.com/watch?v=xdgKnypPvN8). The full written guide is [INSTALL.md](INSTALL.md).
 
+0. I cannot possibly account for everyone's unique setups, but remove/rename REST (Reshade Effect Shader Toggler) and rename/backup your existing Reshade.ini and Reshade preset before starting.
 1. Check the [requirements](#requirements) above and the [conflicts](INSTALL.md#conflicts) first.
 2. Install [XIVLauncher](https://goatcorp.github.io/) (with Dalamud) and ReShade with full add-on support and its Standard effects, for `ffxiv_dx11.exe`.
-3. With the game closed, copy what's inside the release's `game folder` into your game folder: `Lightwarden.addon64` next to `ffxiv_dx11.exe`, the effects into `reshade-shaders\Shaders` and the LUT texture into `reshade-shaders\Textures`.
-4. In the game's graphics settings: Shadow Softening on **Weak** or **Strong** (not Strongest), Ambient Occlusion on **GTAO**, Depth of Field **on** and Real-Time Reflections **on**.
-5. In Dalamud, add the Lightwarden repository, install the plugin, and set Dalamud's ReShade handling to **ReShade Addon (reshade_overlay)** so its windows don't get affected by DoF.
+3. Copy what's inside the release's `game folder` into your game folder: `Lightwarden.addon64` next to `ffxiv_dx11.exe`, the effects into `reshade-shaders\Shaders` and the LUT texture into `reshade-shaders\Textures`.
+4. In the Reshade menu (hit the 'Home' key), don't enable any effects yet, at the bottom, under "Global Preprocessor Definitions, set `RESHADE_DEPTH_INPUT_IS_REVERSED` to `1`. If it isn't in the list, click **+**, paste the string in and set it to `1`. `RESHADE_DEPTH_INPUT_IS_UPSIDE_DOWN` and `RESHADE_DEPTH_INPUT_IS_LOGARITHMIC` stay at `0`. Also check ReShade's Add-ons tab: Generic Depth must stay on. Effect Runtime Sync doesn't matter.
+5. In the game's graphics settings: Real-Time Reflections **on**, Shadow Softening on **Weak** or **Strong** (not Strongest), Ambient Occlusion on **GTAO**, and Depth of Field **on**.
+6. In Dalamud, go to the Experimental Tab, add the Lightwarden repository (copy URL from the code below), and set Dalamud's ReShade handling to **ReShade Addon (reshade_overlay)** so its windows don't get affected by DoF.
 ```
 https://raw.githubusercontent.com/hbyunjoe/FFXIV-Lightwarden/main/repo.json
 ```
-6. Restart the game and open Lightwarden with `/lw` (or `/lightwarden`). The shipped look loads by itself the first time,
-   and Lightwarden switches its effects on in ReShade. Then, in ReShade's Home tab, drag these six into this order:
+7. Search for Lightwarden and install the plugin as usual in the Dalamud window, and in-game, open Lightwarden with `/lw` (or `/lightwarden`). The shipped look (overall settings, Reshade settings) loads by itself the first time, and Lightwarden switches its effects on in ReShade. If the Reshade effects didn't enable themselves, drag these six into this order:
    Lightwarden DoF, Motion Blur, Lens Flare, Lens, Grade, Finish ([why](INSTALL.md#7-enable-the-reshade-effects-and-put-them-in-order)).
    
-7. Set `RESHADE_DEPTH_INPUT_IS_REVERSED` to `1`. If it isn't in the list, click **+**, paste the name in and set it to `1`. `RESHADE_DEPTH_INPUT_IS_UPSIDE_DOWN` and `RESHADE_DEPTH_INPUT_IS_LOGARITHMIC` stay at `0`. Also check ReShade's Add-ons tab: Generic Depth must stay on. Lightwarden builds on it (its depth of field and the soft hair edges in the depth use it). Effect Runtime Sync doesn't matter either way.
-8. 
-   You should be set!
+8. You should be set!
    
 For the full step-by-step guide, including updating and uninstalling, see **[INSTALL.md](INSTALL.md)**.
 
