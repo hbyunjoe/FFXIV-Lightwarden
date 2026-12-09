@@ -2,6 +2,27 @@
 
 As of right now confirmed working on nVidia cards from 30, 40, and 50 series and AMD RX 6000, 7000, 9000 series (though no water reflections on RX 9000; driver level bug). But open to more people's feedback, please don't feel bad about opening an issue tracker/dming/commenting, etc. I will try to get back to you.
 
+## Quick start
+
+Video guide here: [Installing Lightwarden from scratch](https://www.youtube.com/watch?v=xdgKnypPvN8). The full written guide is [INSTALL.md](INSTALL.md).
+
+0. I cannot possibly account for everyone's unique setups, but remove/rename REST (Reshade Effect Shader Toggler) and rename/backup your existing Reshade.ini and Reshade preset before starting.
+1. Check the [requirements](#requirements) above and the [conflicts](INSTALL.md#conflicts) first.
+2. Install [XIVLauncher](https://goatcorp.github.io/) (with Dalamud) and ReShade with full add-on support and its Standard effects, for `ffxiv_dx11.exe`.
+3. Copy what's inside the release's `game folder` into your game folder: `Lightwarden.addon64` next to `ffxiv_dx11.exe`, the effects into `reshade-shaders\Shaders` and the LUT texture into `reshade-shaders\Textures`.
+4. In the Reshade menu (hit the 'Home' key), don't enable any effects yet, at the bottom, under "Global Preprocessor Definitions, set `RESHADE_DEPTH_INPUT_IS_REVERSED` to `1`. If it isn't in the list, click **+**, paste the string in and set it to `1`. `RESHADE_DEPTH_INPUT_IS_UPSIDE_DOWN` and `RESHADE_DEPTH_INPUT_IS_LOGARITHMIC` stay at `0`. Also check ReShade's Add-ons tab: Generic Depth must stay on. Effect Runtime Sync doesn't matter.
+5. In the game's graphics settings: Real-Time Reflections **on**, Shadow Softening on **Weak** or **Strong** (not Strongest), Ambient Occlusion on **GTAO**, and Depth of Field **on**.
+6. In Dalamud, go to the Experimental Tab, add the Lightwarden repository (copy URL from the code below), and set Dalamud's ReShade handling to **ReShade Addon (reshade_overlay)** so its windows don't get affected by DoF.
+```
+https://raw.githubusercontent.com/hbyunjoe/FFXIV-Lightwarden/main/repo.json
+```
+7. Search for Lightwarden and install the plugin as usual in the Dalamud window, and in-game, open Lightwarden with `/lw` (or `/lightwarden`). The shipped look (overall settings, Reshade settings) loads by itself the first time, and Lightwarden switches its effects on in ReShade. If the Reshade effects didn't enable themselves, drag these six into this order:
+   Lightwarden DoF, Motion Blur, Lens Flare, Lens, Grade, Finish ([why](INSTALL.md#7-enable-the-reshade-effects-and-put-them-in-order)).
+   
+8. You should be set!
+   
+For the full step-by-step guide, including updating and uninstalling, see **[INSTALL.md](INSTALL.md)**.
+
 # Lightwarden
 
 Lightwarden is a graphics overhaul for Final Fantasy XIV. Unlike traditional ReShade shaders and presets, it doesn't just work on the final image. It replaces and extends parts of the game's own rendering pipeline to give it a more modern look, in the spirit of what ENB did for Skyrim, without replacing any of the game's textures or models. The goal isn't to make FFXIV look like a different game, but to make the world that's already there feel more immersive.
@@ -43,33 +64,12 @@ Every page of the plugin and what its options do: **[FEATURES.md](FEATURES.md)**
 
 ## Requirements
 
+Remove anything on the [conflicts](INSTALL.md#conflicts) list before installing.
+
 - Windows 10 or 11, and Final Fantasy XIV launched with XIVLauncher and Dalamud
 - ReShade with full add-on support and its Standard effects package (tested with ReShade 6.8)
 - A graphics card with Direct3D feature level 11.1. Developed and tested on an RTX 4090 (see [known limitations](LIMITATIONS.md))
 - NVIDIA card if you want DLSS. Lightwarden's look was tuned and created for full resolution (DLAA). I have not tested this any other card. So far confirmed working with someone else's 4090 as well.
-
-Remove anything on the [conflicts](INSTALL.md#conflicts) list before installing.
-
-## Quick start
-
-Video guide here: [Installing Lightwarden from scratch](https://www.youtube.com/watch?v=xdgKnypPvN8). The full written guide is [INSTALL.md](INSTALL.md).
-
-0. I cannot possibly account for everyone's unique setups, but remove/rename REST (Reshade Effect Shader Toggler) and rename/backup your existing Reshade.ini and Reshade preset before starting.
-1. Check the [requirements](#requirements) above and the [conflicts](INSTALL.md#conflicts) first.
-2. Install [XIVLauncher](https://goatcorp.github.io/) (with Dalamud) and ReShade with full add-on support and its Standard effects, for `ffxiv_dx11.exe`.
-3. Copy what's inside the release's `game folder` into your game folder: `Lightwarden.addon64` next to `ffxiv_dx11.exe`, the effects into `reshade-shaders\Shaders` and the LUT texture into `reshade-shaders\Textures`.
-4. In the Reshade menu (hit the 'Home' key), don't enable any effects yet, at the bottom, under "Global Preprocessor Definitions, set `RESHADE_DEPTH_INPUT_IS_REVERSED` to `1`. If it isn't in the list, click **+**, paste the string in and set it to `1`. `RESHADE_DEPTH_INPUT_IS_UPSIDE_DOWN` and `RESHADE_DEPTH_INPUT_IS_LOGARITHMIC` stay at `0`. Also check ReShade's Add-ons tab: Generic Depth must stay on. Effect Runtime Sync doesn't matter.
-5. In the game's graphics settings: Real-Time Reflections **on**, Shadow Softening on **Weak** or **Strong** (not Strongest), Ambient Occlusion on **GTAO**, and Depth of Field **on**.
-6. In Dalamud, go to the Experimental Tab, add the Lightwarden repository (copy URL from the code below), and set Dalamud's ReShade handling to **ReShade Addon (reshade_overlay)** so its windows don't get affected by DoF.
-```
-https://raw.githubusercontent.com/hbyunjoe/FFXIV-Lightwarden/main/repo.json
-```
-7. Search for Lightwarden and install the plugin as usual in the Dalamud window, and in-game, open Lightwarden with `/lw` (or `/lightwarden`). The shipped look (overall settings, Reshade settings) loads by itself the first time, and Lightwarden switches its effects on in ReShade. If the Reshade effects didn't enable themselves, drag these six into this order:
-   Lightwarden DoF, Motion Blur, Lens Flare, Lens, Grade, Finish ([why](INSTALL.md#7-enable-the-reshade-effects-and-put-them-in-order)).
-   
-8. You should be set!
-   
-For the full step-by-step guide, including updating and uninstalling, see **[INSTALL.md](INSTALL.md)**.
 
 ## How it works
 
