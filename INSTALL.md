@@ -168,11 +168,12 @@ As the README says, support may be limited, so this is mostly a guide to helping
 
 ## Optional: HDR output
 
+HDR will not work if you are in exclusive fullscreen, change to borderless windowed.
 HDR output is built into Lightwarden's add-on, so nothing else is needed:
 
-1. Turn on HDR in Windows, and turn off RTX HDR and Auto HDR for the game.
+1. Turn on HDR in Windows, and turn off RTX HDR and Windows Auto HDR for the game.
 2. Make sure Lightwarden Tonemap is ticked in ReShade (it is on by default).
 3. On the simple page, under **Screen**, open **HDR output**, tick **HDR output** and the box that lets Lightwarden show HDR itself, then restart the game.
-4. Set **Peak** to the brightest your screen shows (if you're unsure, Windows HDR Calibration tool may show this) and **Paper white** to taste.
+4. Set **Peak** to the brightest your screen shows (if you're unsure, Windows HDR Calibration tool roughly shows this) and **Paper white** to taste.
 
 The line under the sliders says whether it's on. The game's UI and Dalamud's windows keep to the UI brightness you set there.
