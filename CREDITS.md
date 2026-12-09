@@ -38,6 +38,7 @@ Thanks to those who reported issues and helped me:
 Lightwarden includes or is based on the following third-party work. Their licence notices are in the [licenses](licenses) folder and ship with every release:
 
 - **ReShade's add-on headers** (Patrick Mours): BSD 3-Clause. [Notice](licenses/THIRD-PARTY-LICENSE-ReShade.md)
+- **AMD FidelityFX Super Resolution** (Advanced Micro Devices): the two DLLs in the Lightwarden-FSR folder, shipped unchanged, under AMD's own licence. [Notice](licenses/THIRD-PARTY-LICENSE-AMD-FSR.md)
 - **The Gran Turismo 7 tonemapper**, after Polyphony Digital's reference code (2025): MIT. [Notice](licenses/THIRD-PARTY-LICENSE-GT7.txt)
 - **The minimal AgX implementation** (Benjamin Wrensch, Missing Deadlines, 2024), whose matrices and curve fit Lightwarden's AgX uses: MIT. [Notice](licenses/THIRD-PARTY-LICENSE-AgX.txt)
 - **Stephen Hill's ACES fit**, as published in BakingLab (MJP and David Neubelt, 2016): MIT. [Notice](licenses/THIRD-PARTY-LICENSE-ACES.txt)
