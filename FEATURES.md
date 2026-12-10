@@ -68,6 +68,7 @@ A cutscene autofocus that works like a focus puller.
 - **The sun just off screen** still flares, through the game's collision.
 - **Veiling glare:** a faint wash over the frame from the lens's inner reflections.
 - **Lens dirt:** a hand-made dirt picture on the front glass, lit where bright light falls on the lens (and by the Physical flare's sun and ghosts). Very subtle by default; you can use your own picture.
+- **Softer glows:** shrinks and softens the wide glow sprites round fires, lamps, certain mounts and pets, spells, and the large aetherytes, keeping their bright cores and sparkles. Works with or without Lightwarden's fog.
 
 ### Lens
 
@@ -156,6 +157,7 @@ A cutscene autofocus that works like a focus puller.
 
 - **Light shafts in the fog:** froxel-based volumetric fog that's dark where the sun is blocked along your view and bright where it gets through, with smooth edges and steadiness at cuts.
 - **Indoors:** inn rooms, housing interiors and private chambers leave out the outdoor fog, mist and air effects.
+- **The fog takes the sky's colour:** the game's distance fog and Lightwarden's haze and mist take the colour of the sky behind them, so far ground fades into the sky in place of a tint of its own.
 
 ### Effects in fog
 
@@ -198,6 +200,7 @@ A cutscene autofocus that works like a focus puller.
 - **Lightwarden reflections:** screen-space reflections on the scenery, reflecting only as much as each material should, with the game's probe where the screen has nothing.
 - **Characters' gear reflects the screen:** armour, weapons and jewellery.
 - **Older gear's metal like newer gear's:** older gear's metal reflects and catches sun, lamp and camera-light highlights the way Dawntrail's does.
+- **Steadier rough reflections:** fewer flickering specks in reflections on rough surfaces, most visible at low render sizes.
 
 ### Materials
 
