@@ -1,23 +1,3 @@
-// Lightwarden - the ground from the world's own models: the game's side (plugin 1.201; the geometry is WorldGroundMath.cs).
-//
-// What it does: about once a second (the frame update's thread; sooner while a followed character moves away from where the last
-// walk found it) the zone's placed scenery parts are walked, as the lamp bake walks them (LampBake.cs Scan: LayoutWorld's active
-// layout, its BgPart instances, the visible ones, each one's place and its model's path). Those whose model reaches within Reach of
-// a followed character (the foot IK's, in gameplay or a cutscene) are wanted, and so are the terrain's plates there (the ground
-// itself: without it a rock's foot buried under the ground would pass for the ground). A worker reads each wanted model from the
-// game's files (Lumina, as the lamp bake reads them: the best level of detail; water, light shafts, fog, scrolling overlays and
-// decals left out; cut-out materials marked), places it, and keeps its walkable triangles (GroundPiece). The set is swapped whole
-// (GroundSet); Ground() reads it from any thread (the animation hook asks it) with no lock.
-//
-// A part's place in the layout doesn't say where its model is (LampBake.cs: in the Studium half the parts' models are centred over
-// 5 m from it, one 67 m): so a model's own bounds are read once (the worker), each placed part's sphere made from them, and until a
-// part's are known it is looked at from farther off (Wide) to ask for them.
-//
-// What it is not: the collision. Where a wanted part isn't read yet, nothing is answered (GroundSet's circles). A part that moves (a
-// lift, a door: seen at another place between two walks) is left out until it has stood still again. Anything the layout doesn't
-// place (housing furniture) isn't here. In all of these the caller keeps the screen's ground or the collision's.
-//
-// Nothing is written to the game; its memory is read on the frame update's thread only (the worker reads files).
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -38,15 +18,15 @@ namespace Lightwarden;
 
 internal sealed unsafe class WorldGround
 {
-    public const float Reach = 5f;                 // m round each followed character: the parts reaching this near are read
-    public const float Wide = 25f;                 // m: a part whose model's bounds aren't known yet is asked for them from this far
-    public const float ScanEvery = 1.0f;           // s between two walks of the layout ...
-    public const float ScanMoved = 2.0f;           // ... or sooner once a followed character is this far (m) from all the last walk's, at most
-    public const float ScanSoonest = 0.25f;        // ... this often (s)
-    public const int MaxParts = 600;               // the nearest this many
-    public const long MaxModelBytes = 96L << 20;   // the models kept by the worker (their positions and indices)
-    public const long MaxPieceBytes = 128L << 20;  // the placed pieces kept
-    public const long MovingFor = 10_000;          // ms a part seen moving is left out, and then until it is seen still
+    public const float Reach = 5f;
+    public const float Wide = 25f;
+    public const float ScanEvery = 1.0f;
+    public const float ScanMoved = 2.0f;
+    public const float ScanSoonest = 0.25f;
+    public const int MaxParts = 600;
+    public const long MaxModelBytes = 96L << 20;
+    public const long MaxPieceBytes = 128L << 20;
+    public const long MovingFor = 10_000;
 
     private sealed class ModelTris
     {
@@ -57,15 +37,14 @@ internal sealed unsafe class WorldGround
     private sealed class Placed
     {
         public string Path = ""; public Pose At; public GroundPiece? Piece;
-        public bool Built, Asked, Hold, Over;      // Hold: it moved lately, built once it is seen still; Over: left out for the cap
+        public bool Built, Asked, Hold, Over;
         public long Seen; public float Near; public Vector3 C; public float R;
     }
     private readonly record struct Sphere(Pose At, string Path, Vector3 C, float R, long Seen);
 
-    // the frame update's thread
     private readonly Dictionary<nint, Placed> placed = new();
     private readonly Dictionary<nint, long> movingUntil = new();
-    private readonly Dictionary<nint, Sphere> spheres = new();          // placed parts whose model's bounds are known: their world sphere
+    private readonly Dictionary<nint, Sphere> spheres = new();
     private readonly HashSet<string> boundsAsked = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<(string Path, float X, float Z)> plates = new();
     private float plateHalf;
@@ -74,35 +53,33 @@ internal sealed unsafe class WorldGround
     private uint zone = uint.MaxValue;
     private long lastScan;
     private bool dirty;
-    // the worker's (jobs in, results out); a visit's generation, so an earlier zone's work is dropped
     private readonly ConcurrentQueue<(int Gen, nint Key, string Path, Pose At, bool BoundsOnly)> jobs = new();
     private readonly ConcurrentQueue<(int Gen, nint Key, string Path, Pose At, GroundPiece? Piece)> done = new();
-    private readonly ConcurrentDictionary<string, (Vector3 C, float R)> modelBounds = new(StringComparer.OrdinalIgnoreCase);   // the worker writes
-    private readonly Dictionary<string, ModelTris?> models = new(StringComparer.OrdinalIgnoreCase);   // (the worker's alone)
-    private readonly Dictionary<string, byte> materialKind = new(StringComparer.OrdinalIgnoreCase);   // (the worker's alone) 0 not ground, 1 ground, 2 a cut-out
-    private long modelBytes;                                                                           // (the worker's alone)
+    private readonly ConcurrentDictionary<string, (Vector3 C, float R)> modelBounds = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, ModelTris?> models = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, byte> materialKind = new(StringComparer.OrdinalIgnoreCase);
+    private long modelBytes;
     private Task? worker;
     private volatile int gen;
     private volatile bool stopping;
-    private bool purge;                              // the worker's caches to be let go once it is idle (the frame thread's)
-    // read from any thread
+    private bool purge;
     private volatile GroundSet set = GroundSet.Empty;
-    private int asked, answered;                     // this frame's (Interlocked)
+    private int asked, answered;
 
     public string Status { get; private set; } = "Off.";
-    public int Parts { get; private set; }           // wanted at the last walk
-    public int Pieces { get; private set; }          // with walkable ground, in use
-    public int Waiting { get; private set; }         // wanted, not read yet
-    public int LeftOut { get; private set; }         // over the memory cap
+    public int Parts { get; private set; }
+    public int Pieces { get; private set; }
+    public int Waiting { get; private set; }
+    public int LeftOut { get; private set; }
     public int Walked { get; private set; }
     public float WalkMs { get; private set; }
     public float PieceMb { get; private set; }
-    public int WideMost { get; private set; }        // the most wide triangles in one piece (each is tested at every point in its box)
+    public int WideMost { get; private set; }
     public int AskedLast { get; private set; }
     public int AnsweredLast { get; private set; }
     public bool Ready => set.Pieces.Length > 0;
 
-    /// <summary>The ground under a point near the collision's ground there. False: not known here (keep the other sources').</summary>
+    /// <summary>The ground under a point near the collision's ground there.</summary>
     public bool Ground(float x, float z, float collision, out float height, out Vector3 normal)
     {
         var s = set;
@@ -127,17 +104,16 @@ internal sealed unsafe class WorldGround
         purge = true;
     }
 
-    /// <summary>Once a frame, the frame update's thread. points: where the followed characters stand (world).</summary>
+    /// <summary>Once a frame, the frame update's thread.</summary>
     public void Frame(bool on, bool inWorld, uint territory, IReadOnlyList<Vector3> points, IDataManager data)
     {
         AskedLast = Interlocked.Exchange(ref asked, 0);
         AnsweredLast = Interlocked.Exchange(ref answered, 0);
-        // the worker's caches let go once it is idle (a zone left, or switched off): its dictionaries are its own while it runs
         if (purge && (worker == null || worker.IsCompleted))
         {
             purge = false;
             models.Clear(); materialKind.Clear(); modelBounds.Clear(); modelBytes = 0;
-            boundsAsked.Clear();   // (with the bounds: what was asked meanwhile is asked again)
+            boundsAsked.Clear();
         }
         if (!on || !inWorld)
         {
@@ -149,11 +125,10 @@ internal sealed unsafe class WorldGround
         var now = Environment.TickCount64;
         try
         {
-            // what the worker finished
             while (done.TryDequeue(out var r))
             {
                 if (r.Gen != gen || !placed.TryGetValue(r.Key, out var pl) || pl.At != r.At
-                    || !string.Equals(pl.Path, r.Path, StringComparison.OrdinalIgnoreCase)) continue;   // (another visit's, or it moved on)
+                    || !string.Equals(pl.Path, r.Path, StringComparison.OrdinalIgnoreCase)) continue;
                 pl.Piece = r.Piece; pl.Built = true; dirty = true;
             }
             var scanned = true;
@@ -177,12 +152,11 @@ internal sealed unsafe class WorldGround
         {
             Plugin.Log.Warning($"Lightwarden: the ground from the world's models: {ex.Message}");
             Forget();
-            lastScan = now;   // (the next walk a second on, not every frame)
+            lastScan = now;
             Status = "Stopped for a moment: " + ex.Message;
         }
     }
 
-    // a followed character is over ScanMoved from every place a character stood at the last walk
     private static bool MovedAway(Vector3[] pts, Vector3[] last)
     {
         foreach (var p in pts)
@@ -201,7 +175,6 @@ internal sealed unsafe class WorldGround
         return near - r;
     }
 
-    // the terrain's plates, once a layout (LampBake.FindTerrain's way: the zone's terrain folder, its terrain.tera)
     private void FindPlates(LayoutManager* layout, IDataManager data)
     {
         if (plateTried && plateLayout == (nint)layout && plateZone == layout->TerritoryTypeId) return;
@@ -237,13 +210,11 @@ internal sealed unsafe class WorldGround
         var layout = world == null ? null : world->ActiveLayout;
         if (layout == null)
         {
-            // (nothing to walk: what was known is let go, not left standing)
             if (placed.Count > 0 || set.Pieces.Length > 0) { placed.Clear(); spheres.Clear(); set = GroundSet.Empty; Parts = 0; Pieces = 0; Waiting = 0; }
             return false;
         }
         var t0 = Stopwatch.GetTimestamp();
         try { FindPlates(layout, data); } catch { plates.Clear(); }
-        // the followed characters' middle and how far they stand from it: one distance settles most parts
         var mid = Vector3.Zero;
         foreach (var q in pts) mid += q;
         mid /= pts.Length;
@@ -265,7 +236,6 @@ internal sealed unsafe class WorldGround
                 if (!float.IsFinite(pos.X + pos.Y + pos.Z + sphere)) continue;
                 var k = (nint)inst;
                 var known = spheres.TryGetValue(k, out var sp);
-                // (far from everyone, by its known sphere or, not known, by its place from Wide off)
                 var far = known ? Vector3.Distance(sp.C, mid) - sp.R - midR - Reach : Vector3.Distance(pos, mid) - sphere - midR - Wide;
                 if (far > 0f && !(known && sp.At.Pos != pos)) continue;
                 Quaternion rot = g->Rotation;
@@ -290,7 +260,6 @@ internal sealed unsafe class WorldGround
                     }
                     else
                     {
-                        // its model's bounds asked for, once a model; meanwhile its place and the layout's sphere
                         if (boundsAsked.Add(path)) jobs.Enqueue((gen, 0, path, default, true));
                         c = pos; r = sphere;
                     }
@@ -300,7 +269,6 @@ internal sealed unsafe class WorldGround
                 want.Add((near, k, path, at, c, r));
             }
         Walked = walked;
-        // the terrain's plates under the followed characters (a part each at its place, never moving; keys below zero)
         for (var i = 0; i < plates.Count; i++)
         {
             var (platePath, x, z) = plates[i];
@@ -315,7 +283,6 @@ internal sealed unsafe class WorldGround
         {
             if (movingUntil.TryGetValue(k, out var until) && now < until)
             {
-                // (seen moving lately: left out; if it still moves, the time starts again)
                 if (placed.TryGetValue(k, out var mv)) { if (mv.At != at) movingUntil[k] = now + MovingFor; placed.Remove(k); dirty = true; }
                 continue;
             }
@@ -324,16 +291,14 @@ internal sealed unsafe class WorldGround
             {
                 if (pl.At != at || !string.Equals(pl.Path, path, StringComparison.OrdinalIgnoreCase))
                 {
-                    // it moved between two walks (a lift, a door, a ship): left out for a while; the collision has it
                     movingUntil[k] = now + MovingFor;
                     placed.Remove(k); dirty = true;
                     continue;
                 }
-                if (pl.Hold) { pl.Hold = false; dirty = true; }   // (seen still at the same place a second time: built now)
+                if (pl.Hold) { pl.Hold = false; dirty = true; }
             }
             else
             {
-                // (one that moved lately is only looked at this time: built when the next walk finds it at the same place)
                 pl = new Placed { Path = path, At = at, Hold = wasMoving };
                 placed[k] = pl;
                 dirty = true;
@@ -345,7 +310,6 @@ internal sealed unsafe class WorldGround
                 if (!pl.Asked && !pl.Hold) { pl.Asked = true; jobs.Enqueue((gen, k, path, at, false)); }
             }
         }
-        // those no longer wanted; the moving ones' times run out; the known spheres of parts not seen for a while
         List<nint>? gone = null;
         foreach (var (k, pl) in placed) if (pl.Seen != now) (gone ??= new List<nint>()).Add(k);
         if (gone != null) { foreach (var k in gone) placed.Remove(k); dirty = true; }
@@ -369,8 +333,6 @@ internal sealed unsafe class WorldGround
     private void Publish()
     {
         dirty = false;
-        // the nearest first under the cap; a wanted part that isn't read, is held, or is left out for the cap: a circle in which
-        // nothing is answered (its top may be the ground there)
         var all = new List<Placed>(placed.Values);
         all.Sort((a, b) => a.Near.CompareTo(b.Near));
         var list = new List<GroundPiece>();
@@ -380,7 +342,7 @@ internal sealed unsafe class WorldGround
         foreach (var pl in all)
         {
             pl.Over = false;
-            if (pl.Built && pl.Piece == null) continue;                       // (read: nothing walkable in it, or unreadable)
+            if (pl.Built && pl.Piece == null) continue;
             if (pl.Built && bytes + pl.Piece!.Bytes <= MaxPieceBytes)
             {
                 bytes += pl.Piece.Bytes; list.Add(pl.Piece); wide = Math.Max(wide, pl.Piece.Wide);
@@ -393,7 +355,6 @@ internal sealed unsafe class WorldGround
         Pieces = list.Count; PieceMb = bytes / 1048576f; LeftOut = over; WideMost = wide;
     }
 
-    // the worker: a job a placed part, or a model's bounds alone; each model read once and kept
     private void Work(IDataManager data)
     {
         while (!stopping && jobs.TryDequeue(out var job))
@@ -433,7 +394,6 @@ internal sealed unsafe class WorldGround
             {
                 m = new ModelTris { Used = now };
                 var model = new Model(mdl, Model.ModelLod.High, 1);
-                // a terrain plate with the ground itself among its meshes: its shadow stand-ins are left out (LampBake.PlateLeavesOut)
                 var plate = LampBake.IsPlate(path);
                 var plateHasGround = false;
                 if (plate)
@@ -451,7 +411,6 @@ internal sealed unsafe class WorldGround
                             if (t is Mesh.MeshType.Shadow or Mesh.MeshType.TerrainShadow) isStandIn = true;
                             if (t is Mesh.MeshType.Water or Mesh.MeshType.VerticalFog or Mesh.MeshType.LightShaft or Mesh.MeshType.Glass) skip = true;
                         }
-                    // (a part's shadow stand-in is not what is seen; a plate's is kept only when the plate has no ground of its own)
                     if (isStandIn && !isGround && (!plate || plateHasGround)) skip = true;
                     if (skip) continue;
                     var kind = MaterialKind(data, mesh.Material);
@@ -474,7 +433,6 @@ internal sealed unsafe class WorldGround
         }
         catch (Exception ex)
         {
-            // (remembered as unreadable: not read again for every part that uses it)
             Plugin.Log.Debug($"Lightwarden: the ground from the world's models couldn't read {path}: {ex.Message}");
             m = null;
         }
@@ -483,7 +441,6 @@ internal sealed unsafe class WorldGround
         var centre = has ? (min + max) * 0.5f : Vector3.Zero;
         modelBounds[path] = (centre, has ? Vector3.Distance(max, centre) : 0f);
         if (m != null) modelBytes += m.Bytes;
-        // over the cap: the ones not used for longest go (a placed piece keeps its own triangles; the model is only for placing more)
         if (modelBytes > MaxModelBytes)
         {
             var byAge = new List<(long Used, string Path)>();
@@ -499,9 +456,6 @@ internal sealed unsafe class WorldGround
         return m;
     }
 
-    // a material's surface as ground, by the rule the lamp bake has for what casts a shadow (LampBake.ShadowRule): nothing (water, a
-    // light shaft, fog, a scrolling overlay, a decal, a cut-out cut away whole): 0; a cut-out (leaves, a grating): 2; else 1. Not
-    // read: 1.
     private byte MaterialKind(IDataManager data, Material? mat)
     {
         if (mat == null) return 1;

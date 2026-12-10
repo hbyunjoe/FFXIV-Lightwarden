@@ -9,46 +9,40 @@ using Vector4 = System.Numerics.Vector4;
 
 namespace Lightwarden;
 
-// (1.76 WF) Scenery's see-through effects take the scene's light: the effects the map places (the zone's layout, LayoutWorld.ActiveLayout,
-// type Vfx = 4, and the Vfx instances inside its shared groups), read on the framework thread every half second while the option is on,
-// never written. The nearest that can be in view are handed to the add-on as spheres (SharedBridge.PublishSceneryFx):
-// only effect pixels inside one are lit, so a spell cast away from them stays as the game draws it. Any error turns the reading off for the
-// session (the list then empty: nothing is lit).
 internal sealed unsafe class SceneryFx
 {
     public const int MaxSpheres = 32;
     public sealed class Entry
     {
         public string Path = "";
-        public Vector3 Pos;            // GetTranslation
+        public Vector3 Pos;
         public Vector3 Scale = Vector3.One;
-        public Vector4 Bounds;         // GetSphereBounds: centre, radius (0: none given)
+        public Vector4 Bounds;
         public bool Active, Loaded, FromGroup;
         public float FadeFarEnd;
-        public float Distance;         // from the camera
+        public float Distance;
         public bool InView;
-        public Vector4 Sphere;         // what the add-on gets: centre, radius (m)
+        public Vector4 Sphere;
     }
 
     public bool Broken { get; private set; }
     public string BrokenWhy { get; private set; } = "";
-    public int Total { get; private set; }               // the map's placed effects (layout + shared groups)
-    public int FromGroups { get; private set; }          // ... of them found only inside shared groups
-    public int Near { get; private set; }                 // within reach of the camera
-    public int InView { get; private set; }               // ... and possibly in view
-    public IReadOnlyList<Entry> All => all;                // every one read last
-    public IReadOnlyList<Vector4> Spheres => spheres;      // the ones handed over (nearest in view first)
+    public int Total { get; private set; }
+    public int FromGroups { get; private set; }
+    public int Near { get; private set; }
+    public int InView { get; private set; }
+    public IReadOnlyList<Entry> All => all;
+    public IReadOnlyList<Vector4> Spheres => spheres;
     public Vector3 Origin { get; private set; }
 
     private readonly List<Entry> all = new();
     private readonly List<Vector4> spheres = new();
     private long lastMs;
-    public const float Reach = 300f;                      // m: farther placed effects are left out
-    public const float SizeFactor = 1.5f, SizeMargin = 1.0f, MinRadius = 2.0f;   // the sphere: max(bounds' radius, scale, 2 m) x 1.5 + 1 m
+    public const float Reach = 300f;
+    public const float SizeFactor = 1.5f, SizeMargin = 1.0f, MinRadius = 2.0f;
 
     public void Clear() { all.Clear(); spheres.Clear(); Total = FromGroups = Near = InView = 0; }
 
-    // camera: its position, the direction it looks, its vertical field of view (radians) and aspect; force: read now (a capture)
     public void Update(bool want, Vector3 camera, Vector3 forward, float fov, float aspect, bool force)
     {
         if (Broken || (!want && !force)) { if (!want) { spheres.Clear(); } return; }
@@ -82,12 +76,10 @@ internal sealed unsafe class SceneryFx
                 if (inst == null || !seen.Add((nint)inst)) continue;
                 Add(inst, false);
             }
-        // the effects inside the map's shared groups (prefabs), if the list above doesn't hold them already
         key = InstanceType.SharedGroup;
         if (layout->InstancesByType.TryGetValuePointer(in key, out var gb) && gb != null && gb->Value != null)
             foreach (var entry in *gb->Value)
                 Walk((SharedGroupLayoutInstance*)entry.Item2.Value, seen, 0);
-        // which can be in view: a sphere within the camera's cone (its larger half-angle, plus the sphere's own size)
         var f = forward.LengthSquared() > 1e-6f ? Vector3.Normalize(forward) : new Vector3(0, 0, -1);
         var half = MathF.Atan(MathF.Tan(Math.Clamp(fov, 0.1f, 3.0f) * 0.5f) * MathF.Max(1f, aspect) * 1.05f);
         var cand = new List<Entry>();
@@ -143,7 +135,6 @@ internal sealed unsafe class SceneryFx
         Total++;
     }
 
-    // the window's line
     public string Line()
     {
         if (Broken) return "The map's placed effects couldn't be read (" + BrokenWhy + "): off for this session, nothing is lit.";

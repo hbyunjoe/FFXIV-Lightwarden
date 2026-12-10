@@ -10,23 +10,15 @@ using SceneObjectType = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.ObjectTyp
 
 namespace Lightwarden;
 
-// (plugin 1.82 SS, add-on 1.82) Two options from his list of Nov 18:
-// - "Sparkle on snow and sand" (Water & Surfaces tab, under "Snow on surfaces"): the add-on (sparkle.hpp, Lightwarden-Sparkle.hlsl) adds glints
-//   fixed in the world on Lightwarden's snow and on the scenery textures he marks in the hex tiling's picker (its second mark, "sparkles";
-//   the same picker, opened from here, the add-on keeps the marks with the picks). Nothing changes while the camera and the sun are still.
-// - "Steps ripple the puddles" (under "Wet surfaces in rain"): every frame update the player's and the nearest characters' feet (their
-//   bones, read as capsule shadows reads them: no hook) go through StepRule (StepRipples.cs); each foot that comes down is a step, and the
-//   last seven (the player's first) go to the add-on, which rings the puddles there (the wet pass's LW_SS build).
-// Both go out every frame update (also while off: the add-on then knows a 1.81 plugin runs, with them off): AtmosBridge.PublishSparkle.
 public sealed partial class Plugin
 {
     internal const uint SparkleAddonMinor = 182;
-    internal const uint SparkleTagAddonMinor = 291;   // (1.199) "Marks without a second draw": the add-on 1.191
-    private const float StepsReach = 15f;     // characters farther than this from you (x or z, m) aren't followed
-    private const int StepsOthers = 5;        // ... nor more than this many besides you (the nearest)
-    private const double StepsKeep = 1.5;     // s: a step is sent this long after its foot came down (the add-on's rings last 1.4 s)
+    internal const uint SparkleTagAddonMinor = 291;
+    private const float StepsReach = 15f;
+    private const int StepsOthers = 5;
+    private const double StepsKeep = 1.5;
     private bool sparkleBroken;
-    internal bool sparkleView;                // "Show where it can sparkle" (not saved)
+    internal bool sparkleView;
     private long sparkleLastTs;
     private long stepsFrameNo;
     private sealed class StepChara { public readonly StepFoot L = new(), R = new(); public Vector3 Root; public bool HaveRoot; public long Frame; }
@@ -34,16 +26,14 @@ public sealed partial class Plugin
     private readonly List<(double Time, bool Player, AtmosBridge.StepSent S)> stepRecent = new();
     private readonly List<(float D2, int Index)> stepCands = new();
     private readonly Dictionary<nint, (int Count, int[] Index, nint[] Name)> stepBones = new();
-    // (1.92) "Splash in puddles" (StepSplash.cs): the game's shallow-water step at your foot where it comes down in a puddle
     private readonly StepSplash stepSplash = new();
-    private float stepSplashLastPuddle = float.NaN;   // how much puddle was under your last step (0..1)
-    private static readonly string[] StepBoneNames = { "j_asi_d_l", "j_asi_e_l", "j_asi_d_r", "j_asi_e_r" };   // the ankles and toes
+    private float stepSplashLastPuddle = float.NaN;
+    private static readonly string[] StepBoneNames = { "j_asi_d_l", "j_asi_e_l", "j_asi_d_r", "j_asi_e_r" };
     internal uint StepsSentLast { get; private set; }
 
     internal bool SparkleAsked => LwOn && config.Sparkle && AddonMinorNow >= SparkleAddonMinor && !sparkleBroken;
     internal bool StepsAsked => LwOn && config.Wet && config.StepRipples && AddonMinorNow >= SparkleAddonMinor && !sparkleBroken && Gm(GameFeature.Characters);
 
-    // the frame update: the settings and the steps to the add-on
     private unsafe void SparkleFrame()
     {
         var ts = Stopwatch.GetTimestamp();
@@ -70,7 +60,6 @@ public sealed partial class Plugin
                 }
                 if (havePlayer)
                 {
-                    // you and the nearest characters on foot within reach
                     stepCands.Clear();
                     for (var i = 0; i < objects.Length; i++)
                     {
@@ -80,7 +69,7 @@ public sealed partial class Plugin
                         if (go->DrawObject->Object.GetObjectType() != SceneObjectType.CharacterBase) continue;
                         var k = go->ObjectKind;
                         if (i != 0 && k != GameObjectKind.Pc && k != GameObjectKind.EventNpc && k != GameObjectKind.Retainer && k != GameObjectKind.BattleNpc) continue;
-                        if (k == GameObjectKind.Pc && ((CharacterStruct*)go)->Mount.MountObject != null) continue;   // (riding: no steps)
+                        if (k == GameObjectKind.Pc && ((CharacterStruct*)go)->Mount.MountObject != null) continue;
                         var p = go->Position;
                         if (!float.IsFinite(p.X) || !float.IsFinite(p.Y) || !float.IsFinite(p.Z)) continue;
                         var dx = p.X - player.X; var dz = p.Z - player.Z;
@@ -107,16 +96,15 @@ public sealed partial class Plugin
                         for (var f = 0; f < 2; f++)
                         {
                             var ankle = f == 0 ? al : ar; var toe = f == 0 ? tl : tr;
-                            var low = ankle.Y < toe.Y ? ankle : toe;   // (the lower of the heel and the toe: the foot's height)
+                            var low = ankle.Y < toe.Y ? ankle : toe;
                             if (!StepRule.Step(f == 0 ? sc.L : sc.R, low, root.Y, body, dt, now, out var weight)) continue;
                             var at = (ankle + toe) * 0.5f;
                             stepRecent.Add((now, i == 0, new AtmosBridge.StepSent { X = at.X, Y = root.Y, Z = at.Z, Weight = weight, TickMs = Environment.TickCount64 }));
-                            if (i == 0 && config.StepSplash && go->ObjectKind == GameObjectKind.Pc) SplashAt(go, at, root.Y, body, now);   // (1.92)
+                            if (i == 0 && config.StepSplash && go->ObjectKind == GameObjectKind.Pc) SplashAt(go, at, root.Y, body, now);
                         }
                     }
                 }
             }
-            // the steps still ringing: yours first, then the newest
             stepRecent.RemoveAll(e => now - e.Time > StepsKeep || now < e.Time);
             if (stepRecent.Count > 64) stepRecent.RemoveRange(0, stepRecent.Count - 64);
             foreach (var e in stepRecent.OrderByDescending(e => e.Player).ThenByDescending(e => e.Time))
@@ -125,7 +113,6 @@ public sealed partial class Plugin
                 if (MathF.Abs(e.S.X - player.X) > 320f || MathF.Abs(e.S.Z - player.Z) > 320f || MathF.Abs(e.S.Y - player.Y) > 5f) continue;
                 list[n++] = e.S;
             }
-            // forget characters not seen for a while
             if ((stepsFrameNo & 255) == 0)
             {
                 List<ulong>? gone = null;
@@ -143,8 +130,6 @@ public sealed partial class Plugin
             config.SparkleSize, 1f - Math.Clamp(float.IsFinite(ovCover) ? ovCover : 0f, 0f, 1f), steps && havePlayer, player, list[..(steps && havePlayer ? n : 0)]);
     }
 
-    // a character's ankles and toes in the world (left then right), from its pose as the game left it (capsule shadows' way: the model
-    // space from the live pose, the draw object's position, turn and scale x its two scale factors); false if they can't be read
     private unsafe bool FeetOf(CharacterBase* chara, out Vector3 al, out Vector3 tl, out Vector3 ar, out Vector3 tr)
     {
         al = tl = ar = tr = default;
@@ -152,12 +137,11 @@ public sealed partial class Plugin
         if (sk == null || sk->PartialSkeletonCount < 1 || sk->PartialSkeletons == null) return false;
         var pose = (nint)sk->PartialSkeletons[0].GetHavokPose(0);
         if (pose == 0) return false;
-        var hk = *(nint*)pose;   // hkaPose.Skeleton (hkaSkeleton*)
+        var hk = *(nint*)pose;
         if (hk == 0) return false;
         var bones = *(nint*)(hk + 0x28);
         var count = *(int*)(hk + 0x30);
         if (bones == 0 || count <= 0 || count > 4096) return false;
-        // the four bones by name, once per skeleton (checked against the names' places every frame)
         if (!stepBones.TryGetValue(hk, out var b) || b.Count != count || !Same(b))
         {
             b = (count, new int[4], new nint[4]);
@@ -206,7 +190,6 @@ public sealed partial class Plugin
         }
     }
 
-    // ---- the Water & Surfaces tab: under "Snow on surfaces"
     private static bool DrawSparkle(Plugin p, Configuration c)
     {
         var changed = false;
@@ -240,7 +223,7 @@ public sealed partial class Plugin
             else ImGui.TextDisabled("Needs the ReShade add-on 1.82 (not seen yet).");
             Ui.TreePop();
         }
-        if (ShowRefinements && c.SparkleOnPicked)   // (1.199; add-on 1.191)
+        if (ShowRefinements && c.SparkleOnPicked)
         {
             changed |= Ui.Checkbox("Marks without a second draw##spark", ref c.SparkleTag);
             if (ImGui.IsItemHovered()) Ui.Tip("Marks the ground as the game draws it, instead of drawing it again. A few surfaces (grass-like ones) can lose "
@@ -275,7 +258,6 @@ public sealed partial class Plugin
         var from = new List<string>();
         if ((st & 8u) != 0) from.Add($"{marks} draw(s) of marked textures");
         if ((st & 16u) != 0) from.Add("Lightwarden's snow");
-        // (1.199; add-on 1.191) "Marks without a second draw": how the marks were made last frame
         var how = (st & 64u) != 0 ? " The marks came from the game's own draws (no second draw)." : "";
         if ((st & 128u) != 0) how += " Some marked draws couldn't be noted that way and got no sparkle.";
         if ((st & 2u) != 0) return "Drawn last frame, on " + string.Join(" and ", from) + "." + how;
@@ -284,16 +266,14 @@ public sealed partial class Plugin
             2 => "Nothing to sparkle on screen now (no marked texture drawn, no snow lying)." + (from.Count > 0 ? " Seen: " + string.Join(", ", from) + "." : ""),
             3 => "Not drawn: the game's sun pass wasn't seen lately (a loading screen, the title?).",
             4 => "Not drawn: the sun pass's targets weren't the light buffers (dynamic resolution?).",
-            5 => "Not drawn: the sky's clear share is 0 now (rain, falling snow, a full overcast), so there is no sun to glint in.",   // (1.190; add-on 1.179)
+            5 => "Not drawn: the sky's clear share is 0 now (rain, falling snow, a full overcast), so there is no sun to glint in.",
             6 => "Not drawn: its shader or states couldn't be made (see ReShade.log).",
             7 => "Not drawn: something earlier skips the game's sun pass (a light-buffer test?).",
-            8 => "Not drawn: the marks noted in the game's own draws couldn't be read at the sun pass (another depth buffer there)." + how,   // (1.199)
+            8 => "Not drawn: the marks noted in the game's own draws couldn't be read at the sun pass (another depth buffer there)." + how,
             _ => "Not drawn last frame.",
         };
     }
 
-    // (1.92) "Splash in puddles": your step came down at `at`; in a puddle (the wet pass's own pattern, with what the add-on was sent),
-    // the game's shallow-water step plays there. Its own try: a fault here turns only the splash off
     private unsafe void SplashAt(GameObject* go, Vector3 at, float ground, float bodySpeed, double now)
     {
         if (stepSplash.Broken) return;
@@ -303,7 +283,7 @@ public sealed partial class Plugin
             stepSplashLastPuddle = puddle;
             if (puddle < StepSplash.InPuddle) return;
             var looks = ((CharacterStruct*)go)->DrawData.CustomizeData;
-            stepSplash.Play(at.X, ground, at.Z, bodySpeed > 3.5f, looks.Race, looks.Sex, wetWeather is 7 or 8 or 10, config.StepSplashVolume, now, Data);   // (the game's own rule for its rain steps: rain, showers, thunderstorms)
+            stepSplash.Play(at.X, ground, at.Z, bodySpeed > 3.5f, looks.Race, looks.Sex, wetWeather is 7 or 8 or 10, config.StepSplashVolume, now, Data);
         }
         catch (Exception ex)
         {
@@ -320,7 +300,6 @@ public sealed partial class Plugin
         return stepSplash.Status + (stepSplash.Broken ? "" : under);
     }
 
-    // ---- under "Rings where drops land" (DrawWet)
     private static bool DrawStepRipples(Plugin p, Configuration c)
     {
         var changed = Ui.Checkbox("Steps ripple the puddles##wet", ref c.StepRipples);
@@ -331,7 +310,6 @@ public sealed partial class Plugin
             ImGui.PushTextWrapPos(0f);
             ImGui.TextDisabled(p.StepRipplesStatusText());
             ImGui.PopTextWrapPos();
-            // (1.92) the game's shallow-water step on top of the normal one
             changed |= Ui.Checkbox("Splash in puddles##wet", ref c.StepSplash);
             if (ImGui.IsItemHovered()) Ui.Tip("Your own steps in puddles play the game's shallow-water sound.\nCost: none.");
             if (c.StepSplash)

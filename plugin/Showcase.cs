@@ -1,15 +1,3 @@
-// (plugin 1.152, add-on 1.147) Showcase, stage 1: "The game's own picture". A switch that is not saved, with a hotkey (toggle, or
-// only while held): while on, everything of Lightwarden's that is in the picture is asked off, the way "Enable Lightwarden" asks it
-// off, and comes back as it was when the switch goes off. It differs from unticking "Enable Lightwarden" in what it leaves alone,
-// so that coming back is at once:
-//   - left as they are (not in the picture, or slow to come back): the shadow maps' size and fit and the game's lamp maps' size (the
-//     game rebuilds its maps when they change), the baked lamps (kept published; nothing reads them meanwhile), wet and snow's
-//     levels (they keep running; only their drawing is off), the indoor rule's easing, HDR output and the UI's paper white, the
-//     10-bit output, the stacked GPose shots, and everything that is not in the picture (feet, the speaker and focus tools).
-//   - asked off: every pass and shader of Lightwarden's (the same flags the master switch clears), the changes to the game's own
-//     lighting values (ambient, night, sun and moon, fill, camera light, fake highlights, lamp edits, the true sun angle), the game's
-//     own blur and glare as the game has them, and (the add-on, scene_flags bit 3) ReShade's effects: none are drawn.
-// The add-on is told with one bit (the shadow block's scene_flags bit 3); an older add-on ignores it (ReShade's effects stay on then).
 using System;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Keys;
@@ -23,10 +11,10 @@ public sealed partial class Plugin
     private DateTime gameOwnSince = DateTime.MinValue, gameOwnBackSince = DateTime.MinValue;
     /// <summary>"The game's own picture" is showing now (not saved; off at every start).</summary>
     internal bool GameOwnNow => config.Enabled && (gameOwnToggled || gameOwnHeldNow);
-    /// <summary>Lightwarden's part of the picture is wanted: the master switch on and "The game's own picture" off.</summary>
+    /// <summary>Lightwarden's part of the picture is wanted.</summary>
     internal bool LwOn => config.Enabled && !(gameOwnToggled || gameOwnHeldNow);
 
-    /// <summary>The framework update: the hotkey (works with no window open).</summary>
+    /// <summary>The framework update.</summary>
     private void GameOwnUpdate()
     {
         try

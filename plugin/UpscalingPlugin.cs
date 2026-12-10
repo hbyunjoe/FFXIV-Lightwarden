@@ -2,23 +2,15 @@ using Dalamud.Bindings.ImGui;
 
 namespace Lightwarden;
 
-// (plugin 1.136, add-on 1.131) Tools > Upscaling: DLSS and FSR upscaling. With an upscaler the game draws its scene smaller than
-// its buffers, into their top-left corner; Lightwarden's passes took the buffers' size for the scene's. The add-on now measures
-// the scene's size every frame (the G-buffer pass's viewport), and behind the switch here its passes follow it, one round of
-// passes at a time. Step 1: the AO.
 public sealed partial class Plugin
 {
-    // (1.207.4, his test of 67 %, 100 % and 99 %) the factor the game's jitter is raised by while FSR runs, set from the add-on's
-    // measure of the jitter's reach so it spans about +-0.5 px at every size (x 4 was right at 67 %, twice too much at 99 %)
     internal float fsrJitterK = 4f;
     private uint fsrReachSeq = uint.MaxValue;
     private uint FsrKBits() => (uint)Math.Clamp(MathF.Round(fsrJitterK * 16f), 16f, 128f);
-    // (1.207.4, stage 3) the add-on that has AMD FSR (fsr_bridge.hpp in both builds)
-    internal const uint FsrAddon = 30800;   // ((1.208.0) the first release with it)
+    internal const uint FsrAddon = 30800;
     private bool fsrJmHeld;
     private float fsrJmGame;
-    /// <summary>Camera word 624: bit 0 the bridge, 1 FSR in the frame, 2-5 the tests' flips, 6 the debug view, 7 AMD's checks, 16-23
-    /// the sharpness (x 255).</summary>
+    /// <summary>Camera word 624.</summary>
     internal uint FsrCtlWord()
     {
         var c = config;
@@ -27,8 +19,6 @@ public sealed partial class Plugin
                     | FsrKBits() << 8;
         return inFrame ? 1u | 2u | sharp : 0u;
     }
-    // each frame: while FSR runs in the frame (the add-on's status bit 16), the game's jitter multiplier x fsrJitterK (the probe's
-    // jitter spanned a quarter of a pixel; FSR wants about a whole one); the game's own put back when it stops
     private unsafe void FsrJitterTick()
     {
         var gc = FFXIVClientStructs.FFXIV.Client.Graphics.Render.GraphicsConfig.Instance();
@@ -47,7 +37,6 @@ public sealed partial class Plugin
             fsrJmGame = jm; fsrJmHeld = true;
             Log.Information($"Lightwarden: FSR: the game's jitter multiplier was {jm:0.###}; x {fsrJitterK:0.##} while FSR runs.");
         }
-        // the factor from the add-on's last measure, taken at this factor: the reach to about 0.5 px
         var w = rd.FsrReach;
         if (w != 0u && (w >> 20) != fsrReachSeq)
         {
@@ -66,8 +55,6 @@ public sealed partial class Plugin
         gc->JitterMultiplier = Math.Clamp(fsrJmGame * Math.Clamp(fsrJitterK, 1f, 8f), 0.05f, 15f);
     }
 
-    // (1.207.4) the game's Graphics Upscaling (0 AMD FSR, 2 NVIDIA DLSS) and its 3D resolution scale (percent), read at most once a
-    // second; 99 and 0 when they can't be read
     private long gameUpAt;
     private uint gameUpType = 99u, gameUpScale;
     internal (uint Type, uint Scale) GameUpscaling()
@@ -85,10 +72,9 @@ public sealed partial class Plugin
                 if (gs.TryGet(Dalamud.Game.Config.SystemConfigOption.GraphicsRezoScale, out uint sc)) gameUpScale = sc;
             }
         }
-        catch { /* not readable: nothing said */ }
+        catch {   }
         return (gameUpType, gameUpScale);
     }
-    // (1.207.4) the game's 3D resolution scale set from FSR's size list (the same setting as the game's own slider)
     internal void SetGameRenderScale(uint percent)
     {
         try
@@ -107,7 +93,7 @@ public sealed partial class Plugin
         var st = p.bridge?.SceneSeen ?? 0u;
         if (st == 0) return "the add-on hasn't seen the game draw a scene yet";
         uint h = st & 0x1FFFu, w = (st >> 13) & 0x1FFFu;
-        if (w == 0 || h == 0)   // (add-on 1.131.1) draws seen, no size noted: why
+        if (w == 0 || h == 0)
             return "the add-on saw the game's scene draws but could not take a size from them ("
                 + ((st & (1u << 29)) == 0 ? "in fact it saw no draw with five targets at all" : (st & (1u << 30)) != 0 ? "their viewport doesn't start at the buffers' corner"
                    : (st & (1u << 31)) != 0 ? "their size was not one it accepts" : "no reason noted")
@@ -121,8 +107,6 @@ public sealed partial class Plugin
                : used ? "followed by the passes listed" : "the switch is on, but no pass that follows ran last frame");
     }
 
-    // (plugin 1.143, add-on 1.138) what "Longer history at a smaller render size" does now, in words. The add-on works from the
-    // buffers' own size; this goes by the game window's, which is the same but for a pixel of rounding (hence "about")
     internal static string LongerHistoryText(Plugin p)
     {
         if (p.AddonMinorNow < 238) return "needs the ReShade add-on 1.138";
@@ -140,8 +124,6 @@ public sealed partial class Plugin
             + MathF.Round(24f * k).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " frames; AO: " + MathF.Round(12f * k).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + ")";
     }
 
-    // (1.207.4) the page's first row: which upscaler Lightwarden works with. "NVIDIA DLSS" is the DLSS controls' box (DlssControls),
-    // "AMD FSR" Lightwarden's FSR (FsrOn); the game's own setting has to match, which the line below the row says when it doesn't
     private static readonly string[] UpscalerNames = { "The game's own", "NVIDIA DLSS", "AMD FSR" };
 
     private static bool DrawUpscaling(Plugin p, Configuration c)
@@ -155,7 +137,7 @@ public sealed partial class Plugin
         {
             c.DlssControls = up == 1;
             c.FsrOn = up == 2;
-            if (up != 0) c.FollowSceneSize = true;   // (as the Simple page's render size: below 100 % the passes must follow it)
+            if (up != 0) c.FollowSceneSize = true;
             changed = true;
         }
         if (ImGui.IsItemHovered())
@@ -204,12 +186,10 @@ public sealed partial class Plugin
             ImGui.TextWrapped("Now: " + LongerHistoryText(p) + ".");
         }
         ImGui.EndDisabled();
-        changed |= DrawDepthNoJitter(p, c);   // (plugin 1.184, add-on 1.172)
+        changed |= DrawDepthNoJitter(p, c);
         return changed;
     }
 
-    // (1.207.4) what to set in the game for the upscaler picked, in a line; empty when it matches. FSR: also when the game's
-    // upscaling is right but its FSR passes aren't seen for three seconds in play (its anti-aliasing isn't TSCMAA + Camera Jitter)
     private static long fsrNotSeenSince;
     private static string GameUpscalerNote(Plugin p, Configuration c, int up)
     {
@@ -230,10 +210,6 @@ public sealed partial class Plugin
             : "The game's own FSR isn't running. Set Anti-aliasing to TSCMAA + Camera Jitter (System Configuration > Graphics Settings).";
     }
 
-    // (1.207.4, the FSR plan's stage 3) the FSR controls: the render size (the game's own 3D resolution scale, which FSR's modes are
-    // named sizes of; the game's slider goes from 50 to 100), the sharpness and what runs, with its cost
-    // ((1.207.4, his test of 67 %, 100 % and 99 %) no 100 %: there the game turns its own FSR off, so Lightwarden's has nothing to step
-    // in for and the picture is the game's TSCMAA alone (the log showed no FSR frames at 100 %); Native AA is 99 %)
     private static readonly string[] FsrSizeNames = { "Native AA (99 %)", "Quality (67 %)", "Balanced (59 %)", "Performance (50 %)" };
     private static readonly uint[] FsrSizeValues = { 99u, 67u, 59u, 50u };
     private static float fsrMsShown = -1f;
@@ -282,10 +258,6 @@ public sealed partial class Plugin
         return name + " running, " + fsrMsShown.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
             + " ms a frame (the game's TSCMAA and FSR 1 are skipped in its place)";
     }
-    // (1.173, add-on 1.163) the DLSS controls (D2 of the DLSS and HDR report): the model preset and the render size of the game's own
-    // DLSS, without OptiScaler. The add-on steps into the game's calls to NVIDIA's DLSS (ngx_probe.hpp): its box counts from the next
-    // game start (the file in Lightwarden's data folder since 1.207.2, beside the game's exe before), the preset and the size from the
-    // game's next set-up of DLSS
     private static readonly string[] DlssPresetNames =
     {
         "The game's own", "K: first transformer model (DLSS's usual pick)", "J: first transformer model, a little sharper",
@@ -297,11 +269,9 @@ public sealed partial class Plugin
         "The game's own", "DLAA (100 %)", "Ultra Quality (77 %)", "Quality (67 %)", "Balanced (58 %)", "Performance (50 %)",
         "Ultra Performance (33 %)", "Custom",
     };
-    // ((1.176) Ultra Quality; (1.207.3) Ultra Performance, which the add-on has named to DLSS as its own mode since 1.163; "Custom"
-    // comes after the last)
     private static readonly int[] DlssSizeValues = { 0, 100, 77, 67, 58, 50, 33 };
 
-    /// <summary>The camera region's word for the add-on: bit 0 the box, 8-15 the preset, 16-23 the size's percent.</summary>
+    /// <summary>The camera region's word for the add-on.</summary>
     internal static uint DlssCtlWord(Configuration c, uint addonMinor)
     {
         if (addonMinor < DlssCtlAddonMinor || !c.DlssControls) return 0u;
@@ -310,7 +280,6 @@ public sealed partial class Plugin
         return 1u | (preset << 8) | (size << 16);
     }
 
-    // ((1.207.4) shown when the page's Upscaler is NVIDIA DLSS, which is the old "DLSS controls" box: no box, title or help of its own)
     private static bool DrawDlssControls(Plugin p, Configuration c)
     {
         var changed = false;
@@ -327,7 +296,7 @@ public sealed partial class Plugin
             if (ImGui.IsItemHovered())
                 Ui.Tip("Which DLSS model makes the picture. K is DLSS's usual pick. M and L are newer: sharper and steadier, for RTX 40 "
                     + "cards and up. Changes about two seconds after you pick (a short hitch).\nCost: M and L take more GPU time (L the most).");
-            var customAt = DlssSizeValues.Length;   // "Custom" ((1.207.3) from the list's length, not a fixed 6)
+            var customAt = DlssSizeValues.Length;
             var si = c.DlssSizeCustom ? customAt : Math.Max(0, Array.IndexOf(DlssSizeValues, c.DlssSize));
             ImGui.SetNextItemWidth(220f);
             if (Ui.Combo("Render size##dlssctl", ref si, DlssSizeNames, DlssSizeNames.Length))
@@ -349,14 +318,11 @@ public sealed partial class Plugin
                     Ui.Tip("Percent of the picture's width and height. 100 is DLAA, 67 Quality, 50 Performance, 33 Ultra Performance.\n"
                         + "Cost: as the render size above.");
             }
-            // (1.182) the render size while playing (DlssLive.cs)
             changed |= Ui.Checkbox("Change the render size while playing##dlssctl", ref c.DlssSizeLive);
             if (ImGui.IsItemHovered())
                 Ui.Tip("A new render size takes effect about a second after you pick it, with a short hitch.\nCost: none while nothing "
                     + "changes.");
         }
-        // (1.182) a test: the camera's jitter made what DLSS is told (DlssLive.cs). ((1.207.4) in the public build only while it's on,
-        // so it can be turned off)
         if (!PublicBuild || c.DlssJitterMatch)
         {
         changed |= Ui.Checkbox("Jitter matched to what DLSS is told (test)##dlssctl", ref c.DlssJitterMatch);
@@ -366,7 +332,6 @@ public sealed partial class Plugin
         ImGui.TextWrapped("Jitter now: " + p.DlssJitterText() + ".");
         }
         ImGui.TextWrapped("Now: " + DlssControlsText(p) + ".");
-        // (1.176) in plain words when what is picked isn't what runs (his first try, Dec 2: he changed both while playing and saw nothing)
         if (c.DlssControls && p.atmos.TryReadCamera(out var rd2) && (rd2.DlssStatus & 1u) != 0)
         {
             var st2 = rd2.DlssStatus;
@@ -433,9 +398,6 @@ public sealed partial class Plugin
         return s;
     }
 
-
-    // (plugin 1.184, add-on 1.172) "Depth without the camera's jitter": the depth ReShade's effects read at a smaller render size
-    // (Lightwarden DoF's line between sharp and blurred), with this frame's camera shift taken out of its stretch
     private static bool DrawDepthNoJitter(Plugin p, Configuration c)
     {
         var changed = false;
@@ -454,7 +416,6 @@ public sealed partial class Plugin
                 Ui.Tip("1: all of the shift is taken out (the right amount). 0: none. Below 0 it is put in the other way round, which "
                     + "should look worse: only there to check the direction is right.\nCost: none.");
             c.DepthNoJitterAmount = float.IsFinite(c.DepthNoJitterAmount) ? Math.Clamp(c.DepthNoJitterAmount, -1.5f, 1.5f) : 1f;
-            // (plugin 1.185, add-on 1.173) its edges follow the picture
             var oldFollow = p.AddonMinorNow < DepthFollowAddonMinor;
             ImGui.BeginDisabled(oldFollow);
             changed |= Ui.Checkbox("Depth edges follow the picture##upscaling", ref c.DepthFollowPicture);

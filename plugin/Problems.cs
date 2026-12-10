@@ -1,24 +1,3 @@
-// (1.207.3, his ask of Dec 8: "could we have warnings at the top in case REST is detected ... Or anything else that's wrong. Like
-// BetterShadows, or if their in-game settings (reflections, AO, DoF, etc) are wrong, and even a warning for RX 9000 users that their
-// water reflections won't work? Put it under the update warning though.") What stands in Lightwarden's way, each line with its fix,
-// at the window's top under the update warning (BridgeWindow.Draw). Three kinds:
-//   - what the game has loaded: REST (while it is, the add-on steps aside: post.hpp rest_loaded, the same two names), BetterShadows,
-//     and, while the add-on hasn't run at all this session, why not: GShade or no ReShade, the standard ReShade, the add-on's file
-//     elsewhere, misnamed or copied in after the game started, Lightwarden unticked in ReShade's Add-ons tab, or what ReShade.log says;
-//   - ReShade's own files (from its base folder: [INSTALL] BasePath when set, as ReShade takes it): Lightwarden's effects and
-//     ReShade.fxh in its effect folders, KeepUI ticked in the preset, Generic Depth unticked, and RESHADE_DEPTH_INPUT_IS_REVERSED
-//     at 0 while Lightwarden DoF is ticked (with where that 0 is set, so the fix names the right place);
-//   - the game's settings, each only while the Lightwarden part that needs it is on and the add-on runs: Cinematic Cutscenes' depth
-//     of field, Real-Time Reflections, Shadow Softening on Strongest, an AO other than GTAO (Lightwarden's AO and GI not running in
-//     play), the game's last pass covering the screen in play (its Gamma away from 50: the effects go over the UI), a DLSS render
-//     size with another upscaler; and an RX 9000, whose water keeps the game's reflections (the add-on's planar status bit 22).
-// "The add-on runs" is its frame tick (ShadowStatus, written at every game frame), not the DoF bridge's (AddonStatus), which only
-// ticks on frames ReShade draws effects on (not while they compile, are toggled off or none are loaded). "It ran this session" is its
-// version in the shared memory, which outlives the window and a reload of the plugin. Review of Dec 8 (one reviewer): the link
-// signals, ReShade's base folder, the effects' depth limit and ReShade.fxh's folder, the conflicts' gates, the Gamma line kept to
-// play, where the depth's 0 is set, a failed look at the modules kept apart, and the add-on folder's wording.
-// Files and the game's modules are looked at on a worker every 5 s while the window is open, never while it's closed. A check that
-// can't be made says nothing. Cost: nothing in the frame.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -41,30 +20,27 @@ public sealed partial class Plugin
     /// <summary>What the worker found (a new one each look, swapped whole).</summary>
     private sealed class InstallLook
     {
-        public bool Rest;                  // REST's module is loaded
-        public bool IniThere;              // ReShade.ini in ReShade's base folder (ReShade installed for the game)
-        public string KeepUi = "";         // KeepUI's techniques ticked in the preset ("" none)
-        public bool DofTicked;             // Lightwarden DoF ticked in the preset
-        public string DepthWrong = "";     // RESHADE_DEPTH_INPUT_IS_REVERSED as ReShade takes it, when that is 0 ("" fine or not known)
-        public int DepthFrom;              // where that is set: 0 ReShade.ini (global), 1 the preset, 2 Lightwarden DoF's own, 3 ReShade.fxh
-        public bool GenericDepthOff;       // Generic Depth unticked in ReShade's Add-ons tab
-        public bool EffectsMissing;        // Lightwarden_Tonemap.fx not in ReShade's effect folders
-        public bool FxhMissing;            // ReShade.fxh not there either (nor beside our effects)
-        public string AddonWhy = "";       // why the add-on hasn't run ("" not looked at)
+        public bool Rest;
+        public bool IniThere;
+        public string KeepUi = "";
+        public bool DofTicked;
+        public string DepthWrong = "";
+        public int DepthFrom;
+        public bool GenericDepthOff;
+        public bool EffectsMissing;
+        public bool FxhMissing;
+        public string AddonWhy = "";
     }
 
     private InstallLook installLook = new();
-    private long installLookAt;            // when the last look started (0: never)
-    private int installLookBusy;           // 1 while the worker looks
+    private long installLookAt;
+    private int installLookBusy;
     private bool installLookLogged, installWarnFailed, addonRanSeen;
-    private readonly long installSince = Environment.TickCount64;   // the plugin's start (the add-on gets 15 s from it)
+    private readonly long installSince = Environment.TickCount64;
     private long aoQuietSince = -1, gammaSince = -1;
-    private long gameSettingsAt;           // the game's settings read last (each second)
+    private long gameSettingsAt;
     private bool gameDofOff, gameReflOff, gameNotDlss, gameNotFsr;
 
-    // (1.207.4) the game's Full Screen mode (System Configuration > Display Settings > Screen Mode 1: 0 windowed, 2 borderless), read
-    // at most once a second from any thread (a stale answer for a second is fine). Lightwarden's own HDR isn't asked for in it
-    // (its 10-bit flip-model picture crashed a player's game at the start there).
     internal const string HdrFullScreenText = "Lightwarden HDR only works in Borderless Windowed (System Configuration > Display Settings).";
     private volatile bool gameFullScreen;
     private long gameFullScreenAt;
@@ -80,7 +56,6 @@ public sealed partial class Plugin
         return gameFullScreen;
     }
     private readonly List<string> installLines = new();
-    // the worker's own (one look at a time): what's been found stays found; what's missing is looked for again every 15 s
     private string fxTonemapAt = "", fxhAt = "";
     private long fxLookedAt;
     private string strayAddon = "";
@@ -88,7 +63,6 @@ public sealed partial class Plugin
 
     private const string NoAddon = "Lightwarden's ReShade add-on isn't running: ";
 
-    // each frame while the window is open (BridgeWindow.Draw, under the update warning)
     private void DrawInstallWarnings()
     {
         if (installWarnFailed) return;
@@ -105,12 +79,11 @@ public sealed partial class Plugin
         var now = Environment.TickCount64;
         var c = config;
         var b = bridge;
-        var alive = b != null && b.ShadowStatus != 0;            // the add-on's frame tick: it runs
-        var dofLinked = b != null && b.AddonStatus == 3;         // Lightwarden DoF ticked, in its game-driven mode, and drawn
-        if (alive || (b != null && b.AddonMinor != 0)) addonRanSeen = true;   // (its version: written by it this session)
+        var alive = b != null && b.ShadowStatus != 0;
+        var dofLinked = b != null && b.AddonStatus == 3;
+        if (alive || (b != null && b.AddonMinor != 0)) addonRanSeen = true;
         var askWhy = !alive && !addonRanSeen && now - installSince >= 15000;
 
-        // the worker: ReShade's files and the game's modules, every 5 s (at once the first time)
         if (Volatile.Read(ref installLookBusy) == 0 && (installLookAt == 0 || now - installLookAt >= 5000))
         {
             installLookAt = now;
@@ -130,7 +103,6 @@ public sealed partial class Plugin
         }
         var s = Volatile.Read(ref installLook);
 
-        // the game's settings, once a second while logged in (the title screen and loading screens say nothing)
         var inGame = state != "Not logged in" && state != "Loading";
         if (now - gameSettingsAt >= 1000)
         {
@@ -147,19 +119,17 @@ public sealed partial class Plugin
                         gameReflOff = gs.TryGet(Dalamud.Game.Config.SystemConfigOption.ReflectionType_DX11, out uint refl) && refl == 0;
                     }
                 }
-                catch { /* not readable: nothing said */ }
+                catch {   }
                 try
                 {
                     var gc = FFXIVClientStructs.FFXIV.Client.Graphics.Render.GraphicsConfig.Instance();
-                    gameNotDlss = gc != null && gc->GraphicsRezoUpscaleType != 2;   // (2: NVIDIA DLSS, as DlssLive.cs reads it)
-                    gameNotFsr = gc != null && gc->GraphicsRezoUpscaleType != 0;    // ((1.207.4) 0: AMD FSR, as the FSR probe read it)
+                    gameNotDlss = gc != null && gc->GraphicsRezoUpscaleType != 2;
+                    gameNotFsr = gc != null && gc->GraphicsRezoUpscaleType != 0;
                 }
-                catch { /* not readable: nothing said */ }
+                catch {   }
             }
         }
 
-        // what the add-on reports, held a while before it's a warning (a loading spell or a first frame isn't one); not in "The
-        // game's own picture" or a cost sweep, which turn passes off themselves
         var live = b != null && alive && c.Enabled && !GameOwnNow && !SweepRunning && state == "Gameplay";
         if (b == null || !live || !(c.Ao || c.Gi) || (c.Ao && b.AoRuns > 0) || (c.Gi && b.GiRuns > 0)) aoQuietSince = -1;
         else if (aoQuietSince < 0) aoQuietSince = now;
@@ -171,7 +141,7 @@ public sealed partial class Plugin
         var lines = installLines;
         lines.Clear();
         if (!alive && !addonRanSeen && s.AddonWhy.Length > 0) lines.Add(s.AddonWhy);
-        if (c.Enabled && c.HdrOwn && GameFullScreen()) lines.Add(HdrFullScreenText);   // (1.207.4)
+        if (c.Enabled && c.HdrOwn && GameFullScreen()) lines.Add(HdrFullScreenText);
         if (s.Rest)
             lines.Add("REST (ReshadeEffectShaderToggler.addon64) is loaded. While it is, Lightwarden steps aside: it doesn't draw ReShade's "
                 + "effects before the UI, or its light effects and tonemap. Quit the game and rename or delete that file in the game "
@@ -203,7 +173,6 @@ public sealed partial class Plugin
         if (betterShadowsLoaded && c.Enabled)
             lines.Add("BetterShadows is on. It changes the same shadow maps as Lightwarden; while it's loaded, Lightwarden leaves the "
                 + "maps' sizes to it, and the two can clash. Turn BetterShadows off in the plugin installer (/xlplugins).");
-        // (only with an add-on that takes these settings: an older one ignores the whole block, and the update warning above says so)
         if (b != null && alive && c.Enabled && inGame && b.AddonMinor >= RequiredAddonMinor)
         {
             if (aoQuietSince >= 0 && now - aoQuietSince >= 10000)
@@ -223,7 +192,7 @@ public sealed partial class Plugin
             if (gammaSince >= 0 && now - gammaSince >= 3000)
                 lines.Add("ReShade's effects are going over the UI: the game's last pass covers the screen and Lightwarden can't draw "
                     + "under it. Set the game's Gamma to 50 and turn off any colour filter (System Configuration).");
-            if (gameNotFsr && c.FsrOn)   // (1.207.4)
+            if (gameNotFsr && c.FsrOn)
                 lines.Add("AMD FSR is picked in Upscaling, but the game's Graphics Upscaling isn't AMD FSR, so it does nothing. Set it "
                     + "to AMD FSR, with Anti-aliasing at TSCMAA + Camera Jitter (System Configuration > Graphics Settings).");
             else if (gameNotDlss && c.DlssControls && c.DlssSize is >= 33 and <= 100)
@@ -244,29 +213,25 @@ public sealed partial class Plugin
         }
     }
 
-    // ------------------------------------------------------------------ the worker (no ImGui, no game memory)
-
     private InstallLook LookAtInstall(string presetFromAddon, bool askWhy, string bridgeErr)
     {
         var s = new InstallLook();
         var game = GameDir.Folder;
-        // REST, by the two names the add-on looks for
         s.Rest = GetModuleHandleW("ReshadeEffectShaderToggler.addon64") != 0 || GetModuleHandleW("ReshadeEffectShaderToggler.addon") != 0;
         var bas = ReShadeBase(game, game);
         var ini = ReadReShadeIni(Path.Combine(bas, "ReShade.ini"));
         s.IniThere = ini != null;
         if (ini != null)
         {
-            s.GenericDepthOff = IniList(ini, "ADDON", "DisabledAddons").Any(e => e == "Generic Depth");   // (a built-in: its plain name)
-            // the preset: the add-on's word for it, else ReShade.ini's (relative to ReShade's base folder, as ReShade keeps it)
+            s.GenericDepthOff = IniList(ini, "ADDON", "DisabledAddons").Any(e => e == "Generic Depth");
             var presetPath = presetFromAddon;
             if (presetPath.Length == 0) presetPath = IniList(ini, "GENERAL", "PresetPath").FirstOrDefault() ?? "";
             if (presetPath.Length == 0) presetPath = "ReShadePreset.ini";
             Dictionary<string, Dictionary<string, List<string>>>? preset = null;
             try { preset = ReadReShadeIni(FullFrom(bas, presetPath)); }
-            catch { /* not readable: nothing said */ }
+            catch {   }
             var keep = new List<string>();
-            foreach (var t in IniList(preset, "", "Techniques"))   // (the ticked ones only, "name@file")
+            foreach (var t in IniList(preset, "", "Techniques"))
             {
                 var at = t.IndexOf('@');
                 var name = (at >= 0 ? t[..at] : t).Trim();
@@ -275,7 +240,6 @@ public sealed partial class Plugin
                 if (name == "Lightwarden_DoF") s.DofTicked = true;
             }
             s.KeepUi = string.Join(", ", keep);
-            // the effects (what's been found stays found); ReShade.fxh beside them first, where ReShade's #include looks first
             var now = Environment.TickCount64;
             if ((fxTonemapAt.Length == 0 || fxhAt.Length == 0) && (fxLookedAt == 0 || now - fxLookedAt >= 15000))
             {
@@ -291,8 +255,6 @@ public sealed partial class Plugin
             }
             s.EffectsMissing = fxTonemapAt.Length == 0;
             s.FxhMissing = fxhAt.Length == 0;
-            // RESHADE_DEPTH_INPUT_IS_REVERSED as ReShade takes it (runtime.cpp): the first of the DoF's own section of the preset, the
-            // preset's, ReShade.ini's; none: ReShade.fxh's own default (1 in today's; an older one's may be 0). Set without a value: 1
             const string Rev = "RESHADE_DEPTH_INPUT_IS_REVERSED";
             var rev = DefineIn(IniList(preset, "Lightwarden_DoF.fx", "PreprocessorDefinitions"), Rev);
             var from = 2;
@@ -314,7 +276,6 @@ public sealed partial class Plugin
         return s;
     }
 
-    // why the add-on hasn't run (15 s after the plugin's start, and not once this session)
     private string WhyNoAddon(string bridgeErr)
     {
         string? lwModule = null, reshadeAt = null, proxyAt = null;
@@ -334,7 +295,7 @@ public sealed partial class Plugin
                 if (name.StartsWith("Lightwarden", StringComparison.OrdinalIgnoreCase)
                     && (name.EndsWith(".addon64", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".addon", StringComparison.OrdinalIgnoreCase)))
                     lwModule = path;
-                if (winDir.Length > 0 && path.StartsWith(winDir, StringComparison.OrdinalIgnoreCase)) continue;   // Windows' own
+                if (winDir.Length > 0 && path.StartsWith(winDir, StringComparison.OrdinalIgnoreCase)) continue;
                 if (!name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) && !name.EndsWith(".asi", StringComparison.OrdinalIgnoreCase)) continue;
                 var tag = "";
                 try
@@ -342,11 +303,11 @@ public sealed partial class Plugin
                     var vi = FileVersionInfo.GetVersionInfo(path);
                     tag = (vi.ProductName ?? "") + "|" + (vi.FileDescription ?? "") + "|" + (vi.InternalName ?? "");
                 }
-                catch { /* no version: by name below */ }
+                catch {   }
                 if (tag.Contains("GShade", StringComparison.OrdinalIgnoreCase)) gshade = true;
                 else if (tag.Contains("ReShade", StringComparison.OrdinalIgnoreCase)) reshadeAt ??= path;
                 else if (name.Equals("dxgi.dll", StringComparison.OrdinalIgnoreCase) || name.Equals("d3d11.dll", StringComparison.OrdinalIgnoreCase))
-                    proxyAt ??= path;   // (a proxy beside the game without a version: taken for ReShade)
+                    proxyAt ??= path;
             }
         }
         if (lwModule != null)
@@ -367,10 +328,9 @@ public sealed partial class Plugin
         if (log.Limited)
             return NoAddon + "this is the standard ReShade, which can't load add-ons. Install ReShade with full add-on support from "
                 + "reshade.me (for ffxiv_dx11.exe, as before), then restart the game.";
-        // the add-on's folder (addon_manager.cpp): ReShade.ini's AddonPath from ReShade's base folder, else that folder
         var addonDir = bas;
         var ap = IniList(ini, "ADDON", "AddonPath").FirstOrDefault() ?? "";
-        if (ap.Length > 0) { try { addonDir = FullFrom(bas, ap); } catch { /* the base folder */ } }
+        if (ap.Length > 0) { try { addonDir = FullFrom(bas, ap); } catch {   } }
         var where = SamePath(addonDir, game) ? "next to ffxiv_dx11.exe" : "in ReShade's add-on folder";
         var file = Path.Combine(addonDir, "Lightwarden.addon64");
         if (!File.Exists(file))
@@ -388,7 +348,7 @@ public sealed partial class Plugin
                 else
                 {
                     var up = Path.GetDirectoryName(game);
-                    try { if (up != null) shown = Path.GetRelativePath(up, strayDir); } catch { /* the full path */ }
+                    try { if (up != null) shown = Path.GetRelativePath(up, strayDir); } catch {   }
                 }
                 return NoAddon + $"Lightwarden.addon64 isn't {where}: it's in {shown}. Move it into {addonDir} (with the rest of what the "
                     + "zip's game folder holds, if that's where it came from), then restart the game.";
@@ -396,7 +356,7 @@ public sealed partial class Plugin
             return NoAddon + $"Lightwarden.addon64 isn't {where} ({addonDir}). Copy it there from the release's zip (its game folder), "
                 + "then restart the game.";
         }
-        foreach (var e in IniList(ini, "ADDON", "DisabledAddons"))   // ("name@file" for an add-on of its own file)
+        foreach (var e in IniList(ini, "ADDON", "DisabledAddons"))
         {
             var at = e.IndexOf('@');
             var name = at >= 0 ? e[..at] : e;
@@ -412,14 +372,13 @@ public sealed partial class Plugin
         if (log.InitFailed)
             return NoAddon + "it was loaded but stopped at its start (its lines are in ReShade.log). Restart the game; if it stays "
                 + $"like this, {ReportThis}, with ReShade.log.";
-        // copied in after the game started: ReShade looks for add-ons once, at the start (a copy's creation time is when it arrived)
         try
         {
             if (!log.Seen && File.GetCreationTimeUtc(file) > started)
                 return NoAddon + "Lightwarden.addon64 arrived after the game started, and ReShade only loads add-ons at the start. "
                     + "Restart the game.";
         }
-        catch { /* not known */ }
+        catch {   }
         return NoAddon + "ReShade is running but didn't load it. Check ReShade's Add-ons tab (Home key) and ReShade.log next to "
             + "ffxiv_dx11.exe.";
     }
@@ -434,8 +393,7 @@ public sealed partial class Plugin
         _ => "",
     };
 
-    /// <summary>What ReShade's log says about loading add-ons (this start's: ReShade writes it anew at each). Seen: it names
-    /// Lightwarden's file at all.</summary>
+    /// <summary>What ReShade's log says about loading add-ons (this start's: ReShade writes it anew at each).</summary>
     private readonly record struct LogLook(bool Limited, bool ApiOld, uint Error, bool InitFailed, bool Seen);
 
     private static LogLook ReadReShadeLog(string path)
@@ -446,7 +404,7 @@ public sealed partial class Plugin
             if (!File.Exists(path)) return default;
             using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             using var r = new StreamReader(fs, Encoding.UTF8, true);
-            var buf = new char[4 << 20];   // (the first 4 MB: the add-ons are loaded at the start)
+            var buf = new char[4 << 20];
             text = new string(buf, 0, r.ReadBlock(buf, 0, buf.Length));
         }
         catch { return default; }
@@ -457,7 +415,7 @@ public sealed partial class Plugin
             var mentionsUs = line.Contains("Lightwarden", StringComparison.OrdinalIgnoreCase);
             if (mentionsUs && line.Contains("add-on from", StringComparison.Ordinal)) seen = true;
             if (line.Contains("Loading add-on from", StringComparison.Ordinal)) ours = mentionsUs;
-            if (line.Contains("limited add-on functionality", StringComparison.Ordinal)) limited = true;   // (any add-on: the build says it)
+            if (line.Contains("limited add-on functionality", StringComparison.Ordinal)) limited = true;
             else if (line.Contains("requested API version", StringComparison.Ordinal) && ours) apiOld = true;
             else if (line.Contains("Failed to load add-on from", StringComparison.Ordinal) && mentionsUs)
             {
@@ -470,8 +428,6 @@ public sealed partial class Plugin
         return new LogLook(limited, apiOld, error, initFailed, seen);
     }
 
-    // ReShade's base folder (dll_main.cpp get_base_path): [INSTALL] BasePath in the ReShade.ini beside the game, else the
-    // RESHADE_BASE_PATH_OVERRIDE variable, each from ReShade's own folder and only if that folder is there; else ReShade's folder
     private static string ReShadeBase(string game, string reshadeDir)
     {
         try
@@ -489,18 +445,16 @@ public sealed partial class Plugin
                 if (Directory.Exists(full)) return full;
             }
         }
-        catch { /* ReShade's folder */ }
+        catch {   }
         return reshadeDir;
     }
 
-    // a path as ReShade resolves one (runtime.cpp resolve_path): a relative one from the folder given
     private static string FullFrom(string folder, string path)
     {
         path = Environment.ExpandEnvironmentVariables(path.Trim().Trim('"'));
         return Path.GetFullPath(Path.IsPathRooted(path) ? path : Path.Combine(folder, path));
     }
 
-    // ReShade's effect folders (its ini's EffectSearchPaths, "\**" with subfolders, from the base folder; reshade-shaders\Shaders too)
     private static List<(string Dir, bool Deep)> EffectFolders(string bas, Dictionary<string, Dictionary<string, List<string>>>? ini)
     {
         var list = new List<(string, bool)>();
@@ -511,13 +465,12 @@ public sealed partial class Plugin
             var deep = part.EndsWith("**", StringComparison.Ordinal);
             part = part.TrimEnd('*').TrimEnd('\\', '/');
             try { list.Add((FullFrom(bas, part.Length > 0 ? part : "."), deep)); }
-            catch { /* the next */ }
+            catch {   }
         }
         list.Add((Path.Combine(bas, "reshade-shaders", "Shaders"), true));
         return list;
     }
 
-    // a file in those folders ("" not found); the deep ones looked through to any depth, as ReShade does
     private static string FindInEffectFolders(List<(string Dir, bool Deep)> folders, string file)
     {
         foreach (var (dir, deep) in folders)
@@ -531,14 +484,11 @@ public sealed partial class Plugin
                 var hit = Directory.EnumerateFiles(dir, file, new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true }).FirstOrDefault();
                 if (hit != null) return hit;
             }
-            catch { /* the next folder */ }
+            catch {   }
         }
         return "";
     }
 
-    // a Lightwarden add-on file where ReShade doesn't look: misnamed in the add-on folder ("Lightwarden.addon64.off", "...addon64.txt"),
-    // or Lightwarden.addon64 in a folder near the game: the game folder and its subfolders, the folder above it and its other
-    // subfolders (where a zip's "game folder" ends up when the folder itself is copied). "" none. sqpack and movie aren't looked in
     private static string FindStrayAddon(string gameDir, string addonDir)
     {
         try
@@ -551,7 +501,7 @@ public sealed partial class Plugin
                     return f;
             }
         }
-        catch { /* below */ }
+        catch {   }
         var opts = new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint };
         var seen = 0;
         string Walk(string dir, int depth, int most, string skip)
@@ -569,13 +519,13 @@ public sealed partial class Plugin
                     if (hit.Length > 0) return hit;
                 }
             }
-            catch { /* the next folder */ }
+            catch {   }
             return "";
         }
         var found = Walk(gameDir, 0, 4, "");
         if (found.Length > 0) return found;
         var up = Path.GetDirectoryName(gameDir);
-        return up != null && up.Length > 3 ? Walk(up, 0, 3, gameDir) : "";   // (not a drive's root)
+        return up != null && up.Length > 3 ? Walk(up, 0, 3, gameDir) : "";
     }
 
     private static bool SamePath(string a, string b)
@@ -585,7 +535,6 @@ public sealed partial class Plugin
         catch { return false; }
     }
 
-    // ReShade.fxh's own default for a depth definition ("#define NAME 1" in its #ifndef); null when not known
     private static string? FxhDefault(string fxh, string name)
     {
         if (fxh.Length == 0) return null;
@@ -597,8 +546,7 @@ public sealed partial class Plugin
         catch { return null; }
     }
 
-    /// <summary>A ReShade ini file as ReShade reads it (ini_file.cpp): sections ("" before the first), keys, each value split on single
-    /// commas (",," is a comma), a repeated key adding to its list. Null when it isn't there or can't be read.</summary>
+    /// <summary>A ReShade ini file as ReShade reads it (ini_file.cpp).</summary>
     private static Dictionary<string, Dictionary<string, List<string>>>? ReadReShadeIni(string path)
     {
         string text;
@@ -646,8 +594,6 @@ public sealed partial class Plugin
     private static List<string> IniList(Dictionary<string, Dictionary<string, List<string>>>? ini, string section, string key)
         => ini != null && ini.TryGetValue(section, out var keys) && keys.TryGetValue(key, out var list) ? list : NoValues;
 
-    // a definition's value in a PreprocessorDefinitions list ("NAME=VALUE"): the first one, as ReShade takes it; "" set without a
-    // value; null not in the list
     private static string? DefineIn(List<string> defs, string name)
     {
         foreach (var d in defs)

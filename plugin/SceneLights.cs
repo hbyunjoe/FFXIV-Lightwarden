@@ -12,15 +12,6 @@ using RenderLight = FFXIVClientStructs.FFXIV.Client.Graphics.Render.Light;
 
 namespace Lightwarden;
 
-// The game's placed lights (lamps, and the fill lights level designers put in to light a place evenly) with a
-// strength per light, saved per zone. Most fill lights have no shadows, so they light through walls, floors and
-// ceilings. Found by walking the scene tree (every 2 s, every 0.5 s while the list is open); the strength is
-// applied every frame (Framework update and right before the world-scene render) as the game's own intensity
-// x strength. The game's own value is tracked: when a light's intensity differs from what Lightwarden last
-// wrote, the game set it (time of day, flicker) and it becomes the new base. Before every write the light is
-// checked to be the same object (vtable, render light, shape and position unchanged); everything is forgotten,
-// without touching the old pointers, on loading screens and zone changes. Moving lights (on characters and
-// effects) are listed but never changed.
 internal sealed unsafe class SceneLights
 {
     public sealed class Entry
@@ -30,79 +21,51 @@ internal sealed unsafe class SceneLights
         public LightFlags Flags;
         public Vector3 Position, Color;
         public float Range, GameIntensity, Distance, Reach, Height, Bright;
-        public float Written = float.NaN;   // what Lightwarden last wrote (NaN = nothing, the game's value is in place)
-        public float Strength = 1f;         // the saved setting (1 = the game's); the UI may change it any time
-        // (plugin 1.8.0) the night dimming of lights without a lamp: its target at the last scan (DimOf), and where the eased value is
+        public float Written = float.NaN;
+        public float Strength = 1f;
         public float DimTarget = 1f, Dim = 1f;
         public string Key = "";
         public bool Visible, Near, Moving;
-        public int Missed;                  // scans in a row it wasn't found
-        // shadow test (not saved): the game's own shadow flags on this light, as Brio sets them on its GPose lights
+        public int Missed;
         public volatile bool ShadowTest;
-        // lamp shadows (Light & Shadow tab): chosen at the last scan as one of the lamps that light the spot around you most
         public bool Auto;
         public float AutoScore;
-        // the shadows' strength while Lightwarden switches them on or off (0..1); the add-on scales the lamp's shadow by
-        // it when it draws the lamp light (plugin 0.41 / add-on 0.40), so picks and drops fade instead of popping
         public float Fade;
-        public LightFlags FadeBits;         // the flags kept on while the shadows fade out
-        public int Listed;                  // frames it has been in the fade list sent to the add-on
-        public bool ShadowApplied;          // Lightwarden changed its shadow flags (the test or lamp shadows); the values below are the light's own
+        public LightFlags FadeBits;
+        public int Listed;
+        public bool ShadowApplied;
         public LightFlags OrigFlags;
         public float OrigNear, OrigFar, OrigCharRange;
-        // specular test (not saved): the light's specular-highlight flag cleared
         public bool SpecApplied, OrigSpec;
-        // its fixture (plugin 0.47, add-on 0.45): measured from its own scenery map before its scenery shadows fade in
         public FixtureKind Fixture;
         public float FixtureNear, FixtureSize, FixtureShare;
-        public SharedBridge.LampProbe FixtureProbe;   // the measurement it was decided on (for the report)
-        public int MeasureFrames;           // frames it has had its scenery map while waiting for the measurement
-        public int EmptyProbes;             // measurements that found (almost) nothing (a map not drawn yet): skipped
-        public int Redraw;                  // frames its shadow flags are dropped, so the game draws its scenery map again
-        public float AppliedNear;           // the near plane Lightwarden last gave it
-        public LightFlags OwnFlags;         // the light's own flags (without what Lightwarden adds)
-        // (plugin 1.12) a light at 0 truly off: its shadow flags taken away (DarkFlags: the ones it had), the add-on skips its light draw
+        public SharedBridge.LampProbe FixtureProbe;
+        public int MeasureFrames;
+        public int EmptyProbes;
+        public int Redraw;
+        public float AppliedNear;
+        public LightFlags OwnFlags;
         public bool DarkApplied;
         public LightFlags DarkFlags;
         public bool CastsShadows => (Flags & (LightFlags.CharacterShadows | LightFlags.ObjectShadows)) != 0;
     }
 
     private const LightFlags ShadowBits = LightFlags.CharacterShadows | LightFlags.ObjectShadows;
-    // (plugin 1.12) a light at 0 is truly off: no shadow maps (its shadow flags off; the add-on skips its light draw, AtmosBridge's
-    // lamps' light region bit 4)
     public volatile bool TrulyOff;
 
-    // A lamp's fixture, from the add-on's measurement of its own scenery shadow map (Lightwarden-Fixture.hlsl): how many
-    // of 1024 directions from the lamp hit something within a fixture-sized distance (a quarter of its reach, 0.6-3 m),
-    // and how far those hits are. Open: shadows as they are. Small (a lantern's box, a shade, up to 0.8 m): its near
-    // plane goes just past the fixture, so the fixture stays out of its own map. Big (a crystal, a closet): characters
-    // only for that lamp. Fallback: not measured in time (off screen, or the add-on is older than 0.45): the manual
-    // lantern clearance.
     public enum FixtureKind { Unknown, Open, Small, Big, Fallback }
     private readonly record struct FixtureInfo(FixtureKind Kind, float Near, float Size, float Share, SharedBridge.LampProbe Probe);
-    private readonly Dictionary<string, FixtureInfo> fixtures = new();   // per zone, by light key
+    private readonly Dictionary<string, FixtureInfo> fixtures = new();
     public volatile bool FixtureAuto;
-    // plugin 0.49: a small fixture is cleared from the lamp's own scenery map only when asked; by default such a lamp gets
-    // character shadows only. A near plane is flat per tetrahedral face, so clearing a 0.5-1 m box cuts whatever the
-    // lantern stands on differently on each side of a face seam: straight-edged wedges of light and shadow on the floor
-    // (the House of the Crooked Coin, user 07:36). And the box is solid in the map (its glowing slits aren't holes), so
-    // its scenery shadows can't be right anyway.
     public volatile bool FixtureClearSmall;
-    // the add-on's latest measurements (at most 16), copied in place (plugin 0.62.x: a new array every frame before)
     private readonly SharedBridge.LampProbe[] probes = new SharedBridge.LampProbe[16];
     private int probeCount;
-    // small: at least 70 % of directions blocked within 1 m (a lantern's box, wherever the lamp sits in it: 0.47 also asked
-    // the hits to be at similar distances, and called the House of the Crooked Coin's box lanterns open); big: at least
-    // 60 % blocked within the fixture limit, at similar distances, half of them beyond 1 m (a crystal)
     private const float FixtureSmallShare = 0.7f, FixtureBigShare = 0.6f, FixtureSmall = 1f, FixtureSpread = 3f, FixtureMaxNear = 1.1f;
-    private const int FixtureWaitFrames = 600;   // about 10 s: a lamp off screen isn't drawn, so isn't measured (nor seen)
-    // plugin 0.52: a measurement that found (almost) nothing around the lamp read a scenery map that wasn't drawn yet (any
-    // lamp above the ground has most of its lower half blocked within its reach). The Limsa aetheryte plaza's globe lamps
-    // were all measured "open, anywhere 0 %" and then went dark when their real map (with the globe) came: wait for another.
+    private const int FixtureWaitFrames = 600;
     private const float FixtureMinHits = 0.1f;
-    public const int MaxLamps = 20;              // the game's shadow slots (ShadowManager +0x90, 20 lights), shared with its own
+    public const int MaxLamps = 20;
 
-    /// <summary>Framework update: the add-on's latest fixture measurements.</summary>
+    /// <summary>Framework update.</summary>
     public void SetProbes(ReadOnlySpan<SharedBridge.LampProbe> list)
     {
         lock (sync)
@@ -116,17 +79,15 @@ internal sealed unsafe class SceneLights
     private readonly object sync = new();
     private readonly Dictionary<nint, Entry> byLight = new();
     private readonly List<Entry> all = new();
-    // lights Lightwarden had changed that then went missing from the scene tree for a while: if one comes back
-    // unchanged, its own value is known again
     private readonly Dictionary<nint, Entry> forgotten = new();
 
-    /// <summary>Lights reaching the camera or the player, brightest there first. Replaced as a whole at each scan.</summary>
+    /// <summary>Lights reaching the camera or the player, brightest there first.</summary>
     public IReadOnlyList<Entry> NearList { get; private set; } = Array.Empty<Entry>();
     public int Total { get; private set; }
     public int NodesVisited { get; private set; }
     public long GameChanges { get; private set; }
-    public volatile bool AllOffTest;                // transient: every light off (not saved)
-    public volatile bool SpecOffTest;               // transient: every light's specular highlights off (not saved)
+    public volatile bool AllOffTest;
+    public volatile bool SpecOffTest;
 
     /// <summary>Placed lights with the shadow test on (not saved), for the window's list of tests.</summary>
     public int ShadowTestCount
@@ -148,35 +109,28 @@ internal sealed unsafe class SceneLights
         lock (sync) foreach (var e in all) e.ShadowTest = false;
     }
 
-    // Lamp shadows: the game's own shadows switched on for the few lamps that light the spot around you most.
-    // Set by the plugin every frame. Bits: the shadow flags to add (ObjectShadows = the scenery shadow map, drawn
-    // once and kept; CharacterShadows = the character shadow map, drawn every frame). Lights with a longer range
-    // than MaxRange are fill lights, left alone.
     public volatile bool AutoOn;
     public volatile int AutoCount = 3;
     public volatile int AutoBitsRaw = (int)ShadowBits;
     public volatile float AutoMaxRange = 30f;
-    public volatile float AutoClearance = 1f;      // scenery shadows: near plane at least this (m), so a lantern doesn't block its lamp
-    private const float PickMargin = 4f, KeepMargin = 6f;   // metres past the light's range: picked before you walk into it, kept after
-    public int AutoChosen { get; private set; }      // lamps chosen at the last scan
-    public int AutoCandidates { get; private set; }  // lamps that could have been chosen (missing those shadows, in reach)
-    public bool AutoLayoutKnown { get; private set; } // the zone's layout of placed lights was read at the last scan
-    // the zone's placed lights (LayoutWorld.ActiveLayout, type Light): only these get lamp shadows, so GPose lights
-    // (the game's and Brio's) and effect lights are never touched; read at each scan while lamp shadows are on
+    public volatile float AutoClearance = 1f;
+    private const float PickMargin = 4f, KeepMargin = 6f;
+    public int AutoChosen { get; private set; }
+    public int AutoCandidates { get; private set; }
+    public bool AutoLayoutKnown { get; private set; }
     private readonly HashSet<nint> layoutLights = new();
     private LightFlags AutoBits => (LightFlags)AutoBitsRaw & ShadowBits;
-    /// <summary>The flags Lamp shadows adds for a kind: 0 scenery and characters, 1 characters only.</summary>
+    /// <summary>The flags Lamp shadows adds for a kind.</summary>
     public static int BitsFor(int kind) => kind == 1 ? (int)LightFlags.CharacterShadows : (int)ShadowBits;
 
     private uint zone = uint.MaxValue;
     private long lastScan;
     public const float FadeSeconds = 0.75f;
-    // (plugin 1.8.0) "Lights without a lamp, at night": each light's dimming by its key (1 = none; null = off), eased over DimSeconds
     public volatile Func<string, float>? DimOf;
     public const float DimSeconds = 2.5f;
     private long lastApply;
 
-    /// <summary>Framework update: forget on zone changes, rescan now and then.</summary>
+    /// <summary>Framework update.</summary>
     public void Update(bool inWorld, uint territory, bool listShown, bool zoneHasSettings, Vector3 camera, Vector3 player, Func<string, float> strengthOf)
     {
         lock (sync)
@@ -210,12 +164,7 @@ internal sealed unsafe class SceneLights
 
     public static string ZoneKey(uint territory, string key) => territory.ToString(CultureInfo.InvariantCulture) + "|" + key;
 
-    /// <summary>(plugin 1.20.1) The zone whose saved light edits (placed lights, the lamp bake's choices, the area lights) apply in
-    /// <paramref name="territory"/>. The game plays many quest cutscenes and solo duties in a copy of a zone: the same map under another
-    /// zone number. <paramref name="family"/> is every zone with that map (the TerritoryType sheet's Bg), the zone itself among them. It's
-    /// the zone itself when that has edits of its own (as before); else the one of the map's zones with edits (a town or the open world
-    /// first, then the most edits, then the lowest number); with none anywhere, the map's town or open-world zone (the lowest number), so
-    /// edits made in a copy are saved for the zone itself and apply in all its copies; else the zone itself.</summary>
+    /// <summary>(plugin 1.20.1) The zone whose saved light edits (placed lights, the lamp bake's choices, the area lights) apply in.</summary>
     public static uint PickSettingsZone(uint territory, IReadOnlyList<uint> family, Func<uint, uint> useOf, Func<uint, int> editsOf)
     {
         if (editsOf(territory) > 0) return territory;
@@ -236,12 +185,11 @@ internal sealed unsafe class SceneLights
         return have ? first : territory;
     }
 
-    /// <summary>A town or the open world (TerritoryIntendedUse 0, 1): a map's own zone, not a copy of it.</summary>
+    /// <summary>A town or the open world (TerritoryIntendedUse 0, 1).</summary>
     public static bool IsMainUse(uint use) => use == 0 || use == 1;
 
     /// <summary>How long the last scan took (ms), shown with the placed lights.</summary>
     public double LastScanMs { get; private set; }
-    // the walk's bookkeeping, kept and cleared for each scan (plugin 0.62.x: made anew every scan)
     private readonly HashSet<nint> scanSeen = new();
     private readonly Stack<nint> scanStack = new();
     private readonly HashSet<string> scanKeys = new();
@@ -277,7 +225,6 @@ internal sealed unsafe class SceneLights
             } while (node != null && node != first);
             if (stop) break;
         }
-        // lights gone from the tree: never written to while missing, forgotten after a while
         for (var i = all.Count - 1; i >= 0; i--)
         {
             var e = all[i];
@@ -302,8 +249,6 @@ internal sealed unsafe class SceneLights
         LastScanMs = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
     }
 
-    // the scene lights the zone's layout places (the route Proteus takes; in the Tertium and Tuliyollal captures
-    // exactly the lights the scene walk finds)
     private void ReadLayoutLights()
     {
         layoutLights.Clear();
@@ -330,12 +275,6 @@ internal sealed unsafe class SceneLights
         }
     }
 
-    // Lamp shadows: the N lamps lighting the spot around you most that don't have those shadows yet. Placed lights
-    // only (the zone's layout): point and spot lights with a range up to AutoMaxRange, not moving, not hidden, not
-    // switched off here, within their range + 4 m of the camera or the player (+ 6 m to stay picked), so a lamp is
-    // picked before you walk into its light and dropped after you've left it (0.39.0 used the range itself: lamps
-    // switched while you stood in their light). Ranked by intensity x brightest colour x (1 - d / (range + margin))^2;
-    // a lamp already picked counts twice as much, so two similar lamps don't swap back and forth.
     private void ChooseLamps()
     {
         var on = AutoOn;
@@ -347,7 +286,6 @@ internal sealed unsafe class SceneLights
         foreach (var e in all)
         {
             var own = e.ShadowApplied ? e.OrigFlags : e.Flags;
-            // line lights (shape 5, strip lights up to 50 m long) are left alone: their shadow map is drawn from the middle
             var reach = e.Range + (e.Auto ? KeepMargin : PickMargin);
             var ok = on && n > 0 && bits != 0 && e.Missed == 0 && !e.Moving && e.Visible && !e.ShadowTest && layoutLights.Contains(e.Light)
                 && (e.Shape == LightShape.PointLight || e.Shape == LightShape.SpotLight)
@@ -372,7 +310,6 @@ internal sealed unsafe class SceneLights
         var vt = *(nint*)light;
         if (!byLight.TryGetValue((nint)light, out var e) || e.Render != (nint)r || e.VTable != vt || e.Shape != r->LightShape)
         {
-            // new, or another light now lives at this address: the old entry is never touched again
             if (e != null) all.Remove(e);
             e = new Entry { Light = (nint)light, Render = (nint)r, VTable = vt, Shape = r->LightShape, Position = pos, GameIntensity = r->Intensity };
             if (forgotten.Remove((nint)light, out var old) && old.Render == (nint)r && old.VTable == vt && old.Shape == r->LightShape
@@ -421,7 +358,6 @@ internal sealed unsafe class SceneLights
         }
     }
 
-    // the same light object as when it was found, still in place
     private static bool Valid(Entry e)
     {
         var o = (SceneObject*)e.Light;
@@ -432,7 +368,7 @@ internal sealed unsafe class SceneLights
         return Vector3.DistanceSquared(pos, e.Position) <= 1e-4f;
     }
 
-    /// <summary>Every frame: the strengths, or the game's values back. beforeScene: skipped if a scan is running.</summary>
+    /// <summary>Every frame: the strengths, or the game's values back.</summary>
     public void Apply(bool enabled, bool beforeScene)
     {
         if (beforeScene) { if (!Monitor.TryEnter(sync)) return; }
@@ -443,7 +379,6 @@ internal sealed unsafe class SceneLights
             var specOff = enabled && SpecOffTest;
             var autoBits = enabled && AutoOn ? AutoBits : 0;
             var clearance = Math.Clamp(AutoClearance, 0.1f, 3f);
-            // lamps given scenery shadows: measure each one's fixture first (plugin 0.47)
             var measure = (autoBits & LightFlags.ObjectShadows) != 0 && FixtureAuto;
             var now = System.Diagnostics.Stopwatch.GetTimestamp();
             var dt = lastApply == 0 ? 0f : (float)Math.Clamp((now - lastApply) / (double)System.Diagnostics.Stopwatch.Frequency, 0.0, 0.25);
@@ -453,15 +388,10 @@ internal sealed unsafe class SceneLights
             for (var i = all.Count - 1; i >= 0; i--)
             {
                 var e = all[i];
-                // (1.8.0) the night dimming, eased (back to 1 at once when Lightwarden is off or the light moves)
                 if (!enabled || e.Moving) e.Dim = 1f;
                 else if (e.Dim != e.DimTarget) e.Dim = e.Dim < e.DimTarget ? MathF.Min(e.DimTarget, e.Dim + dimStep) : MathF.Max(e.DimTarget, e.Dim - dimStep);
                 var s = !enabled || e.Moving ? 1f : allOff ? 0f : e.Strength * e.Dim;
-                // lamp shadows: a picked lamp goes into the fade list first (strength 0), gets its flags once the add-on
-                // has had the list for a frame, then fades in; a dropped lamp fades out, then loses its flags
                 var want = enabled && !e.Moving && autoBits != 0 && e.Auto;
-                // this lamp's flags and smallest near plane; a lamp whose fixture is being measured has its flags (the game
-                // draws its scenery map, the add-on measures it) while its fade is held at 0
                 var bits = autoBits;
                 var minNear = clearance;
                 var holding = false;
@@ -476,8 +406,6 @@ internal sealed unsafe class SceneLights
                     {
                         if (e.ShadowApplied) e.MeasureFrames++;
                         TryDecide(e);
-                        // not measured in time (off screen all along, only empty maps, or the add-on can't): character shadows
-                        // only (plugin 0.52; it was the manual clearance, whose flat near plane cuts wedges into the light)
                         if (e.Fixture == FixtureKind.Unknown && e.MeasureFrames > FixtureWaitFrames) e.Fixture = FixtureKind.Fallback;
                     }
                     switch (e.Fixture)
@@ -495,7 +423,7 @@ internal sealed unsafe class SceneLights
                 else if (!want)
                 {
                     e.MeasureFrames = 0;
-                    if (e.Fade <= 0f) e.Fixture = FixtureKind.Unknown;   // re-read from the cache when picked again
+                    if (e.Fade <= 0f) e.Fixture = FixtureKind.Unknown;
                 }
                 if (want) e.FadeBits = bits;
                 var ready = want && !holding && e.Redraw == 0 && (e.Listed >= 2 || e.Fade > 0f);
@@ -503,36 +431,27 @@ internal sealed unsafe class SceneLights
                 else if (ready) e.Fade = MathF.Min(1f, e.Fade + step);
                 else if (!want) e.Fade = MathF.Max(0f, e.Fade - step);
                 if (!want && e.Fade <= 0f) e.Listed = 0;
-                // the shadow flags Lightwarden adds to this light now: the test's both, or lamp shadows' (none while the game
-                // is made to draw its scenery map again with the new near plane)
                 var shadow = !enabled || e.Moving ? 0 : e.ShadowTest ? ShadowBits : e.Redraw > 0 ? 0
                     : ready || holding ? bits : e.Fade > 0f ? e.FadeBits : 0;
                 if (e.Redraw > 0 && !beforeScene) e.Redraw--;
                 var spec = specOff && !e.Moving;
-                // (plugin 1.12) a light at 0 truly off: no shadows of Lightwarden's, and its own shadow flags off (ApplyDark)
                 var dark = enabled && TrulyOff && !e.Moving && s <= 0f;
                 if (dark) shadow = 0;
                 if (s == 1f && float.IsNaN(e.Written) && shadow == 0 && !e.ShadowApplied && !spec && !e.SpecApplied && !e.DarkApplied) continue;
-                if (e.Missed > 0) continue;   // not in the scene tree at the last scan: left alone until it's back
+                if (e.Missed > 0) continue;
                 if (!Valid(e))
                 {
-                    // gone or replaced: never touched again
                     byLight.Remove(e.Light);
                     all.RemoveAt(i);
                     continue;
                 }
                 var r = (RenderLight*)e.Render;
-                // a new near plane while the lamp already has its scenery map (a fixture decided, the clearance moved), or
-                // scenery shadows added to a lamp that already has a shadow slot (it had character shadows only): the game
-                // draws a scenery map only when the slot changes (or nearby objects do), so drop the flags for a frame first
                 if (!beforeScene && shadow != 0 && e.ShadowApplied && (shadow & LightFlags.ObjectShadows) != 0
                     && ((r->LightFlags & LightFlags.ObjectShadows) == 0 || MathF.Abs(NearFor(e, shadow, minNear) - e.AppliedNear) > 1e-4f))
                 {
-                    e.Redraw = 1;   // this frame and the next
+                    e.Redraw = 1;
                     shadow = 0;
                 }
-                // (plugin 1.12) a light coming back on gets its own shadow flags back before ApplyShadows, which keeps the flags it
-                // finds as the light's own; one going off loses them after (ApplyShadows has put the light's own back by then)
                 if (!dark) ApplyDark(e, r, false);
                 ApplyShadows(e, r, shadow, minNear);
                 if (dark) ApplyDark(e, r, true);
@@ -558,18 +477,16 @@ internal sealed unsafe class SceneLights
         finally { Monitor.Exit(sync); }
     }
 
-    // a measurement of this lamp's own scenery map (taken after it got it, with the near plane it has now): decide
     private void TryDecide(Entry e)
     {
         for (var i = 0; i < probeCount; i++)
         {
             var p = probes[i];
-            if (Vector3.DistanceSquared(p.Position, e.Position) > 0.0025f) continue;           // 5 cm
-            if (MathF.Abs(p.Near - MathF.Max(e.AppliedNear, 0.1f)) > 0.02f) continue;          // another near plane
-            if (p.Age + 2f > e.MeasureFrames) continue;                                         // from before its map
+            if (Vector3.DistanceSquared(p.Position, e.Position) > 0.0025f) continue;
+            if (MathF.Abs(p.Near - MathF.Max(e.AppliedNear, 0.1f)) > 0.02f) continue;
+            if (p.Age + 2f > e.MeasureFrames) continue;
             if (p.Dirs > 0 && p.Frac < FixtureMinHits)
             {
-                // (almost) nothing around it, not even the ground: its scenery map wasn't drawn yet. Wait for another.
                 if (p.Age < 1f) e.EmptyProbes++;
                 continue;
             }
@@ -579,18 +496,15 @@ internal sealed unsafe class SceneLights
             var share = 0f;
             if (p.Dirs > 0 && p.FracSmall >= FixtureSmallShare && p.M95 > 0f)
             {
-                // boxed in within a metre: keep the whole box out of the lamp's own map
                 kind = FixtureKind.Small; size = p.M95; share = p.FracSmall;
                 near = Math.Clamp(p.M95 * 1.1f + 0.02f, 0.1f, FixtureMaxNear);
             }
             else if (p.Dirs > 0 && p.FracNear >= FixtureBigShare && p.S50 > FixtureSmall && p.S25 > 0f && p.S95 <= FixtureSpread * p.S25)
             {
-                // a shell around the lamp, too big to clip away with the near plane (a crystal, a closet)
                 kind = FixtureKind.Big; size = p.S95; share = p.FracNear;
             }
             e.Fixture = kind; e.FixtureNear = near; e.FixtureSize = size; e.FixtureShare = share; e.FixtureProbe = p;
             fixtures[e.Key] = new FixtureInfo(kind, near, size, share, p);
-            // a new near plane only takes effect when the game draws the scenery map again: drop the flags for two frames
             if (kind == FixtureKind.Small) e.Redraw = 2;
             return;
         }
@@ -658,10 +572,7 @@ internal sealed unsafe class SceneLights
         }
     }
 
-    /// <summary>
-    /// Lamps whose shadows are being switched on or off, for the add-on: world position and shadow strength (0..1).
-    /// Picked lamps are listed (strength 0) before they get their flags. Framework thread, after Apply.
-    /// </summary>
+    /// <summary>Lamps whose shadows are being switched on or off, for the add-on.</summary>
     public int FadeList(Span<Vector4> dst)
     {
         lock (sync)
@@ -680,7 +591,7 @@ internal sealed unsafe class SceneLights
         }
     }
 
-    /// <summary>Plugin unloading: the game's values back on every light still in place.</summary>
+    /// <summary>Plugin unloading.</summary>
     public void RestoreAll()
     {
         lock (sync)
@@ -690,7 +601,7 @@ internal sealed unsafe class SceneLights
                 if ((float.IsNaN(e.Written) && !e.ShadowApplied && !e.SpecApplied && !e.DarkApplied) || e.Missed > 0 || !Valid(e)) continue;
                 var r = (RenderLight*)e.Render;
                 ApplyShadows(e, r, 0, 0f);
-                ApplyDark(e, r, false);   // (plugin 1.12)
+                ApplyDark(e, r, false);
                 ApplySpecTest(e, r, false);
                 if (float.IsNaN(e.Written)) continue;
                 if (BitConverter.SingleToInt32Bits(r->Intensity) == BitConverter.SingleToInt32Bits(e.Written)) r->Intensity = e.GameIntensity;
@@ -701,25 +612,8 @@ internal sealed unsafe class SceneLights
         }
     }
 
-    // The game's own shadow flags added to a light (the shadow test: both; lamp shadows: the chosen kind).
-    // ObjectShadows makes the game draw a scenery shadow map for the light (kept once drawn), CharacterShadows a
-    // character shadow map (every frame). The light's own flags stay; bits it already has aren't touched.
-    // Shadowless lights carry placeholder shadow planes (near 0.1 or 1, far 0.5) and character range 0: they get
-    // what the game's own shadowed lamps use (near 0.1 m, far = the light's range, character range = its range).
-    // Scenery shadows added by Lightwarden get a near plane of at least the lantern clearance: a lamp inside a closed
-    // lantern is otherwise blacked out by the lantern's own walls (0.39.0, the House of the Crooked Coin's box
-    // lanterns: their floor light vanished whenever they were picked).
-    // The light's own values are kept and put back when Lightwarden stops (add = 0).
-    // Seen in captures (2026-10-28): with a scenery shadow map the game stops darkening the lamp's light with its
-    // ambient occlusion (the shadow map does that job), so corners it lights get brighter; with only a character
-    // map, or none, it keeps the occlusion.
-    // the light's own planes are placeholders when it had no shadows (Tuliyollal: near 0.1, far 0.5; elsewhere near 1,
-    // far 0.5) or they span less than half a metre (OrigFlags/OrigNear/OrigFar: valid once its shadows are applied)
     private static bool Placeholder(Entry e) => (e.OrigFlags & ShadowBits) == 0 || !(e.OrigNear > 0f && e.OrigFar > e.OrigNear + 0.5f);
     private static float FarFor(Entry e) => Placeholder(e) ? MathF.Max(e.Range, 1f) : e.OrigFar;
-    // scenery shadows we add: at least the clearance (the manual lantern clearance, or a measured fixture's; 0 = the light's
-    // own), so a lamp's fixture stays out of its map (the game's own shadowed lanterns use 0.4-1.7 m in the House of the
-    // Crooked Coin)
     private static float NearFor(Entry e, LightFlags add, float clearance)
     {
         var near = Placeholder(e) ? 0.1f : e.OrigNear;
@@ -764,8 +658,6 @@ internal sealed unsafe class SceneLights
         e.ShadowApplied = false;
     }
 
-    // (plugin 1.12) a light at 0 truly off: its shadow flags off, the ones it had kept and put back when it's on again (Apply calls it after
-    // ApplyShadows going off, before it coming back; ApplyShadows adds none while it's off)
     private static void ApplyDark(Entry e, RenderLight* r, bool dark)
     {
         if (dark)
@@ -779,8 +671,6 @@ internal sealed unsafe class SceneLights
         e.DarkApplied = false;
     }
 
-    // Specular test: the light's specular-highlight flag ("spec") cleared, to see whether a highlight on screen
-    // comes from a placed light's specular. Only that bit is touched; it's put back when the test ends.
     private static void ApplySpecTest(Entry e, RenderLight* r, bool on)
     {
         if (on)
@@ -797,9 +687,6 @@ internal sealed unsafe class SceneLights
         if (e.OrigSpec) r->LightFlags |= LightFlags.SpecularHighlights;
         e.SpecApplied = false;
     }
-
-
-
 
     public static string ShapeText(LightShape s) => s switch
     {

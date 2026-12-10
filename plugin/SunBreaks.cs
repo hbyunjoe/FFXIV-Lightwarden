@@ -1,15 +1,3 @@
-// (1.153) "The sun on the ground follows the breaks in the clouds" (add-on 1.148, clouds.hpp deep_bind and Lightwarden-Clouds.hlsl
-// ShadowDeep). The weather dims the sun everywhere alike: the game's own level near the camera, and "Overcast light" on top (his Clouds
-// of Nov 26: the sun at 0.27, the game's level 0.67). Our clouds' shadows then darken it further under a cloud, so the ground under a
-// break got a dimmed sun too. With this on the add-on gives the game's two sun light passes a shade map of their own, in which a break
-// lets through a clear day's sun (x the slider) and ground under cloud stays as it was.
-// (1.155, add-on 1.150) "Shadows follow the clouds" (replaces 1.154's "Sharper shadows in a break", which worked only beside the option
-// above): in any weather the sun's shadows are as soft as "Sun size at full cover" makes them under a cloud and a clear day's in a
-// break or open sky, pixel by pixel from our clouds' own map (Lightwarden-SoftShadows.hlsl CloudSoftness). A stray cloud on a fair day
-// then dims its patch (our clouds' shadows, as before) and its shadows there go soft.
-// Sent in the clouds' flags (bits 19 the light, 20 compare, 21 the shadows) and in the upper bits of the shadows' steps word: 8-15 the
-// light in a break as a multiple of the dimmed sun x 16; 16-19 the edge x 15 (add-on 1.148-1.149: 16-23 x 255); 20-23 the softness
-// under a cloud as a share of the weather's (2^(n/4)); 24-31 in a break (x 255).
 using System;
 using Dalamud.Bindings.ImGui;
 
@@ -19,14 +7,10 @@ public sealed partial class Plugin
 {
     public const uint SunBreaksAddonMinor = 248;
     public const uint CloudShadowsFollowAddonMinor = 250;
-    // (1.158, add-on 1.152) "God rays out of the breaks": the fog's sunlight in each froxel follows our clouds' breaks
-    // (Lightwarden-Fog.hlsl CloudRays): in a break its shadows (the shafts) and a boost, under a cloud an even light. Sent as a plain
-    // word at the clouds' 2748: bits 0-11 the light in a break x 100, 12-19 under a cloud x 255, 20 compare, 21 on.
     public const uint GodRaysAddonMinor = 252;
     private float raysBreakNow, raysCloudNow;
     internal bool GodRaysAsked => LwOn && config.Clouds && config.CloudsShadows && config.Fog && config.GodRays && AddonMinorNow >= GodRaysAddonMinor;
-    /// <summary>(1.195, add-on 1.186) "Brighten the game's fog too", in the clouds' plain word (AtmosBridge.PublishCloudsX): bit 24 on, bits
-    /// 16-23 how much x 255, bit 25 its compare. 0 while the god rays are off or the add-on is older.</summary>
+    /// <summary>"Brighten the game's fog too", in the clouds' plain word (AtmosBridge.PublishCloudsX).</summary>
     internal uint GodRaysFogWord()
     {
         if (!GodRaysAsked || !config.GodRaysFog || AddonMinorNow < LookStackAddonMinor || !float.IsFinite(config.GodRaysFogStrength)) return 0u;
@@ -34,9 +18,7 @@ public sealed partial class Plugin
         return k == 0u ? 0u : (1u << 24) | (k << 16) | (godRaysFogCompare ? 1u << 25 : 0u);
     }
 
-    /// <summary>The fog's sunlight in a break and under a cloud, by the weather's cover (0 clear .. 1 overcast) and its share (0: no
-    /// cloud layer to break: fog, dust, a blizzard): cloudy weather brightens the breaks (the beams), a fair day darkens the air under a
-    /// stray cloud. Pure, for the tests.</summary>
+    /// <summary>The fog's sunlight in a break and under a cloud, by the weather's cover (0 clear .. 1 overcast) and its share (0: no cloud layer to break: fog, dust, a blizzard).</summary>
     internal static (float Break, float Cloud) GodRaysLevels(float bright, float dark, float cover, float share)
     {
         var c = float.IsFinite(cover) ? Math.Clamp(cover, 0f, 1f) : 0f;
@@ -50,8 +32,6 @@ public sealed partial class Plugin
     {
         raysBreakNow = raysCloudNow = 0f;
         if (!GodRaysAsked) return 0u;
-        // ((1.188) eased over the weather's change (UpdateClouds steps it): until now the new weather's at once, so the fog's sunlight
-        // jumped as a change into or out of Fog began)
         var share = raysShare.Started ? raysShare.Now : ovReadOk && ovWeather > 0 ? SunMoonShare(ovWeather) : 1f;
         if (share <= 0.01f) return 0u;
         var (b, c) = GodRaysLevels(config.GodRaysBright, config.GodRaysDark, ovCover, share);
@@ -66,7 +46,7 @@ public sealed partial class Plugin
     private long sunBreaksTick;
     /// <summary>The light in a break as sent, as a multiple of the weather's dimmed sun (0: nothing sent).</summary>
     internal float SunBreaksLightNow { get; private set; }
-    /// <summary>The shadows' softness as sent, as shares of the weather's: in a break, under a cloud (0: nothing sent).</summary>
+    /// <summary>The shadows' softness as sent, as shares of the weather's.</summary>
     internal float FollowBreakNow { get; private set; }
     internal float FollowCloudNow { get; private set; }
 
@@ -82,9 +62,7 @@ public sealed partial class Plugin
         return (b ? 1u << 19 : 0u) | ((b || f) && config.SunBreaksCompare ? 1u << 20 : 0u) | (f ? 1u << 21 : 0u);
     }
 
-    /// <summary>What a break gets, as a multiple of the dimmed sun: the slider (1: a clear day's sun) over what the weather leaves of the
-    /// light that lights the ground now (the sun's by day, the moon's from 18:00 to 6:00), x the weather's share (as the sun through
-    /// gaps: 0 in fog, dust and blizzards, where no cloud layer is what dims the sun). Pure, for the tests.</summary>
+    /// <summary>What a break gets, as a multiple of the dimmed sun.</summary>
     internal static float SunBreaksLight(float slider, float weatherScale, float share)
     {
         var s = float.IsFinite(slider) ? Math.Clamp(slider, 0f, 1.5f) : 1f;
@@ -93,8 +71,7 @@ public sealed partial class Plugin
         return Math.Clamp(s / w * k, 0f, 15.9f);
     }
 
-    /// <summary>The shadows' softness as shares of what the weather sends (sent): in a break a clear day's (size), under a cloud
-    /// "Sun size at full cover"'s (size x full); amount 0 leaves both at the weather's. Pure, for the tests.</summary>
+    /// <summary>The shadows' softness as shares of what the weather sends (sent).</summary>
     internal static (float Break, float Cloud) FollowShares(float size, float sent, float full, float amount)
     {
         if (!float.IsFinite(size) || !float.IsFinite(sent) || !(sent > 1e-4f) || !(size > 0f)) return (1f, 1f);
@@ -105,14 +82,14 @@ public sealed partial class Plugin
         return (1f + (b - 1f) * a, 1f + (c - 1f) * a);
     }
 
-    /// <summary>The upper bits of the shadows' steps word (0: both off). The weather's share eases over the game's weather change.</summary>
+    /// <summary>The upper bits of the shadows' steps word (0: both off).</summary>
     internal uint SunBreaksWord()
     {
         var bOn = SunBreaksAsked;
         var fOn = CloudShadowsFollowAsked;
         FollowBreakNow = FollowCloudNow = 0f;
         if (!bOn) { sunBreaksShareNow = -1f; SunBreaksLightNow = 0f; }
-        if (!bOn && !fOn && !GodRaysAsked) return 0u;   // ((1.158) the god rays use the edge too)
+        if (!bOn && !fOn && !GodRaysAsked) return 0u;
         var edge = float.IsFinite(config.SunBreaksEdge) ? Math.Clamp(config.SunBreaksEdge, 0f, 1f) : 0.5f;
         var word = AddonMinorNow >= CloudShadowsFollowAddonMinor ? (uint)MathF.Round(edge * 15f) << 16 : (uint)MathF.Round(edge * 255f) << 16;
         if (bOn)
@@ -131,13 +108,12 @@ public sealed partial class Plugin
             if (Gm(GameFeature.SunRead) && sunAngle.Hours >= 0f && sunAngle.Hours < 24f) hours = sunAngle.Hours;
             else if (ovReadOk && float.IsFinite(ovHours)) hours = ovHours;
             else hours = 12f;
-            var moon = !(hours >= 6f && hours < 18f);   // the game lights with the moon from 18:00 to 6:00
+            var moon = !(hours >= 6f && hours < 18f);
             SunBreaksLightNow = SunBreaksLight(config.SunBreaksLight, moon ? ovMoon : ovSun, sunBreaksShareNow);
             word |= (uint)Math.Clamp(MathF.Round(SunBreaksLightNow * 16f), 0f, 255f) << 8;
         }
         if (fOn)
         {
-            // the softness the weather sends (as Plugin.cs PublishShadows), and "Sun size at full cover" (Overcast.ShadowSize at cover 1)
             var sent = ovShadow != 1f ? Math.Clamp(config.SoftShadowSize * ovShadow, 0f, 10f) : config.SoftShadowSize;
             var (b, c) = FollowShares(config.SoftShadowSize, sent, Overcast.ShadowSize(1f, config.OvercastShadowSize), config.CloudShadowsFollowAmount);
             var n = (uint)Math.Clamp(MathF.Round(4f * MathF.Log2(Math.Max(c, 1f))), 0f, 15f);
@@ -183,11 +159,11 @@ public sealed partial class Plugin
         return parts.ToString().TrimEnd();
     }
 
-    /// <summary>Sky & Weather tab, Sky, Clouds, under "Our clouds' shadows on the ground": the two options, their edge and compare.</summary>
+    /// <summary>Sky & Weather tab, Sky, Clouds, under "Our clouds' shadows on the ground".</summary>
     private static bool DrawSunBreaks(Plugin p, Configuration c)
     {
         var changed = false;
-        if (true)   // (1.186) no longer marked experimental: part of the shipped look
+        if (true)
         {
             var oldF = p.AddonMinorNow < CloudShadowsFollowAddonMinor;
             if (oldF) ImGui.BeginDisabled();
@@ -204,7 +180,7 @@ public sealed partial class Plugin
                 ImGui.Unindent();
             }
         }
-        if (true)   // (1.186) no longer marked experimental: part of the shipped look
+        if (true)
         {
             var old = p.AddonMinorNow < SunBreaksAddonMinor;
             if (old) ImGui.BeginDisabled();
@@ -222,7 +198,7 @@ public sealed partial class Plugin
                 ImGui.Unindent();
             }
         }
-        if (true)   // (1.186) no longer marked experimental: part of the shipped look
+        if (true)
         {
             var oldR = p.AddonMinorNow < GodRaysAddonMinor;
             if (oldR) ImGui.BeginDisabled();
@@ -241,9 +217,8 @@ public sealed partial class Plugin
                 changed |= Ui.SliderFloat("Shade under a stray cloud##godrays", ref c.GodRaysDark, 0f, 1f, "%.2f");
                 if (ImGui.IsItemHovered()) Ui.Tip("On a fair day, how much darker the air is under one of our clouds: 0 not at all, 0.6 to "
                     + "start, 1 the sun's light gone. Less as the weather clouds over (then the whole sky is the cloud).\nCost: none.");
-                if (ShowRefinements)   // (1.196) the public build has no box for this: it follows the look (PublicBuild.cs)
+                if (ShowRefinements)
                 {
-                    // (1.195, add-on 1.186; the fog's audit F-G) the beams in the game's own fog
                     changed |= Ui.Checkbox("Brighten the game's fog too##godrays", ref c.GodRaysFog);
                     if (ImGui.IsItemHovered()) Ui.Tip("In a cloud break the game's own fog brightens too, so the beams show without Lightwarden's haze.\nCost: none.");
                     if (c.GodRaysFog)

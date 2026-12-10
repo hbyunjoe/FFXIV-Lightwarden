@@ -3,18 +3,6 @@ using System.Collections.Generic;
 
 namespace Lightwarden;
 
-// (plugin 1.135) Presets: which part of a preset each setting belongs to. A setting not named here is part of the look, so a setting
-// added later is saved in presets without anything being done here; one that belongs to the machine has to be added below.
-//   Look       everything that shapes the picture (the default)
-//   Perf       shadow map sizes, budgets and caps: "this machine", ticked by default only when a preset is marked a performance preset
-//   Hdr        HDR peak, paper white, the UI's brightness: "this machine", never ticked by default
-//   Screen     the output's path (effects before the UI, HDR output, the hand-over to OptiScaler): "this machine", never ticked by default
-//   Recording  not used by the public build
-//   Debug      compare boxes, test and debug views, meters, the window's own behaviour: "this machine", never ticked by default
-//   Input      hotkeys: "this machine", never ticked by default
-//   Path       folders on this PC: "this machine", never ticked by default
-//   Zone       per-zone settings and per-light edits: their own optional part
-//   State      what Lightwarden keeps for itself (never in a preset)
 internal static class PresetFields
 {
     public enum Kind { Look, Perf, Hdr, Screen, Recording, Debug, Input, Path, Zone, State }
@@ -74,18 +62,17 @@ internal static class PresetFields
             "AreaLights", "GlowLampStrength", "LampBakeOverride", "LightStrength", "OutdoorAirZones");
         Add(Kind.State,
             "Enabled", "OvercastLearned", "PresetLoaded", "PresetLoadedHash", "PresetLoadedShipped", "Retired1105", "CharaMapsOff1207",
-            "CharaMapsOn12073",   // (1.207.3)
+            "CharaMapsOn12073",
             "ShowCompareSwitches", "ShowExperimental", "Version",
-            "ShowAllSettings", "QualityPicked", "QualityLook", "PictureStyle", "PictureStyleOwn",   // (1.176)
-            "FirstLook",   // (1.183.3)
-            "PictureNoticeOwed", "FirstLookStarts", "PictureRepairHidden",   // (1.205.5)
-            "LensDirtNudgeOwed",   // (1.207)
-            "EffectOrderOwed",     // (1.207.1)
-            "WaterCardNoteHidden");   // (1.207.3)
+            "ShowAllSettings", "QualityPicked", "QualityLook", "PictureStyle", "PictureStyleOwn",
+            "FirstLook",
+            "PictureNoticeOwed", "FirstLookStarts", "PictureRepairHidden",
+            "LensDirtNudgeOwed",
+            "EffectOrderOwed",
+            "WaterCardNoteHidden");
         return m;
     }
 
-    // the window's own words for the machine's settings (the load summary lists them); one not named here is shown by its name
     private static readonly Dictionary<string, string> Titles = new(StringComparer.Ordinal)
     {
             ["BetterNoiseCompare"] = "Compare (left half: today's noise)",

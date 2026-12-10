@@ -1,10 +1,3 @@
-// (plugin 1.149, add-on 1.144) Rain, stage 1: our own falling rain. In the game's rain weathers the add-on skips the game's rain
-// draws (lines, 500 drops a 10 m box) and draws Lightwarden's own drops once in their place (rainfall.hpp), with its own two
-// shaders: thin streaks along each drop's way relative to the camera over the shutter's time, lit by the game's light of the moment
-// and brighter toward the sun or the moon, sheltered by the game's own roof map, with small splashes where a share of them land
-// near the camera. Nothing is stored or stepped: a drop's place comes from its number and the time. This side sends the settings and
-// the wind (the fog's own direction, the waves' weather level for its speed, as for the falling snow) to
-// Local\Lightwarden.Atmos.v1 956-1011 (the stack's region's spare).
 using System;
 using Dalamud.Bindings.ImGui;
 
@@ -13,19 +6,18 @@ namespace Lightwarden;
 public sealed partial class Plugin
 {
     internal const uint RainFallAddonMinor = 244;
-    internal const uint RainLandAddonMinor = 245;   // (1.150) rings from the landings; drops end on what the screen shows
-    internal const uint RainDripsAddonMinor = 251;  // (1.157) drips from roof edges and awnings (rain, stage 2)
-    internal const uint FallVisAddonMinor = 268;    // (1.179) add-on 1.168.0: the rain's and the snow's visibility
-    // (the indoor-zones rule: where the weather's own air is left out, an inn room, ours is not asked for either)
+    internal const uint RainLandAddonMinor = 245;
+    internal const uint RainDripsAddonMinor = 251;
+    internal const uint FallVisAddonMinor = 268;
     internal bool RainFallAsked => LwOn && config.Fog && config.RainFall && AddonMinorNow >= RainFallAddonMinor && !rainBroken
         && IndoorKeep(0) > 0f;
     private bool rainBroken;
-    /// <summary>The streak's time now (s): the camera's shutter while the manual camera sets one, else the slider.</summary>
+    /// <summary>The streak's time now (s).</summary>
     internal float RainStreakSeconds => cameraRig.ShutterSeconds > 0f && float.IsFinite(cameraRig.ShutterSeconds)
         ? Math.Clamp(cameraRig.ShutterSeconds, 0.002f, 0.1f)
         : Math.Clamp(float.IsFinite(config.RainFallStreakMs) ? config.RainFallStreakMs : 20f, 4f, 80f) * 0.001f;
 
-    /// <summary>Once a frame, after the waves' level: the rain's settings and the wind to the add-on.</summary>
+    /// <summary>Once a frame, after the waves' level.</summary>
     private void RainFrame()
     {
         var a = (float.IsFinite(config.FogWindDir) ? config.FogWindDir : 0f) * MathF.PI / 180f;
@@ -56,7 +48,7 @@ public sealed partial class Plugin
         if ((st & 16u) == 0) return "No rain falling here now (the game drew none last frame): nothing to replace.";
         var inv = System.Globalization.CultureInfo.InvariantCulture;
         var w = p.atmos.RainfallSkipped;
-        var per = (((w >> 10) & 1023u) * 2u).ToString(inv);   // (vertices / 4 x 2: drops a box)
+        var per = (((w >> 10) & 1023u) * 2u).ToString(inv);
         if ((st & 32u) == 0)
         {
             var why = (st & 8u) == 0 ? "Lightwarden's fog didn't draw last frame (a menu, a debug view, a place the fog leaves alone)"
@@ -65,7 +57,6 @@ public sealed partial class Plugin
                 : "the add-on is waiting for a frame";
             return "The game is drawing rain (" + per + " drops a box), but " + why + ": the game's own rain shows.";
         }
-        // landings and splashes a second: worked out from the drops and the settings, not counted (nothing is stored for a drop)
         var n = p.atmos.RainfallAlive;
         var speed = Math.Clamp(c.RainFallSpeed, 0.3f, 2f);
         var reach = Math.Clamp(c.RainFallFar, 8f, 40f);
@@ -114,7 +105,6 @@ public sealed partial class Plugin
         if (st.Length > 0) ImGui.TextWrapped(st);
         changed |= Ui.SliderFloat("Amount##rainfall", ref c.RainFallAmount, 0.25f, 16f, "%.2f", ImGuiSliderFlags.Logarithmic);
         if (ImGui.IsItemHovered()) Ui.Tip("Times the game's own drops per cubic metre; 2 to start. Never more than \"Most drops\".");
-        // (1.179, add-on 1.168) the drops' opacity
         changed |= Ui.SliderFloat("Visibility##rainfall", ref c.RainFallVisibility, 0.25f, 4f, "%.2f", ImGuiSliderFlags.Logarithmic);
         if (ImGui.IsItemHovered()) Ui.Tip("How opaque each drop is. 1 = as the game's own rain, which is faint: a streak is about a pixel wide and a few "
             + "percent brighter than what is behind it. 2 to 3 makes rain plain to see; 4 is the most.\nCost: none.");
@@ -142,14 +132,12 @@ public sealed partial class Plugin
         changed |= Ui.SliderInt("Most drops##rainfall", ref c.RainFallCap, 5000, 400000);
         if (ImGui.IsItemHovered()) Ui.Tip("The cap on the drops drawn. 80,000 to start. Cost: the GPU time goes with the drops drawn "
             + "(estimated 0.15 to 0.4 ms at 80,000; not measured yet).");
-        // (1.150) rings from the landings; drops end on what the screen shows
         changed |= Ui.Checkbox("Rings start where these drops land##rainfall", ref c.RainFallRings);
         if (ImGui.IsItemHovered()) Ui.Tip("Puddle and water rings start where these drops land instead of at random: none under roofs, more in heavier "
             + "rain.\nCost: under 0.05 ms (estimated). Needs add-on 1.145.");
         changed |= Ui.Checkbox("Drops end on characters and other things on screen##rainfall", ref c.RainFallLand);
         if (ImGui.IsItemHovered()) Ui.Tip("Drops within 10 m end on characters and other things on screen with a small splash.\nCost: under 0.1 ms (estimated). "
             + "Needs add-on 1.145.");
-        // (1.157) rain, stage 2: drips from roof edges and awnings
         var oldDrips = p.AddonMinorNow < RainDripsAddonMinor;
         if (oldDrips) ImGui.BeginDisabled();
         changed |= Ui.Checkbox("Drips from roof edges and awnings##rainfall", ref c.RainFallDrips);
@@ -182,7 +170,7 @@ public sealed partial class Plugin
             c.RainFallVisibility = Defaults.RainFallVisibility;
             c.RainFallSplash = Defaults.RainFallSplash; c.RainFallFar = Defaults.RainFallFar; c.RainFallCap = Defaults.RainFallCap;
             c.RainFallCompare = false; c.RainFallTest = false;
-            c.RainFallDripsAmount = Defaults.RainFallDripsAmount; c.RainFallDripsEdge = Defaults.RainFallDripsEdge; c.RainFallDripsView = false;   // (1.157)
+            c.RainFallDripsAmount = Defaults.RainFallDripsAmount; c.RainFallDripsEdge = Defaults.RainFallDripsEdge; c.RainFallDripsView = false;
             changed = true;
         }
         ImGui.Unindent();

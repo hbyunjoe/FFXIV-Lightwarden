@@ -5,20 +5,6 @@ using System.Reflection;
 
 namespace Lightwarden;
 
-// (plugin 1.176) Quality levels: the simple page's rows (SimplePage.cs), the part with no game and no window in it, so it is tested
-// on its own (tests/quality176).
-//
-// A level is a named bundle of settings that exist already. A row names the settings it owns; each of its levels is a short list of
-// changes to them. The top level, Ultra, is no change at all: the look as it is set.
-//   Set      the setting takes this value (a switch off, or a saving switched on)
-//   AtMost   the setting is lowered to this value when the look has it higher, and left alone when it is already as low
-// So a level never asks for more than the look does, whatever look is loaded.
-//
-// What is kept (Configuration, Lightwarden's own state: never in a preset):
-//   QualityPicked   row -> the level picked (0 Off, 1 Low, 2 Medium, 3 High). A row that isn't named is at Ultra.
-//   QualityLook     setting -> its value in the look, for the rows that are named: what Ultra puts back, and what the lower levels
-//                   are worked out from. Taken when a row first leaves Ultra, and again after a look is loaded.
-// A row shows Custom when a level is picked but its settings no longer hold that level's values (changed by hand in the full tabs).
 internal static class Quality
 {
     public const int Off = 0, Low = 1, Medium = 2, High = 3, Ultra = 4, Custom = 5;
@@ -29,7 +15,7 @@ internal static class Quality
     public sealed class Row
     {
         public string Key = "", Label = "", OffName = "", Tip = "";
-        /// <summary>Index 0 Off, 1 Low, 2 Medium, 3 High; null: the row has no such level.</summary>
+        /// <summary>Index 0 Off, 1 Low, 2 Medium, 3 High; null.</summary>
         public Ov[]?[] Levels = new Ov[]?[4];
         /// <summary>What each level leaves out, in the window's words (the tooltip), by the same index.</summary>
         public string[] What = new string[4];
@@ -51,7 +37,7 @@ internal static class Quality
         return r;
     }
 
-    /// <summary>The rows, in the page's order. A setting belongs to one row only (tests/quality176 checks it).</summary>
+    /// <summary>The rows, in the page's order.</summary>
     public static readonly Row[] Rows =
     {
         Make("refl", "Reflections", "Off", "Reflections of the screen on floors, walls, metal and gear.",
@@ -113,15 +99,13 @@ internal static class Quality
 
     public static Row? Find(string key) => Rows.FirstOrDefault(r => r.Key == key);
 
-    /// <summary>The level a row takes when the overall quality is set to <paramref name="level"/> (1 Low .. 4 Ultra): that level
-    /// where the row has it, else the next one up. Never Off.</summary>
+    /// <summary>The level a row takes when the overall quality is set to (1 Low .. 4 Ultra).</summary>
     public static int ForOverall(Row r, int level)
     {
         for (var l = Math.Clamp(level, Low, Ultra); l < Ultra; l++) if (r.Levels[l] != null) return l;
         return Ultra;
     }
 
-    // ---------------------------------------------------------------------------------------- the settings class, by name
     private static readonly Dictionary<(Type, string), FieldInfo?> FieldCache = new();
     private static FieldInfo? Field(object cfg, string name)
     {
@@ -133,7 +117,7 @@ internal static class Quality
         }
     }
 
-    /// <summary>A setting's value as a number (a switch: 0 or 1). False: no such setting, or not a switch or a number.</summary>
+    /// <summary>A setting's value as a number (a switch: 0 or 1).</summary>
     public static bool TryGet(object cfg, string name, out double v)
     {
         v = 0;
@@ -160,9 +144,7 @@ internal static class Quality
 
     private static bool Near(double a, double b) => Math.Abs(a - b) <= 1e-4 * Math.Max(1.0, Math.Max(Math.Abs(a), Math.Abs(b)));
 
-    // ---------------------------------------------------------------------------------------- levels
-    /// <summary>The row's settings at <paramref name="level"/>, worked out from the look's values (<paramref name="look"/>; a
-    /// setting it doesn't name is taken as it is now).</summary>
+    /// <summary>The row's settings at , worked out from the look's values ( ; a setting it doesn't name is taken as it is now).</summary>
     public static Dictionary<string, double> Wanted(Row r, int level, object cfg, IReadOnlyDictionary<string, double> look)
     {
         var w = new Dictionary<string, double>(StringComparer.Ordinal);
@@ -180,8 +162,7 @@ internal static class Quality
         return w;
     }
 
-    /// <summary>The level the row is at: Ultra when none is picked, the picked level while its settings hold that level's values,
-    /// Custom when they no longer do.</summary>
+    /// <summary>The level the row is at.</summary>
     public static int Shown(Row r, object cfg, IReadOnlyDictionary<string, int> picked, IReadOnlyDictionary<string, double> look)
     {
         if (!picked.TryGetValue(r.Key, out var level) || !r.Has(level) || level == Ultra) return Ultra;
@@ -190,8 +171,7 @@ internal static class Quality
         return level;
     }
 
-    /// <summary>Sets the row to <paramref name="level"/>. Leaving Ultra, the row's settings as they are now become the look's
-    /// values; going back to Ultra puts them back and forgets them. False: the row has no such level.</summary>
+    /// <summary>Sets the row to.</summary>
     public static bool Pick(Row r, int level, object cfg, IDictionary<string, int> picked, IDictionary<string, double> look)
     {
         if (!r.Has(level)) return false;
@@ -211,9 +191,7 @@ internal static class Quality
         return true;
     }
 
-    /// <summary>After a look was loaded: its values for the rows that have a level picked become the look's values, and each such
-    /// row's level is applied again on top. <paramref name="forget"/> (a performance preset, whose own values are the point):
-    /// every row goes back to Ultra as loaded instead.</summary>
+    /// <summary>After a look was loaded.</summary>
     public static void AfterLook(object cfg, IDictionary<string, int> picked, IDictionary<string, double> look, bool forget)
     {
         if (forget) { picked.Clear(); look.Clear(); return; }
@@ -230,8 +208,7 @@ internal static class Quality
         }
     }
 
-    /// <summary>The look's own values put into the settings for a moment (a preset is being written: it holds the look, not the
-    /// levels on top of it). Returns what to hand to <see cref="Unlift"/> straight after.</summary>
+    /// <summary>The look's own values put into the settings for a moment (a preset is being written: it holds the look, not the levels on top of it).</summary>
     public static Dictionary<string, double> Lift(object cfg, IReadOnlyDictionary<string, int> picked, IReadOnlyDictionary<string, double> look)
     {
         var back = new Dictionary<string, double>(StringComparer.Ordinal);
@@ -253,7 +230,7 @@ internal static class Quality
         foreach (var (f, v) in back) TrySet(cfg, f, v);
     }
 
-    /// <summary>The overall level: the one every row is at (through <see cref="ForOverall"/>), or Custom when they differ.</summary>
+    /// <summary>The overall level.</summary>
     public static int Overall(object cfg, IReadOnlyDictionary<string, int> picked, IReadOnlyDictionary<string, double> look)
     {
         var shown = Rows.Select(r => Shown(r, cfg, picked, look)).ToArray();

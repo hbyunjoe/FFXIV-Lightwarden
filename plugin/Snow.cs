@@ -1,16 +1,3 @@
-// (plugin 1.145, add-on 1.140) Snow, stage 0: the game's own falling snow, its flakes at my size and more of them.
-// The game sizes a snowflake in whole pixels (close up and far off: two numbers its vertex shader 0x57990E4C reads from
-// g_GeometryParam) and builds each flake's quad round its own centre. The add-on multiplies those two numbers at the snow's draws,
-// in the same write as "Falling snow and rain lean more"; no shader is swapped. "Amount" draws each of the game's snow draws again
-// with the flakes elsewhere along their fall. The settings ride in the fog's block (Local\Lightwarden.Atmos.v1, 124), written
-// whether the fog is on or off; the status in the dust's word (bits 25-28).
-//
-// (plugin 1.146, add-on 1.141) Snow, stage 1: our own falling snow. In the game's snow weathers the add-on skips the game's snow
-// draws and draws Lightwarden's own flakes once in their place (snowfall.hpp): a box of flakes round the camera that wraps on all
-// sides, stepped on the GPU (fall, flutter, the wind, the mist's fluid near you), drawn with the game's own snow pixel shader, so the
-// shelter under roofs (the game's roof map), the colour, the fade of a weather coming or going and the light from the fog (with
-// "Rain and snow lit by the fog's light") are the game's and ours as before. This side sends the settings and the wind (the fog's own
-// direction, the waves' weather level for its speed, as for the sand and snow on the wind) to Local\Lightwarden.Atmos.v1 1332-1379.
 using System;
 using Dalamud.Bindings.ImGui;
 
@@ -20,7 +7,7 @@ public sealed partial class Plugin
 {
     internal const uint GameSnowAddonMinor = 240;
     internal bool GameSnowAsked => LwOn && config.GameSnow && AddonMinorNow >= GameSnowAddonMinor;
-    /// <summary>The fog block's word at 124: bit 0 on, bits 8-15 the size x 100, bits 16-23 the amount x 50.</summary>
+    /// <summary>The fog block's word at 124.</summary>
     internal uint GameSnowWord
     {
         get
@@ -73,18 +60,14 @@ public sealed partial class Plugin
         return changed;
     }
 
-    // ---- (1.146) stage 1: our own falling snow
     internal const uint SnowFallAddonMinor = 241;
-    internal const uint SnowLandAddonMinor = 243;   // (1.148) flakes land, stick and melt
-    // ((1.190, the weather's audit X-E) the indoor-zones rule, as the rain's: where the weather's own air is left out, ours is not asked for)
+    internal const uint SnowLandAddonMinor = 243;
     internal bool SnowFallAsked => LwOn && config.Fog && config.SnowFall && AddonMinorNow >= SnowFallAddonMinor && !snowBroken
         && IndoorKeep(0) > 0f;
     private bool snowBroken;
 
-    // the frame update: the settings to the add-on, also while off (it then lets everything go)
     private void SnowFrame()
     {
-        // the wind: the fog's own direction, 1.5 m/s in still air to 11.5 m/s at the waves' level 1 (as Dust.cs)
         var a = (float.IsFinite(config.FogWindDir) ? config.FogWindDir : 0f) * MathF.PI / 180f;
         var level = float.IsFinite(waterWaves.Level) ? Math.Clamp(waterWaves.Level, 0f, 1f) : 0.3f;
         var sp = 1.5f + 10f * level;
@@ -92,7 +75,6 @@ public sealed partial class Plugin
             LwOn && config.WindGame && AddonMinorNow >= AirAddonMinor,
             config.SnowFallAmount, config.SnowFallSizeCm * 0.01f, config.SnowFallSpeed, config.SnowFallFlutter, config.SnowFallFar,
             (uint)Math.Clamp(config.SnowFallCap, 1000, 200000), config.SnowFallCarry, MathF.Sin(a) * sp, -MathF.Cos(a) * sp,
-            // (1.148) flakes land, stick and melt (the add-on 1.143; an older one ignores these)
             melt: config.SnowFallLand && AddonMinorNow >= SnowLandAddonMinor ? Math.Clamp(config.SnowFallMelt, 0.2f, 3f) : 0f,
             landCap: (uint)Math.Clamp(config.SnowFallLandCap, 500, 20000), landMoving: config.SnowFallLandMoving,
             visibility: config.SnowFallVisibility);
@@ -105,7 +87,7 @@ public sealed partial class Plugin
         if (!c.Fog) return "Needs Lightwarden's fog on (\"Light shafts in the fog\"): the flakes are moved at its pass. The game's own snow shows.";
         if (p.AddonMinorNow < SnowFallAddonMinor) return "Needs the ReShade add-on 1.141. The game's own snow shows.";
         if (p.snowBroken) return "It failed in the plugin (the log says why): off for this session. The game's own snow shows.";
-        if (p.IndoorKeep(0) <= 0f) return "Left out here by the indoor rule (an inn room or a zone set to leave the weather out).";   // (1.190)
+        if (p.IndoorKeep(0) <= 0f) return "Left out here by the indoor rule (an inn room or a zone set to leave the weather out).";
         var st = p.atmos.SnowfallStatus;
         if ((st & 1u) == 0) return "The add-on hasn't answered yet.";
         if ((st & 4u) != 0) return "Its shaders failed to build (ReShade.log says why). The game's own snow shows; off until the game starts again.";
@@ -151,7 +133,6 @@ public sealed partial class Plugin
         if (st.Length > 0) ImGui.TextWrapped(st);
         changed |= Ui.SliderFloat("Amount##snowfall", ref c.SnowFallAmount, 0.25f, 16f, "%.2f", ImGuiSliderFlags.Logarithmic);
         if (ImGui.IsItemHovered()) Ui.Tip("Times the game's own flakes per cubic metre; 2 to start. Never more than \"Most flakes\".");
-        // (1.179, add-on 1.168) the flakes' opacity
         changed |= Ui.SliderFloat("Visibility##snowfall", ref c.SnowFallVisibility, 0.25f, 4f, "%.2f", ImGuiSliderFlags.Logarithmic);
         if (ImGui.IsItemHovered()) Ui.Tip("How opaque each flake is. 1 is the game's faint snow; 2 to 3 is plain to see. Needs \"Rain and snow lit by the "
             + "fog's light\".\nCost: none.");
@@ -172,7 +153,6 @@ public sealed partial class Plugin
         changed |= Ui.SliderInt("Most flakes##snowfall", ref c.SnowFallCap, 5000, 200000);
         if (ImGui.IsItemHovered()) Ui.Tip("The cap on the flakes drawn. 50,000 to start. Cost: the GPU time goes with the flakes drawn "
             + "(estimated 0.15 to 0.3 ms at 50,000; not measured yet).");
-        // (1.148) flakes land, stick for a moment and melt
         changed |= Ui.Checkbox("Flakes land, stick and melt##snowfall", ref c.SnowFallLand);
         if (ImGui.IsItemHovered()) Ui.Tip("Flakes within 10 m land on surfaces you can see, lie flat and melt away.\nCost: about 0.03-0.08 ms (estimated). Needs "
             + "add-on 1.143.");

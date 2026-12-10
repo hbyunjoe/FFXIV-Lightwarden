@@ -1,19 +1,5 @@
 namespace Lightwarden;
 
-// (plugin 1.135; renewed 1.162, 1.183.2, 1.186, 1.192, 1.199, 1.203 and 1.204; one preset since 1.183.3; with his zone edits since 1.204)
-// The look that comes with the plugin. Written by the generator (tools/preset-tests/Gen.cs) from the author's settings file of 2026-12-03
-// and ReShade preset of 2026-11-26; not edited by hand.
-// Read-only in the window; a plugin update may replace it. Pictures are named, not carried. A first start loads it (FirstLook.cs).
-// (1.205) The public build's copy is the same look without the settings only the full build has (PublicBuild.cs).
-// (1.205.5) It names no lens dirt pictures (DirtA.png, DirtOVB.png): the public package has none, and its LW_LENS_DIRT_IMAGE 0 never
-// reads them (a load's summary listed them as missing).
-// (1.207) Lens 1.7.0's dirt is his picture, Lightwarden_LensDirt.png (in both packages, named here as the LUT is: if it changes, its
-// bytes and sha256 here change with it). Its strength is "Lens dirt" alone, 0.1 -> 0.05 (his pick: subtle; the Physical flare's
-// Dirtiness now only says whether the flare lights the dirt); LensDirtLook, LensDirtPicture and LensDirtSeed are kept for an
-// older Lens. The LW_LENS_DIRT_IMAGE 0 define (no longer read) left out; DirtA.png and DirtOVB.png out of the full build's
-// list. Edited by hand.
-// (1.207.3) GiLampsCharaMaps back on in both copies (1.207.2 had it off): his test of Dec 8 showed the maps' long shadows holding
-// still as people walked past. Edited by hand.
 internal static class ShippedPresets
 {
     public static readonly (string name, string json)[] All = { ("Default", DefaultJson) };
@@ -22,10 +8,10 @@ internal static class ShippedPresets
 {
   "lightwardenPreset": 1,
   "name": "Default",
-  "description": "The author's own look, 2026-12-03, with his light edits in the places he tuned. Made on an RTX 4090, targeting 30 fps at native 3440x1440, HDR. On a lighter card, or for a higher frame rate, lower Overall quality or the render size on the simple page.",
+  "description": "The author's own look, 2026-12-10, with his light edits in the places he tuned. Made on an RTX 4090, targeting 30 fps at native 3440x1440, HDR. On a lighter card, or for a higher frame rate, lower Overall quality or the render size on the simple page.",
   "performance": false,
   "pictureOnly": false,
-  "writtenBy": "Lightwarden 1.204.0",
+  "writtenBy": "Lightwarden 1.208.1",
   "settings": {
     "AetheryteGlow": 0.0,
     "AmbientStrength": 0.35,
@@ -108,7 +94,7 @@ internal static class ShippedPresets
     "EyeLidReach": 2.5,
     "EyeLidShadow": true,
     "EyeLidStrength": 0.88,
-    "EyePupilStrength": 1.79,
+    "EyePupilStrength": 1.9,
     "EyePupils": true,
     "EyeWet": true,
     "EyeWhite": true,
@@ -140,6 +126,8 @@ internal static class ShippedPresets
     "FogFluidSize": 2.0,
     "FogFluidStrength": 2.0,
     "FogGameShafts": 0.7,
+    "FogGlowShape": true,
+    "FogGlowShapeTight": 1.73,
     "FogHaze": 0.2,
     "FogHazeAmbient": 0.45,
     "FogHazeG": 0.39,
@@ -159,6 +147,7 @@ internal static class ShippedPresets
     "FogRollStrength": 1.0,
     "FogRolling": true,
     "FogShadow": 0.8,
+    "FogSkyColour": true,
     "FogSmokeSelf": true,
     "FogSmokeSelfStrength": 1.0,
     "FogSpellLight": true,
@@ -188,6 +177,7 @@ internal static class ShippedPresets
     "GiFillCharSky": false,
     "GiFillNearRadius": 0.25,
     "GiFillSkyShare": 0.9,
+    "GiFilter2": true,
     "GiGlow": 4.37,
     "GiGlowHistoryFollow": true,
     "GiGlowShadowSoft": 1.21,
@@ -228,7 +218,7 @@ internal static class ShippedPresets
     "GrassSwayAmount": 2.59,
     "HairEdgesDepthCoverage": 0.54,
     "HairOpacity": true,
-    "HairOpacityStrength": 1.67,
+    "HairOpacityStrength": 0.6,
     "HairPolish": 0.73,
     "HairSoftLightBrightness": 0.8,
     "HairSoftLightShape": 0.24,
@@ -313,6 +303,8 @@ internal static class ShippedPresets
     "ReflHistMore": true,
     "ReflIntensity": 1.4,
     "ReflMaxRough": 0.69,
+    "ReflSteady": true,
+    "ReflSteadyStrength": 1.43,
     "RipplesBow": true,
     "RipplesBowStrength": 1.99,
     "RipplesFar": true,
@@ -452,15 +444,12 @@ internal static class ShippedPresets
     "DlssSizeLive": true,
     "FarMemory": true,
     "FlarePhysMaxLamps": 4,
-    "FollowSceneSize": true,
-    "GiLampsCharaMapLamps": 2,
+    "GiLampsCharaMapLamps": 4,
     "GiLampsCharaMapSize": 512,
     "GiLampsPeakCap": 0.0,
-    "HdrDeepBackBuffer": true,
     "HdrOutput": true,
     "HdrOwn": true,
-    "HdrPaperNits": 300.0,
-    "HdrUiBrightness": 200.0,
+    "HdrPaperNits": 400.0,
     "LampGameMapBudget": 512.0,
     "LampGameMapScale": 6.0,
     "LampGameMaps": true,
@@ -473,6 +462,7 @@ internal static class ShippedPresets
     "PlanarMemory": true,
     "PlanarMemorySeconds": 60,
     "PlanarMinSize": 15.0,
+    "PostHandOff": false,
     "RainFallCap": 150614,
     "ShadowMapFit": true,
     "ShadowMapGposeLamps": true,
@@ -483,9 +473,6 @@ internal static class ShippedPresets
     "SkinTransmissionLightsMax": 8,
     "SnowFallCap": 151009,
     "SnowFallLandCap": 3000,
-    "SteadyLights": true,
-    "SteadyLightsFrom": 40.0,
-    "SteadyLightsStrength": 0.07,
     "WaterSkyMemory": true
   },
   "zoneEdits": {
@@ -2486,8 +2473,9 @@ internal static class ShippedPresets
     },
     "values": {
       "Lightwarden_Light.fx": {
-        "LightDehaze": 7.0,
-        "LightExposure": 0.02,
+        "LightDehaze": 0.0,
+        "LightExposure": -0.03,
+        "LightHighlights": -6.0,
         "LightLocal": 0.42
       },
       "Lightwarden_DoF.fx": {

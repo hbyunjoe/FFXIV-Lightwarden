@@ -4,16 +4,6 @@ using Dalamud.Bindings.ImGui;
 
 namespace Lightwarden;
 
-// (plugin 1.183) The simple page (the draft of Dec 2, as he marked it up): one page for the public build, in the place of the tabs.
-//   - Quality: an overall level and one row per part (QualityLevels.cs: each level is a bundle of settings that exist already), with
-//     the DLSS render size first (the largest lever: nearly all of Lightwarden's cost is paid per pixel).
-//   - Choices: taste, not quality: the clouds' shapes, the picture style (PictureStyles.cs), motion blur, the lens flare, Foot IK.
-//     ((1.207) and "Lens dirt", Lightwarden Lens's one dirt amount: the same value as the Camera tab's)
-//     ((1.183.1) "Depth of field in cutscenes" taken off the page at his word; it stays in the full tabs.)
-//   - Screen: HDR output (the full tabs' own section, as it is).
-//   - What a game patch turned off, the add-on's state, "Back to the shipped look", and "Show all settings".
-// Nothing is kept twice: every control here writes a setting the full tabs have too, so the two always agree. With "Show all
-// settings" on (his own build's default) today's tabs are there as before, with this page as their last tab. No new drawing code.
 public sealed partial class Plugin
 {
     private sealed partial class BridgeWindow
@@ -22,14 +12,13 @@ public sealed partial class Plugin
         private static readonly string[] SimpleSizeNames =
         {
             "The game's own", "Native (DLAA, 100 %)", "Ultra Quality (77 %)", "Quality (67 %)", "Balanced (58 %)", "Performance (50 %)",
-            "Ultra Performance (33 %)",   // (1.207.3)
+            "Ultra Performance (33 %)",
         };
         private static readonly int[] SimpleSizeValues = { 0, 100, 77, 67, 58, 50, 33 };
 
         private static bool DrawSimplePage(Plugin p, Configuration c)
         {
             var changed = false;
-            // ------------------------------------------------------------------------------------------------ quality
             ImGui.TextUnformatted("Quality");
             ImGui.SameLine();
             ImGui.TextDisabled($"   {Math.Max(ImGui.GetIO().Framerate, 0f):0} frames a second now");
@@ -80,7 +69,6 @@ public sealed partial class Plugin
                         : shown == Quality.Ultra ? "" : "\nNow: " + r.What[shown]));
             }
 
-            // ------------------------------------------------------------------------------------------------ choices
             Ui.Heading("Choices");
             var shapes = c.CloudsShapesNubis ? 1 : 0;
             ImGui.SetNextItemWidth(SimpleWidth);
@@ -90,18 +78,16 @@ public sealed partial class Plugin
             DrawSimpleStyle(p, c);
             SimpleFxSwitch(p, FxMotion, "Motion blur", "Fast movement blurs the way a film camera's shutter does.\nCost: one pass over the picture.");
             SimpleFxSwitch(p, FxLensFlare, "Lens flare", "Bright lights make flares and ghosts in the lens.\nCost: small.");
-            SimpleFxValue(p, FxLens, "LensDirt", "Lens dirt");   // (1.207) the one dirt amount, here as in the Camera tab
+            SimpleFxValue(p, FxLens, "LensDirt", "Lens dirt");
             if (p.fx.Get(FxLens) is { Loaded: true } lens && lens.FindUni("LensDirtLook") != null)
                 WarnText("Your Lightwarden_Lens.fx is older than 1.7.0: copy the new one and Lightwarden_LensDirt.png from the zip's game folder.");
-            changed |= Ui.Checkbox("Foot IK##simple", ref c.FootIk);   // ((1.183.1) his name for it)
+            changed |= Ui.Checkbox("Foot IK##simple", ref c.FootIk);
             if (ImGui.IsItemHovered()) Ui.Tip("Your character's feet follow slopes and steps while standing.\nCost: a little CPU time.");
 
-            // ------------------------------------------------------------------------------------------------ screen
             Ui.Heading("Screen");
             changed |= DrawHdr(p, c);
 
-            // ------------------------------------------------------------------------------------------------ state
-            changed |= DrawPatchStatus(p, c);   // (PublicBuild.cs)
+            changed |= DrawPatchStatus(p, c);
             ImGui.Separator();
             var shipped = p.presetList.FirstOrDefault(e => e.Shipped && !e.PictureOnly && e.Error.Length == 0 && e.Name == "Default");
             ImGui.BeginDisabled(shipped == null);
@@ -121,11 +107,10 @@ public sealed partial class Plugin
             return changed;
         }
 
-        /// <summary>The render size row: the DLSS controls' size (UpscalingPlugin.cs), by name.</summary>
+        /// <summary>The render size row.</summary>
         private static bool DrawSimpleRenderSize(Plugin p, Configuration c)
         {
             var changed = false;
-            // (1.207.4) the upscaler first, as on Tools > Upscaling, with its line when the game's setting doesn't match
             var up = c.FsrOn ? 2 : c.DlssControls ? 1 : 0;
             ImGui.SetNextItemWidth(SimpleWidth);
             if (Ui.Combo("Upscaler##simple", ref up, UpscalerNames, UpscalerNames.Length))
@@ -141,7 +126,6 @@ public sealed partial class Plugin
             var need = GameUpscalerNote(p, c, up);
             if (need.Length > 0) WarnText(need);
             if (up == 0) return changed;
-            // (1.207.4) with AMD FSR picked: its sizes, which are the game's own 3D resolution scale
             if (c.FsrOn)
             {
                 var (_, scale) = p.GameUpscaling();
@@ -173,7 +157,6 @@ public sealed partial class Plugin
                     c.DlssSize = SimpleSizeValues[i];
                     c.DlssSizeCustom = false;
                     if (SimpleSizeValues[i] != 0) { c.DlssControls = true; c.DlssSizeLive = true; }
-                    // (1.205.3) a size below 100%: the passes must follow it, or the reflections lean and the AO, GI and fog sit wrong
                     if (SimpleSizeValues[i] is > 0 and < 100) c.FollowSceneSize = true;
                     changed = true;
                 }
@@ -188,7 +171,7 @@ public sealed partial class Plugin
             return changed;
         }
 
-        /// <summary>The picture style: "The look's own", then each style there is (PictureStyles.cs).</summary>
+        /// <summary>The picture style.</summary>
         private static void DrawSimpleStyle(Plugin p, Configuration c)
         {
             var styles = p.StyleList();
@@ -215,8 +198,7 @@ public sealed partial class Plugin
                     + "own in Tools > Presets (Save as, \"A picture style\").\nCost: none.");
         }
 
-        /// <summary>(1.207) One of Lightwarden's ReShade effects' values, drawn as its own tab draws it: the same value, so the two
-        /// always agree. Greyed while ReShade isn't answering or the effect isn't loaded.</summary>
+        /// <summary>One of Lightwarden's ReShade effects' values, drawn as its own tab draws it.</summary>
         private static void SimpleFxValue(Plugin p, string file, string name, string label)
         {
             var e = p.FxFrameStart() ? p.fx.Get(file) : null;

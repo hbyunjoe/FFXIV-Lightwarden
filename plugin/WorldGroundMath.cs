@@ -1,20 +1,3 @@
-// Lightwarden - the ground from the world's own models: the geometry (plugin 1.201; no game memory here, so the tests build it alone).
-//
-// The game's collision turns a flight of stairs into a ramp; the treads you see are in the scenery's models. "Ground from the screen"
-// (GroundCache.cs, the add-on's feet.hpp) finds them in the picture's depth: it can't see under a skirt or behind a crowd, answers a
-// few frames late, and is off in cutscenes. Here the same treads come from the models themselves (WorldGround.cs reads the placed
-// parts round the followed characters): a GroundPiece is one placed part's walkable triangles in world space, with a grid over
-// them, and Ground() is a line straight down through the pieces near a point.
-//
-// The rules, as the screen reader's where they have one:
-//   - walkable: a triangle within 50 degrees of level (its normal's |y| over 0.64 of its length), either side up;
-//   - near the collision's ground: at most Down below it (a stair's rise and more) and Up above it (a carpet, a kerb with no
-//     collision), so a table's top or the floor above isn't ground; of several, the highest in that window;
-//   - a cut-out material's triangles (leaves, a grating: "soft") are ground only up to SoftOver above the collision's: a low plant's
-//     leaf over the ground is not stood on, a grating the collision holds up is;
-//   - where a part that stands there isn't read yet (or was left out for its size), nothing is answered at all: its top may be the
-//     ground, and what is known under it (a buried step, a rock's foot) is not;
-//   - nothing found: the caller keeps what it had (the screen's, or the collision's).
 using System;
 using System.Collections.Generic;
 using System.Numerics;
@@ -23,28 +6,26 @@ namespace Lightwarden;
 
 internal sealed class GroundPiece
 {
-    public const float Cell = 0.5f;          // m: the grid's cell (larger for a part so wide that it would have over MaxCells of them)
+    public const float Cell = 0.5f;
     public const int MaxCells = 1_000_000;
-    public const int MaxListed = 8_000_000;  // the grid's lists hold at most this many entries; over it the part is left out
-    public const float SoftOver = 0.02f;     // m over the collision's ground: a cut-out's triangle higher than this is not ground
-    public const float MinUp = 0.64f;        // |normal.y| over this: walkable (50 degrees from level; Lightwarden-Feet.hlsl's rule)
-    public const float Down = 0.40f;         // m under the collision's ground (GroundCache.Window)
-    public const float Up = 0.15f;           // m over it
-    public const int BigCells = 256;         // a triangle over more cells than this goes to the coarse grid (cells 16 times as wide)
-    public const int Coarse = 16;            // ... and one over more than BigCells of those to a list of its own, tested at every point
-    public const int MaxTriangles = 400_000; // a part with more walkable triangles than this is left out (nothing known has)
-    private const float Edge = 0.002f;       // m: a point this far outside a triangle's edge still counts (no hairline gaps between two)
+    public const int MaxListed = 8_000_000;
+    public const float SoftOver = 0.02f;
+    public const float MinUp = 0.64f;
+    public const float Down = 0.40f;
+    public const float Up = 0.15f;
+    public const int BigCells = 256;
+    public const int Coarse = 16;
+    public const int MaxTriangles = 400_000;
+    private const float Edge = 0.002f;
 
-    public readonly float[] V;               // 9 a triangle: its corners (world)
-    public readonly float[] N;               // 3 a triangle: its normal, length 1, y made positive
-    public readonly bool[] Soft;             // a triangle: of a cut-out material
+    public readonly float[] V;
+    public readonly float[] N;
+    public readonly bool[] Soft;
     private readonly float cell;
     public readonly float MinX, MinZ, MaxX, MaxZ, MinY, MaxY;
-    private readonly int gx, gz;             // the grid's size in cells
-    private readonly int[] start;            // gx * gz + 1: where each cell's triangles begin in tris
+    private readonly int gx, gz;
+    private readonly int[] start;
     private readonly int[] tris;
-    // (1.203) the wide triangles' own grid: his first look (Dec 3, Urqopacha) had a part with 1,383 of them, each tested at every
-    // point in the part's box
     private readonly int cgx, cgz;
     private readonly int[] cstart;
     private readonly int[] ctris;
@@ -61,8 +42,7 @@ internal sealed class GroundPiece
         this.gx = gx; this.gz = gz; this.start = start; this.tris = tris; this.big = big;
     }
 
-    /// <summary>One placed part: its model's meshes (positions 3 a vertex, indices 3 a triangle, model space) and where it stands.
-    /// Null: nothing walkable in it, or too much.</summary>
+    /// <summary>One placed part.</summary>
     public static GroundPiece? Build(IReadOnlyList<(float[] Pos, uint[] Idx, bool Soft)> meshes, Matrix4x4 world)
     {
         var v = new List<float>();
@@ -81,8 +61,8 @@ internal sealed class GroundPiece
                 var c = Vector3.Transform(new Vector3(pos[i2 * 3], pos[i2 * 3 + 1], pos[i2 * 3 + 2]), world);
                 var nn = Vector3.Cross(b - a, c - a);
                 var len = nn.Length();
-                if (!(len > 1e-10f) || !float.IsFinite(len)) continue;            // (no area, or a bad number)
-                if (!(MathF.Abs(nn.Y) > MinUp * len)) continue;                    // (a wall, a riser)
+                if (!(len > 1e-10f) || !float.IsFinite(len)) continue;
+                if (!(MathF.Abs(nn.Y) > MinUp * len)) continue;
                 nn /= nn.Y < 0f ? -len : len;
                 v.Add(a.X); v.Add(a.Y); v.Add(a.Z); v.Add(b.X); v.Add(b.Y); v.Add(b.Z); v.Add(c.X); v.Add(c.Y); v.Add(c.Z);
                 n.Add(nn.X); n.Add(nn.Y); n.Add(nn.Z);
@@ -96,13 +76,11 @@ internal sealed class GroundPiece
         var count = v.Count / 9;
         if (count == 0) return null;
         if (!float.IsFinite(maxX - minX) || !float.IsFinite(maxZ - minZ)) return null;
-        // (a part wider than MaxCells cells of half a metre: larger cells)
         var Cell = MathF.Max(GroundPiece.Cell, MathF.Sqrt(MathF.Max(maxX - minX, 0.01f) * MathF.Max(maxZ - minZ, 0.01f) / MaxCells) * 1.01f);
         var gx = Math.Max(1, (int)MathF.Ceiling((maxX - minX) / Cell));
         var gz = Math.Max(1, (int)MathF.Ceiling((maxZ - minZ) / Cell));
-        if ((long)gx * gz > MaxCells * 2L) return null;   // (a strip a kilometre long: none known)
+        if ((long)gx * gz > MaxCells * 2L) return null;
         var va = v.ToArray();
-        // each triangle's cells (its box's), counted, then filled; the wide ones apart
         var counts = new int[gx * gz + 1];
         var wides = new List<int>();
         var spans = new (int X0, int Z0, int X1, int Z1)[count];
@@ -130,7 +108,6 @@ internal sealed class GroundPiece
             for (var z = s.Z0; z <= s.Z1; z++)
                 for (var x = s.X0; x <= s.X1; x++) { var cell = z * gx + x; list[counts[cell] + fill[cell]++] = t; }
         }
-        // the wide ones: the same again over cells Coarse times as wide (their spans divided); the few over BigCells of those in a list
         int cgx = (gx + Coarse - 1) / Coarse, cgz = (gz + Coarse - 1) / Coarse;
         var ccounts = new int[cgx * cgz + 1];
         var bigs = new List<int>();
@@ -156,7 +133,7 @@ internal sealed class GroundPiece
                                bigs.ToArray());
     }
 
-    /// <summary>The highest walkable surface of this piece straight under or over (x, z) with its height in [low, high]. False: none.</summary>
+    /// <summary>The highest walkable surface of this piece straight under or over (x, z) with its height in [low, high].</summary>
     public bool Ground(float x, float z, float low, float high, float softHigh, ref float best, ref Vector3 normal)
     {
         if (x < MinX - Edge || x > MaxX + Edge || z < MinZ - Edge || z > MaxZ + Edge || high < MinY || low > MaxY) return false;
@@ -175,13 +152,11 @@ internal sealed class GroundPiece
     {
         var o = t * 9;
         float ax = V[o], ay = V[o + 1], az = V[o + 2], bx = V[o + 3], by = V[o + 4], bz = V[o + 5], cx = V[o + 6], cy = V[o + 7], cz = V[o + 8];
-        // the point in the triangle seen from above (either winding), a hair's width of slack at the edges
         var d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
         if (MathF.Abs(d) < 1e-12f) return false;
         var u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d;
         var w = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d;
         var q = 1f - u - w;
-        // (the slack as a share of the triangle: Edge over its shortest height is near enough Edge over the root of its area)
         var slack = Edge / MathF.Sqrt(MathF.Abs(d));
         if (u < -slack || w < -slack || q < -slack) return false;
         var y = u * ay + w * by + q * cy;
@@ -193,15 +168,13 @@ internal sealed class GroundPiece
 
 }
 
-/// <summary>What is known round the followed characters at one moment: the pieces, their boxes side by side (a point outside a box
-/// costs six compares and no piece is touched), and the circles where a part stands that isn't read (nothing is answered inside
-/// one). Never changed once made: WorldGround swaps the whole set.</summary>
+/// <summary>What is known round the followed characters at one moment.</summary>
 internal sealed class GroundSet
 {
     public static readonly GroundSet Empty = new(Array.Empty<GroundPiece>(), Array.Empty<float>());
     public readonly GroundPiece[] Pieces;
-    private readonly float[] boxes;      // 6 a piece: min x, max x, min z, max z, min y, max y
-    private readonly float[] unread;     // 3 a circle: x, z, radius
+    private readonly float[] boxes;
+    private readonly float[] unread;
 
     public GroundSet(GroundPiece[] pieces, float[] unreadCircles)
     {
@@ -215,8 +188,7 @@ internal sealed class GroundSet
         }
     }
 
-    /// <summary>The ground under a point: the highest walkable surface within Down under and Up over the collision's ground there.
-    /// False: none, or a part standing there isn't read yet (keep the other sources').</summary>
+    /// <summary>The ground under a point.</summary>
     public bool Ground(float x, float z, float collision, out float height, out Vector3 normal)
     {
         height = collision; normal = Vector3.UnitY;

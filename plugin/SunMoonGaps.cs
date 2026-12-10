@@ -1,7 +1,3 @@
-// (1.111) "Sun and moon through gaps in the clouds" (add-on 1.110, sun_moon.hpp): the game dims its sun and moon by the weather
-// (5 to 10 times in Clouds, Fog, Wind; the moon's glow to nothing), not by the clouds in front of them. With this on, the add-on draws
-// them with a clear weather's brightness at least (x this slider and the weather's share below), covered by the cloud layer actually
-// there. Sent in the clouds' flags word (bits 17 on, 18 compare, 24-31 the lift x 128).
 using System;
 using Dalamud.Bindings.ImGui;
 
@@ -11,9 +7,7 @@ public sealed partial class Plugin
 {
     public const uint SunMoonGapsAddonMinor = 210;
 
-    /// <summary>How much of the lift a weather gets: 1 where clouds are what hides the sun (they then cover it where they are),
-    /// 0 in a haze or a storm with no cloud layer to cover it (Fog, Dust Storms, Sandstorms, Hot Spells, Heat Waves, Blizzards) and in
-    /// weathers not on the list: the game's own there.</summary>
+    /// <summary>How much of the lift a weather gets.</summary>
     internal static float SunMoonShare(int weather) => weather switch
     {
         1 or 2 or 3 or 5 or 6 or 7 or 8 or 9 or 10 or 15 => 1f,
@@ -23,7 +17,7 @@ public sealed partial class Plugin
     private float sunMoonShareNow = -1f;
     private long sunMoonTick;
 
-    /// <summary>The clouds' flags bits for it (0: off). The weather's share eases over the game's weather change (about 20 s).</summary>
+    /// <summary>The clouds' flags bits for it (0: off).</summary>
     internal uint SunMoonGapsBits()
     {
         if (!LwOn || !config.SunMoonGaps || AddonMinorNow < SunMoonGapsAddonMinor) { sunMoonShareNow = -1f; return 0u; }
@@ -42,7 +36,7 @@ public sealed partial class Plugin
         return (1u << 17) | (config.SunMoonGapsCompare ? 1u << 18 : 0u) | (b << 24);
     }
 
-    /// <summary>Sky & Fog tab, Clouds: the option.</summary>
+    /// <summary>Sky & Fog tab, Clouds.</summary>
     private static bool DrawSunMoonGaps(Plugin p, Configuration c)
     {
         var changed = false;
