@@ -5,16 +5,7 @@ using System.Text;
 
 namespace Lightwarden;
 
-// (plugin 1.51, the optimisation round's step 1) "Measure what each option costs here" (Diagnostics): the cost sweep's logic.
-// Nothing here touches Dalamud, ImGui or the game: the plugin feeds it a frame time a frame, the camera's pose and the zone, and
-// the add-on's own readings; the options are rows of callbacks that change the settings object (CostSweepOptions.cs). The
-// order is a baseline (everything as he has it), then each row: the row's change, then a baseline again, so every test has a
-// baseline on both sides and the baselines between tests are shared. Each window waits for the frame time to settle, then takes
-// the median frame time over a fixed time. Every setting goes back through FieldState: the settings object's fields as they
-// were at the start, written back after each test, at the end, on a cancel and on unload. tests/sweep151 runs it against a
-// made-up frame-time model.
-
-/// <summary>One thing the sweep tries: a name in his words (the option's label), its tab, whether to try it, and the change.</summary>
+/// <summary>One thing the sweep tries.</summary>
 public sealed class SweepRow
 {
     public SweepRow(string name, string tab, Func<bool> applies, Action change, Func<string>? how = null, bool cheaper = false, bool part = false)
@@ -25,57 +16,51 @@ public sealed class SweepRow
     public bool Part { get; }
     public string Name { get; }
     public string Tab { get; }
-    /// <summary>Whether to try it, read with his settings: on now (and, for a part, its feature on too).</summary>
+    /// <summary>Whether to try it, read with his settings.</summary>
     public Func<bool> Applies { get; }
-    /// <summary>Turns it off (or, in the cheaper table, sets the cheaper value). Putting it back is FieldState's: every field
-    /// as it was.</summary>
+    /// <summary>Turns it off (or, in the cheaper table, sets the cheaper value).</summary>
     public Action Change { get; }
     /// <summary>What the change is, in words ("off", "16384 -> 8192"), read with his settings when the sweep starts.</summary>
     public Func<string> How { get; }
     /// <summary>A row of the second table (cheaper settings of an option with a size or a count).</summary>
     public bool Cheaper { get; }
-    internal bool AllOff, Master;   // the two rows of their own (CostSweep.Start adds them)
+    internal bool AllOff, Master;
 }
 
 /// <summary>Where the camera is and what state the game is in, each frame.</summary>
-// (1.51.1) Stopper: a reason the frame time can't be trusted any more (the game limits the frame rate: away from keyboard, or its
-// window lost focus, with the game's own limit for that on); null: none
 public readonly record struct SweepView(bool Known, Vector3 Pos, Vector3 LookAt, float FovRad, uint Zone, bool Playing, string State,
     string? Stopper = null);
 
 /// <summary>The add-on's own numbers at the end of a window (a second opinion; NaN where it has none).</summary>
 public sealed class SweepReading
 {
-    public double GpuTotal = double.NaN;   // Lightwarden's GPU time a frame (its timestamps, ~1 s average)
-    public double[] Gpu = Array.Empty<double>();   // per feature (GpuMeterNames' order; NaN or < 0: off)
-    public double CpuMs = double.NaN;      // time in Lightwarden's handlers a frame
-    public double GpuLoad = double.NaN;    // the GPU's 3D load (%)
+    public double GpuTotal = double.NaN;
+    public double[] Gpu = Array.Empty<double>();
+    public double CpuMs = double.NaN;
+    public double GpuLoad = double.NaN;
 }
 
 /// <summary>The timings and limits; the defaults are the plugin's.</summary>
 public sealed class SweepTiming
 {
-    public double BlockMs = 200;        // the settling check's blocks: a median each
-    public int SettleBlocks = 3;        // settled when this many blocks in a row agree ...
-    public double SettleRel = 0.015;    // ... within this share of the frame time
-    public double SettleAbsMs = 0.15;   // ... or this many ms, or three times the medians' own spread from the noise: the largest
+    public double BlockMs = 200;
+    public int SettleBlocks = 3;
+    public double SettleRel = 0.015;
+    public double SettleAbsMs = 0.15;
     public double SettleNoiseK = 3;
-    public double SettleFloorMs = 800;  // never measured sooner than this after a change
-    public double SettleCeilMs = 15000; // never settled by then: reported as such
-    public double MeasureMs = 1000;     // the measured window (its median)
-    public double BaselineWaitMs = 6000; // a baseline that disagrees with the ones before it is measured again until then
-    public double BaselineJump = 0.35;  // (1.51.1) a baseline this far (a share) from the first one: the sweep stops (a frame-rate
-                                        // limit came on, or the weather or the scene changed: what follows wouldn't be costs)
-    public int MeasureMinFrames = 10;   // ... and at least this many frames
-    public float MoveMetres = 0.3f;     // the camera may move this far ...
-    public float TurnDegrees = 2f;      // ... turn this far ...
-    public float FovDegrees = 0.5f;     // ... and zoom this far before the sweep stops
-    public int BlindFrames = 60;        // frames in a row the camera can't be read before the sweep stops
+    public double SettleFloorMs = 800;
+    public double SettleCeilMs = 15000;
+    public double MeasureMs = 1000;
+    public double BaselineWaitMs = 6000;
+    public double BaselineJump = 0.35;
+    public int MeasureMinFrames = 10;
+    public float MoveMetres = 0.3f;
+    public float TurnDegrees = 2f;
+    public float FovDegrees = 0.5f;
+    public int BlindFrames = 60;
 }
 
-/// <summary>A settings object's fields, taken and written back by reflection (every instance field, public or not, so an
-/// auto-property's backing field too). Values are compared by value for value types and strings, by reference for the rest:
-/// the sweep never changes a collection (the per-zone and per-light data), so those are left as they are.</summary>
+/// <summary>A settings object's fields, taken and written back by reflection (every instance field, public or not, so an auto-property's backing field too).</summary>
 public sealed class FieldState
 {
     private readonly FieldInfo[] fields;
@@ -123,11 +108,7 @@ public sealed class FieldState
         return d;
     }
 
-    /// <summary>
-    /// Puts this state (his settings) back, except where a field no longer has the value the sweep left in it (<paramref
-    /// name="expected"/>): someone else changed that one during the sweep (he, a command, the plugin's own code), so it is kept,
-    /// and this state takes it over (later restores keep it too). Returns the kept fields' names.
-    /// </summary>
+    /// <summary>Puts this state (his settings) back, except where a field no longer has the value the sweep left in it ( ).</summary>
     public List<string> RestoreInto(object o, FieldState expected)
     {
         var kept = new List<string>();
@@ -144,14 +125,14 @@ public sealed class FieldState
 /// <summary>One window: a baseline or a test, how long it took to settle, its median frame time.</summary>
 public sealed class SweepWindow
 {
-    public int Row = -1;            // -1: a baseline
+    public int Row = -1;
     public bool Settled;
-    public double SettleMs;         // from the change to the start of measuring (or to the ceiling)
+    public double SettleMs;
     public double Median = double.NaN;
     public int Frames;
-    public bool Done;               // finished (measured, or given up at the ceiling)
-    public int Remeasured;          // measured windows thrown away because they weren't flat
-    public double Se = double.NaN;  // the median's standard error, from the frames' own spread
+    public bool Done;
+    public int Remeasured;
+    public double Se = double.NaN;
     public SweepReading? Reading;
 }
 
@@ -160,29 +141,29 @@ public sealed class SweepRowResult
 {
     public SweepRow Row = null!;
     public string How = "";
-    public bool Settled;            // the test window settled
-    public bool BaselinesSettled;   // both baselines beside it settled
-    public double Before = double.NaN, Test = double.NaN, After = double.NaN;   // medians (ms a frame)
-    public double Cost = double.NaN;    // the baselines' mean minus the test: what the option costs (ms a frame)
-    public double Noise = double.NaN;   // the baselines' disagreement
-    public bool TooSmall;           // |cost| within the noise (see Threshold)
+    public bool Settled;
+    public bool BaselinesSettled;
+    public double Before = double.NaN, Test = double.NaN, After = double.NaN;
+    public double Cost = double.NaN;
+    public double Noise = double.NaN;
+    public bool TooSmall;
     public double Threshold = double.NaN;
-    public double CostSe = double.NaN;  // the cost's standard error from the three windows' own spread
+    public double CostSe = double.NaN;
     public double SettleMs;
     public SweepReading? ReadBefore, ReadTest, ReadAfter;
 }
 
 public sealed class SweepResult
 {
-    public bool Complete;           // ran to the end (else stopped: Reason)
+    public bool Complete;
     public string Reason = "";
-    public double BaselineMs = double.NaN;   // the baselines' median
+    public double BaselineMs = double.NaN;
     public int Baselines;
-    public double TypicalNoise = double.NaN; // the rows' noises' median
+    public double TypicalNoise = double.NaN;
     public double Seconds;
     public List<SweepRowResult> Rows = new();
-    public List<string> Kept = new();        // settings someone else changed during the sweep (kept as changed)
-    public List<string> Skipped = new();     // rows not tried, and why
+    public List<string> Kept = new();
+    public List<string> Skipped = new();
 }
 
 public sealed class CostSweep
@@ -192,18 +173,18 @@ public sealed class CostSweep
     private readonly object settings;
     private readonly Func<SweepView> view;
     private readonly Func<SweepReading?> read;
-    private readonly Action<Action> guarded;   // runs a change of the settings (the plugin: under its settings lock)
+    private readonly Action<Action> guarded;
     public SweepTiming Timing { get; }
 
     private FieldInfo[] fields = Array.Empty<FieldInfo>();
-    private FieldState? his;        // his settings (with anything someone else changed during the sweep taken over)
-    private FieldState? expected;   // the settings as the sweep last left them
+    private FieldState? his;
+    private FieldState? expected;
     private readonly List<SweepRow> plan = new();
     private readonly List<string> hows = new();
     private readonly List<SweepWindow> windows = new();
     private readonly List<string> kept = new();
     private readonly List<string> skipped = new();
-    private int step;               // the window now: even a baseline, odd the test of plan[(step - 1) / 2]
+    private int step;
     private double clock, windowStart, measureStart, lastBlockEnd;
     private readonly List<double> block = new(), blockMedians = new(), measured = new();
     private readonly List<List<double>> blockFrames = new();
@@ -220,7 +201,7 @@ public sealed class CostSweep
 
     public Phase State { get; private set; } = Phase.Idle;
     public bool Running => State is Phase.Settling or Phase.Measuring;
-    /// <summary>The plugin saves its settings only while this is true: never while a sweep has an option changed.</summary>
+    /// <summary>The plugin saves its settings only while this is true.</summary>
     public bool SaveAllowed => !Running;
     public SweepResult? Result { get; private set; }
     public int Steps => plan.Count;
@@ -237,7 +218,7 @@ public sealed class CostSweep
             return n == 0 ? $"Baseline: {phase}" : $"{n} of {plan.Count}: {what}, {phase}";
         }
     }
-    /// <summary>A rough length, from the timings: each window's floor and measure.</summary>
+    /// <summary>A rough length, from the timings.</summary>
     public static double EstimateSeconds(int rows, SweepTiming t) => (2 * rows + 1) * (t.SettleFloorMs + t.MeasureMs) / 1000.0;
 
     /// <summary>The rows that would be tried with his settings now (the two rows of their own added at the end).</summary>
@@ -257,8 +238,7 @@ public sealed class CostSweep
         return p;
     }
 
-    /// <summary>Starts a sweep: his settings taken, the plan made from his settings. <paramref name="master"/> turns
-    /// Lightwarden off entirely (the last row).</summary>
+    /// <summary>Starts a sweep.</summary>
     public bool Start(IReadOnlyList<SweepRow> rows, SweepRow? master, out string why)
     {
         why = "";
@@ -307,7 +287,6 @@ public sealed class CostSweep
         if (!(frameMs > 0) || double.IsInfinity(frameMs)) return;
         clock += frameMs;
         if (!CheckView()) return;
-        // someone else changed a setting (he, a command, the plugin's own code): stop, and keep his change
         if (clock >= nextCheck)
         {
             nextCheck = clock + Timing.BlockMs;
@@ -340,7 +319,6 @@ public sealed class CostSweep
             }
             if (waited >= Timing.SettleCeilMs)
             {
-                // never settled: not measured, not guessed; the sweep goes on
                 w.Settled = false; w.SettleMs = waited;
                 w.Reading = SafeRead();
                 w.Done = true;
@@ -351,8 +329,6 @@ public sealed class CostSweep
         measured.Add(frameMs);
         if (clock - measureStart >= Timing.MeasureMs && measured.Count >= Timing.MeasureMinFrames)
         {
-            // the window itself must be flat too: its thirds' medians within the settling tolerance. A rebuild that held the
-            // frame time steady for a while and then dropped (a bake, a shader build) is caught here: back to waiting.
             var third = measured.Count / 3;
             var m1 = Median(measured.GetRange(0, third)); var m2 = Median(measured.GetRange(third, third));
             var m3 = Median(measured.GetRange(2 * third, measured.Count - 2 * third));
@@ -373,9 +349,6 @@ public sealed class CostSweep
                 lastBlockEnd = clock;
                 return;
             }
-            // a baseline must also agree with the baselines before it: everything is as he has it again, so a frame time
-            // still above them is most likely a rebuild that holds steady for a while (turning the option back on). Waited
-            // for up to BaselineWaitMs; then taken as it is (the noise column shows the disagreement).
             if (w.Row < 0 && clock - windowStart < Timing.BaselineWaitMs)
             {
                 var earlier = windows.Where(x => x != w && x.Row < 0 && x.Done && x.Settled).Select(x => x.Median).ToList();
@@ -388,9 +361,6 @@ public sealed class CostSweep
                     return;
                 }
             }
-            // (1.51.1) a baseline far from the sweep's first one, after that wait: something other than the options changed (the game's
-            // frame-rate limit while away from keyboard or in the background, the weather, the scene). Stopped; the rows before it
-            // stand (the test just before it is dropped with it: a row needs both its baselines)
             if (w.Row < 0 && windows.Count > 0 && windows[0] != w && windows[0].Done && windows[0].Settled && windows[0].Median > 0 &&
                 Math.Abs(all - windows[0].Median) > Timing.BaselineJump * windows[0].Median)
             {
@@ -417,7 +387,7 @@ public sealed class CostSweep
         SweepView v;
         try { v = view(); } catch (Exception ex) { Stop("the camera couldn't be read (" + ex.Message + ")"); return false; }
         if (!v.Playing) { Stop($"the game left normal play ({v.State})"); return false; }
-        if (v.Stopper != null) { Stop(v.Stopper); return false; }   // (1.51.1)
+        if (v.Stopper != null) { Stop(v.Stopper); return false; }
         if (v.Zone != start.Zone) { Stop("the zone changed"); return false; }
         if (!v.Known)
         {
@@ -445,22 +415,19 @@ public sealed class CostSweep
         if (step > 2 * plan.Count) { Finish(); return; }
         if (step % 2 == 1)
         {
-            // the test: this row's change (his settings are in place: the last window was a baseline)
             var r = plan[(step - 1) / 2];
             try { guarded(r.Change); }
             catch (Exception ex) { Stop($"changing \"{r.Name}\" failed ({ex.Message})"); return; }
         }
         else
         {
-            // a baseline: everything back as he has it
             guarded(() => kept.AddRange(his!.RestoreInto(settings, expected!)));
         }
         expected = FieldState.Take(settings, fields);
         BeginWindow();
     }
 
-    /// <summary>Stops the sweep and puts every setting back (he pressed Stop, changed a setting, the zone changed, a cutscene
-    /// started, the plugin unloads). Safe to call at any time.</summary>
+    /// <summary>Stops the sweep and puts every setting back (he pressed Stop, changed a setting, the zone changed, a cutscene started, the plugin unloads).</summary>
     public void Cancel(string reason) => Stop(reason);
 
     private void Stop(string reason)
@@ -474,7 +441,6 @@ public sealed class CostSweep
 
     private void Finish()
     {
-        // the last window was a baseline: his settings are already in place; this keeps the rule in one place
         guarded(() => kept.AddRange(his!.RestoreInto(settings, expected!)));
         expected = his;
         State = Phase.Done;
@@ -494,7 +460,6 @@ public sealed class CostSweep
             if (windows[i].Done && windows[i].Settled && !double.IsNaN(windows[i].Median)) bases.Add(windows[i].Median);
         res.BaselineMs = bases.Count > 0 ? Median(bases) : double.NaN;
         res.Baselines = bases.Count;
-        // a test window k = 2r + 1 has baselines k - 1 and k + 1; a row needs all three finished (a stopped sweep's last isn't)
         for (var r = 0; r < plan.Count; r++)
         {
             var k = 2 * r + 1;
@@ -514,7 +479,6 @@ public sealed class CostSweep
             }
             else if (t.Settled)
             {
-                // a baseline beside it never settled: the other one alone (no noise figure from this row)
                 var b = !double.IsNaN(b0.Median) ? b0.Median : b1.Median;
                 if (!double.IsNaN(b)) rr.Cost = b - t.Median;
             }
@@ -532,9 +496,7 @@ public sealed class CostSweep
         return res;
     }
 
-    /// <summary>How far apart <paramref name="parts"/> medians of these frames may be and still count as steady: the larger of
-    /// the share and the floor of the timings, and SettleNoiseK times a median's standard error from the frames' own spread
-    /// (their median absolute deviation), so a scene that is noisy by nature (a crowd) still settles.</summary>
+    /// <summary>How far apart medians of these frames may be and still count as steady.</summary>
     private double Tolerance(List<double> frames, int parts)
     {
         var med = Median(frames);
@@ -542,8 +504,7 @@ public sealed class CostSweep
         return Math.Max(Math.Max(Timing.SettleRel * med, Timing.SettleAbsMs), Timing.SettleNoiseK * se);
     }
 
-    /// <summary>The standard error of the median of one of <paramref name="parts"/> equal parts of these frames, from their
-    /// median absolute deviation (a normal spread's sigma is 1.4826 x it; a median's error 1.2533 x sigma / sqrt(n)).</summary>
+    /// <summary>The standard error of the median of one of equal parts of these frames, from their median absolute deviation (a normal spread's sigma is 1.4826 x it; a median's error 1.2533 x sigma / sqrt(n)).</summary>
     public static double MedianSe(List<double> frames, int parts)
     {
         if (frames.Count == 0) return double.NaN;
@@ -560,8 +521,6 @@ public sealed class CostSweep
         var m = s.Length / 2;
         return s.Length % 2 == 1 ? s[m] : (s[m - 1] + s[m]) / 2.0;
     }
-
-    // ---- the result as text (the window's table and the file) ----
 
     private static string Ms(double v) => double.IsNaN(v) ? "-" : v.ToString("0.00", CultureInfo.InvariantCulture);
 
@@ -634,7 +593,6 @@ public sealed class CostSweep
             sb.AppendLine("== Settings changed by something else during the sweep (kept as changed) ==");
             sb.AppendLine(string.Join(", ", r.Kept));
         }
-        // the second opinion: the add-on's own numbers in each window
         sb.AppendLine();
         sb.AppendLine("== The add-on's own numbers (a second opinion) ==");
         sb.AppendLine("Lightwarden's GPU time (its timestamps, about a second's average) and its CPU time in the hooks a frame, read at the end of "

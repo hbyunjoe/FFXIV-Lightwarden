@@ -3,26 +3,16 @@ using System.Collections.Generic;
 
 namespace Lightwarden;
 
-// (plugin 1.85.0, add-on 1.85.0) The mist's ground from the zone's terrain: the arithmetic (no game, no files, so it can be tested on
-// its own: Base\analysis\round-1850\tests\mistterrain-test.cs). A terrain plate's triangles become, per 4 m cell of the world (the
-// add-on's ground map's cells: fog.hpp kGroundCell, world cell I = floor(x / 4)), the lowest and the highest point of the plate's top
-// surface there: the surface is sampled once a metre (the highest triangle over each sample point: what one sees from above, not a
-// cave's floor under it nor an overhang's underside), and a cell keeps the lowest and highest of its 16 samples. The lowest is the
-// mist's ground (the foot of a slope inside the cell, as the add-on's own "lowest seen" is); the two together tell the add-on whether
-// a surface the screen showed there is the terrain itself (within them: the terrain's value is used, the same from every view) or
-// something standing on it (a deck, a bridge, a floor: the screen's value stays).
 internal static class MistTerrainMath
 {
-    public const float Cell = 4f;          // m: the add-on's ground map's cell
-    public const int Sub = 4;              // samples a cell each way (one a metre)
-    public const int Window = 256;         // cells across the window sent (the add-on's map is 128 across: its cells are all inside
-                                           // while its centre is within 64 cells of this one's)
-    public const float Unknown = 3.0e38f;  // a cell with no terrain: lowest +Unknown, highest -Unknown (highest < lowest)
-    public const float UpMin = 0.05f;      // a triangle counts when its normal's y is over this share of its length (not upright)
-    public const float MaxSpan = 4096f;    // m: a plate wider than this isn't a plate (a file read wrong)
+    public const float Cell = 4f;
+    public const int Sub = 4;
+    public const int Window = 256;
+    public const float Unknown = 3.0e38f;
+    public const float UpMin = 0.05f;
+    public const float MaxSpan = 4096f;
 
-    /// <summary>A plate's cells: world cells X0.., Z0.., W x H; per cell the lowest and highest of its top surface's samples and how
-    /// many of its 16 sample points had any surface (0: none).</summary>
+    /// <summary>A plate's cells.</summary>
     public sealed class Grid
     {
         public int X0, Z0, W, H, Known;
@@ -30,8 +20,7 @@ internal static class MistTerrainMath
         public byte[] N = Array.Empty<byte>();
     }
 
-    /// <summary>Where a plate's vertices are: 1 round the plate's own place (its middle at x z: they are moved there), 2 in the world
-    /// already. By which of the two puts the vertices' middle nearer the plate's.</summary>
+    /// <summary>Where a plate's vertices are.</summary>
     public static int PlaceRule(IReadOnlyList<(float[] Pos, uint[] Idx)> meshes, float x, float z)
     {
         float x0 = float.MaxValue, x1 = float.MinValue, z0 = float.MaxValue, z1 = float.MinValue;
@@ -48,8 +37,7 @@ internal static class MistTerrainMath
         return local <= world ? 1 : 2;
     }
 
-    /// <summary>The triangles (positions x y z a vertex, three indices a triangle), moved by (ox, oz) on the level, into a grid of
-    /// cells; null when nothing of them counts.</summary>
+    /// <summary>The triangles (positions x y z a vertex, three indices a triangle), moved by (ox, oz) on the level, into a grid of cells; null when nothing of them counts.</summary>
     public static Grid? Rasterize(IReadOnlyList<(float[] Pos, uint[] Idx)> meshes, float ox, float oz)
     {
         float bx0 = float.MaxValue, bx1 = float.MinValue, bz0 = float.MaxValue, bz1 = float.MinValue;
@@ -92,7 +80,6 @@ internal static class MistTerrainMath
                 var area = (bx - ax) * (cz - az) - (cx - ax) * (bz - az);
                 if (!(MathF.Abs(area) > 1e-9f)) continue;
                 var inv = 1f / area;
-                // the sample points inside its box on the level (a sample i is at sx0 + (i + 0.5) step)
                 var i0 = Math.Max(0, (int)MathF.Ceiling((MathF.Min(ax, MathF.Min(bx, cx)) - sx0) / step - 0.5f));
                 var i1 = Math.Min(sw - 1, (int)MathF.Floor((MathF.Max(ax, MathF.Max(bx, cx)) - sx0) / step - 0.5f));
                 var j0 = Math.Max(0, (int)MathF.Ceiling((MathF.Min(az, MathF.Min(bz, cz)) - sz0) / step - 0.5f));
@@ -106,7 +93,7 @@ internal static class MistTerrainMath
                         var w0 = ((bx - px) * (cz - pz) - (cx - px) * (bz - pz)) * inv;
                         var w1 = ((cx - px) * (az - pz) - (ax - px) * (cz - pz)) * inv;
                         var w2 = 1f - w0 - w1;
-                        if (w0 < -1e-4f || w1 < -1e-4f || w2 < -1e-4f) continue;   // (the edges count for both sides: no cracks)
+                        if (w0 < -1e-4f || w1 < -1e-4f || w2 < -1e-4f) continue;
                         var y = w0 * ay + w1 * by + w2 * cy;
                         var k = j * sw + i;
                         if (y > top[k]) top[k] = y;
@@ -134,7 +121,6 @@ internal static class MistTerrainMath
         return g.Known > 0 ? g : null;
     }
 
-    // a triangle counts when all of it is finite and it isn't upright (its normal's y a share of its length)
     private static bool Counts(float[] pos, uint ia, uint ib, uint ic)
     {
         float ax = pos[ia * 3], ay = pos[ia * 3 + 1], az = pos[ia * 3 + 2];
@@ -146,8 +132,7 @@ internal static class MistTerrainMath
         return ny * ny > UpMin * UpMin * l2;
     }
 
-    /// <summary>The window round the cell (cx, cz): Window x Window pairs (lowest, highest), world cell (x, z) at
-    /// [((z &amp; 255) * 256 + (x &amp; 255)) * 2]; a cell with no terrain is (Unknown, -Unknown). Returns the cells known.</summary>
+    /// <summary>The window round the cell (cx, cz).</summary>
     public static int Assemble(IEnumerable<Grid?> grids, int cx, int cz, float[] into)
     {
         const int n = Window;

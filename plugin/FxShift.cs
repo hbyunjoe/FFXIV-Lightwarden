@@ -3,24 +3,10 @@ using System.Collections.Generic;
 
 namespace Lightwarden;
 
-// (plugin 1.205.5) Our ReShade effects' built-in defaults moved to the shipped Default look's (effects of 1.205.5: Tonemap 1.13, Grade
-// 1.3.0 and the rest). Before, a player whose first start never got the Default look's picture into ReShade (ReShade skipping effects
-// that were off, an effect taking over a minute to compile, ReShade's Auto Save off) was left on the files' old values: AgX, no limit
-// on the metering, no local exposure, the grade at zero, the "weird look" of the first days. Now anything not set lands on the look.
-//
-// A preset's ReShade part lists only the values that differ from the files' defaults, so a part written before this change means the
-// OLD default wherever it names nothing. This table keeps both for every value that moved: a part without "fxDefaults": 2 (written
-// before 1.205.5: presets, picture styles) takes the old one, a newer part the new one, whatever the effect files on the disk say (a
-// player may have the new plugin with the old files, or the other way round). New parts list these values always, so they never
-// depend on the files at all. Written by the generator from the effect files of 1.205.4 and 1.205.5; not edited by hand.
-// (1.207) Edited by hand: LensDirt's new default 0.1 -> 0.05, Lens 1.7.0's and the Default look's (his pick: subtle). "Reset to
-// default" and a part that names none get 0.05; parts since 1.205.5 always name it, so they keep their number (a player's own
-// "Lens dirt" still at the old 0.1 is moved once: FxTabs.cs LensDirtNudgeTick).
 internal static class FxShift
 {
-    public const int PartVersion = 2;   // "fxDefaults" in a ReShade part written by 1.205.5 or later
+    public const int PartVersion = 2;
 
-    // (file, value) -> (the old built-in default, the new one); bools as 0/1, ints as whole numbers
     public static readonly Dictionary<(string file, string name), (float[] old, float[] now)> Table = new()
     {
         [("Lightwarden_Bloom.fx", "BloomRadius")] = (new[] { 0.5f }, new[] { 0.58f }),
@@ -64,7 +50,7 @@ internal static class FxShift
         [("Lightwarden_Halation.fx", "HalResponse")] = (new[] { 0.5f }, new[] { 0.28f }),
         [("Lightwarden_Halation.fx", "HalSize")] = (new[] { 0.75f }, new[] { 0.55f }),
         [("Lightwarden_Lens.fx", "LensCA")] = (new[] { 0.0f }, new[] { 0.75f }),
-        [("Lightwarden_Lens.fx", "LensDirt")] = (new[] { 0.0f }, new[] { 0.05f }),   // (1.207: was 0.1)
+        [("Lightwarden_Lens.fx", "LensDirt")] = (new[] { 0.0f }, new[] { 0.05f }),
         [("Lightwarden_Lens.fx", "LensDirtLook")] = (new[] { 0.0f }, new[] { 1.0f }),
         [("Lightwarden_Lens.fx", "LensDirtOwnColour")] = (new[] { 1.0f }, new[] { 0.25f }),
         [("Lightwarden_Lens.fx", "LensDirtPicture")] = (new[] { 1.0f }, new[] { 0.15f }),
@@ -92,7 +78,7 @@ internal static class FxShift
 
     public static bool Has(string file, string name) => Table.ContainsKey((file, name));
 
-    /// <summary>The default a ReShade part means for a value it doesn't name: the old one for a part written before 1.205.5.</summary>
+    /// <summary>The default a ReShade part means for a value it doesn't name.</summary>
     public static bool TryGet(string file, string name, bool oldPart, out float[] value)
     {
         if (Table.TryGetValue((file, name), out var e)) { value = oldPart ? e.old : e.now; return true; }

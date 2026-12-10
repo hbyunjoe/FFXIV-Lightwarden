@@ -3,11 +3,6 @@ using Dalamud.Bindings.ImGui;
 
 namespace Lightwarden;
 
-// (plugin 1.160) "Focus in GPose": face / eye autofocus, the plugin's side (GposeAf.cs has the logic):
-// the middle mouse is read in the plugin's draw (ImGui and Windows' own view, on the picture only), its gestures go to the frame
-// update, which runs GposeAf on this frame's characters and the depth map (both asked for in GPose only while this is chosen) and
-// publishes through GposeFocusNow. While it is chosen in GPose, Dalamud is asked not to hide the plugin's drawing (GPose, the game's
-// UI hidden), so the mouse still reaches it; Lightwarden's window, if open, then stays up too.
 public sealed partial class Plugin
 {
     internal readonly GposeAf gposeAf = new();
@@ -20,7 +15,7 @@ public sealed partial class Plugin
     private readonly List<PickInput.Gesture> gposeAfQueue = new();
     private readonly List<PickInput.Gesture> gposeAfTaken = new();
     private GposeAfMarks gposeAfMarks;
-    private bool uiHideOptOut, gposeAfUiOptOut;   // (for UiHideFrame)
+    private bool uiHideOptOut, gposeAfUiOptOut;
     private static readonly PickProject PickProjectFn = FocusScene.ToScreen;
 
     private struct GposeAfMarks
@@ -32,12 +27,10 @@ public sealed partial class Plugin
         public double Until;
     }
 
-    /// <summary>Chosen, in GPose, with the camera read: the scene and the depth map are wanted.</summary>
+    /// <summary>Chosen, in GPose, with the camera read.</summary>
     private bool GposeAfWanted => config.Enabled && config.GposeFocus == 3 && state == "GPose" && !gposeAfBroken && haveSnapshot && current.HasLens;
 
-    /// <summary>(1.160) Once a frame on the game's thread: Dalamud's own hiding
-    /// of the plugin's drawing lifted in GPose while this is chosen (the draw reads the middle mouse), and while alsoOut asks (the
-    /// caller's own reason). Never throws.</summary>
+    /// <summary>Once a frame on the game's thread.</summary>
     private void UiHideFrame(bool alsoOut)
     {
         var gpOut = config.Enabled && config.GposeFocus == 3 && state == "GPose" && !gposeAfBroken;
@@ -56,7 +49,7 @@ public sealed partial class Plugin
         }
     }
 
-    /// <summary>Once a frame on the game's thread, after the depth map is read. Never throws.</summary>
+    /// <summary>Once a frame on the game's thread, after the depth map is read.</summary>
     private void GposeAfFrame()
     {
         var on = GposeAfWanted;
@@ -95,7 +88,7 @@ public sealed partial class Plugin
         }
     }
 
-    /// <summary>What GposeFocusNow publishes for it: a distance, else a point on the screen, else nothing.</summary>
+    /// <summary>What GposeFocusNow publishes for it.</summary>
     private Vector4 GposeAfPublished()
     {
         if (!gposeAfActive) return default;
@@ -104,7 +97,7 @@ public sealed partial class Plugin
         return default;
     }
 
-    /// <summary>The draw: the middle button on the picture, and the mark. Nothing but a bool while it isn't acting.</summary>
+    /// <summary>The draw: the middle button on the picture, and the mark.</summary>
     private void DrawGposeAf()
     {
         try
@@ -136,7 +129,6 @@ public sealed partial class Plugin
             var a = config.GposeAfMarkUp ? 1f : (float)Math.Clamp((marks.Until - now) / 0.4, 0.0, 1.0);
             var dl = ImGui.GetForegroundDrawList();
             var dark = ImGui.GetColorU32(new Vector4(0f, 0f, 0f, 0.5f * a));
-            // locked: yellow, as the GPose point's mark; auto: white; not seen now: grey
             var light = ImGui.GetColorU32(marks.Lost ? new Vector4(0.6f, 0.6f, 0.6f, 0.6f * a)
                 : marks.Locked ? new Vector4(1f, 0.95f, 0.2f, 0.85f * a) : new Vector4(1f, 1f, 1f, 0.75f * a));
             var c = marks.Uv * ds;
@@ -162,7 +154,7 @@ public sealed partial class Plugin
         }
     }
 
-    /// <summary>The status line's "what": who or where it focuses now.</summary>
+    /// <summary>The status line's "what".</summary>
     internal string GposeAfWhat()
     {
         if (gposeAfBroken) return "stopped after an error (see the Dalamud log)";
@@ -182,7 +174,6 @@ public sealed partial class Plugin
 
     private sealed partial class BridgeWindow
     {
-        // the Camera page, under "Focus in GPose" when the face / eye autofocus is chosen
         private static bool DrawGposeAfSettings(Plugin p, Configuration c)
         {
             var changed = false;

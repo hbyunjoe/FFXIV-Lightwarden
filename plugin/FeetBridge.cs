@@ -2,24 +2,10 @@ using System.IO.MemoryMappedFiles;
 
 namespace Lightwarden;
 
-// (plugin 0.99.4, add-on 0.99.9.5) The ground from the screen: the plugin's batches of query points and the add-on's answers, in this
-// shared memory (feet.hpp, must match): Local\Lightwarden.Feet.v1, 65536 bytes, made here (the add-on opens it).
-//   written by the plugin: 0 magic 'LWFT', 4 version 1, 8 its sequence (odd while it writes), 12 flags (bit 0 heights wanted),
-//     16 its tick (Environment.TickCount64 at its last write; 0 when it goes), 24 the batch's id (not 0), 28 the batch's queries (at
-//     most 2048); 1024 the queries: four floats each (x, z, the top and the bottom of the range; world, m)
-//   written by the add-on, its own sequence at 64: 68 status (bit 0 the request seen, 1 the shader ready, 2 it failed to compile,
-//     3 its buffers couldn't be made, 4 an answer read back this second, 5 no velocity pass with the depth and the camera this second,
-//     6 the camera bound at an offset, 7 always (0: no add-on 0.99.9.5), 8 dynamic resolution this second, 9 the scene's viewport not
-//     at its depth's corner (nothing answered), 10 the characters' mask used in the newest answer), 72 the batch id answered, 76 its
-//     queries, 80 the add-on's frame it was made in, 84 frames from making to reading, 88 the add-on's frame now, 92 answers written,
-//     96 the answer's flags (bit 0 the characters' mask used); 33792 the answers: two floats each (the height, world m; how: 1 found,
-//     0 nothing in the range, -1 off screen, -2 hidden)
-// An answer more than 30 of the add-on's frames older than its frame now isn't new (one left from before a pause or a reload).
-// Made only once heights are first wanted.
 internal sealed unsafe class FeetBridge : IDisposable
 {
     public const string MappingName = @"Local\Lightwarden.Feet.v1";
-    private const uint Magic = 0x5446574C;   // 'LWFT'
+    private const uint Magic = 0x5446574C;
     private const int Size = 65536;
     public const int MaxQueries = 2048;
     private const int OffQueries = 1024, OffAnswers = 1024 + MaxQueries * 16;
@@ -85,8 +71,7 @@ internal sealed unsafe class FeetBridge : IDisposable
         Volatile.Write(ref *seqPtr, seq + 2);
     }
 
-    /// <summary>The add-on's newest answer, if it's one not read yet: its batch id and its count, the answers (height, how) into
-    /// `into` (two floats each; whole or not at all).</summary>
+    /// <summary>The add-on's newest answer, if it's one not read yet.</summary>
     public bool TryRead(out uint batch, out int count, Span<float> into)
     {
         batch = 0; count = 0;
@@ -112,7 +97,7 @@ internal sealed unsafe class FeetBridge : IDisposable
                 for (var i = 0; i < n * 2; i++) into[i] = src[i];
             }
             Thread.MemoryBarrier();
-            if (Volatile.Read(ref *seqPtr) != s1) continue;   // torn: again
+            if (Volatile.Read(ref *seqPtr) != s1) continue;
             Status = status; FramesOld = old;
             if (!fresh) return false;
             lastAnswers = answers;
@@ -128,7 +113,6 @@ internal sealed unsafe class FeetBridge : IDisposable
     {
         if (ptr != null)
         {
-            // gone: the add-on stops at its next frame
             var seqPtr = (uint*)(ptr + 8);
             var seq = Volatile.Read(ref *seqPtr);
             if ((seq & 1u) != 0) seq++;

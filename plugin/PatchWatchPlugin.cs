@@ -1,6 +1,3 @@
-// (plugin 1.117, add-on 1.116) What a game patch broke, in one place: the game-memory self-test (GameSelfTest.cs, since 1.23) and the
-// game shaders each feature needs (the add-on's patch_watch.hpp, read by PatchWatch.cs). Shown at the top of Diagnostics.
-// On by default (a diagnostic, nothing in the frame).
 using System;
 using System.IO;
 using System.Linq;
@@ -18,8 +15,6 @@ public sealed partial class Plugin
         + "2 seconds (the CPU parts: \"what a patch broke\").";
 
     private static string AddonVersionOf(uint minor) => minor >= 100 ? $"1.{minor - 100}" : minor > 0 ? $"0.{minor}" : "none";
-
-
 
     internal string PatchWatchSummary()
     {
@@ -39,8 +34,5 @@ public sealed partial class Plugin
         if (s.Game != thisGame) head += $" The shader table was made for game {s.Game}; this game is {thisGame}.";
         return head;
     }
-
-
-
 
 }

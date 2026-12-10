@@ -1,10 +1,3 @@
-// (plugin 1.132) No outdoor air effects in inn rooms. Inn rooms are zones of their own, drawn like outdoor ones, so Lightwarden's
-// weather fog, ground mists and blown sand or snow show up in them. By the zone's kind in the game's own table (TerritoryType's
-// TerritoryIntendedUse: 2 an inn room; 14 a house's inside, private chambers, apartments and their lobbies, company workshops) the
-// ticked groups are left out there, each eased over about a second (at once while a loading screen is up), and published as off once
-// at nothing, so they cost nothing. The zone is the one the map is loaded for (ZoneNow), so a cutscene replayed from an inn's journal
-// keeps its own zone's air. A zone's own choice (automatic / leave out / keep) is saved by the zone its settings go to. Plugin only: the
-// add-on is told nothing new.
 using System;
 using System.Collections.Generic;
 using Dalamud.Bindings.ImGui;
@@ -13,19 +6,15 @@ namespace Lightwarden;
 
 public sealed partial class Plugin
 {
-    // how much of each group is kept now (1 all, 0 left out): 0 the weather's fog, mist and drift (and rolling mist, the mist's fluid),
-    // 1 the low-ground mist and the fine ground fog, 2 sand and snow on the wind, 3 dust motes, 4 light shafts (the fog's shadow, the
-    // haze, the lamps' shafts)
     private readonly float[] indoorKeep = { 1f, 1f, 1f, 1f, 1f };
-    private float indoorRule;          // 0..1: how far the rule applies now (the room haze goes by it)
+    private float indoorRule;
     private long indoorLastTs;
     private bool indoorStarted;
     private uint indoorZone, indoorUse = uint.MaxValue;
-    private int indoorWhy;             // 0 not a zone the rule covers, 1 an inn room, 2 a housing interior, 3 this zone set to "leave out",
-                                       // 4 covered but this zone set to "keep", 5 a housing interior with its tick off
+    private int indoorWhy;
 
     internal float IndoorKeep(int group) => group >= 0 && group < indoorKeep.Length ? indoorKeep[group] : 1f;
-    /// <summary>Nothing of Lightwarden's fog is wanted here: every group that needs it is left out, and no motes are shown.</summary>
+    /// <summary>Nothing of Lightwarden's fog is wanted here.</summary>
     internal bool IndoorFogOff => indoorRule >= 1f && indoorKeep[0] <= 0f && indoorKeep[1] <= 0f && indoorKeep[2] <= 0f && indoorKeep[4] <= 0f
         && !(config.Motes && indoorKeep[3] > 0f);
     /// <summary>The thin haze kept for the shafts while the weather's fog is left out (per km; 0: none now).</summary>
@@ -39,13 +28,12 @@ public sealed partial class Plugin
         _ => $"kind {use} (not one this rule knows as indoors)",
     };
 
-    /// <summary>This zone's own choice: 0 automatic, 1 leave out, 2 keep.</summary>
+    /// <summary>This zone's own choice.</summary>
     internal int OutdoorAirChoice(uint settingsZone)
     {
         lock (settingsLock) return config.OutdoorAirZones.TryGetValue(settingsZone, out var v) ? Math.Clamp(v, 0, 2) : 0;
     }
 
-    // once a frame, after the loaded map's zone is known and before anything is published
     private void IndoorFrame()
     {
         var now = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -58,7 +46,6 @@ public sealed partial class Plugin
         var auto = use == 2 || (use == 14 && config.IndoorHousing);
         var apply = config.Enabled && state != "Not logged in" && (choice == 1 || (choice == 0 && auto));
         indoorWhy = choice == 1 ? 3 : auto ? (choice == 2 ? 4 : use == 2 ? 1 : 2) : use == 14 ? 5 : 0;
-        // at once while nothing shows (a loading screen, the first frame); else over about a second
         var snap = !indoorStarted || state == "Loading" || state == "Not logged in";
         indoorStarted = true;
         indoorZone = zone; indoorUse = use;

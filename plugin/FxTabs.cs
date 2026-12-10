@@ -1,9 +1,3 @@
-// (plugin 1.116, add-on 1.115) ReShade controls in the plugin: the tabs for Lightwarden's own .fx effects, laid out by hand (his request,
-// Nov 21: "I only open ReShade's overlay for deep dives. The plugin controls Lightwarden's own .fx effects."). Third-party effects stay
-// in ReShade. Each section: the effect's on/off switch (its technique) at the top, "Reset to default", then its controls grouped by
-// their ui_category. The values live in ReShade's runtime (the overlay and these tabs show the same one); the add-on saves the preset
-// through ReShade a second after the last edit here (FxControls.cs, add-on fx_controls.hpp). These are controls, not a look: the tabs
-// are simply there; the hotkeys are unset by default.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -20,7 +14,7 @@ public sealed partial class Plugin
     internal readonly FxControls fx = new();
     private int fxFrame = -1;
     private bool fxScanAsked;
-    private readonly Dictionary<string, string> fxDefineEdits = new(StringComparer.Ordinal);   // "file|NAME" -> the text being edited
+    private readonly Dictionary<string, string> fxDefineEdits = new(StringComparer.Ordinal);
     private readonly bool[] fxKeyWas = new bool[3];
 
     internal const string FxLens = "Lightwarden_Lens.fx", FxLensFlare = "Lightwarden_LensFlare.fx", FxHalation = "Lightwarden_Halation.fx",
@@ -31,7 +25,6 @@ public sealed partial class Plugin
         + "(a few microseconds); an edit is applied at the next frame and the preset saved once, a second after the last one (in the "
         + "diagnostics' CPU parts: \"the plugin's ReShade controls\").";
 
-    // once a frame, from the first controls section drawn: the add-on told the tab is open, what changed read
     private bool FxFrameStart()
     {
         if (AddonMinorNow < FxControls.AddonMinor) return false;
@@ -46,7 +39,6 @@ public sealed partial class Plugin
         return true;
     }
 
-    // the framework update: the hotkeys, and their edits written (they work with no tab open)
     private void FxUpdate()
     {
         try
@@ -55,7 +47,7 @@ public sealed partial class Plugin
             FxHotkey(0, config.FxKeyScopes, config.FxKeyScopesMods, () => fx.ToggleTechnique(FxGrade, "Lightwarden_GradeScopes"));
             FxHotkey(1, config.FxKeyGrain, config.FxKeyGrainMods, () => fx.ToggleUniform(FxFinish, "FinGrain", config.FxGrainOn > 0f ? config.FxGrainOn : 0.3f));
             FxHotkey(2, config.FxKeyLutBefore, config.FxKeyLutBeforeMods, () => fx.LutBefore = !fx.LutBefore);
-            if (fx.Open) fx.SetSaveMode(FxDefaults.AutoSave);   // (before any edit is written: the add-on saves only as his ReShade does)
+            if (fx.Open) fx.SetSaveMode(FxDefaults.AutoSave);
             fx.FlushOnly();
         }
         catch (Exception ex) { Log.Warning($"Lightwarden: the ReShade controls' hotkeys: {ex.Message}"); }
@@ -70,7 +62,6 @@ public sealed partial class Plugin
         fxKeyWas[i] = down;
     }
 
-    // ------------------------------------------------------------------ the tabs
     private static void DrawFxTabNote(Plugin p)
     {
         if (p.AddonMinorNow < FxControls.AddonMinor)
@@ -91,27 +82,17 @@ public sealed partial class Plugin
         }
     }
 
-    // the save's lines (one per tab, under its sections): ReShade's Auto Save followed (his ReShade.ini [OVERLAY] AutoSavePreset)
-    // ---- (1.207.2) a ReShade preset, or ReShade.ini, Windows won't let the game write (copied into Program Files by hand): ReShade
-    // can't save it, so every change to its effects, his and Lightwarden's, is lost when the game closes. Looked at when the preset
-    // changes and when the window opens: the file opened for writing and closed at once, nothing written, never on a timer (Dalamud
-    // draws on the render thread, where ReShade writes its files: this can't get in the way of its save). The warning offers a copy
-    // ReShade can save (made by the add-on in %LOCALAPPDATA%\Lightwarden\presets, never over a file, the original left as it is) and the
-    // other fix: untick Read-only, or Modify rights on the folder. With ReShade.ini refused too, no copy: ReShade couldn't remember the
-    // switch. (Review) after the switch, a line says ReShade's one red "can't save" line is its last try at the old file, and whether its
-    // Start-up preset would load the old one again.
     private string presetWriteChecked = "";
     private bool? presetWritable, reshadeIniWritable;
     private bool presetReadOnlyMark, presetInGameFolder = true;
-    private string presetStartup = "";   // ReShade's "Start-up preset" (ReShade.ini [GENERAL] StartupPresetPath); "" none
+    private string presetStartup = "";
     private int presetWarnFrame = -10;
-    private uint? presetCopyWait;        // the add-on's answer count at his click (null: none waited for)
+    private uint? presetCopyWait;
     private long presetCopyAt;
-    private uint presetCopyAnswer;       // the answer to his last click (FxControls.CopyResult), 0 none to show
+    private uint presetCopyAnswer;
     private bool presetSwitched, presetSwitchedHidden;
 
-    /// <summary>(1.207.2) Can the game's process write this file? Opened for writing and closed at once (nothing written). null: not
-    /// known (not there, or busy).</summary>
+    /// <summary>Can the game's process write this file? Opened for writing and closed at once (nothing written).</summary>
     internal static bool? CanWrite(string path)
     {
         try
@@ -121,7 +102,7 @@ public sealed partial class Plugin
             return true;
         }
         catch (UnauthorizedAccessException) { return false; }
-        catch (Exception) { return null; }   // (busy: another program's)
+        catch (Exception) { return null; }
     }
 
     private void CheckPresetWrite(string preset)
@@ -142,7 +123,6 @@ public sealed partial class Plugin
         presetStartup = StartupPreset(ini);
     }
 
-    // ReShade's "Start-up preset" (ReShade.ini [GENERAL] StartupPresetPath): loaded at every start instead of the one it was on
     private static string StartupPreset(string ini)
     {
         try
@@ -156,11 +136,10 @@ public sealed partial class Plugin
                 if (general && line.StartsWith("StartupPresetPath=", StringComparison.OrdinalIgnoreCase)) return line["StartupPresetPath=".Length..].Trim();
             }
         }
-        catch { /* not known: nothing said */ }
+        catch {   }
         return "";
     }
 
-    // at the top of the window (BridgeWindow.Draw)
     private static void DrawPresetWriteWarning(Plugin p)
     {
         var f = p.fx;
@@ -171,11 +150,10 @@ public sealed partial class Plugin
         var otherPreset = !string.Equals(preset, p.presetWriteChecked, StringComparison.OrdinalIgnoreCase);
         if (otherPreset || frame != p.presetWarnFrame + 1)
         {
-            if (otherPreset && p.presetCopyAnswer != 1) p.presetCopyAnswer = 0;   // (an old answer isn't this preset's)
+            if (otherPreset && p.presetCopyAnswer != 1) p.presetCopyAnswer = 0;
             p.CheckPresetWrite(preset);
         }
         p.presetWarnFrame = frame;
-        // the add-on's answer to his click (its count moved), or none in 15 s: the button back
         if (p.presetCopyWait is { } w && f.CopySerial != w)
         {
             p.presetCopyWait = null;
@@ -263,9 +241,9 @@ public sealed partial class Plugin
                 Ui.Tip("Saves the preset as ReShade's Save does, with a backup of the first save of the session.");
         }
         else if (auto == true && (st & FxControls.StPending) != 0) ImGui.TextDisabled("Saving in a moment...");
-        if (f.Saves > 0 && p.presetWritable == false)   // ((1.207.2 review) asked of ReShade, which couldn't write it)
+        if (f.Saves > 0 && p.presetWritable == false)
             ImGui.TextColored(WarnColour, "ReShade was asked to save, but Windows won't let it write the preset (the warning at the top of the window).");
-        else if (f.Saves > 0)   // ((1.207.2) the copy in the data folder, or beside the preset as before)
+        else if (f.Saves > 0)
             ImGui.TextDisabled($"Saved {f.Saves} time{(f.Saves == 1 ? "" : "s")} this session; the preset's copy from before the first: "
                 + (f.BackupInData ? $"in {LwData.Shown}\\preset-backups." : $"Lightwarden backups\\{name}.bak beside it."));
         ImGui.PopTextWrapPos();
@@ -306,7 +284,6 @@ public sealed partial class Plugin
         return changed;
     }
 
-    // Light, Tonemap, Bloom, Motion blur, Diffusion: one section each
     private static bool DrawFxSingleTab(Plugin p, string file, string id, string title, string help)
     {
         DrawFxTabNote(p);
@@ -316,7 +293,6 @@ public sealed partial class Plugin
         return false;
     }
 
-    // the Camera tab's part (below the lens flare Lightwarden makes)
     private static void DrawFxLensSections(Plugin p)
     {
         ImGui.Spacing();
@@ -326,7 +302,7 @@ public sealed partial class Plugin
         {
             Ui.Heading("Lightwarden Lens: chromatic aberration, distortion, edge stretch, vignetting, lens dirt, raindrops##fxlens");
             DrawFxSection(p, FxLens, "lens", atCat: cat => { if (cat == "Lens dirt") DrawLensDirtPicker(p); });
-        }   // (1.207) the picker in its group
+        }
         if (Ui.Pg("flare"))
         {
             Ui.Heading("Lens Flare (Lightwarden_LensFlare.fx)##fxlens");
@@ -337,7 +313,6 @@ public sealed partial class Plugin
         DrawFxSaveLine(p);
     }
 
-    // the Depth of field page's part
     private static void DrawFxDofSection(Plugin p)
     {
         ImGui.Separator();
@@ -347,8 +322,6 @@ public sealed partial class Plugin
         DrawFxSaveLine(p);
     }
 
-    // ------------------------------------------------------------------ one section
-    // ((1.207) atCat: drawn at the top of each category's group, before its controls: the lens dirt picker in "Lens dirt")
     private static void DrawFxSection(Plugin p, string file, string id, string[]? techs = null, string[]? cats = null, string[]? skipCats = null,
                                       bool defines = true, Action<string>? atCat = null)
     {
@@ -363,7 +336,6 @@ public sealed partial class Plugin
                 DrawFxNotLoaded(p, file, techs, e != null);
                 return;
             }
-            // the switch(es) at the top
             var first = true;
             foreach (var t in e.Techs)
             {
@@ -389,7 +361,6 @@ public sealed partial class Plugin
                 ImGui.EndPopup();
             }
             if (!f.HaveValues) ImGui.TextDisabled("Reading the values...");
-            // the controls by category, in the file's order (cats: this order)
             var order = new List<string>();
             foreach (var u in shown) if (!order.Contains(u.Category)) order.Add(u.Category);
             if (cats != null) order = cats.Where(order.Contains).ToList();
@@ -423,7 +394,6 @@ public sealed partial class Plugin
         return true;
     }
 
-    // an effect ReShade hasn't loaded: said so, nothing shown (review: no loading from here; ticking it once in the overlay loads it)
     private static void DrawFxNotLoaded(Plugin p, string file, string[]? techs, bool listed)
     {
         var f = p.fx;
@@ -437,7 +407,6 @@ public sealed partial class Plugin
         ImGui.PopTextWrapPos();
     }
 
-    // a control by its ui_type, the value from ReShade (or the one just sent)
     private static void DrawFxControl(Plugin p, string file, FxControls.Uni u)
     {
         var f = p.fx;
@@ -450,14 +419,14 @@ public sealed partial class Plugin
         var ranged = hi > lo;
         switch (u.Base)
         {
-            case 3:   // bool
+            case 3:
             {
                 var b = v[0] != 0;
                 if (Ui.Checkbox(label, ref b)) { v[0] = b ? 1u : 0u; changed = true; }
                 break;
             }
             case 1:
-            case 2:   // int, uint
+            case 2:
             {
                 var x = (int)v[0];
                 if ((type == "combo" || type == "list" || type == "radio") && u.Items.Length > 0)
@@ -473,7 +442,7 @@ public sealed partial class Plugin
                 if (changed) { if (u.Base == 2 && x < 0) x = 0; v[0] = (uint)x; }
                 break;
             }
-            default:  // float
+            default:
             {
                 if (type == "color" && u.Comps >= 3)
                 {
@@ -540,12 +509,10 @@ public sealed partial class Plugin
         if (changed)
         {
             f.SetUniform(file, u, v);
-            // (the grain hotkey's "on" value: the last grain above 0 set here)
             if (file == FxFinish && u.Name == "FinGrain" && FxControls.F(v[0]) > 0f) { p.config.FxGrainOn = FxControls.F(v[0]); p.MarkConfigChanged(); }
         }
     }
 
-    // ReShade's own rounding of a slider to its step
     private static float FxSnap(float x, FxControls.Uni u)
     {
         if (u.Step > 0f && u.Max > u.Min) x = u.Min + MathF.Round((x - u.Min) / u.Step) * u.Step;
@@ -561,7 +528,6 @@ public sealed partial class Plugin
         return "%." + d + "f" + (units.Length > 0 ? units : "");
     }
 
-    // where a control overlaps with something the add-on or the plugin drives: (always: added to its tooltip, now: shown under it)
     private static (string always, string now) FxNote(Plugin p, string file, string name)
     {
         var c = p.config;
@@ -622,12 +588,9 @@ public sealed partial class Plugin
     internal int fxResetMissed;
     internal string fxResetFile = "";
 
-    // (1.207) an option the effect no longer reads, not listed: Lens 1.7.0 (no Look list) always shows the dirt picture, without a
-    // colour wash, so LW_LENS_DIRT_IMAGE and LW_LENS_DIRT_WASH_FILE do nothing there (the picker above the Lens section sets the file)
     private static bool FxDefineDead(string file, FxControls.Effect e, string name) =>
         file == FxLens && (name is "LW_LENS_DIRT_IMAGE" or "LW_LENS_DIRT_WASH_FILE") && e.FindUni("LensDirtLook") == null;
 
-    // the compile-time options: edited here, applied together with a button (ReShade saves the preset and recompiles)
     private static void DrawFxDefines(Plugin p, string file, FxControls.Effect e)
     {
         if (p.fxResetFile == file && p.fxResetMissed > 0)
@@ -666,27 +629,19 @@ public sealed partial class Plugin
         Ui.TreePop();
     }
 
-    // ------------------------------------------------------------ (1.207) the lens dirt picture (Camera tab: Lens, its "Lens dirt" group)
-    // The Lens effect's dirt (1.7.0) is a picture of a dirty lens from ReShade's Textures folders: Lightwarden's own,
-    // Lightwarden_LensDirt.png (in the package), unless another is picked here. A pick sets the effect's compile-time option
-    // LW_LENS_DIRT_FILE (the default's name clears it); ReShade saves the preset and recompiles its effects. An older Lens
-    // (1.3-1.6.2), or 1.7.0 built with its old patterns (LW_LENS_DIRT_PATTERNS 1), has a Look list: a pick then also sets it to
-    // "Your pictures" and LW_LENS_DIRT_IMAGE to 1, as before. The list: the pictures in the folders ReShade looks for textures in
-    // (ReShade.ini's TextureSearchPaths, as presets find their pictures), those with "dirt" in the name unless "Every picture" is
-    // ticked; read off the draw thread when first shown, on Refresh, and when the picture or the tick changes.
     internal const string LensDirtOwn = "Lightwarden_LensDirt.png";
     private List<string> lensDirtList = new();
     private bool lensDirtAll;
-    private (bool all, string file)? lensDirtKey;   // what the last read was for (null: read again)
+    private (bool all, string file)? lensDirtKey;
     private System.Threading.Tasks.Task<(List<string> list, bool here)>? lensDirtRead;
-    private bool lensDirtHere = true;               // the picture in use was found (taken as found until read)
+    private bool lensDirtHere = true;
 
     private static void DrawLensDirtPicker(Plugin p)
     {
         if (!p.FxFrameStart()) return;
         var e = p.fx.Get(FxLens);
         if (e == null || !e.Loaded || !e.Defines.Any(d => d.Name == "LW_LENS_DIRT_FILE")) return;
-        var look = e.FindUni("LensDirtLook");   // null: Lens 1.7.0, the dirt is always the picture
+        var look = e.FindUni("LensDirtLook");
         var info = FxDefaults.Get(FxLens);
         string Def(string n) => Unquote(info?.Options.FirstOrDefault(o => o.name == n).value ?? "");
         string Now(string n) { var d = e.Defines.FirstOrDefault(x => x.Name == n); return d != null && d.Scope != 0 ? Unquote(d.Value) : Def(n); }
@@ -695,7 +650,6 @@ public sealed partial class Plugin
         var image = Now("LW_LENS_DIRT_IMAGE");
         var imageOn = image.Length > 0 && image != "0";
         var lookNow = look != null && p.fx.TryValue(FxLens, look, out var lv) ? (int)lv[0] : -1;
-        // the folders read off the draw thread (a deep folder can take a moment): the list, and whether the picture in use is there
         if (p.lensDirtRead is { IsCompleted: true } done)
         {
             if (done.IsCompletedSuccessfully) (p.lensDirtList, p.lensDirtHere) = done.Result;
@@ -716,7 +670,7 @@ public sealed partial class Plugin
         else if (reading) ImGui.TextDisabled("(reading the Textures folders...)");
         else if (!p.lensDirtHere) WarnText("(not found in ReShade's Textures folders: no dirt shows)");
         else ImGui.TextDisabled("(in use; \"Lens dirt\" below sets how much)");
-        if (look != null)   // (an older Lens, or 1.7.0 built with its old patterns)
+        if (look != null)
             WarnText("This Lightwarden_Lens.fx has the old dirt looks: copy the new one (1.7.0) and Lightwarden_LensDirt.png from the zip's "
                 + "game folder for the new dirt.");
         var label = file.Length > 0 ? file + (string.Equals(file, LensDirtOwn, StringComparison.OrdinalIgnoreCase) ? " (Lightwarden's)" : "") : "(none)";
@@ -729,8 +683,6 @@ public sealed partial class Plugin
             {
                 var mine = string.Equals(n, LensDirtOwn, StringComparison.OrdinalIgnoreCase);
                 if (!ImGui.Selectable((mine ? n + " (Lightwarden's)" : n) + "##ld" + n, string.Equals(n, file, StringComparison.OrdinalIgnoreCase))) continue;
-                // an older Lens: the look first (saved with the preset ReShade writes before it recompiles); then the file, so the
-                // recompile that turns the picture on already has it (the default's name clears the option); then the switch if off
                 if (look != null && lookNow != 2) p.fx.SetUniform(FxLens, look, new uint[] { 2u, 0u, 0u, 0u });
                 if (!string.Equals(n, file, StringComparison.OrdinalIgnoreCase))
                     p.fx.SetDefine(FxLens, "LW_LENS_DIRT_FILE", string.Equals(n, fileDef, StringComparison.OrdinalIgnoreCase) ? "" : "\"" + n + "\"");
@@ -743,7 +695,7 @@ public sealed partial class Plugin
                 + "Picking one makes ReShade recompile its effects (a few seconds without them). Lightwarden's own is "
                 + LensDirtOwn + ".");
         ImGui.SameLine();
-        Ui.Checkbox("Every picture", ref p.lensDirtAll);   // (read again above, next frame)
+        Ui.Checkbox("Every picture", ref p.lensDirtAll);
         if (ImGui.IsItemHovered()) Ui.Tip("List every picture in ReShade's Textures folders, not only those with \"dirt\" in the name.");
         ImGui.SameLine();
         if (ImGui.SmallButton("Refresh")) p.lensDirtKey = null;
@@ -751,7 +703,7 @@ public sealed partial class Plugin
         if (ImGui.SmallButton("Open the Textures folder"))
         {
             try { var d = TexturesDir; Directory.CreateDirectory(d); Process.Start(new ProcessStartInfo("explorer.exe", $"\"{d}\"") { UseShellExecute = true }); }
-            catch { /* nothing to do */ }
+            catch {   }
         }
         ImGui.TextDisabled("Your own: a 16:9 picture (1920 x 1080 or larger, PNG or JPG; white the dirt, black clean glass) in "
             + "reshade-shaders\\Textures, then Refresh and pick it. A preset you export carries it.");
@@ -759,11 +711,6 @@ public sealed partial class Plugin
         ImGui.Spacing();
     }
 
-    // ------------------------------------------------------------ (1.207) "Lens dirt" moved once from the old Default's 0.1 to 0.05
-    // A settings file from before 1.207 owes it (Configuration.Version 5 -> 6). Once the new Lens (1.7.0: no Look list) is in ReShade
-    // with its values read, a "Lens dirt" still at exactly the old Default's 0.1 goes to the new one, 0.05 (his pick: subtle); any
-    // other number was chosen and stays. An older Lens, or one not loaded, keeps it owed. Each frame while the window is open (the
-    // preset bar), after a first start's look or a look being set has finished.
     private void LensDirtNudgeTick()
     {
         var c = config;
@@ -773,7 +720,7 @@ public sealed partial class Plugin
         if (e == null || !e.Loaded || e.FindUni("LensDirtLook") != null) return;
         var u = e.FindUni("LensDirt");
         uint[] v = Array.Empty<uint>();
-        if (u != null && !fx.TryValue(FxLens, u, out v)) return;   // (not read yet: next frame)
+        if (u != null && !fx.TryValue(FxLens, u, out v)) return;
         c.LensDirtNudgeOwed = false;
         MarkConfigChanged();
         if (u == null || MathF.Abs(FxControls.F(v[0]) - 0.1f) > 0.0005f) return;
@@ -781,31 +728,17 @@ public sealed partial class Plugin
         Log.Information("Lightwarden: \"Lens dirt\" moved from the old Default's 0.1 to the new 0.05 (Lens 1.7.0).");
     }
 
-    // ------------------------------------------------------------ (1.207.1) our six effects in their drawing order
-    // DoF, Motion Blur, Lens Flare, Lens, Grade and Finish are drawn in ReShade's list order, which a clean install leaves
-    // alphabetical (Finish before Grade, Motion Blur last). Owed (Configuration.EffectOrderOwed) at a first start, by a settings
-    // file from before 1.207.1, and when a shipped look is loaded ("Back to the shipped look"): the add-on (1.207.1) puts the six
-    // in that order in the places they already hold, every other effect where it is. An older add-on keeps it owed. Each frame
-    // while the window is open (the preset bar). After that, a line there says when they are out of order, with a button.
-    // Seen through like the first start's picture (the review of Dec 6): it waits until a look's ReShade side is finished (an
-    // option set after it would make ReShade recompile and sort the list from its preset file again), until at least two of the
-    // six are loaded and the add-on has checked their order; then the order, then ReShade's preset saved once (even with its Auto
-    // Save off), the save seen to happen. Owed stays set until then, so a start that ends first tries again.
     private static readonly (string file, string tech)[] OrderedSix =
     {
         ("Lightwarden_DoF.fx", "Lightwarden_DoF"), ("Lightwarden_MotionBlur.fx", "Lightwarden_MotionBlur"), (FxLensFlare, "LW_LensFlare"),
         (FxLens, "Lightwarden_Lens"), ("Lightwarden_Grade.fx", "Lightwarden_Grade"), ("Lightwarden_Finish.fx", "Lightwarden_Finish"),
     };
     private long effectOrderAskedAt = long.MinValue / 2;
-    private int effectOrderStep;          // 0 not started, 1 the order queued, 2 the save asked for
+    private int effectOrderStep;
     private long effectOrderCheckAt;
     private int effectOrderSaveTries;
     private uint effectOrderSavesBefore;
 
-    // (1.208.0) May the plugin change ReShade by itself (a first start's picture, the effects' order)? Only with an add-on that applies
-    // edits at ReShade's present event (PresentMinor: an older one did it inside ReShade's effects, where REST hangs the game and
-    // 1.205.0 crashed it), and not while REST is loaded (Lightwarden steps aside then: its preset is left as it is until REST is
-    // gone). Both stay owed. What he clicks himself is still sent. REST looked for every 2 s (two module lookups).
     private long restLookAt = -100000;
     private bool restLoaded;
     private bool FxAutoOk
@@ -829,29 +762,29 @@ public sealed partial class Plugin
         if (!c.EffectOrderOwed) { effectOrderStep = 0; return; }
         if (c.FirstLook != 0 || pictureOwed != null || presetFxPending != null || presetFxAgain != null || fx.QueueWaiting > 0
             || !PresetFxReady || fx.AddonSeen < FxControls.OrderMinor) return;
-        if (effectOrderStep == 0 && !FxAutoOk) return;   // (1.208.0)
+        if (effectOrderStep == 0 && !FxAutoOk) return;
         var now = Environment.TickCount64;
         switch (effectOrderStep)
         {
             case 0:
-                if (OrderedSix.Count(x => fx.Get(x.file)?.FindTech(x.tech) != null) < 2) return;   // (not loaded: still owed)
+                if (OrderedSix.Count(x => fx.Get(x.file)?.FindTech(x.tech) != null) < 2) return;
                 if (fx.OrderRight) { EffectOrderDone("already in order"); return; }
-                if (!fx.OrderWrong) return;   // (the add-on hasn't checked yet: next frame)
+                if (!fx.OrderWrong) return;
                 EffectOrderNow("automatically");
                 effectOrderStep = 1;
                 return;
-            case 1:   // the queue is empty: the order applied
+            case 1:
                 effectOrderStep = 2;
                 effectOrderSaveTries = 1;
                 effectOrderSavesBefore = fx.Saves;
-                fx.RequestSave();   // once, whatever ReShade's Auto Save says
+                fx.RequestSave();
                 effectOrderCheckAt = now + 8000;
                 return;
             default:
                 if (fx.Saves != effectOrderSavesBefore) { EffectOrderDone("and ReShade's preset saved"); return; }
                 if (now < effectOrderCheckAt) return;
                 if (effectOrderSaveTries < 3) { effectOrderSaveTries++; fx.RequestSave(); effectOrderCheckAt = now + 8000; return; }
-                effectOrderStep = 0;   // (given up: the line under the preset bar shows if the order is lost)
+                effectOrderStep = 0;
                 c.EffectOrderOwed = false;
                 MarkConfigChanged();
                 Log.Warning("Lightwarden: the effects are in order, but ReShade's preset wasn't saved after 3 requests.");
@@ -889,8 +822,6 @@ public sealed partial class Plugin
             + "ReShade's Auto Save off, save in ReShade.");
     }
 
-    // the pictures in ReShade's texture folders (deep where the path ends in **), by name, each once; names ReShade's list of
-    // compile-time options can't hold (a comma or an equals sign) left out
     private static List<string> LensDirtPictures(bool all)
     {
         var names = new List<string>();
@@ -910,13 +841,12 @@ public sealed partial class Plugin
                     if (names.Count >= 1000) break;
                 }
             }
-            catch { /* that folder left out */ }
+            catch {   }
         }
         names.Sort(StringComparer.OrdinalIgnoreCase);
         return names;
     }
 
-    // ------------------------------------------------------------------ the LUT browser (Grade page)
     private static bool DrawLutBrowser(Plugin p, Configuration c)
     {
         var changed = false;
@@ -932,7 +862,6 @@ public sealed partial class Plugin
         if (grade != null && grade.Loaded && !gradeOk)
             WarnText("This Lightwarden_Grade.fx is older than 1.1.0: copy the new one from the zip's reshade folder (the browser needs it).");
         else if (!gradeOk) ImGui.TextDisabled("Lightwarden Grade isn't loaded: turn it on above first (the pick is kept with its values).");
-        // what's in use
         var st = f.BrowseStatus & 0xFFu;
         var name = f.BrowseName;
         var now = f.BrowseHash == 0 ? "None." : st switch
@@ -944,7 +873,6 @@ public sealed partial class Plugin
             _ => "Loading...",
         };
         ImGui.TextUnformatted(now);
-        // strength, before/after
         if (grade != null && grade.Loaded)
         {
             var s = grade.FindUni("LutBrowse");
@@ -961,7 +889,6 @@ public sealed partial class Plugin
         ImGui.SameLine();
         if (ImGui.Button("Load it again##lutb")) f.ReloadLut();
         if (ImGui.IsItemHovered()) Ui.Tip("Reads the file in use again (after you changed it).");
-        // the list
         var luts = f.Luts;
         if (luts.Count == 0) ImGui.TextDisabled(f.ScanDone ? "No LUTs in the folder (PNG strips or .cube files)." : "Reading the folder...");
         else if (ImGui.BeginChild("##lutlist", new Vector2(0f, Math.Min(luts.Count, 10) * (ImGui.GetTextLineHeightWithSpacing() + 6f) + 8f), true))
@@ -973,7 +900,6 @@ public sealed partial class Plugin
                 var pos = ImGui.GetCursorScreenPos();
                 var h = ImGui.GetTextLineHeight();
                 var cell = MathF.Max(4f, h / 2f);
-                // the swatch: two rows of eight
                 for (var k = 0; k < 16; k++)
                 {
                     var x = pos.X + (k % 8) * cell;
@@ -1003,7 +929,6 @@ public sealed partial class Plugin
             }
             ImGui.EndChild();
         }
-        // the .cube slots and Grade's LUT settings
         ImGui.TextDisabled(LutStatusText(p, c, p.bridge));
         if (grade != null && grade.Loaded)
             foreach (var u in grade.Unis)
@@ -1021,7 +946,6 @@ public sealed partial class Plugin
         _ => "couldn't be read",
     };
 
-    // ------------------------------------------------------------------ the hotkeys (unset by default)
     private static readonly (string name, int key)[] FxKeyList = BuildFxKeys();
     private static (string, int)[] BuildFxKeys()
     {

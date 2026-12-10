@@ -14,147 +14,113 @@ namespace Lightwarden;
 [Serializable]
 public sealed class Configuration : IPluginConfiguration
 {
-    // (plugin 1.24, gameplan step 3) The defaults below are the user's own settings of 2026-11-10 (his Lightwarden.json, 18:37): a new
-    // settings file, and every Reset button (they read Plugin.Defaults), gives his look. Kept as they were: the test views, the Compare
-    // boxes and the autofocus clip tools (off), "Bounce this frame's light" (A3, off), ISO noise (A16, on), "Also what the game left
-    // out in front of the camera" (with A11, off), and his per-zone and per-light edits (data, not settings). A comment's "on/off by
-    // default" below describes the default when that option was added (round doc: round-1.24.0-defaults-2026-11-10.md).
-    // (plugin 1.27.2) 2: the saved file has had UpdateSaved's changes (below). A new settings file starts at the latest, so they don't
-    // run on it. ((1.205.2) 3: "Follow the game's render size" on; (1.205.4) 4: "Show all settings" on in the public build; (1.205.5) 5:
-    // the notice about the Default look's picture owed in the public build, PictureNotice.cs; (1.207) 6: "Lens dirt" at the old 0.1
-    // moved to 0.05 once, FxTabs.cs LensDirtNudgeTick; (1.207.1) 7: Lightwarden's six effects put in their drawing order once,
-    // FxTabs.cs EffectOrderTick)
     public int Version { get; set; } = 7;
     public bool Enabled = true;
-    public bool HoldThroughFade = true;   // (1.103) effects kept on through the fade at a teleport, a duty's entry, a zone line (a fix: on)
+    public bool HoldThroughFade = true;
     public bool HideInCutscenes = true;
     public bool BridgeGpose = true;
     public bool HideInGpose = true;
     public bool FindSpeaker = true;
-    public bool EyeFocus = true;          // (plugin 0.81) the speaker's nearer eye from the skeleton, before the height estimate
-    // (plugin 0.82) the autofocus director (FocusDirector.cs) for Lightwarden_DoF.fx: cutscenes only
+    public bool EyeFocus = true;
     public bool Autofocus = true;
     public float AfFClose = 1.4f, AfFMedium = 2f, AfFFull = 4.0f, AfFWide = 8.0f, AfFHoldTwo = 5.6f, AfRackSeconds = 0.8f;
     public bool AfAuthoredHint = true, AfListener = true;
-    // (plugin 0.97) the autofocus rules (FocusDirector.cs) and the camera-cut rule (CutDetector.cs), all on by default
     public bool AfFollowAuthoredRacks = true, AfAuthoredWhenNoFace = true, AfSnapAfterNoFace = true;
-    public bool CutSwingsNotCuts = true;   // (1.27.2) on again, by default and in the user's settings (UpdateSaved); off in 1.24-1.27.1
-    // (plugin 0.99) the autofocus round (FocusDirector.cs): close-ups on; f-stop freedom, whoever acts and the row rack off
+    public bool CutSwingsNotCuts = true;
     public bool AfCloseUps = true;
-    public float AfFreedom = 1f;           // stops (0: exactly the f-stops above)
+    public float AfFreedom = 1f;
     public bool AfActor = true;
-    public float AfActorSpeed = 0.35f;     // m/s of hand movement against the body that counts
+    public float AfActorSpeed = 0.35f;
     public bool AfRowRack = true;
-    public float AfRowChance = 0.35f;      // the share of the shots that allow it
-    // (plugin 0.99.1) the director sees the scene's depth (add-on 0.99.9's depth map): off by default; and the camera's target
-    // distance as the hint in cutscenes without their own depth of field (off)
+    public float AfRowChance = 0.35f;
     public bool AfDepth = true;
     public bool AfDepthHidden = true, AfDepthObjects = true, AfDepthHeld = true, AfDepthShown = true;
     public bool AfTargetHint = true;
-    public bool AfClipFixes = true;        // (plugin 0.99.1) four fixes from the user's saved clips (FocusDirector.Settings.Fixes0991)
-    public bool AfHintFixes = true;        // (plugin 1.27.2) two fixes to the target-distance hint from the Nov 7-9 clips (FocusDirector.Settings.HintFixes)
-    // (1.72 AF) "Calmer focus, from all your clips": the main switch and each fix (FocusDirector.Settings.Calm...), all on (his request);
-    // the main switch off: exactly 1.71's autofocus, to compare
+    public bool AfClipFixes = true;
+    public bool AfHintFixes = true;
     public bool AfCalm = true;
     public bool AfCalmActor = true, AfCalmWinner = true, AfCalmDepthFollow = true, AfCalmNoSnaps = true, AfCalmFNumber = true;
     public bool AfCalmDepthHysteresis = true, AfCalmRackLength = true, AfCalmEmptyAir = true;
     public bool TrueSunAngle = true;
     public float SunMinElevation = 15f;
     public float SunAngleAmount = 1f;
-    public bool SmoothSun = true;          // (1.21.1 sun) Smooth the sun's movement: the light glides between the game's steps (SunAngle.cs)
+    public bool SmoothSun = true;
     public bool SmoothDawnDusk = true;
     public float DawnDuskMinutes = 30f;
-    public bool Leaves = true;            // plugin 0.94 + add-on 0.99: leaves and grass lit through from behind by the sun
-    public bool LeavesTrees = true;        // ... tree and bush leaves (the game's material id 192)
-    public bool LeavesGrass = true;        // ... grass and small plants (224)
-    public float LeavesStrength = 0.48f;      // 1: a leaf as bright lit from behind as from the front, before the glow towards the sun
-    public float LeavesReach = 0.5f;       // m of canopy behind the outer leaves the light still gets through (to 37 % of what they pass)
-    public float LeavesLobe = 0.21f;       // the glow towards the sun (the forward lobe's g)
-    public bool LeavesTest = false;        // test view: leaves and grass show only this light
+    public bool Leaves = true;
+    public bool LeavesTrees = true;
+    public bool LeavesGrass = true;
+    public float LeavesStrength = 0.48f;
+    public float LeavesReach = 0.5f;
+    public float LeavesLobe = 0.21f;
+    public bool LeavesTest = false;
     public bool LightingTweaks = true;
-    public float AmbientStrength = 0.02f;     // characters only (EnvState)
-    public float WorldAmbient = 0.74f;        // the zone's light-probe fill light on everything (add-on 0.20+); the day value with DayNight
-    public bool DayNight = true;          // separate night values, blended by the visible sun's height (plugin 0.19)
+    public float AmbientStrength = 0.02f;
+    public float WorldAmbient = 0.74f;
+    public bool DayNight = true;
     public float WorldAmbientNight = 0.26f;
     public float AmbientStrengthNight = 0f;
-    // (plugin 1.15, add-on 1.15) the game's camera light on characters (a light just above the camera that lights characters only, through
-    // no shadow; it keeps faces readable, and glows once the moon and the world ambient are turned down): x this by day and, with
-    // DayNight, by night; 1 = the game's
     public float CameraLight = 0.53f;
     public float CameraLightNight = 0.21f;
-    // (1.73 LX) Follow the light: World ambient, Character fill and Camera light blended between their day and night values by how bright
-    // the main light is now (the game's sun by day, its moon by night, after Lightwarden's own scaling), in stops between a clear day's
-    // sun and a clear night's moon, instead of by the sun's height. Needs DayNight (the two values). Off: as before.
     public bool FollowLight = false;
-    // (1.73 LX, add-on 1.73) the eyes' catchlight (and gear's rim light: the camera light's m_Rim) dim with the Camera light, as the
-    // camera light's own value to this power (1: exactly with it). A fix he asked for: on by default.
     public bool CameraLightEyes = true;
     public float CameraLightEyesStrength = 1f;
-    // (1.75 RM, add-on 1.75) gear's rim light (the camera light's m_Rim x, z: a rim on one side of gear's silhouette) on its own, apart from
-    // the eyes: it follows Camera light (GearRimFollow) times its strength (GearRim; 1 = the game's). Before, it went with the eyes' value.
     public bool GearRimFollow = true;
     public float GearRim = 1f;
-    public float Moonlight = 0.21f;           // multiplier on the moon's light (nights)
-    // (plugin 1.8.0) placed lights with no lamp at them (the lamp bake's sorting: fill lights, art-directed light) at night: their
-    // strength at full night, eased in with the night (1 = the game's); towns, the open world and housing wards only
+    public float Moonlight = 0.21f;
     public float NightLampLess = 0f;
     public float ShadowCoolness = 0.47f;
     public bool SmoothLighting = true;
     public float SmoothLightingSeconds = 1.5f;
-    // soft sun shadows (Lightwarden.addon64 0.7+)
     public bool SoftShadows = true;
     public float SoftShadowSize = 0.55f;
     public float SoftShadowSharpest = 2.96f;
     public float SoftShadowMaxDistance = 10f;
     public int SoftShadowQuality = 4;
     public bool SoftShadowTemporal = true;
-    public bool SoftShadowDenoise = true;          // plugin 0.69 + add-on 0.74: the sun's shadow mask denoised
-    public bool SoftShadowExact = true;           // plugin 0.88 + add-on 0.93: scenery compared with its own surface, no normal offset
-    public bool SoftShadowRays = true;            // plugin 0.88 + add-on 0.93: rays marched towards the sun's disc instead of PCSS
-    public bool MicroShadows = true;              // plugin 0.88 + add-on 0.93: the AO darkens direct sunlight in crevices
+    public bool SoftShadowDenoise = true;
+    public bool SoftShadowExact = true;
+    public bool SoftShadowRays = true;
+    public bool MicroShadows = true;
     public float MicroShadowStrength = 0.25f;
-    public bool MicroShadowsAfterDenoise = false;  // (1.194, add-on 1.185) micro-shadowing goes on after the denoiser's filter, not through it
-    public float MicroShadowsAfterStrength = 1f;   // ... how much (0-1; 0: as before)
+    public bool MicroShadowsAfterDenoise = false;
+    public float MicroShadowsAfterStrength = 1f;
     public bool SoftShadowCompare = false;
     public float SoftShadowSlopeBias = 0f;
     public float SoftShadowBiasMm = 2f;
-    public float SoftShadowCasterBias = 0.45f;        // character close-up shadow map
-    public float SoftShadowCharaLift = 1.5f;       // plugin 0.53 + add-on 0.50: characters' low-poly lift (mm) where the sun grazes them
-    public float SoftShadowCasterBiasWorld = 1.35f;   // sun cascades and lamp shadows
+    public float SoftShadowCasterBias = 0.45f;
+    public float SoftShadowCharaLift = 1.5f;
+    public float SoftShadowCasterBiasWorld = 1.35f;
     public bool SunContactShadows = true;
     public float SunContactLength = 0.02f;
     public float SunContactStrength = 1f;
     public float SunContactThickness = 0.02f;
-    public bool SunContactByDistance = false;      // (1.36) the thickness as a share of the distance from the camera instead
-    public float SunContactShare = 0.5f;           //   that share (% of the distance; Bend Studio's 0.5)
+    public bool SunContactByDistance = false;
+    public float SunContactShare = 0.5f;
     public float SunContactMaxDistance = 70f;
-    public bool SunContactFine = false;            // (1.165) finer near the contact (add-on 1.155, shadow_flags2 bit 3)
-    public bool SunEvenEdges = false;              // (1.178) "Even soft edges" (add-on 1.167, shadow_flags2 bit 4): the root of the sun's share
-    public float SunEvenEdgesStrength = 1f;        // ... how far (0-1; bits 8-15, x 100)
-    public bool ContactRealHalf = false;           // (1.106) ... its depth at half the size each way (add-on 1.105): cheaper, coarser at outlines
-    public bool ContactRealThickness = false;      // (1.46) step 7: real thickness for characters (their back faces drawn; all three marches)
-    public float ContactRealLeast = 0.5f;          //   the least thickness (cm)
-    public bool GiLampsCharaRealThickness = false; //   (1.47) ... also for characters' shadows in the lamps' own light (1.46: always with it)
-    // ambient occlusion (add-on 0.9+): replaces the game's GTAO
+    public bool SunContactFine = false;
+    public bool SunEvenEdges = false;
+    public float SunEvenEdgesStrength = 1f;
+    public bool ContactRealHalf = false;
+    public bool ContactRealThickness = false;
+    public float ContactRealLeast = 0.5f;
+    public bool GiLampsCharaRealThickness = false;
     public bool Ao = true;
     public float AoRadius = 0.38f;
     public float AoAmount = 1.68f;
     public float AoThickness = 0.25f;
-    public bool AoSmoothChara = false;           // (1.151, add-on 1.146) smoother AO on characters (the smooth normal for its hemisphere and its filter). New, off
-    public bool AoSmoothCharaCompare = false;    //   its compare: the left half as before
-    public bool AoSmoothGround = false;          // (1.207.3) smoother AO on the ground (everything but characters): the AO's hemisphere
-                                                 //   turned toward the smooth normal by the amount below. New, off
-    public float AoSmoothGroundAmount = 0.4f;    //   how much (0.1-1; 1: as on characters)
-    public bool AoSmoothGroundCompare = false;   //   its compare: the left half as before
-    // (1.208.0, his ask) our AO's strength on grass and small plants, and on tree and bush leaves (0 none, 1 as everywhere else, 2 stronger)
+    public bool AoSmoothChara = false;
+    public bool AoSmoothCharaCompare = false;
+    public bool AoSmoothGround = false;
+    public float AoSmoothGroundAmount = 0.4f;
+    public bool AoSmoothGroundCompare = false;
     public float AoGrass = 1f, AoLeaves = 1f;
-    public float AoCrease = 6f;                  // (1.88) the AO leaves out what rises less than this many degrees (0: off, as before)
+    public float AoCrease = 6f;
     public float AoFade = 200f;
     public int AoQuality = 0;
     public int AoMode = 2;
     public bool AoFilter = true;
     public float AoGame = 0.25f;
-    // GI (add-on 0.10+): bounce light added to the game's diffuse light
     public bool Gi = true;
     public float GiIntensity = 2.56f;
     public float GiRadius = 5.1f;
@@ -162,396 +128,350 @@ public sealed class Configuration : IPluginConfiguration
     public int GiQuality = 1;
     public bool GiDebug = false;
     public float GiBounce = 0.78f;
-    public float GiSky = 0.1f;          // extra light from the visible sky; not scaled by Intensity (World ambient is the better shade control)
-    public float GiEffects = 1f;      // add-on 0.21+: light from particles, spells, glowing mounts
-    public float GiGlow = 12f;         // add-on 0.22+: light from glowing surfaces (lanterns, lit windows, crystals)
-    public float GiFalloff = 1.82f;           // plugin 0.23: falloff of effect/glow light (2 = inverse square)
-    public float GiGlowShadows = 1f;       // plugin 0.31 (add-on 0.29): shadows for the glow/effect light, strength
-    public float GiGlowShadowSoft = 1f;    // penumbra width (x each glow's measured size)
-    public float GiGlowShadowThick = 0.5f; // metres: how thick things on screen are assumed to be
-    public float GiGlowShadowMinHeight = 0.2f;   // plugin 0.33 (add-on 0.31): what sticks out of a surface less than this doesn't shadow it
-    public bool GiDebugGlow = false;       // debug view: only the light from glows and effects
-    // ((1.22 prune) GiNewDenoiser (plugin 0.87, add-on 0.92): the GI's new denoiser is the only one now; the old one is parked (parked/gi-old-denoiser))
-    // plugin 1.20 (add-on 1.20): the GI replaces the game's fill light where it sees surfaces (the ambient pass's replica with the GI's far
-    // visibility; Sky light becomes a share of the fill on the scenery), and the GI bounces this frame's light (not last frame's picture)
+    public float GiSky = 0.1f;
+    public float GiEffects = 1f;
+    public float GiGlow = 12f;
+    public float GiFalloff = 1.82f;
+    public float GiGlowShadows = 1f;
+    public float GiGlowShadowSoft = 1f;
+    public float GiGlowShadowThick = 0.5f;
+    public float GiGlowShadowMinHeight = 0.2f;
+    public bool GiDebugGlow = false;
     public bool GiFill = true;
-    public float GiFillStrength = 1f;      // ... how much of the far visibility applies (0..1)
-    public bool GiFillKeepBake = true;     // ... only what the game's own baked shade hasn't taken (min; off: both multiply)
-    public float GiFillBend = 1f;          // ... the fill light read toward the open side (0..1)
-    public bool GiFillCharSky = true;      // (1.78.2) characters take the sky's share too, by the ground's baked sky visibility (a fix: on)
-    public float GiFillSkyShare = 0.3f;   // ... the sky's share of the fill (it replaces Sky light on the scenery)
-    public float GiFillReflections = 1f;   // ... the zone's reflections dimmed by the same open cone (0: by the AO alone, the game's)
-    public float GiFillNearRadius = 1f;    // ... without Lightwarden's AO: what's nearer than this is left to the game's AO (m)
-    public bool GiFillCompare = false;     // ... left half as before
-    public bool GiFillView = false;        // ... test view: the far visibility in grey
-    public bool GiThisFrame = false;       // ... the GI bounces this frame's light
-    public bool GiThisFrameFill = true;    // ... with the game's fill light in it
-    public bool GiThisFrameCompare = false;   // ... left half as before
-    // (plugin 1.48, add-on 1.48) the GI sees off screen: a world cache of the light round you, filled by rays through the lamps' own light's
-    // shapes; the GI looks at the screen first and at the cache where the screen misses (off by default)
+    public float GiFillStrength = 1f;
+    public bool GiFillKeepBake = true;
+    public float GiFillBend = 1f;
+    public bool GiFillCharSky = true;
+    public float GiFillSkyShare = 0.3f;
+    public float GiFillReflections = 1f;
+    public float GiFillNearRadius = 1f;
+    public bool GiFillCompare = false;
+    public bool GiFillView = false;
+    public bool GiThisFrame = false;
+    public bool GiThisFrameFill = true;
+    public bool GiThisFrameCompare = false;
     public bool WorldGi = false;
-    public float WorldGiStrength = 1f;     // ... x the cache's bounce (0..4)
-    public int WorldGiCells = 4096;        // ... cells updated a frame (1024..16384; 8 rays each)
-    public float WorldGiReach = 30f;       // ... how far its rays look (m)
-    public float WorldGiCellPx = 24f;      // ... a cell's size on screen (pixels)
-    public bool WorldGiCompare = false;    // ... left half as before (a test)
-    public int WorldGiView = 0;            // ... a test view: 1 the cache's light alone, 2 its cells
-    public bool WorldGiLamps = false;      // (1.164) ... the baked lamps light it, the lamps' probes skipped (add-on 1.154, its flags bit 4)
-    public bool AoTemporal = false;        // plugin 0.87 (add-on 0.92): the AO steadier over time (the game's motion vectors)
-    // ((1.22 prune) BentNormals, BentStrength, BentSpecular, BentCompare (plugin 0.89, add-on 0.94): parked (parked/bent-normals); old settings
-    // files with them still load: Newtonsoft ignores members it doesn't know)
-    public bool Fog = true;               // plugin 0.90 (add-on 0.95): froxel fog, stage 1 (light shafts in the game's fog, a haze lit by the sun)
-    public float FogShadow = 0.75f;        // ... how far shadow along the view dims the fog's colour
-    public float FogHaze = 0.5f;             // ... extra haze near the camera, per km (0: none)
-    public float FogHazeBright = 1f;       // ... its brightness
-    public bool FogHazeSunColour = false;  // (1.195, add-on 1.186) the sun-lit share of haze and mist takes the game's colour for its fog toward the sun
-    public float FogHazeSunColourStrength = 0.5f;   // ... how much (0-1)
-    public float FogHazeG = 0.3f;          // ... its forward scattering (brighter toward the light)
-    public float FogHazeAmbient = 0.4f;    // ... its share lit by the sky (the rest by the sun, in its shafts)
-    public float FogReach = 160f;          // ... the volume's reach (m)
-    public float FogHistory = 0.85f;       // ... last frames' weight (steadier vs. quicker)
-    public int FogQuality = 3;             // ... 0 low, 1 medium, 2 high (the game's own volume's size), 3 ultra
-    public bool FogCompare = false;        // ... left half the game's fog
-    // ((1.22 prune) FogKeepGame (plugin 0.90, add-on 0.95: keep the game's unused sunlight volume passes): parked (parked/fog-keep-game))
-    public int FogDebug = 0;               // ... 1 the sun's reach along the view, 2 the haze's light, 3 (0.92) the lamps' light
-    public bool FogLamps = true;          // plugin 0.92 (add-on 0.97): fog stage 2, the game's lamps light the fog and the haze
-    public bool FogLampShadows = true;     // ... shadowed by their scenery shadow maps (where the game draws them)
-    public float FogLampBright = 0.66f;       // ... their light in the fog x this (1: as the game's lamps light a white wall)
-    public float FogLampG = 0.42f;          // ... brighter looking toward a lamp (forward scattering)
-    public float FogLampNear = 1f;         // ... how much of the fog inside the game's fog start distance they light (the game has none there)
-    public bool FogGlows = true;          // plugin 0.95 (add-on 0.99.3): fires, spells and glowing surfaces light the fog too (with the lamps;
-                                           // from the GI's light from effects / glowing surfaces)
-    public float FogGlowBright = 1f;       // ... their light in the fog x this
-    // (1.114.1, add-on 1.113.1) the shafts made visible: the strength to 2 (FogShaftsStrength), the shade itself as a debug view; the spells'
-    // own light in the mist (emitters from their bright pixels at their own depth) and their pushes on the mist's fluid. Off by default
-    public bool FogShadeView = false;      // ... the debug view shows the shade (white open, black shaded)
-    public bool FogSpellLight = false;     // spells light the mist (with the lamps' light in the fog)
-    public float FogSpellLightStrength = 1f;   // ... x this (0-15.5 with the add-on 1.113.3, else 0-3.875; 1 = the GI's light from them)
-    public bool FogSpellLightCompare = false;  // ... the left half without
-    public bool FogSpellLightView = false;     // ... only their light
-    public bool FogSpellPush = false;      // the mist reacts to spells (with the mist's fluid and "Spells light the mist")
-    public float FogSpellPushStrength = 1f;    // ... x this (0-3.875; (1.114.5) 0-40 with the add-on 1.113.5, on a log scale)
-    public bool FogSpellPushHeat = false;      // ... their heat thins the mist where they are
-    public bool FogSpellPushView = false;      // ... shown in the fluid's view (magenta, white while it bursts)
-    public bool FogTransparents = true;   // plugin 0.98 (add-on 0.99.8, fog transparents): hair edges, feathers, sheer cloth and the cloud sea
-                                           // (drawn after the fog, with the game's own) in Lightwarden's fog
-    public bool FogEffects = true;        // plugin 0.99.5 (add-on 0.99.9.6): the effects that fog themselves (smoke, mist, a waterfall's
-                                           // spray: alpha-blended, drawn after the fog with the game's own) in Lightwarden's fog
-    public bool FogEffectsLit = true;     // plugin 0.99.6 (add-on 0.99.9.7): ... lit by the fog's light (its lamps and glows; dimmed in shade)
-    public float FogEffectsLamps = 1f;     // ... the lamps' and glows' light on them x this (0-4)
-    public float FogEffectsShade = 1f;     // ... how far shade dims them, x "Shadow in the fog" (0-1)
-    public bool FogPrecip = true;         // 1.1 (add-on 1.1): rain and snow lit by the fog's light (its lamps and glows; their direct light dimmed in shade)
-    public float FogPrecipLamps = 1f;      // ... the lamps' and glows' light on them x this (0-4)
-    public float FogPrecipShade = 1f;      // ... how far shade dims their direct light (0-1)
-    public bool GameSnow = true;           // (1.145, add-on 1.140) the game's snowflakes at my size and amount (his ask: on, at 0.6)
-    public float GameSnowSize = 0.6f;      //   x the game's flake size (0.2-1.5; 1: the game's)
-    public float GameSnowAmount = 1f;      //   the game's snow draws drawn this many times (1-3; 1: the game's)
-    // (1.146, add-on 1.141) our own falling snow in the place of the game's (Snow.cs). New, off
+    public float WorldGiStrength = 1f;
+    public int WorldGiCells = 4096;
+    public float WorldGiReach = 30f;
+    public float WorldGiCellPx = 24f;
+    public bool WorldGiCompare = false;
+    public int WorldGiView = 0;
+    public bool WorldGiLamps = false;
+    public bool AoTemporal = false;
+    public bool Fog = true;
+    public float FogShadow = 0.75f;
+    public float FogHaze = 0.5f;
+    public float FogHazeBright = 1f;
+    public bool FogHazeSunColour = false;
+    public float FogHazeSunColourStrength = 0.5f;
+    public bool FogSkyColour = true;
+    public float FogSkyColourStrength = 0.88f;
+    public float FogHazeG = 0.3f;
+    public float FogHazeAmbient = 0.4f;
+    public float FogReach = 160f;
+    public float FogHistory = 0.85f;
+    public int FogQuality = 3;
+    public bool FogCompare = false;
+    public int FogDebug = 0;
+    public bool FogLamps = true;
+    public bool FogLampShadows = true;
+    public float FogLampBright = 0.66f;
+    public float FogLampG = 0.42f;
+    public float FogLampNear = 1f;
+    public bool FogGlows = true;
+    public float FogGlowBright = 1f;
+    public bool FogShadeView = false;
+    public bool FogSpellLight = false;
+    public float FogSpellLightStrength = 1f;
+    public bool FogSpellLightCompare = false;
+    public bool FogSpellLightView = false;
+    public bool FogSpellPush = false;
+    public float FogSpellPushStrength = 1f;
+    public bool FogSpellPushHeat = false;
+    public bool FogSpellPushView = false;
+    public bool FogTransparents = true;
+    public bool FogEffects = true;
+    public bool FogEffectsLit = true;
+    public float FogEffectsLamps = 1f;
+    public float FogEffectsShade = 1f;
+    public bool FogPrecip = true;
+    public float FogPrecipLamps = 1f;
+    public float FogPrecipShade = 1f;
+    public bool GameSnow = true;
+    public float GameSnowSize = 0.6f;
+    public float GameSnowAmount = 1f;
     public bool SnowFall = false;
-    public float SnowFallAmount = 2f;      //   x the game's flakes per cubic metre (0.25-16; to 8 before 1.179)
-    public float SnowFallVisibility = 1f;  //   (1.179, add-on 1.168) x the flakes' opacity (0.25-4)
-    public float SnowFallSizeCm = 1.5f;    //   a flake's size (cm across, 0.4-8; to 5 before 1.179)
-    public float SnowFallSpeed = 1f;       //   x the fall's speed (0.3-3; 1: 1.1 m/s)
-    public float SnowFallFlutter = 1f;     //   the sway from side to side and the small gusts (0-3)
-    public float SnowFallCarry = 0.3f;     //   the share of the wind that carries them (0-1)
-    public float SnowFallFar = 24f;        //   how far they reach (m, 10-40)
-    public int SnowFallCap = 50000;        //   flakes at most (5,000-200,000)
-    public bool SnowFallLand = false;      //   (1.148, add-on 1.143) flakes land on what the screen shows, stick and melt. New, off
-    public float SnowFallMelt = 1f;        //     a landed flake melts in (s, 0.2-3)
-    public int SnowFallLandCap = 3000;     //     landed flakes at once at most (500-20,000)
-    public bool SnowFallLandMoving = true; //     also on characters and other moving things (carried by the picture's motion)
-    public bool SnowFallCompare = false;   //   the game's own snow in the left half
-    public bool SnowFallTest = false;      //   the shelter's test view
-    // (1.149, add-on 1.144) rain, stage 1: our own falling rain in the place of the game's (Rain.cs). New, off
+    public float SnowFallAmount = 2f;
+    public float SnowFallVisibility = 1f;
+    public float SnowFallSizeCm = 1.5f;
+    public float SnowFallSpeed = 1f;
+    public float SnowFallFlutter = 1f;
+    public float SnowFallCarry = 0.3f;
+    public float SnowFallFar = 24f;
+    public int SnowFallCap = 50000;
+    public bool SnowFallLand = false;
+    public float SnowFallMelt = 1f;
+    public int SnowFallLandCap = 3000;
+    public bool SnowFallLandMoving = true;
+    public bool SnowFallCompare = false;
+    public bool SnowFallTest = false;
     public bool RainFall = false;
-    public float RainFallAmount = 2f;      //   x the game's drops per cubic metre (0.25-16)
-    public float RainFallStreakMs = 20f;   //   the streak's time (ms, 4-80; the camera's shutter is used while the manual camera sets one)
-    public float RainFallThickMm = 1.5f;   //   a streak's thickness (mm, 0.5-6)
-    public float RainFallSpeed = 1f;       //   x the fall's speed (0.5-1.6; 1: 5 to 9 m/s)
-    public float RainFallCarry = 0.3f;     //   the share of the wind that leans them (0-1)
-    public float RainFallBright = 1f;      //   brightness against the light (0-2)
-    public float RainFallVisibility = 1f;  //   (1.179, add-on 1.168) x the drops' opacity (0.25-4)
-    public float RainFallSplash = 0.25f;   //   the share of landings near the camera that splash (0-1)
-    public float RainFallFar = 20f;        //   how far they reach (m, 10-40)
-    public int RainFallCap = 80000;        //   drops at most (5,000-400,000)
-    public bool RainFallRings = false;     //   (1.150, add-on 1.145) rings in puddles and on water start where these drops land. New, off
-    public bool RainFallLand = false;      //   (1.150, add-on 1.145) drops end on what the screen shows (characters, mounts), with a splash. New, off
-    public bool RainFallDrips = false;     //   (1.157, add-on 1.151) drips from roof edges and awnings (rain, stage 2). New, off
-    public float RainFallDripsAmount = 1f; //     ... how much (0-2)
-    public float RainFallDripsEdge = 1.5f; //     ... the least drop of an edge (m, 0.5-3.6)
-    public bool RainFallDripsView = false; //     ... the edges' test view
-    public bool RainFallCompare = false;   //   the game's own rain in the left half
-    public bool RainFallTest = false;      //   the shelter's test view
-    // 1.18 (add-on 1.18): the fog's fixes (on by default) and smoke lit by the fog (off), through Local\Lightwarden.Atmos.v1 bytes 2752-2847
-    public bool FogHistoryClamp = true;    // ... the fog's memory kept to what this frame shows (its history clamped to this frame's neighbourhood)
-    public float FogClampWidth = 2f;       // ... how far it may stray from this frame (spreads of this frame's neighbourhood, 0.5-4)
-    public int FogMissSamples = 4;         // ... samples a froxel takes where it has no memory (1-8; 1: as 1.17)
-    public bool FogJumpTest = true;        // ... (config only) the GPU's test for a camera jump in one frame drops the memory too
-    public float FogJumpMetres = 4f;       // ... (config only) that jump: metres in one frame (1-50)
-    public float FogJumpDegrees = 30f;     // ... (config only) ... degrees of turn in one frame (5-180)
-    public bool FogSmooth = true;          // ... smooth lookups (a cubic B-spline across the screen: no froxel-sized blocks)
-    public bool FogLampBake = true;        // ... the fog's lamps shadowed by Lamp shadows' bake (with "Lamps' shadows in the fog" and the bake on)
-    public bool FogSmokeLit = true;       // ... smoke and steam that don't fog themselves lit by the fog's light (with "Lit by the fog's light")
-    public float FogSmokeLamps = 1f;       // ... the lamps' and glows' light on them x this (0-4)
-    public float FogSmokeShade = 1f;       // ... how far shade dims them, x "Shadow in the fog" (0-1)
-    public float FogSmokeOwnNight = 1f;    // ... their own glow at night (0-1; 1: the game's), eased in by the night
-    public bool FogSmokeView = false;      // ... test view: the smoke lit this way tinted magenta
-    public string FogSmokeDeny = "";       // ... effect shaders never lit (hex CRCs, up to 8)
-    public string FogSmokeAllow = "";      // ... effect shaders lit even without the soft-particle rule (hex CRCs, up to 8)
-    // (1.76 WF) waterfalls and fountains take the light: the map's placed see-through effects that read no light lit by the light where they
-    // stand (needs the ReShade add-on 1.76, our fog and its "Smoke, mist and spray" option)
+    public float RainFallAmount = 2f;
+    public float RainFallStreakMs = 20f;
+    public float RainFallThickMm = 1.5f;
+    public float RainFallSpeed = 1f;
+    public float RainFallCarry = 0.3f;
+    public float RainFallBright = 1f;
+    public float RainFallVisibility = 1f;
+    public float RainFallSplash = 0.25f;
+    public float RainFallFar = 20f;
+    public int RainFallCap = 80000;
+    public bool RainFallRings = false;
+    public bool RainFallLand = false;
+    public bool RainFallDrips = false;
+    public float RainFallDripsAmount = 1f;
+    public float RainFallDripsEdge = 1.5f;
+    public bool RainFallDripsView = false;
+    public bool RainFallCompare = false;
+    public bool RainFallTest = false;
+    public bool FogHistoryClamp = true;
+    public float FogClampWidth = 2f;
+    public int FogMissSamples = 4;
+    public bool FogJumpTest = true;
+    public float FogJumpMetres = 4f;
+    public float FogJumpDegrees = 30f;
+    public bool FogSmooth = true;
+    public bool FogLampBake = true;
+    public bool FogSmokeLit = true;
+    public float FogSmokeLamps = 1f;
+    public float FogSmokeShade = 1f;
+    public float FogSmokeOwnNight = 1f;
+    public bool FogSmokeView = false;
+    public string FogSmokeDeny = "";
+    public string FogSmokeAllow = "";
     public bool SceneryFxLit = false;
-    public float SceneryFxStrength = 1f;   // 0-1: how far toward the light where they stand (1 = all the way)
-    public bool SceneryFxView = false;     // test view: the pixels lit this way tinted cyan
-    public bool SceneryFxCompare = false;  // compare: the left half of the screen as the game draws them
-    // (1.56 X) what the game draws after the fog pass, in ours (with "Smoke, mist and spray in our fog"; needs add-on 1.56)
-    public bool FogGlowFade = true;        // glowing effects (added light: spells, weapons' glows) fade in the fog at their own distance
-    public float FogGlowStrength = 1f;     // ... how much (1 = as much as our fog dims anything there, 0 = not at all)
-    public string FogGlowNever = "";       // ... effect shaders never faded (hex CRCs, up to 4)
-    public bool FogDustFog = true;         // dust and other effects that don't fog themselves take the fog
-    // (1.168, add-on 1.158) the smoke shades itself: the side of smoke and steam away from the light in their own shade (with "Lit by the
-    // fog's light"; after Ryan Brucks' "Ray Marched Heightmaps"). Off by default
+    public float SceneryFxStrength = 1f;
+    public bool SceneryFxView = false;
+    public bool SceneryFxCompare = false;
+    public bool FogGlowFade = true;
+    public float FogGlowStrength = 1f;
+    public string FogGlowNever = "";
+    public bool FogDustFog = true;
+    public bool FogGlowShape = true;
+    public float FogGlowShapeTight = 1.73f;
+    public float FogGlowShapeBright = 0.33f;
     public bool FogSmokeSelf = false;
-    public float FogSmokeSelfStrength = 0.7f;   // 0.05-1: how much of the direct light the shaded side loses (1 = up to 70 %)
-    // (1.57 R) the fog's 1.57 options (need add-on 1.57; all off by default)
-    public bool FogThinSkip = false;       // skip the glows' and dust's extra draws (above) while our fog is thin
-    public float FogThinBelow = 5f;        // ... our fog's opacity at 150 m under this (%)
-    public bool FogRolling = false;        // rolling mist (with "The weather's fog, mist and drift")
-    public float FogRollStrength = 0.6f;   // ... how much the mist's top and density heave (0-1)
-    public float FogRollSize = 80f;        // ... the banks' size (m)
-    public float FogRollSpeed = 1f;        // ... how fast they move (x the wind)
-    public bool FogPools = false;          // mist gathers in low ground and over water (with "The weather's fog, mist and drift")
-    public float FogPoolStrength = 1f;     // ... in low ground, x the mist's own density (0-3)
-    public float FogPoolFill = 0.8f;       // ... how far up a hollow it fills (x its depth, 0-1.5)
-    public float FogPoolWater = 2f;        // ... over water, x the mist's own density (0-3)
-    public float FogPoolReach = 48f;       // ... how far round a point the surroundings are taken (m, 8-64)
-    public bool FogPoolsTerrain = true;    // (1.85.0 MT) ... its ground from the zone's terrain files (MistTerrain; a fix, on; needs add-on 1.85.0)
-    public bool FogPoolsFloors = false;    // (1.94 CF) ... its ground from the game's collision, floor by floor (MistFloors; new, off; add-on 1.93)
-    public bool FogPoolsFloorsSecond = true;   // (1.94 CF) ... and the mist on a cell's other floor too (a rock's top and the ground under it)
-    // (1.80 FM) the mist moves round you: the air near the ground as a flat fluid (with "The weather's fog, mist and drift"; needs add-on 1.80)
-    public bool FogFluid = false;          // ... on
-    // (1.89) sand and snow on the wind (Dust.cs): Lightwarden's own particles at the fog pass. New, off
+    public float FogSmokeSelfStrength = 0.7f;
+    public bool FogThinSkip = false;
+    public float FogThinBelow = 5f;
+    public bool FogRolling = false;
+    public float FogRollStrength = 0.6f;
+    public float FogRollSize = 80f;
+    public float FogRollSpeed = 1f;
+    public bool FogPools = false;
+    public float FogPoolStrength = 1f;
+    public float FogPoolFill = 0.8f;
+    public float FogPoolWater = 2f;
+    public float FogPoolReach = 48f;
+    public bool FogPoolsTerrain = true;
+    public bool FogPoolsFloors = false;
+    public bool FogPoolsFloorsSecond = true;
+    public bool FogFluid = false;
     public bool Dust = false;
-    public float DustAmount = 0.5f;        // particles in use: 5,000 (0) to 50,000 (1)
-    public float DustSize = 0.12f;         // a wisp's size (m)
+    public float DustAmount = 0.5f;
+    public float DustSize = 0.12f;
     public float DustOpacity = 0.35f;
-    public float DustTint = 0.5f;          // paler than the ground (0: its own colour)
-    public int DustWhen = 0;               // streamers: 0 by the weather, 1 always
-    public float DustPowder = 0.6f;        // powder at feet (0: none)
-    public int DustPowderWhen = 0;         // 0 by the weather, 1 always, 2 never, 3 (1.94) always, on snowy and sandy ground only
-    public float DustBase = 0.05f;         // (1.94) the streamers' share in every weather (0: none; he asked for a little everywhere)
-    public bool DustBaseSoft = true;       // (1.94) ... only on snowy and sandy ground (where the game draws footprints)
-    public bool DustMotion = true;         // their motion written for DLAA and frame generation
-    // (1.95, add-on 1.94) the air (Air.cs): trees sway more and motes are new, off; the game's wind for the dust is what he asked
-    // for ("I'd like the wind to be unified overall", Nov 19), on
+    public float DustTint = 0.5f;
+    public int DustWhen = 0;
+    public float DustPowder = 0.6f;
+    public int DustPowderWhen = 0;
+    public float DustBase = 0.05f;
+    public bool DustBaseSoft = true;
+    public bool DustMotion = true;
     public bool TreeSway = false;
-    public float TreeSwayAmount = 1.8f;    // x the game's own sway (0.25-4)
-    public float TreeSwayGusts = 0.5f;     // slow gusts in it (0-1)
-    public bool FallLean = false;          // (1.99, add-on 1.99) the game's falling snow and rain lean more with the wind
-    public float FallLeanAmount = 3f;      //   x the tangent of their lean (1-6)
-    public bool GrassSway = false;         // (1.99, add-on 1.99) the grass sways more
-    public float GrassSwayAmount = 2f;     //   x the game's grass sway (0.25-4)
-    public bool GrassGusts = false;        // (1.104.5, add-on 1.103.7) gusts through the grass: fronts along the wind in the game's bend map
-    public float GrassGustsStrength = 1f;  //   their push (0-4)
-    public bool WindGame = true;           // sand, snow and motes go by the game's own wind direction
+    public float TreeSwayAmount = 1.8f;
+    public float TreeSwayGusts = 0.5f;
+    public bool FallLean = false;
+    public float FallLeanAmount = 3f;
+    public bool GrassSway = false;
+    public float GrassSwayAmount = 2f;
+    public bool GrassGusts = false;
+    public float GrassGustsStrength = 1f;
+    public bool WindGame = true;
     public bool Motes = false;
-    public float MotesAmount = 0.3f;       // 500 (0) to 10,000 (1)
-    public float MotesSizeMm = 4f;         // a mote's size (mm)
+    public float MotesAmount = 0.3f;
+    public float MotesSizeMm = 4f;
     public float MotesBright = 1f;
-    public float FogFluidStrength = 1f;    // ... how much a body moving through the mist parts it (0-2)
-    public float FogFluidClose = 15f;      // ... the mist closes again over this (s, 3-60)
-    public float FogFluidSize = 1f;        // (plugin 1.121) the window's size (1-2 x 48 m; its cells larger, the cost the same)
-    public float FogFluidEdgeSoft = 0f;    // (plugin 1.121) its edge's softness (0: as before, a 3 m fade; 1: the outer half of its radius)
-    public float FogFluidCurl = 0f;        // ... the swirl kept up (vorticity confinement, 0-1; 0: the solver's own)
-    public bool FogFluidView = false;      // ... its test view: the air from above (a square at the top left)
-    // (plugin 1.81 FM) the fluid's stage 2 (add-on 1.81): the scenery blocks the air, the rolling banks carried by it, the fine ground fog
-    public bool FogFluidScenery = false;   // ... walls, pillars and trunks block the air (learnt from the screen)
-    public bool FogFluidBanks = false;     // ... rolling mist's banks carried by the air (flow mapping)
-    public bool FogFine = false;           // ... the fine ground fog: a per-pixel march through the bottom of the mist, wisps carried by the air
-    public float FogFineDensity = 2f;      // ... its density (x the mist's own, 0-6)
-    public float FogFineHeight = 1.5f;     // ... its height over the ground (m, 0.3-3)
-    public float FogFineWisps = 0.6f;      // ... how much the wisps break it up (0-1)
-    public float FogFineBright = 1f;       // ... its brightness (x, 0.25-3)
-    public bool FogFineHalf = false;       // (1.107) ... marched at half the width and height (add-on 1.106): faster, a little softer
-    public bool FogFineCompare = false;    // ... compare: the left half as stage 1 (no fine fog there)
-    public bool FogWeather = true;        // plugin 0.94 (add-on 0.99): fog stage 3, the weather's fog, a ground mist, fog that drifts with the wind
-    public float[] FogWeatherFog = { 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f };              // ... per weather (Plugin.FogWeatherNames): the game's fog x this
-    public float[] FogWeatherHaze = { 1f, 1.2f, 2f, 0.7f, 1.5f, 1.5f, 2f, 0.7f, 1.5f, 1f };  // ... the haze x this
-    public float[] FogWeatherMist = { 0f, 0f, 60f, 0f, 20f, 10f, 0f, 0f, 10f, 0f };         // ... the ground mist (per km)
-    public float FogMorningMist = 15f;     // ... more ground mist at dawn (per km; 4:00-9:00 Eorzea time, most around 6:00)
-    public float FogMistHeight = 10f;       // ... how high it reaches (m: about a third of it left this far above its level)
-    public float FogMistLevel = 0.1f;        // ... its level, from your feet (m)
-    public bool FogMistFlight = true;     // plugin 0.98: ... kept on the ground under you while flying (the game's collision ray), else it fades out
-    public float FogDrift = 0.69f;          // ... how much the haze and mist break into patches that drift (0: even)
-    public float FogDriftSize = 38f;       // ... the patches' size (m)
-    public float FogDriftSpeed = 1.22f;       // ... how fast they drift (x the wind)
-    public bool FogOwnWind = false;        // ... your own wind instead of the game's (the one the grass and trees sway in)
-    public float FogWindDir = 90f;         // ... your own wind blows toward (degrees: 0 north, 90 east)
-    public float FogWindSpeed = 2f;        // ... at this speed (m/s)
-    public float FogGameShafts = 1f;       // plugin 0.94 (add-on 0.99): fog stage 4, the game's own screen-space sun shafts x this while Lightwarden's shafts draw
-    // plugin 0.91 (add-on 0.96): the camera (Camera.cs): one camera for the tonemap's exposure, the DoF's aperture, the motion
-    // blur's shutter and ISO noise, its mode by context (0 off: the effects' own settings, 1 Auto, 2 Cinema, 3 Manual)
+    public float FogFluidStrength = 1f;
+    public float FogFluidClose = 15f;
+    public float FogFluidSize = 1f;
+    public float FogFluidEdgeSoft = 0f;
+    public float FogFluidCurl = 0f;
+    public bool FogFluidView = false;
+    public bool FogFluidScenery = false;
+    public bool FogFluidBanks = false;
+    public bool FogFine = false;
+    public float FogFineDensity = 2f;
+    public float FogFineHeight = 1.5f;
+    public float FogFineWisps = 0.6f;
+    public float FogFineBright = 1f;
+    public bool FogFineHalf = false;
+    public bool FogFineCompare = false;
+    public bool FogWeather = true;
+    public float[] FogWeatherFog = { 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f };
+    public float[] FogWeatherHaze = { 1f, 1.2f, 2f, 0.7f, 1.5f, 1.5f, 2f, 0.7f, 1.5f, 1f };
+    public float[] FogWeatherMist = { 0f, 0f, 60f, 0f, 20f, 10f, 0f, 0f, 10f, 0f };
+    public float FogMorningMist = 15f;
+    public float FogMistHeight = 10f;
+    public float FogMistLevel = 0.1f;
+    public bool FogMistFlight = true;
+    public float FogDrift = 0.69f;
+    public float FogDriftSize = 38f;
+    public float FogDriftSpeed = 1.22f;
+    public bool FogOwnWind = false;
+    public float FogWindDir = 90f;
+    public float FogWindSpeed = 2f;
+    public float FogGameShafts = 1f;
     public bool Camera = true;
     public int CamGameplay = 0;
     public int CamCutscene = 2;
     public int CamGpose = 3;
-    public float CamAutoEv = 0f;           // Auto: exposure compensation (stops)
-    public float CamAutoAdapt = 1.5f;      // ... the metering's speed (s)
-    public float CamAutoCentre = 0.5f;     // ... centre weighting
-    public float CamAutoAngle = 180f;      // ... shutter angle (degrees)
-    public bool CamAutoDof = true;        // ... depth of field at all
-    public int CamAutoAperture = 27;       // ... its aperture (third-stop index: 18 = f/8)
-    public float CamCinemaEv = 0f;         // Cinema: the same
+    public float CamAutoEv = 0f;
+    public float CamAutoAdapt = 1.5f;
+    public float CamAutoCentre = 0.5f;
+    public float CamAutoAngle = 180f;
+    public bool CamAutoDof = true;
+    public int CamAutoAperture = 27;
+    public float CamCinemaEv = 0f;
     public float CamCinemaAdapt = 4f;
     public float CamCinemaCentre = 0.6f;
     public float CamCinemaAngle = 180f;
     public bool CamCinemaDof = true;
-    public int CamCinemaAperture = 9;      // ... when the autofocus director isn't choosing (9 = f/2.8)
-    public bool CamCinemaSettle = true;    // ... each shot's exposure settled quickly after a camera cut
-    public int CamAperture = 3;            // Manual: f/1.4 (Lightwarden DoF's own f-number in the user's preset)
-    public int CamShutter = 36;            // ... 1/125
-    public int CamIso = 1;                 // ... ISO 100
-    public bool CamAperturePriority = true;   // ... the shutter follows the meter
-    public float CamManualEv = 0f;         // ... its compensation (aperture priority)
-    public bool CamRemeter = true;         // ... the exposure the meter chooses when GPose begins (else the last base kept)
-    public bool CamLongExposure = true;    // ... frames added up for exposures longer than two frames
-    public bool CamIsoNoise = true;        // ... sensor noise at high ISO (Lightwarden Finish)
+    public int CamCinemaAperture = 9;
+    public bool CamCinemaSettle = true;
+    public int CamAperture = 3;
+    public int CamShutter = 36;
+    public int CamIso = 1;
+    public bool CamAperturePriority = true;
+    public float CamManualEv = 0f;
+    public bool CamRemeter = true;
+    public bool CamLongExposure = true;
+    public bool CamIsoNoise = true;
     public float CamIsoNoiseStrength = 1f;
-    public float CamManualCentre = 0.5f;   // ... the meter's centre weighting
-    public float CamMeterSpeed = 0.3f;     // ... the meter's speed (s)
-    // (plugin 0.93, add-on 0.98, Lightwarden_DoF.fx 3.1) the stacked depth of field for GPose stills (Camera page): Take moves the
-    // camera across the lens a frame at a time while Lightwarden DoF adds the frames up
+    public float CamManualCentre = 0.5f;
+    public float CamMeterSpeed = 0.3f;
     public bool Stack = true;
-    public int StackFrames = 3;            // ... index into LensStack.FrameCounts (32, 64, 128, 256, 512, 1024)
-    public float StackSmooth = 1.2f;       // ... each frame's own blur: this / sqrt(frames) of Lightwarden DoF's
-    public bool StackEven = true;          // (1.161) ... the lens's points as an even sunflower (and each frame's blur 5/3 wider, soft)
-    public bool StackHotkey = true;        // ... Ctrl+Shift+F11 takes one
-    // (plugin 1.29, add-on 1.29, Lightwarden_DoF.fx 3.4) the focus in GPose (Camera page): 0 as before (GPose's own focus, or Lightwarden
-    // DoF's own settings), 1 a point on the picture (Lightwarden DoF's autofocus looks there), 2 a fixed distance
+    public int StackFrames = 3;
+    public float StackSmooth = 1.2f;
+    public bool StackEven = true;
+    public bool StackHotkey = true;
     public int GposeFocus = 0;
-    public float GposeFocusX = 0.5f;        // ... the point: across the picture (0 left, 1 right)
-    public float GposeFocusY = 0.45f;       // ... and down it (0 top, 1 bottom)
-    public float GposeFocusArea = 0.02f;    // ... the area read round the point (a share of the picture's height)
-    public float GposeFocusDistance = 3f;   // ... the fixed distance (m)
-    public bool GposeFocusHotkey = true;    // ... Ctrl+Shift+F10 puts the point under the mouse (only while a point is chosen, in GPose)
-    public float GposeAfRack = 0.35f;       // (1.160) face / eye autofocus: how long a change of subject takes (s)
-    public bool GposeAfMarkUp = false;      // ... its mark kept up (else shown 1.5 s on each new subject)
-    // (0.99.8, effects DoF) (plugin 0.98, Lightwarden_DoF.fx 3.2) effects keep their own depth in Lightwarden DoF (Depth of field page):
-    // the add-on catches the depth the game's effect shaders work out for its own DoF, and the DoF blurs each effect by its own distance
+    public float GposeFocusX = 0.5f;
+    public float GposeFocusY = 0.45f;
+    public float GposeFocusArea = 0.02f;
+    public float GposeFocusDistance = 3f;
+    public bool GposeFocusHotkey = true;
+    public float GposeAfRack = 0.35f;
+    public bool GposeAfMarkUp = false;
     public bool DofEffectsDepth = true;
-    public bool GiGlowShadowReuse = true; // plugin 0.97 (add-on 0.99.6): the glow shadows from every light, the rays shared between pixels (ReSTIR-style)
-    // ((1.22 prune) GiGlowEighth (plugin 0.71, add-on 0.77): parked (parked/glow-eighth))
-    // reflections (add-on 0.12+)
+    public bool GiGlowShadowReuse = true;
     public bool Refl = true;
     public float ReflIntensity = 2f;
     public int ReflQuality = 3;
     public bool ReflDebug = false;
     public float ReflThickness = 1f;
     public float ReflMaxRough = 1f;
-    // ((1.22 prune) ReflHalfRough (plugin 0.68, add-on 0.73: rough surfaces' rays at half resolution, not re-used): parked (parked/refl-half-rough))
-    public bool ReflHistEdges = false;           // plugin 1.172 + add-on 1.162 (audit S3-E3): the reflections' history checked texel by texel at edges
-    public bool ReflHistMore = false;            // (1.195, add-on 1.186) ... for mirror-like surfaces too (refl flags bit 9; needs the one above)
-    public bool ReflBright = true;               // plugin 0.98 + add-on 0.99.8: rough reflections keep their brightness (the denoiser's knee by roughness)
-    public bool ReflFixes = true;                // plugin 1.9 + add-on 1.9: the research plan's reflection fixes (scenery's specular mask, the rain's puddles
-                                                  // given water's; occlusion on the probe's share only, no hits on back faces); off by default (a change to
-                                                  // the look)
-    public bool ReflFixesCompare = false;         // plugin 1.9: ... left half of the screen without them
-    public bool ReflProbe = true;                // plugin 1.10 + add-on 1.10: with the fixes, the game's own probe reflection where the screen has nothing
-                                                  // (the ambient pass drawn with Lightwarden's copy of its shader, which also writes that light)
-    public bool ReflGearOneDraw = false;          // (1.108) newer gear's reflections in the game's own draw (add-on 1.107): one draw a gear piece
-    public bool ReflGear = true;                 // plugin 1.0 + add-on 1.0: characters' gear reflects the screen (its draws drawn again for the game's own factor; 1.1.1: twice, the game's own gear reflection kept where the screen has nothing)
-    public float GearPolish = 0.8f;                 // plugin 1.2 + add-on 1.2: plain-lit metal on characters glossier (the G-buffer's roughness, before the game's light pass; 0 off)
-    public float GearShine = 1.28f;                  // plugin 1.2 + add-on 1.2: gear's reflections brighter (needs ReflGear; 1 as the game's)
-    public float HairPolish = 0.76f;                 // plugin 1.3 + add-on 1.3: hair, ears, tails and fur with narrower, brighter highlights (the G-buffer's roughness; 0 off)
-    public bool GearMetalView = false;            // plugin 1.3.1 + add-on 1.3.1: test view, the gear's metal tinted (older gear's measured magenta, newer gear's own cyan)
-    public bool OlderMetalLikeNewer = true;      // plugin 1.4 + add-on 1.4: older gear's measured metal reflects like newer gear's metal (a metal's factor, the polish), its cloth as the game draws it
-    public bool OlderMetalSun = true;            // plugin 1.5 + add-on 1.5: with it, older metal's sun highlight as newer gear's (GGX in the metal's colour in place of the game's old Phong)
-    public bool OlderMetalBare = true;           // plugin 1.5 + add-on 1.5: with it, older metal's painted-on (diffuse) colour taken off, as newer gear's metal has none
-    public float OlderMetalBareAmount = 0.5f;       // plugin 1.5: how much of it (0..1; 1 all, as newer gear's metal)
-    public bool OlderMetalSharp = true;          // plugin 1.6 + add-on 1.6: with it, older metal's reflections as sharp as newer metal's (the game's own: its cube's blur held to mip 2; Lightwarden's screen reflections at newer metal's roughness)
-    public bool OlderMetalLamps = true;          // plugin 1.18 + add-on 1.18: with it, older metal's lamp highlights as newer gear's (the game's lamps' and Lightwarden's own lamps' GGX in place of the old Phong)
-    public bool OlderMetalCamera = true;         // plugin 1.18 + add-on 1.18: with it, older metal's camera light highlight as newer gear's (GGX from the game's small light above the camera)
-    public bool ReflReuse = false;                // plugin 0.97 + add-on 0.99.6: rough surfaces' rays at half resolution, re-used between pixels
-                                                  // (without the speckles of 0.73's half-resolution rays, parked in 1.22)
-    public bool ReflWater = true;   // add-on 0.17+: Lightwarden's full-res reflection map for water
-    public float WaterRough = 0f;   // add-on 0.17.2+: blur growing with distance (0 = mirror)
-    public bool Skin = true;           // add-on 0.18+: Lightwarden's subsurface scattering for skin
+    public bool ReflHistEdges = false;
+    public bool ReflHistMore = false;
+    public bool ReflSteady = true;
+    public float ReflSteadyStrength = 1f;
+    public bool ReflBright = true;
+    public bool ReflFixes = true;
+    public bool ReflFixesCompare = false;
+    public bool ReflProbe = true;
+    public bool ReflGearOneDraw = false;
+    public bool ReflGear = true;
+    public float GearPolish = 0.8f;
+    public float GearShine = 1.28f;
+    public float HairPolish = 0.76f;
+    public bool GearMetalView = false;
+    public bool OlderMetalLikeNewer = true;
+    public bool OlderMetalSun = true;
+    public bool OlderMetalBare = true;
+    public float OlderMetalBareAmount = 0.5f;
+    public bool OlderMetalSharp = true;
+    public bool OlderMetalLamps = true;
+    public bool OlderMetalCamera = true;
+    public bool ReflReuse = false;
+    public bool ReflWater = true;
+    public float WaterRough = 0f;
+    public bool Skin = true;
     public int SkinQuality = 3;
     public float SkinSoftness = 1.6f;
     public bool SkinCompare = false;
-    public bool SkinTransmission = true;          // plugin 0.52 + add-on 0.49: sunlight through thin skin
+    public bool SkinTransmission = true;
     public float SkinTransmissionStrength = 0.59f;
-    public float SkinTransmissionReach = 3.4f;      // mm of skin the light still gets through (red down to a tenth)
-    public bool SkinTransmissionTest = false;     // test view: skin shows only the light coming through
-    public bool SkinTransmissionLamps = false;    // (1.79 TL) the lamps' light through thin skin too (the lamps' own light's mapped lamps)
-    public float SkinTransmissionLampsStrength = 1f;   // ... x the skin's strength
-    public bool SkinTransmissionLights = false;   // (1.131) the game's lamps' and GPose lights' light through thin skin too (add-on 1.130)
-    public int SkinTransmissionLightsMax = 4;     // ... the lights that give it at most (1..8)
-    public bool HairTransmission = true;          // plugin 0.54 + add-on 0.52: sunlight through hair and fur (the backlit glow)
+    public float SkinTransmissionReach = 3.4f;
+    public bool SkinTransmissionTest = false;
+    public bool SkinTransmissionLamps = false;
+    public float SkinTransmissionLampsStrength = 1f;
+    public bool SkinTransmissionLights = false;
+    public int SkinTransmissionLightsMax = 4;
+    public bool HairTransmission = true;
     public float HairTransmissionStrength = 2.05f;
-    public float HairTransmissionReach = 2.9f;    // cm of hair the light gets through (to 37 %)
-    public float HairTransmissionSpread = 0.33f;  // 0 straight-on backlight only .. 1 side light too
-    // (plugin 1.18 + add-on 1.18) hair in the sun as a volume (Karis 2016; the atmosphere memory's bytes 2624-2687); all off by default
-    public bool HairSoftLight = true;            // the soft light that scatters through many strands, in place of a share of the game's card light
-    public float HairSoftLightShare = 0.53f;      // ... the share of the game's own hair light it replaces (0..1)
-    public float HairSoftLightBrightness = 1.02f; // ... its brightness (1.15 keeps sunlit hair as bright as the game's on average)
-    public float HairSoftLightShape = 0.42f;      // ... how much of the card's own shape it keeps (0 the strands' alone)
-    public bool HairSoftShadows = true;          // light gets through a centimetre or so of hair: soft shadows inside hair
-    public float HairSoftShadowReach = 1.0f;      // ... cm of hair through which about a third of the light gets
-    public bool HairDepthColour = true;          // light that came through hair takes on a deeper colour
-    public float HairDepthColourReach = 2.0f;     // ... cm of hair at which the colour is fully deepened
-    public bool HairSunCompare = false;           // test: the left half of the screen as before
-    public bool HairOpacity = false;              // (1.40) hair's see-through shadows: its shadow from how much hair the light crosses
-    public float HairOpacityStrength = 1.0f;      // ... 1: the coverage as the hair's texture has it
-    public bool HairOpacityCompare = false;       // ... test: the left half a plain yes or no at half coverage, as the game makes it
-    public bool HairWideSoft = false;             // (1.129, add-on 1.128) "No hard hair-on-hair shadows from the sun's wider maps"
-    public float HairWideStart = 3.0f;            // ... cm: hair nearer than this in front no longer shades hair there
-    public float HairWideDark = 0.3f;             // ... how dark that near shadow still is (0 none, 1 as before)
-    // (1.128, add-on 1.127) faces, stage 1: the eyes (Faces.cs). All off until he has looked
-    public bool EyeLidShadow = false;             // "Lid shadow"
-    public float EyeLidStrength = 1.0f;           // ... 0..2
-    public float EyeLidReach = 3.5f;              // ... mm under the upper lid
-    public bool EyeWet = false;                   // "Wet highlight"
-    public float EyeWetStrength = 1.0f;           // ... 0..1: the cornea toward the smooth dome
-    public float EyeWetSharpness = 0.6f;          // ... 0..1: a smaller, brighter highlight
-    public bool EyeWhite = false;                 // "The white of the eye"
-    public float EyeWhiteStrength = 1.0f;         // ... 0..2
-    public float EyeSmallest = 3.0f;              // the iris radius on screen (px) under which nothing is drawn
-    // (1.171, add-on 1.161) faces, stage 3: a new eye (Faces.cs), each off by default
-    public bool EyePupils = false;                // "Living pupils"
-    public float EyePupilStrength = 1.0f;         // ... 0..2: how far from the game's size the pupils go (1: as eyes do)
-    public bool EyeCornea = false;                // "Light through the cornea"
-    public float EyeCorneaStrength = 1.0f;        // ... 0..2
-    public bool EyeDepth = false;                 // "Depth in the iris"
-    public float EyeDepthStrength = 1.0f;         // ... 0..2
-    public bool EyeGlow = false;                  // "Glow in the pupils"
-    public float EyeGlowStrength = 1.0f;          // ... 0..2
-    // (1.130) faces, stage 2: skin's highlights (Characters tab), each off by default
-    public bool SkinSharp = false;                // "Sharper skin highlights"
-    public float SkinSharpShare = 30f;            // ... the sharp layer's share, percent (the game's own is 15)
-    public bool SkinCrease = false;               // "No shine in creases"
-    public float SkinCreaseStrength = 1.0f;       // ... 0..1.5
-    public bool HairSunTest = false;              // test: hair shows only Lightwarden's sunlight (the soft light alone)
-    public bool HairEdgesMatch = true;            // the soft edges of hair get the core's GI and AO (Lightwarden's)
-    // (1.75.1 HS, add-on 1.75.1) the see-through tips take the solid hair's shadow: an edge's own direct light at most 1.5 times its core's
-    // (EdgeCS, with "Edges get the core's GI and AO"). A fix he asked for: on by default
-    // (1.76.2 HS) at most 1.0 times now, and the tips' highlights held the same way to the solid hair's highlights
+    public float HairTransmissionReach = 2.9f;
+    public float HairTransmissionSpread = 0.33f;
+    public bool HairSoftLight = true;
+    public float HairSoftLightShare = 0.53f;
+    public float HairSoftLightBrightness = 1.02f;
+    public float HairSoftLightShape = 0.42f;
+    public bool HairSoftShadows = true;
+    public float HairSoftShadowReach = 1.0f;
+    public bool HairDepthColour = true;
+    public float HairDepthColourReach = 2.0f;
+    public bool HairSunCompare = false;
+    public bool HairOpacity = false;
+    public float HairOpacityStrength = 1.0f;
+    public bool HairOpacityCompare = false;
+    public bool HairWideSoft = false;
+    public float HairWideStart = 3.0f;
+    public float HairWideDark = 0.3f;
+    public bool EyeLidShadow = false;
+    public float EyeLidStrength = 1.0f;
+    public float EyeLidReach = 3.5f;
+    public bool EyeWet = false;
+    public float EyeWetStrength = 1.0f;
+    public float EyeWetSharpness = 0.6f;
+    public bool EyeWhite = false;
+    public float EyeWhiteStrength = 1.0f;
+    public float EyeSmallest = 3.0f;
+    public bool EyePupils = false;
+    public float EyePupilStrength = 1.0f;
+    public bool EyeCornea = false;
+    public float EyeCorneaStrength = 1.0f;
+    public bool EyeDepth = false;
+    public float EyeDepthStrength = 1.0f;
+    public bool EyeGlow = false;
+    public float EyeGlowStrength = 1.0f;
+    public bool SkinSharp = false;
+    public float SkinSharpShare = 30f;
+    public bool SkinCrease = false;
+    public float SkinCreaseStrength = 1.0f;
+    public bool HairSunTest = false;
+    public bool HairEdgesMatch = true;
     public bool HairTipsShadow = true;
-    public bool HairEdgesInDepth = true;          // the soft edges of hair in ReShade's depth (DoF and AO effects see them)
-    public float HairEdgesDepthCoverage = 0.55f;   // how much of a pixel an edge must cover to count as hair there
-    public bool HairEdgesSource = true;           // plugin 0.55 + add-on 0.53: those edges also give Crashpad the hair's motion and normals
-    public bool LensFlare = true;                 // plugin 0.56 + add-on 0.54: Lightwarden's lens flare (from the game's HDR light)
-    public bool LensHideGameFlare = true;         // skip the game's own flare (a row of plain coloured discs)
-    public float AetheryteGlow = 1f;              // (1.47) the aetherytes' own glow (the soft column the game draws round them): 1 the game's, 0 none
-    public bool AetheryteShardsOnly = true;       // (plugin 1.124, his choice Nov 21 16:33) the slider on the small aetherytes (aethernet shards)
-                                                  //   only: the large ones' glow draws carry no place (his five captures), they keep the game's glow
-    public bool AetheryteOwnOnly = true;          // (1.79.1 AP) ... only the aetherytes' own draws (a fix: off = 1.48's way, everything the effect pass
-                                                  // adds in a cylinder round one; GiLamps 2176 bit 16)
-    public float GameGlare = 1f;                  // (1.47) the game's glare (its bloom; (add-on 1.50) the sun, its shafts and the game's flare stay): 1 the game's, 0 none
-    public bool LensInReshade = true;            // plugin 0.57 + add-on 0.55: hand it to ReShade (Lightwarden_LensFlare.fx) instead
-    public bool LensTest = false;                 // the flare alone (test view; in the game's picture only)
-    // (plugin 1.118, add-on 1.117) "Lens flare: Physical / Manual" (FlarePhys.cs): 0 Manual (the flare above, the default), 1 Physical;
-    // Physical's lens (flare_phys_lens.hpp's order), coating / age, strengths, and the aperture used with the depth of field off
+    public bool HairEdgesInDepth = true;
+    public float HairEdgesDepthCoverage = 0.55f;
+    public bool HairEdgesSource = true;
+    public bool LensFlare = true;
+    public bool LensHideGameFlare = true;
+    public float AetheryteGlow = 1f;
+    public bool AetheryteShardsOnly = true;
+    public bool AetheryteOwnOnly = true;
+    public float GameGlare = 1f;
+    public bool LensInReshade = true;
+    public bool LensTest = false;
     public int LensFlareMode = 0;
     public int FlarePhysLens = 0;
     public float FlarePhysCoating = 0.5f;
@@ -560,9 +480,6 @@ public sealed class Configuration : IPluginConfiguration
     public bool FlarePhysCineOnly = false;
     public float FlarePhysFNumber = 2.8f;
     public int FlarePhysBlades = 7;
-    // (plugin 1.119, add-on 1.118) the physical flare's stage 2, each off by default: the sources (0 the sun only, 1 the sun and the
-    // brightest lamps), how many lamps and their strength; the veiling glare and its strength; the sun just off the screen (the game's
-    // collision ray toward it) and how far past the edge it still flares (screen heights)
     public int FlarePhysSources = 0;
     public int FlarePhysMaxLamps = 4;
     public float FlarePhysLampStrength = 1f;
@@ -570,445 +487,355 @@ public sealed class Configuration : IPluginConfiguration
     public float FlarePhysVeilStrength = 1f;
     public bool FlarePhysOffscreen = false;
     public float FlarePhysReach = 0.5f;
-    // (plugin 1.119, his question at 07:49) our volumetric clouds dim the physical flare's sun (on: a fix to its model he asked about),
-    // and how much (0..1)
     public bool FlarePhysClouds = true;
     public float FlarePhysCloudsStrength = 1f;
-    public float FlarePhysDirt = 0f;            // (plugin 1.120) stage 3: "Dirtiness" (0 off; 0..2)
-    public bool FlarePhysMoon = false;          // (plugin 1.122) the moon as a source at night
-    public float FlarePhysMoonStrength = 1f;    // (plugin 1.122) its strength (sent in sevenths: 1/7..2)
-    public bool FlarePhysSunDisc = false;       // (plugin 1.123) the physical sun's disc
-    public float FlarePhysSunDiscStrength = 1f; // (plugin 1.123) its brightness over the model's (0.01..1)
+    public float FlarePhysDirt = 0f;
+    public bool FlarePhysMoon = false;
+    public float FlarePhysMoonStrength = 1f;
+    public bool FlarePhysSunDisc = false;
+    public float FlarePhysSunDiscStrength = 1f;
     public float LensStrength = 3f;
-    public float LensThreshold = 7.7f;              // x the picture's average light: brighter than this flares
-    public float LensGhosts = 0.67f;                 // soft ghosts of every bright light
+    public float LensThreshold = 7.7f;
+    public float LensGhosts = 0.67f;
     public float LensHalo = 1.39f;
     public float LensSoftness = 0.33f;
-    public float LensColour = 1.22f;                 // the ghosts' tint: 0 white .. 2 full colour
+    public float LensColour = 1.22f;
     public float LensFringe = 1.09f;
-    public float LensOval = 0.81f;                   // plugin 0.67 + add-on 0.71: the ghosts' and halo's stretch: 0 round, 1 the screen's shape
-    public float LensStreak = 0.03f;                 // ... the anamorphic streak through every bright light (0 off)
+    public float LensOval = 0.81f;
+    public float LensStreak = 0.03f;
     public float LensStreakLength = 0.33f;
-    public float LensStreakColour = 0.43f;           // 0 the light's own colour, 1 blue
-    public int LensLook = 2;                      // 2 = the organic flare's defaults applied (plugin 0.57)
-    public float LensSun = 6f;                    // plugin 0.83 + add-on 0.88: the sun's flare x Strength
-    public float LensOther = 0.03f;                  // ... every other light's (lamps, spell and mount effects) x Strength
-    public float LensFavour = 0.66f;                 // ... favour the brightest lights: dimmer ones cut more (0 off)
-    public float LensCrowd = 0.95f;                  // ... the crowded-scene limit (0 off)
-    public bool LensSunOnlyGhosts = false;        // plugin 0.83.1 + add-on 0.88.1: the ghosts and the halo from the sun alone
-    public bool PostBeforeUi = true;             // plugin 0.84 + add-on 0.89: ReShade's effects drawn before the game's UI (replaces the effect toggler)
-    public bool PostKeepAlpha = true;             // ... the picture's alpha kept (as the toggler's group did)
-    public bool PostMotion = true;                // ... the game's motion for ReShade (Lightwarden Motion Blur; only while an effect reads it)
-    public bool PostScene = true;                // (0.85) ReShade's effects on the game's light, before its tonemap (Lightwarden Light)
-    // (1.136, add-on 1.131) DLSS and FSR upscaling: the add-on's passes follow the scene's size inside the game's buffers. A setting of
-    // this machine (how the game is upscaled), not of the look. ((1.205.2) on by default, and turned on once in saved settings by
-    // UpdateSaved: off, every pass below 100% render size took the scene as filling the buffers, so the water's reflections leaned and
-    // the AO, GI and fog sat wrong for new players with DLSS or FSR. At full size it changes nothing.)
+    public float LensStreakColour = 0.43f;
+    public int LensLook = 2;
+    public float LensSun = 6f;
+    public float LensOther = 0.03f;
+    public float LensFavour = 0.66f;
+    public float LensCrowd = 0.95f;
+    public bool LensSunOnlyGhosts = false;
+    public bool PostBeforeUi = true;
+    public bool PostKeepAlpha = true;
+    public bool PostMotion = true;
+    public bool PostScene = true;
     public bool FollowSceneSize = true;
-    // (plugin 1.141, add-on 1.136) "Steady small lights in the distance": lamps smaller than a pixel of the scene blink under an upscaler;
-    // their light is replaced by its mean over the last frames, before the fog pass. Off by default (a new feature). Its strength, and
-    // from how far (m) it acts. They ride in the shared block's scene_flags (bit 1, bits 8-15, bits 16-23).
     public bool SteadyLights = false;
     public float SteadyLightsStrength = 1.0f;
     public float SteadyLightsFrom = 30.0f;
-    // (1.180 only: a test switch, scene_flags bit 4, the game's motion taken as in the buffers' units. It worked; the add-on 1.170 does
-    // so always, and 1.181 has no switch.)
-    public bool LongerHistory = false;            // (1.143) the GI and the AO keep their history longer at a smaller render size
-    public float LongerHistoryStrength = 1.0f;    // 0 as before .. 1 by the whole of what the smaller size takes away
-    // (plugin 1.184, add-on 1.172) "Depth without the camera's jitter": at a smaller render size the depth stretched for ReShade's
-    // effects has this frame's camera shift taken out (the add-on's depth_jitter.hpp). Off by default (a new feature). How much:
-    // 1 all of the shift, 0 none, under 0 the other way (to test the direction). They ride in the shared block's hair_flags
-    // (bit 8, bit 9 the compare, bits 16-23 the amount as (amount + 2) x 50). A setting of this machine, as the others here.
-    // (1.186) Both on by default: tried in game on Dec 2 ("greatly mitigated the DoF jitter"). They act only below 100 % render size.
+    public bool LongerHistory = false;
+    public float LongerHistoryStrength = 1.0f;
     public bool DepthNoJitter = true;
     public float DepthNoJitterAmount = 1.0f;
-    // (plugin 1.185, add-on 1.173) "Depth edges follow the picture": with the above, the stretched depth takes the place of its edges
-    // from the upscaled picture (the add-on's hair.hpp merge). Off by default (a new feature). The least difference in colour between
-    // the two sides before the picture decides (0.02 .. 0.5). hair_flags bit 10 and bits 24-31 (the difference / 0.5 x 255).
     public bool DepthFollowPicture = true;
-    public float DepthFollowMargin = 0.10f;   // ((1.186) 0.10, where he left it)
-    public bool PostHandOff = true;              // (1.28) the frame before the UI handed to OptiScaler for frame generation's UI fix (replaces OptiScalerHudless.addon64)
-    public string LutA = "";                      // (0.85) the .cube files loaded for Lightwarden Grade (file names in "Lightwarden LUTs")
+    public float DepthFollowMargin = 0.10f;
+    public bool PostHandOff = true;
+    public string LutA = "";
     public string LutB = "";
-    // (1.22 prune) sky occlusion's settings (plugin 0.58-0.61: SkyMap, SkyDebug, SkyRange, SkyBudget, SkyKeepRemaking, SkyApply, SkyStrength,
-    // SkyObjects, SkyBatch): parked/sky-occlusion. A settings file that still has them loads as before (unknown keys are skipped)
-    // ((1.199) his call of Dec 3: in the public build both "Measure" boxes are there and start unticked; his own build as before.
-    // A settings file that has them keeps what it says, and no preset carries them: PresetFields' Debug kind.)
-    public bool GpuMeter = !Plugin.PublicBuild;   // plugin 0.62 + add-on 0.61: measure the GPU time each feature takes (Diagnostics)
-    public bool GiDepthOnePass = true;            // (1.26) the GI's depth pass and its pyramid in one dispatch (add-on 1.26, DepthPyrCS); off: its
-                                                  // eight dispatches, to compare their GPU time (Diagnostics; gi_flags bit 3)
-    public bool GiMovingHistory = false;          // (1.164) moving characters keep their GI history (add-on 1.154, gi_flags bit 4)
-    public bool GiGlowHistoryFollow = false;      // (1.195, add-on 1.186) the glow light's history where the point was last frame (gi_flags bit 5)
-    public bool CpuMeter = !Plugin.PublicBuild;   // plugin 0.66 + add-on 0.70: Lightwarden's CPU time, the frame, the GPU's and threads' load, Lightwarden-perf.txt
-    public bool Planar = true;                   // plugin 0.62 + add-on 0.61: planar water reflections (prototype)
-    public int PlanarDebug = 0;                   // ... its debug view: 0 off, 1 the mirror, 2 half over the scene, 3 its normals
-    public bool PlanarWater = true;               // ... used in Lightwarden's water map where screen space finds nothing
-    public bool PlanarSmooth = false;             // (plugin 1.166) "Smoother mirror on calm water" (add-on 1.156, planar flags bit 17)
-    public bool PlanarMemoryMore = false;         // (1.195, add-on 1.186) "Remember more": the remembered mirror's four additions (planar flags bit 26)
-    public bool PlanarLightMore = false;          // (1.195, add-on 1.186) the mirror's sun shadows behind the camera and its light under ripples (bit 28)
-    public bool PlanarFillGaps = true;            // (plugin 1.125, his ask Nov 21) "Fill the mirror's gaps": the hand-overs softened; (stage 2) the
-                                                  //   remembered scenery. Off: exactly as before
-    public bool PlanarWhereView = false;          // (plugin 1.125) the where-from view (a debug view, off)
-    public bool PlanarMemory = true;              // (plugin 1.126, his ask Nov 21: on) "Remember scenery that's out of view": the mirror's own picture
-                                                  //   kept, its gaps filled from it (planar flags bit 10)
-    public int PlanarMemorySeconds = 5;           // ... for how long a point is kept after it was last drawn (1-10 s, then 20-60 in tens; bits 12-15)
-    public bool FarMemory = true;                 // (plugin 1.127, his ask Nov 21) "Remember far scenery": by direction, beside the remembered sky
-                                                  //   (planar flags bit 16)
-    public bool PlanarFirst = false;              // ... or first: screen space only where the mirror shows nothing (plugin 0.62)
-    public bool PlanarFull = false;               // ... the mirror at the G-buffer's full size instead of half (plugin 0.62)
-    public bool PlanarSky = true;                 // ... the game's sky drawn into the mirror too (plugin 0.65 + add-on 0.68; planar flags bit 7 = off)
-    public bool PlanarGlows = false;              // ... glows seen on screen kept and drawn into the mirror (plugin 0.72 + add-on 0.78; flags bit 8)
-    // (plugin 1.21 mirror, add-on 1.21) the mirror's cull and the remembered world (Atmos 3136-3391; the add-on's planar.hpp MirrorRegion)
-    public bool WaterSteady = true;               // (plugin 1.48 + add-on 1.48) the water's reflections steady under piers and decks (a fix; Atmos 3160
-                                                  // bit 0 = off)
-    public float PlanarMinSize = 12f;              // (1.96, add-on 1.95) the mirror only for water at least this many metres across (0: any size); smaller
-                                                   // water (an aetheryte's pool, a fountain, a puddle) keeps the screen-space reflections. His ask (Nov 19)
-    public bool PlanarHoldPlane = true;           // (1.79.1 AP) the mirror stays on the water it is on while another height's water isn't clearly
-                                                  // larger on screen (a fix; Atmos 3160 bit 1 = off)
-    public bool WaterSunSky = true;               // (plugin 1.84.1 + add-on 1.84.2) the sky stays in the water round the sun and moon (a fix; Atmos
-                                                  // 3160 bit 2 = off)
-    public bool WaterPpr = false;                 // (plugin 1.170 + add-on 1.160) pixel-projected reflections on level water (planar flags bit 18)
-    public int WaterPprFill = 2;                  // ... how many pixels a gap in them is filled from (0-7; bits 19-21)
-    public bool WaterSteadySlopes = false;        // (plugin 1.170 + add-on 1.160) "Steady sloped water": level and tilted blended (bit 22)
-    public int WaterSlopeBlend = 12;              // ... the blend's width in degrees (0-21, in steps of 3; bits 23-25 its half in 1.5s)
-    public bool PlanarCull = true;               // its redraws culled: what lies outside its view or under the water isn't drawn again
-    public bool PlanarCullRect = false;           // ... and what lies outside the water's part of the screen (while the camera stands still)
-    public bool PlanarCullTiny = false;           // (1.99, add-on 1.98) ... and what would be under 1.5 pixels across in the mirror
-    public bool PlanarRemember = false;           // what the main camera doesn't see reflected, from the sun's cascades (prototype)
-    public bool PlanarRememberCount = false;      // ... only counted, not drawn (step 1)
-    public bool PlanarRememberTint = false;       // ... tinted in the planar debug view
-    public bool PlanarRememberFront = false;      // (1.21 review) ... also what the game left out in front of the camera (distance, occlusion)
-    // wet surfaces in rain (plugin 0.73 + add-on 0.79): the G-buffer made wet right after its pass while it rains (block v51)
+    public bool GpuMeter = !Plugin.PublicBuild;
+    public bool GiDepthOnePass = true;
+    public bool GiMovingHistory = false;
+    public bool GiFilter2 = false;
+    public float GiFilter2Strength = 1f;
+    public bool GiGlowHistoryFollow = false;
+    public bool CpuMeter = !Plugin.PublicBuild;
+    public bool Planar = true;
+    public int PlanarDebug = 0;
+    public bool PlanarWater = true;
+    public bool PlanarSmooth = false;
+    public bool PlanarMemoryMore = false;
+    public bool PlanarLightMore = false;
+    public bool PlanarFillGaps = true;
+    public bool PlanarWhereView = false;
+    public bool PlanarMemory = true;
+    public int PlanarMemorySeconds = 5;
+    public bool FarMemory = true;
+    public bool PlanarFirst = false;
+    public bool PlanarFull = false;
+    public bool PlanarSky = true;
+    public bool PlanarGlows = false;
+    public bool WaterSteady = true;
+    public float PlanarMinSize = 12f;
+    public bool PlanarHoldPlane = true;
+    public bool WaterSunSky = true;
+    public bool WaterPpr = false;
+    public int WaterPprFill = 2;
+    public bool WaterSteadySlopes = false;
+    public int WaterSlopeBlend = 12;
+    public bool PlanarCull = true;
+    public bool PlanarCullRect = false;
+    public bool PlanarCullTiny = false;
+    public bool PlanarRemember = false;
+    public bool PlanarRememberCount = false;
+    public bool PlanarRememberTint = false;
+    public bool PlanarRememberFront = false;
     public bool Wet = true;
-    public float WetStrength = 1f;                // how wet at full rain (0..1)
-    public float WetPuddles = 0.4f;               // how much of flat ground gets puddles (0..1)
-    public float WetPuddleSize = 2.7f;              // metres
-    public float WetDarken = 1f;                  // how much darker wet stone gets (0..1)
-    public bool WetGameMask = true;               // only where the game itself makes it wet (its own wetness in the G-buffer)
-    public bool WetRings = true;                  // rings where drops land, in puddles
-    public bool WetFollowGame = false;            // (1.31) how wet follows the game's own wetness (its timing), read by the add-on 1.31
-    // (plugin 1.32) overcast light (step 6): the weather's cloud cover and fog density read from the game's own values (Overcast.cs), and
-    // what they change. Each off by default; the strengths are the design's starting values
-    public bool OvercastShadows = false;          //   softer sun shadows under cloud:
-    public float OvercastShadowSize = 4f;         //     the sun's size x (1 + this x cover)
-    public bool OvercastSky = false;              //   the sun's energy into the sky:
-    public float OvercastSun = 0.8f;              //     the sun's light x (1 - this x cover)
-    public float OvercastSkyLight = 0.6f;         //     the world ambient x (1 + this x cover)
-    public float OvercastBounce = 0.5f;           //     the GI's intensity x (1 + this x cover)
-    // (1.38) the scenery's parallax, refined: the game's own shaders patched (the add-on's pom.hpp). Both off.
-    public bool PomRefine = false;                // bisection steps after the game's search (the cake layers at low angles)
-    public int PomRefineSteps = 4;                //   how many (1-8): each halves the slice
-    public bool PomFullSteps = false;             // the game's step count no longer divided by the mip level + 1
-    public bool HexTiling = false;                // (1.41) hex tiling of the scenery's tiled maps (a first look: every scenery surface)
-    public bool HexTilingAuto = false;            //   (1.43) also tile what the add-on's judge takes for natural ground (off: picked textures only)
-    public int HexTilingEase = 50;                //   (1.42) how readily a texture counts as natural, per cent (0 strict .. 100 easy)
-    public int HexTilingSharpness = 6;            //   the weights' power (1-10): higher keeps more of the texture's contrast, with harder patch edges
-    public bool OvercastSunHigher = false;        //   (1.36) under cloud the sun's light comes from higher up:
-    public float OvercastSunHigherAmount = 1f;    //     this x cover of the way to straight overhead
-    public float OvercastSunHigherLeast = 0.35f;  //     (1.37) under any cloud the cover counts as at least this for it (Clouds dims the sun by only 0.15)
-    public bool OvercastAo = false;               //   broad sky occlusion:
-    public float OvercastAoRadius = 2f;           //     the AO's radius x (1 + this x the larger of cover and fog density)
-    public float OvercastAoAmount = 0.25f;        //     its amount x (1 + this x the same)
-    public bool OvercastShafts = false;           //   the fog's shafts fainter under cloud:
-    public float OvercastShaftsFade = 1f;         //     "Shadow in the fog" x (1 - this x cover)
-    public bool OvercastMorningFog = false;       //   in Fog, cover by the sun's height:
-    public float OvercastMorningFogCover = 0.45f; //     this much with the sun overhead, none at dawn and dusk
-    public Dictionary<string, float> OvercastLearned = new();   // the clear sky as seen: "zone|quarter-hour" its sunlight, "zone|v" its visibility
-    // (1.77 OV) "How overcast: by weather, not by the game's dimming": the cover from a list per weather (Overcast.WeatherCoverFor), eased
-    // over 8 s, for every cover-driven option above and below. Off: the game's dimming, as before
+    public float WetStrength = 1f;
+    public float WetPuddles = 0.4f;
+    public float WetPuddleSize = 2.7f;
+    public float WetDarken = 1f;
+    public bool WetGameMask = true;
+    public bool WetRings = true;
+    public bool WetFollowGame = false;
+    public bool OvercastShadows = false;
+    public float OvercastShadowSize = 4f;
+    public bool OvercastSky = false;
+    public float OvercastSun = 0.8f;
+    public float OvercastSkyLight = 0.6f;
+    public float OvercastBounce = 0.5f;
+    public bool PomRefine = false;
+    public int PomRefineSteps = 4;
+    public bool PomFullSteps = false;
+    public bool HexTiling = false;
+    public bool HexTilingAuto = false;
+    public int HexTilingEase = 50;
+    public int HexTilingSharpness = 6;
+    public bool OvercastSunHigher = false;
+    public float OvercastSunHigherAmount = 1f;
+    public float OvercastSunHigherLeast = 0.35f;
+    public bool OvercastAo = false;
+    public float OvercastAoRadius = 2f;
+    public float OvercastAoAmount = 0.25f;
+    public bool OvercastShafts = false;
+    public float OvercastShaftsFade = 1f;
+    public bool OvercastMorningFog = false;
+    public float OvercastMorningFogCover = 0.45f;
+    public Dictionary<string, float> OvercastLearned = new();
     public bool OvercastByWeather = false;
-    public Dictionary<string, float> OvercastCoverOf = new();   //   his own cover per weather: "weather id" -> 0..1 (missing: the starting values)
-    public bool OvercastFollowClouds = false;     //   the volumetric clouds' cover instead (0.6 -> 0, 0.95 -> 1)
-    public bool OvercastFogFromList = true;       //   (1.81.1, a fix: on) ... but in Fog, where the game draws no clouds, the list's value
-    public bool OvercastMoon = false;             //   at night the moon too: raised (with "from higher up") and dimmed (with "into the sky") by cover
-    public bool WeatherOneRamp = true;            // (1.80.1 WX) "Weather changes: one ramp": the clouds' cover, density and profile, the overcast
-                                                  //   cover (and every option it drives) and the fog's per-weather values change together, timed to
-                                                  //   the game's own transition (else 20 s); a fix: on. Off: 1.80.0's way, each on its own ease
-    public int CharaBudget = 0;                   // (1.52) "Characters drawn in full": 0 All (as before), 1-12 the player and the nearest
-    // (1.176) the simple page (SimplePage.cs), quality levels (QualityLevels.cs) and picture styles (PictureStyles.cs): Lightwarden's
-    // own state, never in a preset
-    public bool ShowAllSettings = true;   // ((1.205.4) on in the public build too, the simple page its first tab) off: the one simple page
-    public int FirstLook = 0;                     // (1.183.3) a first start's look (FirstLook.cs): 1 owed, 2 its ReShade side owed, 0 nothing
-    public bool PictureNoticeOwed;                // (1.205.5) the notice about 1.205.0-1.205.4's picture still to be shown (PictureNotice.cs)
-    public int FirstLookStarts;                   // (1.205.5) starts a first start's Picture side has been tried at (given up after two)
-    public bool PictureRepairHidden;              // (1.205.5) the preset bar's "old built-in values" line hidden by the player
-    public bool LensDirtNudgeOwed;                // (1.207) "Lens dirt" still at the old Default's 0.1 to be moved to 0.05 (FxTabs.cs)
-    public bool EffectOrderOwed = true;           // (1.207.1) our six effects to be put in their drawing order in ReShade's list (FxTabs.cs):
-                                                  // a first start, a settings file from before 1.207.1, a shipped look loaded
-    public bool WaterCardNoteHidden;              // (1.207.3) the RX 9000's water note at the window's top hidden by the player (Problems.cs)
-    public Dictionary<string, int> QualityPicked = new();      // row -> the level picked (0 Off, 1 Low, 2 Medium, 3 High; not named: Ultra)
-    public Dictionary<string, double> QualityLook = new();     // setting -> its value in the look, for the rows with a level picked
-    public string PictureStyle = "";              // the picture style picked ("": the look's own)
-    public string PictureStyleOwn = "";           // the look's own picture as it was before a style was picked (JSON), to put back
-    public bool ShowExperimental = false;         // (1.134) the options marked "(experimental)" shown while off too (a box at each page's foot)
-    public bool ShowCompareSwitches = false;      // (1.105) Diagnostics: the "Compare (left half ...)" boxes shown under their options (off: hidden,
-                                                  //   and every compare off)
-    public bool Retired1105 = false;              // (1.105) the options hidden in 1.105 were set once to what they stay at (Retired.cs)
-    public bool CharaMapsOff1207 = false;         // (1.207.2) "Shadow maps of characters for the nearest lamps" switched off once (Retired.cs)
-    public bool CharaMapsOn12073 = false;         // (1.207.3) ... and back on once (Retired.cs)
-    public int CharaBudgetThick = 0;              // (1.105) ... real thickness's own number (add-on 1.104): 0 All, 1-12; CharaBudget is now
-                                                  //   the gear reflections' (older gear's metal and the lamps' character maps go by it)
-                                                  //   others keep the extra draws of gear reflections, older gear's metal, real thickness and
-                                                  //   the lamps' character maps (Characters tab; add-on 1.52)
-    public bool CharaBudgetScenes = false;        //   ... applied in cutscenes and GPose too
-    public bool CharaBudgetMirror = false;        // (1.54 M) ... and the characters outside it left out of the planar mirror (add-on 1.54)
-    public bool WeatherLayers = false;            // (1.50) the weather's layers round you (the sphere or fog sheets some weathers draw): listed,
-    public List<ulong> WeatherLayersHidden = new();   //   and the ticked ones left out (pixel shader's CRC << 32 | index count; Sky & Fog tab; add-on 1.50)
-    public bool HideWind = false;                 // (1.62 W) the wind the game draws round you when flying, left out (Sky & Fog tab; add-on 1.62)
-    public int HideWindWhich = 0;                 //   which of its two kinds: 0 both, 1 only kind 1 (0xEC383050), 2 only kind 2 (0x5583DC72)
-    public bool Clouds = false;                   // (1.48) volumetric clouds in the game's cloud layer (Sky & Fog tab; needs the ReShade add-on 1.48)
-    public bool CloudsHideGame = true;            //   the game's own cloud layers left out (off: ours drawn behind them)
-    public bool CloudsMirror = true;              //   (1.84 MC) "In the water's mirror too": ours in the water's mirror in place of the game's (flags bit 10)
-    public float CloudsCoverOffset = 0f;          //   + this to the weather's cover (-0.5..0.5)
-    public Dictionary<string, float> CloudsCoverOf = new();   // (1.55) his own cover per weather: "weather id" -> 0..1 (missing: Clouds.cs's table)
-    public float CloudsHeight = 1500f;            //   the layer's base, world height (m, 200..6000)
-    public float CloudsThickness = 1500f;         //   its thickness (m, 300..5000)
-    public float CloudsSpeed = 12f;               //   the wind (m/s, 0..60)
-    public float CloudsWindDeg = 30f;             //   the wind's direction (degrees, 0..360)
-    public float CloudsDensity = 1f;              //   x the density (0.25..4; x the weather's own: rain and storms denser)
-    public float CloudsSun = 1f;                  //   x the sun's light on them (0..4)
-    public float CloudsSky = 1f;                  //   x the sky's light on them (0..4)
-    public float CloudsFadeKm = 30f;              //   the fade into the sky's colour with distance (km to 1/e, 5..100)
-    public int CloudsSteps = 64;                  //   the march's steps (32..128)
-    public bool CloudsEvery = false;              //   every pixel marched each frame (about four times the cost; off: one in four, rebuilt from the last frames)
-    public bool CloudsReadGame = false;           // (1.56 C) "Read the game's own cloud cover (to check)": the add-on measures the game's cloud
-                                                  //   textures; shown beside ours and logged to Lightwarden-cloud-cover.csv (works with Clouds off; add-on 1.56)
-    // (1.57 K) the clouds' second round, each off by default (add-on 1.57; Clouds.cs's table per weather, eased as the cover):
-    public bool CloudsTypes = false;              //   "Cloud types per weather": the layer's base, thickness, type, raggedness and wind per weather
-    public float CloudsTowersHeight = 1f;         //     "Towers' height": x the towering weathers' thickness (0.5..2; a flat deck barely changes)
-    public float CloudsRaggedness = 1f;           //     "Raggedness": x every weather's (0..2)
-    public bool CloudsCirrus = false;             //   "High thin clouds": one flat lit layer far above ours, its cover per weather
-    public float CloudsCirrusAmount = 1f;         //     x the weather's cover of them (0..2)
-    public float CloudsCirrusHeight = 9000f;      //     their height (m, world, 5000..15000)
-    public bool CloudsCirrusReal = false;         //     (1.98) the realistic cirrus (add-on 1.97): combed strands, hooks, a veil, the halo, the late light
-    public bool CloudsCirrusCompare = false;      //     ... the left half the 1.57 layer
-    public bool CloudsTowersSky = false;          //   (1.102) "Massive clouds in the sky zones" (add-on 1.101): towers rising from the cloud sea
-    public float CloudsTowersSkyAmount = 0.5f;    //     how many (a 18 km cell's chance of one, 0.05..1)
-    public float CloudsTowersSkyHeightKm = 11f;   //     how tall (km from their base, 4..12)
-    public bool CloudsTowersSkyCompare = false;   //     ... the left half without them
-    public bool CloudsMid = false;                //   (1.103) "Middle clouds" (add-on 1.102): altocumulus, altostratus, cirrocumulus per weather
-    public float CloudsMidAmount = 1f;            //     x the weather's covers of them (0..2)
-    public float CloudsMidHeight = 4500f;         //     the altocumulus' and altostratus' height (m, world, 2000..8000)
-    public bool CloudsMidCompare = false;         //     ... the left half without them
-    public bool SunMoonGaps = false;              // (1.111) the sun and moon through gaps in the clouds (add-on 1.110; SunMoonGaps.cs)
-    public bool SunMoonGapsCompare = false;       //     ... the left half the game's
-    public float SunMoonGapsBright = 1f;          //     ... the brightness through a gap (1 a clear sky's; 0 the game's)
-    public bool SunBreaks = false;                // (1.153, add-on 1.148) the sun on the ground follows the breaks in the clouds (SunBreaks.cs). New, off
-    public bool SunBreaksCompare = false;         //     ... the left of the view as before
-    public float SunBreaksLight = 1f;             //     ... the sun in a break (1 a clear day's)
-    public float SunBreaksEdge = 0.5f;            //     ... how sharp a patch's edge is (0 gentle .. 1 sharp)
-    public bool CloudShadowsFollow = false;       // (1.155, add-on 1.150) shadows follow the clouds: soft under ours, crisp in a break (SunBreaks.cs). New, off
-    public float CloudShadowsFollowAmount = 1f;   //     ... how much (0 the weather's softness everywhere .. 1)
-    public bool CloudsLightInside = false;        // (1.163, add-on 1.153) "Light inside the clouds": HanPi's multiple scattering (CloudsHn.cs). New, off
-    public float CloudsLightInsideStrength = 1f;  //   its strength (1: HanPi's own; 0..1.9)
-    public bool CloudsLightDim = false;           //   (1.191) ... dimmed by the cloud between its sources and the sun
-    public float CloudsLightDimStrength = 0.5f;   //     how much (0..1; 1: by the full amount of the cloud above)
-    public bool CloudsShapesNubis = false;        // (1.163, add-on 1.153) "Cloud shapes": Nubis-style shapes (CloudsHn.cs). New, off
-    public float CloudsShapesNubisStrength = 1f;  //   how strongly (0..1)
-    public bool GodRays = false;                  // (1.158, add-on 1.152) god rays out of the breaks: the fog's sunlight follows our clouds (SunBreaks.cs). New, off
-    public float GodRaysBright = 3f;              //     ... the beams' brightness in cloudy weather (x the game's fog; 1-6)
-    public float GodRaysDark = 0.6f;              //     ... how much darker the air under a stray cloud is on a fair day (0-1)
-    public bool GodRaysFog = false;               //     (1.195, add-on 1.186) ... the beams brighten the game's own fog too, not only haze and mist
-    public float GodRaysFogStrength = 0.35f;      //       how much (0-1)
-    public bool CloudsBanks = false;              //   "Banks and gaps": a slow pattern tens of km across on the cover, towers far off in storms
-    public float CloudsBanksAmount = 0.6f;        //     its strength (0..1)
-    public bool CloudsBanksEase = false;          //     (1.190) the banks fade out toward a clear and toward an overcast sky
-    public float CloudsBanksEaseReach = 0.25f;    //       the cover, counted in from each end, at which they are whole again (0.05..0.5)
-    public float CloudsTowersFar = 0f;            //     x the weather's towers far off (0..2; 0 by default: not convincing in the pictures, his eyes first)
-    // (1.58 S) the clouds' third round, each off by default (add-on 1.58):
-    public bool CloudsMoon = false;               //   "Moonlight on the clouds": at night lit from the moon's side, a silver edge round it, a floor of the night sky
-    public float CloudsMoonStrength = 1f;         //     its strength (0..2)
-    public bool CloudsShadows = false;            //   "Our clouds' shadows on the ground" (to try): written into the game's cloud shadow map
-    public float CloudsShadowStrength = 1f;       //     its strength (0..1)
-    public bool CloudsShadowsSteady = true;       //     (1.79.1 LF) "Steady": along the light that lights the ground, eased over 0.4 s, kept while our clouds
-                                                  //     aren't drawn (a fix: on; off is 1.79.0's way: along the sun in the sky, as the game's map goes)
-    // (1.60 HDR) HDR output through OptiScaler's HDR10 swap chain (stage 1: the picture). Off by default
-    public bool HdrOutput = false;                //   "HDR output (through OptiScaler)"
-    public bool HdrOwn = false;                   // (1.174, add-on 1.164) "Lightwarden shows HDR itself when OptiScaler isn't there": from the next game start (off)
-    public float HdrPeakNits = 510f;              //     the screen's peak (nits)
-    public float HdrPaperNits = 203f;             //     paper white: the brightness of the SDR picture's white (nits)
-    public bool HdrUiPaper = true;                //     (1.62 P) "The UI at paper white": on by default (it mends a known flaw of HDR output, itself off by default)
-    public float HdrUiBrightness = 100f;          //     (1.62 P) "UI brightness": percent of paper white (50..200)
-    public bool HdrDeepBackBuffer = false;        //     (1.68 T) "10-bit picture between the game and OptiScaler": asked for at the next start (off)
-    // (1.173, add-on 1.163) Tools > Upscaling, DLSS controls (D2): the model preset and the render size of the game's own DLSS. Off;
-    // the box from the next game start. DlssPreset: NVIDIA's number (0 the game's own, 10 J, 11 K, 12 L, 13 M); DlssSize: percent of
-    // the picture's size (0 the game's own, 33-100); DlssSizeCustom: the size is the slider's, not one of the named ones
+    public Dictionary<string, float> OvercastCoverOf = new();
+    public bool OvercastFollowClouds = false;
+    public bool OvercastFogFromList = true;
+    public bool OvercastMoon = false;
+    public bool WeatherOneRamp = true;
+    public int CharaBudget = 0;
+    public bool ShowAllSettings = true;
+    public int FirstLook = 0;
+    public bool PictureNoticeOwed;
+    public int FirstLookStarts;
+    public bool PictureRepairHidden;
+    public bool LensDirtNudgeOwed;
+    public bool EffectOrderOwed = true;
+    public bool WaterCardNoteHidden;
+    public Dictionary<string, int> QualityPicked = new();
+    public Dictionary<string, double> QualityLook = new();
+    public string PictureStyle = "";
+    public string PictureStyleOwn = "";
+    public bool ShowExperimental = false;
+    public bool ShowCompareSwitches = false;
+    public bool Retired1105 = false;
+    public bool CharaMapsOff1207 = false;
+    public bool CharaMapsOn12073 = false;
+    public int CharaBudgetThick = 0;
+    public bool CharaBudgetScenes = false;
+    public bool CharaBudgetMirror = false;
+    public bool WeatherLayers = false;
+    public List<ulong> WeatherLayersHidden = new();
+    public bool HideWind = false;
+    public int HideWindWhich = 0;
+    public bool Clouds = false;
+    public bool CloudsHideGame = true;
+    public bool CloudsMirror = true;
+    public float CloudsCoverOffset = 0f;
+    public Dictionary<string, float> CloudsCoverOf = new();
+    public float CloudsHeight = 1500f;
+    public float CloudsThickness = 1500f;
+    public float CloudsSpeed = 12f;
+    public float CloudsWindDeg = 30f;
+    public float CloudsDensity = 1f;
+    public float CloudsSun = 1f;
+    public float CloudsSky = 1f;
+    public float CloudsFadeKm = 30f;
+    public int CloudsSteps = 64;
+    public bool CloudsEvery = false;
+    public bool CloudsReadGame = false;
+    public bool CloudsTypes = false;
+    public float CloudsTowersHeight = 1f;
+    public float CloudsRaggedness = 1f;
+    public bool CloudsCirrus = false;
+    public float CloudsCirrusAmount = 1f;
+    public float CloudsCirrusHeight = 9000f;
+    public bool CloudsCirrusReal = false;
+    public bool CloudsCirrusCompare = false;
+    public bool CloudsTowersSky = false;
+    public float CloudsTowersSkyAmount = 0.5f;
+    public float CloudsTowersSkyHeightKm = 11f;
+    public bool CloudsTowersSkyCompare = false;
+    public bool CloudsMid = false;
+    public float CloudsMidAmount = 1f;
+    public float CloudsMidHeight = 4500f;
+    public bool CloudsMidCompare = false;
+    public bool SunMoonGaps = false;
+    public bool SunMoonGapsCompare = false;
+    public float SunMoonGapsBright = 1f;
+    public bool SunBreaks = false;
+    public bool SunBreaksCompare = false;
+    public float SunBreaksLight = 1f;
+    public float SunBreaksEdge = 0.5f;
+    public bool CloudShadowsFollow = false;
+    public float CloudShadowsFollowAmount = 1f;
+    public bool CloudsLightInside = false;
+    public float CloudsLightInsideStrength = 1f;
+    public bool CloudsLightDim = false;
+    public float CloudsLightDimStrength = 0.5f;
+    public bool CloudsShapesNubis = false;
+    public float CloudsShapesNubisStrength = 1f;
+    public bool GodRays = false;
+    public float GodRaysBright = 3f;
+    public float GodRaysDark = 0.6f;
+    public bool GodRaysFog = false;
+    public float GodRaysFogStrength = 0.35f;
+    public bool CloudsBanks = false;
+    public float CloudsBanksAmount = 0.6f;
+    public bool CloudsBanksEase = false;
+    public float CloudsBanksEaseReach = 0.25f;
+    public float CloudsTowersFar = 0f;
+    public bool CloudsMoon = false;
+    public float CloudsMoonStrength = 1f;
+    public bool CloudsShadows = false;
+    public float CloudsShadowStrength = 1f;
+    public bool CloudsShadowsSteady = true;
+    public bool HdrOutput = false;
+    public bool HdrOwn = false;
+    public float HdrPeakNits = 510f;
+    public float HdrPaperNits = 203f;
+    public bool HdrUiPaper = true;
+    public float HdrUiBrightness = 100f;
+    public bool HdrDeepBackBuffer = false;
     public bool DlssControls = false;
     public int DlssPreset = 0;
     public int DlssSize = 0;
     public bool DlssSizeCustom = false;
-    public bool DlssSizeLive = false;             // (1.182) the render size changes while playing (DlssLive.cs): off (a new feature)
-    public bool DlssJitterMatch = false;          // (1.182) a test: the camera's jitter made what DLSS is told (DlssLive.cs): off
-    // (1.207.4, the FSR plan's stage 3) Tools > Upscaling, "Upscaler: AMD FSR": AMD's FSR 3 or 4 in place of the game's own FSR 1
-    // (the add-on's fsr_bridge.hpp): off; its sharpness (0 none)
+    public bool DlssSizeLive = false;
+    public bool DlssJitterMatch = false;
     public bool FsrOn = false;
     public float FsrSharpness = 0.2f;
-    public bool HdrFinerDark = true;              //     (1.67 H) "Finer steps in the dark": the PQ-shaped signal through the 8-bit back buffer when
-                                                  //     OptiScaler's build has it (Nov 14); on by default (it mends banding he saw; falls back by itself)
-    // (plugin 1.33, add-on 1.33) the overcast light's three add-on options. Each off by default
-    public bool OvercastRoofs = false;            //   darker under roofs under cloud: the GI's fill x how open the sky is above (the game's roof map),
-    public float OvercastRoofsStrength = 1f;      //     this x cover of it gone under a roof
-    public bool OvercastRoofsSoft = true;         //     (1.79.1 LF) "Soft cover under trees and roofs": how much of the sky each point sees (a fix: on; off is
-                                                  //     1.33's way: the roof map's texels along the fall of the rain or snow)
-    public bool MapZoneInReplays = true;          // (1.72.1) in a replayed cutscene, go by the zone whose map is loaded, not the inn's (MapZone.cs)
-    public bool SkyInCopies = true;               // (1.72.1) the clouds and the overcast light in copies of a town's or the open world's map too
-    public bool OvercastHazeRoofs = false;        //   the haze's sky light kept from under roofs (the same map):
-    public float OvercastHazeRoofsStrength = 1f;  //     this much of it gone there (not by cover: a roof blocks the sky in any weather)
-    public bool OvercastReflections = false;      //   reflections a little broader under cloud:
-    public float OvercastReflRough = 0.1f;        //     roughness added to their rays at full cover
-    // (plugin 1.78 OV, add-on 1.78) the sky's shade from above, the pool (the add-on's pool.hpp, inside the GI with its fill): off by default
-    public bool OvercastPool = false;             //   "Shade from the sky under trees and roofs"
-    public float OvercastPoolStrength = 1f;       //     its darkening x this x cover (0..1)
-    public float OvercastPoolSoftness = 0f;       //     0..1: its steps read up to three levels coarser (softer, wider)
-    public bool WetFirstDrops = false;            // (1.31) the first drops as wet spots, before the ground is evenly wet
-    // plugin 0.74 + add-on 0.80: ripples on water from characters wading or swimming, and from rain
+    public bool HdrFinerDark = true;
+    public bool OvercastRoofs = false;
+    public float OvercastRoofsStrength = 1f;
+    public bool OvercastRoofsSoft = true;
+    public bool MapZoneInReplays = true;
+    public bool SkyInCopies = true;
+    public bool OvercastHazeRoofs = false;
+    public float OvercastHazeRoofsStrength = 1f;
+    public bool OvercastReflections = false;
+    public float OvercastReflRough = 0.1f;
+    public bool OvercastPool = false;
+    public float OvercastPoolStrength = 1f;
+    public float OvercastPoolSoftness = 0f;
+    public bool WetFirstDrops = false;
     public bool Ripples = true;
-    public float RipplesStrength = 1f;            // 0..2
-    public bool RipplesRain = true;               // rain makes rings on the water
-    public bool RipplesWakes = false;             // (1.104 + add-on 1.103) wakes: a coarse field with deep water's waves, 64 m round you
-    public bool RipplesBow = false;               // (1.104.4 + add-on 1.103.6) bow waves: the water heaped in front of a swimmer, let down behind
-    public float RipplesBowStrength = 1.0f;       // (1.104.4) ... x this (0..2.5)
-    public bool RipplesFar = false;               // (1.175 + add-on 1.165) the rain's rings past the near water: no square of rippled water round you
-    public float RipplesFarStrength = 1.0f;       // (1.175) ... x this (0..2)
-    // plugin 0.94 + add-on 0.99: specular anti-aliasing (roughness raised where the normal varies within a pixel: less shimmer and
-    // sparkle on glossy and wet surfaces), in the wet surfaces' pass, wet or dry (the atmosphere memory's bytes 1152-1279)
+    public float RipplesStrength = 1f;
+    public bool RipplesRain = true;
+    public bool RipplesWakes = false;
+    public bool RipplesBow = false;
+    public float RipplesBowStrength = 1.0f;
+    public bool RipplesFar = false;
+    public float RipplesFarStrength = 1.0f;
     public bool SpecAa = true;
-    public float SpecAaStrength = 1f;             // 1: Tokuyoshi and Kaplanyan's filter as published (0..4)
-    public float SpecAaMax = 0.18f;               // the most GGX alpha^2 it adds (their kappa, 0.02..0.5)
-    public bool SpecAaCharacters = true;         // on characters too
-    // plugin 0.94 + add-on 0.99: snow settling on what faces up in the game's snow weathers (Snow, Blizzards), in the same pass
+    public float SpecAaStrength = 1f;
+    public float SpecAaMax = 0.18f;
+    public bool SpecAaCharacters = true;
     public bool Snow = false;
-    public float SnowStrength = 0.49f;               // how much lies at full snow (0..1)
-    public float SnowWhite = 0.8f;                // its albedo (linear; 0.3..1)
-    public bool SnowRoofs = true;                 // (plugin 0.94.1, add-on 0.99.1) kept from under roofs (the game's own roof map)
-    public bool SnowRoofSteady = true;            // (plugin 1.147, add-on 1.142) the roof's edge held still as the camera moves (a fix he asked for: on)
-    public bool SnowOnWhite = false;              // (plugin 1.93, add-on 1.92) on ground that is white already too (the game's own snow), as
-                                                  // before; off: not there (a fix he asked for: ours lay on the game's snow in paler patches)
-    // (plugin 1.82 SS, add-on 1.82) sparkle on snow and sand (Sparkle.cs): glints fixed in the world, on Lightwarden's snow and on the textures
-    // marked in the hex tiling's picker; and steps that ripple the puddles (under the wet surfaces). Off by default
+    public float SnowStrength = 0.49f;
+    public float SnowWhite = 0.8f;
+    public bool SnowRoofs = true;
+    public bool SnowRoofSteady = true;
+    public bool SnowOnWhite = false;
     public bool Sparkle = false;
-    public float SparkleStrength = 1f;            // a glint's peak: 8 x the light at 1 (0-4)
-    public float SparkleDensity = 0.5f;           // how many: one place every 12 cm (0) .. 1.5 cm (1) near you
-    public float SparkleSize = 1f;                // x about 1.5 pixels across (0.5-3)
-    public bool SparkleOnSnow = true;             // on Lightwarden's snow ("Snow settles")
-    public bool SparkleOnPicked = true;           // on the textures marked to sparkle in the picker
-    public bool SparkleTag = false;               // (1.199, add-on 1.191) "Marks without a second draw": the marks in the game's own stencil (flags bit 5)
-    public bool StepRipples = false;              // steps ripple the puddles (the wet surfaces' puddles)
-    public bool StepSplash = false;               // (1.92) splash in puddles: the game's shallow-water step at your foot (StepSplash.cs)
-    public float StepSplashVolume = 0.8f;         // ... its volume (1 = as the game plays its own)
-    public float WaterRipple = 0.5f;     // add-on 0.17.4+: horizontal smoothing against the wave-shift slats
-    public float WaterSharp = 200f;     // add-on 0.25+: reflections of things nearer than this include particles and effects (0.17.3-0.24: "sharp up to")
-    // ((1.22 prune) WaterFarGame, WaterGame (add-on 0.24: distant water fading into the game's own reflections): parked (parked/water-far-game))
-    public float WaterHaze = 1f;       // add-on 0.25+: haze of each reflection's own path, x the game's fog
-    public bool WaterSky = true;       // plugin 0.34 (add-on 0.32+): rays that find nothing reflect the sky seen on screen
+    public float SparkleStrength = 1f;
+    public float SparkleDensity = 0.5f;
+    public float SparkleSize = 1f;
+    public bool SparkleOnSnow = true;
+    public bool SparkleOnPicked = true;
+    public bool SparkleTag = false;
+    public bool StepRipples = false;
+    public bool StepSplash = false;
+    public float StepSplashVolume = 0.8f;
+    public float WaterRipple = 0.5f;
+    public float WaterSharp = 200f;
+    public float WaterHaze = 1f;
+    public bool WaterSky = true;
     public float WaterSkyBrightness = 0.9f;
-    public bool WaterSkyMemory = true; // plugin 0.63 (add-on 0.62): ... and the sky remembered from earlier frames where the screen doesn't show it
-    public bool WaterSourceView = false; // plugin 0.64 (add-on 0.63): the water's reflections coloured by where they came from (a test view)
-    // (1.21 water) Lightwarden's own water shaders (the game's water surface shaders reimplemented, the same picture) and their upgrades:
-    // all off by default (the atmosphere memory's bytes 2880-3007)
+    public bool WaterSkyMemory = true;
+    public bool WaterSourceView = false;
     public bool WaterOwn = true;
-    public bool WaterOwnRipples = true;          // ripples and rain rings in the full normal (needs Ripples on water)
-    public float WaterOwnRippleStrength = 1f;     // x their tilt in the normal (0..2)
-    public bool WaterOwnGlint = true;            // the sun's glint as GGX the sun's size, rougher where the waves change within a pixel
-    public float WaterOwnGlintStrength = 0.92f;      // x the light's own (0..4)
-    public float WaterOwnSunDeg = 0.43f;          // the sun's (or moon's) radius, degrees
-    public bool WaterOwnRefract = true;          // refraction to the real depth (the refracted ray followed to the floor)
-    public float WaterOwnDepthMax = 51f;          // ... searched this far (m)
-    public bool WaterOwnAbsorb = true;           // absorption along the refracted path (Beer-Lambert per colour)
-    public float WaterOwnClarity = 1f;            // the absorption's length x (above 1 clearer)
-    public bool WaterOwnCaustics = false;         // (1.44) the caustics on the floor worked out from the real waves (not the game's tiled pattern)
-    public float WaterOwnCausticsStrength = 1f;   //   x their brightness (0..4)
-    public float WaterOwnCausticsDepth = 1f;      //   x the floor's depth in their focusing (0.25..4)
-    public bool WaterOwnDiveCaustics = false;     // (1.46) the caustics from the real waves with the camera under water (the light pass's own, replaced)
-    public float WaterOwnDiveStrength = 1f;       //   x their brightness (0..4; 1: the game's own pattern's mean)
-    // (1.48) cinematic water: made to look good, not to be exact; each off by default
-    public bool WaterCineShafts = false;          // light shafts under water (from the caustics volume)
-    public bool UnderwaterNoWarp = false;         // (1.97) under water: the game's wavy warp left out (add-on 1.96)
-    public bool UnderwaterColour = false;         // (1.97) under water: the water swallows colour with distance (add-on 1.96)
-    public float UnderwaterColourStrength = 1f;   //   (0..4)
-    public bool UnderwaterColourCompare = false;  //   the left half the game's way
-    public float WaterCineShaftStrength = 4f;     //   (0..10)
-    public float WaterCineShaftWidth = 4f;        //   the beams' width (1..10)
-    public float WaterCineShaftReach = 80f;       //   m (10..300)
-    public float WaterCineShaftSteps = 32f;       //   quality (8..96)
-    public bool WaterCineSparkle = false;         // sparkle on the surface in sun
-    public float WaterCineSparkleStrength = 3f;   //   (0..10)
-    public float WaterCineSparkleSize = 1f;       //   (0.25..4)
-    public bool WaterCineDetail = false;          // the waves' fine detail
-    public float WaterCineDetailStrength = 1f;    //   (0..3)
-    public bool WaterCineColour = false;          // clearer, richer colour
-    public float WaterCineRichness = 0.6f;        //   (0..2)
-    public float WaterCineClarity = 0.5f;         //   (0..1)
-    public bool WaterCineCrisp = false;           // crisper caustics with colour fringing
-    public float WaterCineCrispPower = 2f;        //   (1..6)
-    public float WaterCineFringe = 1f;            //   (0..3)
-    // (1.83 W1) the water, stage 1: each off by default (the atmosphere memory's 2980-3007, flags bits 8-12)
-    public bool WaterWaves = false;               // waves by weather and wind
-    public float WaterWavesHeight = 1f;           //   x their height (0..3)
-    public float WaterWavesChop = 0.5f;           //   choppiness: 0 round swells .. 1 sharp crests
-    public Dictionary<string, float> WaterWavesOf = new();   // his own level per weather: "weather id" -> 0..1 (missing: WaterWaves.cs's table)
-    public float WaterGameWaves = 1f;             // the game's own wave texture: 1 as now .. 0 none
-    public bool WaterFineWaves = false;           // our finer waves in its place
-    public float WaterFineStrength = 1f;          //   (0..3)
-    // (1.86 W2) the waves move the water's surface on seas and lakes (flags bit 13, 3004 the density); off by default
+    public bool WaterOwnRipples = true;
+    public float WaterOwnRippleStrength = 1f;
+    public bool WaterOwnGlint = true;
+    public float WaterOwnGlintStrength = 0.92f;
+    public float WaterOwnSunDeg = 0.43f;
+    public bool WaterOwnRefract = true;
+    public float WaterOwnDepthMax = 51f;
+    public bool WaterOwnAbsorb = true;
+    public float WaterOwnClarity = 1f;
+    public bool WaterOwnCaustics = false;
+    public float WaterOwnCausticsStrength = 1f;
+    public float WaterOwnCausticsDepth = 1f;
+    public bool WaterOwnDiveCaustics = false;
+    public float WaterOwnDiveStrength = 1f;
+    public bool WaterCineShafts = false;
+    public bool UnderwaterNoWarp = false;
+    public bool UnderwaterColour = false;
+    public float UnderwaterColourStrength = 1f;
+    public bool UnderwaterColourCompare = false;
+    public float WaterCineShaftStrength = 4f;
+    public float WaterCineShaftWidth = 4f;
+    public float WaterCineShaftReach = 80f;
+    public float WaterCineShaftSteps = 32f;
+    public bool WaterCineSparkle = false;
+    public float WaterCineSparkleStrength = 3f;
+    public float WaterCineSparkleSize = 1f;
+    public bool WaterCineDetail = false;
+    public float WaterCineDetailStrength = 1f;
+    public bool WaterCineColour = false;
+    public float WaterCineRichness = 0.6f;
+    public float WaterCineClarity = 0.5f;
+    public bool WaterCineCrisp = false;
+    public float WaterCineCrispPower = 2f;
+    public float WaterCineFringe = 1f;
+    public bool WaterWaves = false;
+    public float WaterWavesHeight = 1f;
+    public float WaterWavesChop = 0.5f;
+    public Dictionary<string, float> WaterWavesOf = new();
+    public float WaterGameWaves = 1f;
+    public bool WaterFineWaves = false;
+    public float WaterFineStrength = 1f;
     public bool WaterTess = false;
-    public float WaterTessDensity = 4f;           //   x the game's own split of the surface near the camera (1..8)
-    public bool WaterOcean = false;               // (1.87 OC; flags bit 15) the simulated sea in the wave trains' place on seas and lakes
-    public bool WaterRiverOcean = true;           // (1.90; flags bit 16) ... and on rivers, carried by the flow (a fix he asked for: on with the simulated sea)
-    public float WaterRiverSize = 0.5f;           // (1.90; flags bits 17-23) the waves' size on rivers (0.25-2)
-    public bool WaterFoam = false;                // (1.91 W3) foam where the simulated sea is drawn together. New, off
-    public float WaterFoamStrength = 1f;          //   its strength (0-1)
-    public float WaterFoamAmount = 0.5f;          //   how much of it (0-1)
-    public bool WaterCrestLight = false;          // (1.91 W3) light through the crests of the simulated sea. New, off
-    public float WaterCrestStrength = 1f;         //   its strength (0-2)
-    public bool WaterCrestSun = false;            //   (plugin 1.167) in the sun's colour, a brighter tint (add-on 1.157, the mirror's water flags bit 4)
-    // (1.112 WS2, add-on 1.111) the water's second stage, each with the waves by weather and wind (flags bits 24-27, the cinematic word's
-    // bits 16-31 their strengths x 32); off by default
-    public bool WaterFlow = false;                // rivers flow: slower in the shallows, round rocks and banks, faster down a slope
-    public float WaterFlowStrength = 1f;          //   its strength (0.25-3)
-    public bool WaterFlowCompare = false;         //   the left half without it
-    public bool WaterParallax = false;            // water parallax on seas and lakes
-    public float WaterParallaxStrength = 1f;      //   its strength (0.25-3)
-    public bool WaterParallaxCompare = false;     //   the left half without it
-    public bool WaterFlowView = false;            // (1.112.1) the flow shown as colour (a test view)
-    public bool WaterParallaxView = false;        // (1.112.1) the parallax's shift shown as colour (a test view)
-    public bool WaterFlowFoam = false;            // (1.112.1) foam carried along the flow (with the flow)
-    public float WaterFlowFoamStrength = 1f;      //   its strength (0.25-3)
-    public bool WaterTessAll = false;             //   (1.86.2; add-on 1.86.1; flags bit 14) also where the game marks the water as still
-    public bool WaterGameWavesWind = false;       // the game's wave layers slide with the wind (not west and north)
-    public bool WaterGameHeaveShare = false;      // (1.190) where the waves move the surface: the game's own heave and crest foam x the texture's share
-    public bool WaterOwnCompare = false;          // the upgrades on the right half only
-    public float FakeSpecular = 0f;    // plugin 0.37 (add-on 0.36+; 0.35 never found the draw): x the game's fake specular highlights (the light pass's first draw)
-    // lamp shadows (plugin 0.39): the game's own shadows switched on for the lamps that light the spot around you most
+    public float WaterTessDensity = 4f;
+    public bool WaterOcean = false;
+    public bool WaterRiverOcean = true;
+    public float WaterRiverSize = 0.5f;
+    public bool WaterFoam = false;
+    public float WaterFoamStrength = 1f;
+    public float WaterFoamAmount = 0.5f;
+    public bool WaterCrestLight = false;
+    public float WaterCrestStrength = 1f;
+    public bool WaterCrestSun = false;
+    public bool WaterFlow = false;
+    public float WaterFlowStrength = 1f;
+    public bool WaterFlowCompare = false;
+    public bool WaterParallax = false;
+    public float WaterParallaxStrength = 1f;
+    public bool WaterParallaxCompare = false;
+    public bool WaterFlowView = false;
+    public bool WaterParallaxView = false;
+    public bool WaterFlowFoam = false;
+    public float WaterFlowFoamStrength = 1f;
+    public bool WaterTessAll = false;
+    public bool WaterGameWavesWind = false;
+    public bool WaterGameHeaveShare = false;
+    public bool WaterOwnCompare = false;
+    public float FakeSpecular = 0f;
     public bool LampShadows = true;
     public int LampShadowCount = 15;
-    public int LampShadowKind = 0;           // 0 scenery and characters, 1 characters only (0.39.1: the default; 1.24: 0, the user's)
-    public float LampShadowMaxRange = 60f;   // lights reaching farther are fill lights: left alone
-    public float LampShadowClearance = 1f;   // 0.39.1, scenery shadows: things nearer the lamp than this (m) stay out of its
-                                             // shadow map, so its own lantern doesn't block it (its near plane)
-    public int LampShadowRev = 2;            // 1: 0.39.1's defaults applied once (Shadows from: characters only); 1.24: 2 by default, so a new settings file skips both;
-                                             // 2: 0.42's Lamp size reset once (the slider shows the lamp's width since 0.42)
-    // (GiGlowThreshold, unused since 0.22, and LampShadowDrawing, 0.40's test, unused since 0.41, removed in 0.62.x: an older
-    // saved file that still has them loads as before, the values are ignored)
-    // soft lamp shadows (plugin 0.41, add-on 0.40): Lightwarden draws every shadowed lamp's light (soft shadows, and fades
-    // for the lamps Lamp shadows switches on and off)
+    public int LampShadowKind = 0;
+    public float LampShadowMaxRange = 60f;
+    public float LampShadowClearance = 1f;
+    public int LampShadowRev = 2;
     public bool SoftLampShadows = true;
-    public float LampSize = 0.075f;           // the lamp's radius (m); the slider shows the width (2x) since 0.42
-    public float LampSharpest = 3.75f;          // plugin 0.42 (add-on 0.41): the smallest filter, shadow-map texels (0 = the game's own edge)
-    public int LampSharperMaps = 0;          // plugin 0.44 (add-on 0.43): Lightwarden's own sharper character maps for this many of the nearest lamps
-                                             // (0.71: off by default; 2 before. With the game's maps at x16 they're rarely sharper)
-    public bool LampGameMaps = true;         // plugin 0.45: raise the size the game gives each lamp's character map (ShadowManager::UpdateShadows)
-    public float LampGameMapScale = 6f;     //   x this, up to the atlas (8192 per face with 16384 atlases; 0.71: x16 by default; 1.24: x6, the user's, x4 before:
-                                             //   faster in play, since the sharper copies then aren't needed)
-    public bool LampLiftGposeCap = true;     //   and skip the game's 512-per-face cap in GPose and cutscenes
-    // (plugin 1.13.1) the most extra map area Map size adds in all a frame, millions of pixels, shared out nearest lamp first (the game
-    // draws every character near a lamp into its map every frame: up to 20 lamps at 8,192 a face cost 26-117 ms a frame in the user's
-    // crowds, and the game's device was lost in Rhalgr's Reach). 268 is one lamp's four faces of 8,192
+    public float LampSize = 0.075f;
+    public float LampSharpest = 3.75f;
+    public int LampSharperMaps = 0;
+    public bool LampGameMaps = true;
+    public float LampGameMapScale = 6f;
+    public bool LampLiftGposeCap = true;
     public float LampGameMapBudget = 512f;
-    // (plugin 1.17) the game's shadow maps sized by Lightwarden instead of BetterShadows (ShadowMapSizes.cs; off by default, and
-    // never while BetterShadows is loaded): the sun's (its cascades and the character close-up map), the lamps' character maps, the
-    // lamps' scenery maps (texels a side); kept within Windows' video memory budget (add-on 1.17's reading); lamps' character maps
-    // at 16384 in GPose (a short pause going in and out); the cascades the game's own (0) or BetterShadows' dynamic rule (1), x reach
     public bool ShadowMaps = true;
     public int ShadowMapSun = 16384;
     public int ShadowMapLamps = 8192;
@@ -1017,204 +844,155 @@ public sealed class Configuration : IPluginConfiguration
     public bool ShadowMapGposeLamps = true;
     public int ShadowCascades = 1;
     public float ShadowCascadeReach = 1f;
-    // (plugin 1.8.0, add-on 1.8) baked lamp shadows (LampBake.cs, lamp_bake.hpp): every lamp near you with scenery shadows of its own,
-    // drawn once from the zone's shapes and kept (off by default)
     public bool LampBake = true;
-    public float LampBakeReach = 80f;        //   lamps within this of the camera or where it looks (m), plus their own reach
-    public bool LampBakeBetween = true;      //   a light standing in for two lamps: shadows from each
-    public bool LampBakeNoLamp = true;      //   lights with no lamp near them (art-directed light) too
-    public bool LampBakeCutOuts = true;     //   (plugin 1.11, add-on 1.11) leaves, fences and lattices cast their shapes (else nothing)
-    public bool LampBakeTerrain = false;    //   (plugin 1.37) the ground casts too: the zone's terrain plates in the bake
-    public bool LampBakeSoft = true;         //   softened by Lamp size (else one comparison)
-    public int LampBakeFace = 256;           //   a cube face's size (texels)
-    public float LampBakeBias = 1.5f;        //   (texels at the lamp's distance)
-    public bool LampBakeCloser = false;      //   (1.195, add-on 1.186) the baked shadows' taps on the receiver's plane, less offset head on
-    public float LampBakeCloserStrength = 1f;   //   ... how much (0-1)
-    public bool LampBakeShow = false;        //   the lights' kinds shown in the world (a test)
-    public bool LampBakeCompare = false;     //   left half without the bake (a test)
-    public bool LampBakeView = false;        //   each baked lamp's visibility alone, grey (a test)
-    // (plugin 1.12, add-on 1.12) the lamps' own light (GI pages; LampBake.cs, gi_lamps.hpp): every glowing piece of the shapes around you (a
-    // shade, a bulb, a lit window) lights the room with a shadow cube of its own, placed light or not, its light added to the game's
-    // diffuse light (off by default)
+    public float LampBakeReach = 80f;
+    public bool LampBakeBetween = true;
+    public bool LampBakeNoLamp = true;
+    public bool LampBakeCutOuts = true;
+    public bool LampBakeTerrain = false;
+    public bool LampBakeSoft = true;
+    public int LampBakeFace = 256;
+    public float LampBakeBias = 1.5f;
+    public bool LampBakeCloser = false;
+    public float LampBakeCloserStrength = 1f;
+    public bool LampBakeShow = false;
+    public bool LampBakeCompare = false;
+    public bool LampBakeView = false;
     public bool GiLamps = true;
-    public float GiLampsStrength = 64f;       //   x the glow as the game's materials give it (1 = the light a surface glowing that much gives off;
-                                             //   (1.12.1) 0-64, its lamps' reach grows with it; 4 by default: the materials' glow is dim for a lamp)
-    public bool GiLampsSkipLit = true;       //   a lamp whose own placed light is on is left to that light
-    public bool GiLampsNight = true;         //   outdoors (towns, the open world, housing wards) only at night
-    public bool GiLampsScreenGlow = true;    //   the screen's glow light leaves the scenery's glowing surfaces to it
-    public int GiLampsTaps = 4;              //   soft shadows' taps (0: one comparison)
-    public float GiLampsReach = 60f;         //   (1.13) its lamps taken this far round you (m), twice it where the camera looks
-    public int GiLampsFace = 256;            //   (1.13) its cubes' size (128, 256, 512): their own, with the ReShade add-on 1.13
-    public bool GiLampsFade = true;          //   (1.13) lamps fade in and out (the ReShade add-on 1.13)
-    public bool GiLampsFollow = true;        //   (1.13.1) each lamp's glow as its object has it (a fire that's out gives none)
-    public float GiLampsWindows = 1f;        //   (1.30) window glass as lamps: their light x this (1 as it is; 0: no window lights anything)
-    public float GiLampsPeakCap = 0f;        //   (1.39) no glowing part lights more strongly than this (the list's "brightest"); 0: no limit
-    public float GiLampsEmbers = 1f;         //   (1.39) embers and unlit fires (deep-red glows) as lamps: their light x this (1 as it is; 0: none)
-    // (1.34) the game's lights by a glowing piece (within ByGlowDist of it): window glass takes their colour; such a light keeps its
-    // light at night ("Lights without a lamp, at night" leaves it). Both off
+    public float GiLampsStrength = 64f;
+    public bool GiLampsSkipLit = true;
+    public bool GiLampsNight = true;
+    public bool GiLampsScreenGlow = true;
+    public int GiLampsTaps = 4;
+    public float GiLampsReach = 60f;
+    public int GiLampsFace = 256;
+    public bool GiLampsFade = true;
+    public bool GiLampsFollow = true;
+    public float GiLampsWindows = 1f;
+    public float GiLampsPeakCap = 0f;
+    public float GiLampsEmbers = 1f;
     public bool GiLampsWindowHue = false;
     public bool NightKeepByGlow = false;
     public float ByGlowDist = 6f;
-    public Dictionary<string, float> GlowLampStrength = new();   // (1.30) "zone|g:x,y,z" -> that lamp's strength (missing = 1; 0 = off)
-    public bool GiLampsCompare = false;      //   left half without (a test)
-    public bool GiLampsView = false;         //   its light alone (a test)
-    public bool GiLampsHalf = false;         // (1.109) lit at half size and spread back (add-on 1.108): faster, a little softer
-    public bool GiLampsHalfCompare = false;  // (1.109) ... compare: the left half at full size
-    // (plugin 1.14, add-on 1.14) their light bounces: probes round the camera lit by rays through the bake file's shapes (bounce.hpp; off
-    // by default)
+    public Dictionary<string, float> GlowLampStrength = new();
+    public bool GiLampsCompare = false;
+    public bool GiLampsView = false;
+    public bool GiLampsHalf = false;
+    public bool GiLampsHalfCompare = false;
     public bool GiLampsBounce = false;
-    public bool GiLampsBounceSqrt = false;           // (1.164)  the probes against light leaks (add-on 1.154, BFlags bit 4)
-    public float GiLampsBounceStrength = 1f;         //   x the bounce (0-16)
-    public int GiLampsBounceProbes = 2048;           //   probes updated a frame (of 16384)
-    public int GiLampsBounceRays = 128;              //   rays a probe (32-256, in 32s)
-    public float GiLampsBounceSpacing = 1f;          //   the probes' spacing (m)
-    public float GiLampsBounceHysteresis = 0.9f;     //   how much of its light a probe keeps each update (steadier, slower to follow)
-    public float GiLampsBounceMore = 0.9f;           //   more bounces: the probes' own light at each ray's hit (0-1)
-    public bool GiLampsBounceCompare = false;        //   left half without the bounce (a test)
-    public bool GiLampsBounceView = false;           //   the bounce alone (a test)
-    public bool GiLampsBounceNear = false;           //   the GI's own (screen) bounce kept to 1 m while this bounce is on (no double count)
-    // (plugin 1.14, add-on 1.14) characters cast shadows in it, from the screen (the game's stencil marks them; off by default)
+    public bool GiLampsBounceSqrt = false;
+    public float GiLampsBounceStrength = 1f;
+    public int GiLampsBounceProbes = 2048;
+    public int GiLampsBounceRays = 128;
+    public float GiLampsBounceSpacing = 1f;
+    public float GiLampsBounceHysteresis = 0.9f;
+    public float GiLampsBounceMore = 0.9f;
+    public bool GiLampsBounceCompare = false;
+    public bool GiLampsBounceView = false;
+    public bool GiLampsBounceNear = false;
     public bool GiLampsChara = true;
-    public float GiLampsCharaThickness = 0.6f;       //   how thick a character is taken to be behind what's seen of them (m)
-    public float GiLampsCharaReach = 16f;             //   how far from a spot toward its lamp they're looked for (m)
-    // (1.35) step 7, the comb teeth and the blob of characters' shadows in the lamps' own light: two options, both off
-    public bool GiLampsCharaSoft = false;             //   a soft hit (by how far behind the character the ray passes)
-    public bool GiLampsCharaEven = false;             //   even steps on screen (none can jump over a character)
-    public bool GiLampsCharaMaps = true;              //   (1.48) shadow maps of characters for the nearest lamps (the regular lamps' soft look); ((1.208.0) on)
-    public int GiLampsCharaMapLamps = 2;              //     for how many lamps (1-4)
-    public int GiLampsCharaMapSize = 1024;            //     each map's size (512 or 1024)
-    public bool GiLampsCharaMapOwnSize = false;       //     (1.193, add-on 1.184) their soft edge by each lamp's own size, not "Lamp size"
-    public float GiLampsCharaMapOwnSizeShare = 1f;    //       how much of it (0..1; 0: "Lamp size" as before)
-    public float GiLampsCharaMapOwnSizeMost = 0.3f;   //       the most a lamp counts as (its radius, m: 0.05..1; the slider shows the width)
-    public bool GiLampsCharaMapCompare = false;       //     compare: the left half the march
-    // (plugin 1.16, add-on 1.16) their highlights: each lamp's shine as the game's own lamps give theirs (off by default)
+    public float GiLampsCharaThickness = 0.6f;
+    public float GiLampsCharaReach = 16f;
+    public bool GiLampsCharaSoft = false;
+    public bool GiLampsCharaEven = false;
+    public bool GiLampsCharaMaps = true;
+    public int GiLampsCharaMapLamps = 2;
+    public int GiLampsCharaMapSize = 1024;
+    public bool GiLampsCharaMapOwnSize = false;
+    public float GiLampsCharaMapOwnSizeShare = 1f;
+    public float GiLampsCharaMapOwnSizeMost = 0.3f;
+    public bool GiLampsCharaMapCompare = false;
     public bool GiLampsHighlights = true;
-    public float GiLampsHighlightStrength = 0.51f;      //   x the highlights (the lamps' Strength already in them; 0-4)
-    public bool GiLampsCrisp = false;                   //   (1.164) crisper highlights: each lamp's nearest point (add-on 1.154, flags bit 14)
-    // (plugin 1.18, add-on 1.18) the lamps' own light (and their highlights) on what the game draws see-through: hair's soft edges, water,
-    // sheer cloth (off by default)
+    public float GiLampsHighlightStrength = 0.51f;
+    public bool GiLampsCrisp = false;
     public bool GiLampsSemi = true;
-    public bool GiLampsSemiNow = false;               // (1.36) ... only the pixels this frame's see-through layers were drawn to
-    // (1.21.2 gpu) the performance round's options on the graphics card's side (add-on 1.21.2: Atmos 3456-3519; all off by default)
-    public bool GiLampsImportance = false;      //   the lamps' own light: soft shadows and highlights for the brightest lamps at each spot only
-    public int GiLampsImportanceK = 3;          //   ... how many (1-4)
-    public float GiLampsImportanceFade = 0.5f;  //   ... the next ones fade out down to this share of the last one's light (0-0.95)
-    public bool GiEffectsHalfRate = true;      //   the GI's light from effects and glows worked out every other frame
-    // (plugin 1.12, add-on 1.12) a light at 0 is truly off: no shadow maps, its light draw skipped
+    public bool GiLampsSemiNow = false;
+    public bool GiLampsImportance = false;
+    public int GiLampsImportanceK = 3;
+    public float GiLampsImportanceFade = 0.5f;
+    public bool GiEffectsHalfRate = true;
     public bool LightsTrulyOff = true;
-    public Dictionary<string, int> LampBakeOverride = new();   // "zone|shape:x,y,z" -> 1 on, 2 off (missing: auto)
-    // (plugin 1.8.0, add-on 1.8) the cost limit for lamp-heavy places: soft lookups only for this many lamp draws nearest the camera (0:
-    // every one; the rest one comparison or the game's own lookup), and Map size only for this many shadowed lamps nearest the camera
-    // (0: every one; the rest at most x2)
+    public Dictionary<string, int> LampBakeOverride = new();
     public int LampSoftNearest = 0;
     public int LampMapNearest = 0;
-    public bool LampMapByShare = false;      // (1.37) the map budget and "nearest" by each lamp's size on screen, not by distance alone
-    public bool LampContact = true;          // plugin 0.46 (add-on 0.44): contact shadows for the lamps Lightwarden draws
+    public bool LampMapByShare = false;
+    public bool LampContact = true;
     public float LampContactLength = 0.02f;
     public float LampContactStrength = 1f;
     public float LampContactThickness = 0.03f;
-    public bool LampContactByDistance = false;     // (1.36) as the sun's
+    public bool LampContactByDistance = false;
     public float LampContactShare = 0.5f;
     public float LampContactMaxDistance = 100f;
-    public bool LampFixtureAuto = true;      // plugin 0.47 (add-on 0.45): measure each lamp's fixture instead of the fixed lantern clearance
-    public bool LampFixtureClear = true;    // plugin 0.49: clear small fixtures with the near plane (else such lamps get character shadows only)
-    // characters in lamp shadows (plugin 0.96, add-on 0.99.4): characters drawn into the lamps' character maps with their own caster
-    // offset (x the game's) instead of the world's, with a finer margin and the low-poly lift in Lightwarden's lookups there
+    public bool LampFixtureAuto = true;
+    public bool LampFixtureClear = true;
     public bool LampCharaOwn = true;
     public float LampCharaCaster = 0.3f;
-    // capsule shadows (plugin 0.50, add-on 0.47): characters as capsules on their skeletons darken the ambient light around them
     public bool CapsuleShadows = false;
     public float CapsuleStrength = 0.73f;
-    public float CapsuleOnCharacters = 0.5f; // how much they darken the characters themselves (0 = only the world around them)
-    public float CapsuleReach = 2.08f;          // metres past the body over which they fade out
-    public float CapsuleSize = 1.09f;           // x the capsules' thickness
-    public bool CapsuleShow = false;         // draw the capsules over the game
-    public bool CapsuleOnly = false;         // test view: the AO is only the capsules
-    // (plugin 1.19, add-on 1.19) better noise: EA SEED's FAST noise textures in the passes that draw a few samples a pixel (off by default)
+    public float CapsuleOnCharacters = 0.5f;
+    public float CapsuleReach = 2.08f;
+    public float CapsuleSize = 1.09f;
+    public bool CapsuleShow = false;
+    public bool CapsuleOnly = false;
     public bool BetterNoise = true;
-    public bool BetterNoiseCompare = false;  //   left half today's noise (a test)
-    public bool BetterNoiseByHand = false;   //   (Diagnostics) the passes chosen by hand instead of the add-on's own set (a test)
-    public int BetterNoisePasses = 0x17;     //   which ones, a bit each (NoisePassNames' order; 0x17: the add-on's own set)
+    public bool BetterNoiseCompare = false;
+    public bool BetterNoiseByHand = false;
+    public int BetterNoisePasses = 0x17;
     public int LampQuality = 0;
-    public bool SoftLampCompare = false;     // left half the game's, right half Lightwarden's
-    public bool SoftLampDebug = false;       // shadows only (grey)
-    // characters: steps and feet (plugin 0.99.2, the plan's section G), stage 1: the body's height eased after a step (a chair, a
-    // ledge) instead of snapping with it (Steps.cs); off by default
+    public bool SoftLampCompare = false;
+    public bool SoftLampDebug = false;
     public bool StepSmoothing = true;
-    public bool StepOthers = true;           // other characters too (else only you)
-    public float StepSettle = 0.15f;         // how long a step takes to ease out (s: within 5 %)
-    public float StepLargest = 0.7f;         // larger height changes pass at once (m)
-    // stage 2 (plugin 0.99.3): standing foot IK, each foot on the ground under it and the body lowered to reach (FootIk.cs); off
-    // by default
+    public bool StepOthers = true;
+    public float StepSettle = 0.15f;
+    public float StepLargest = 0.7f;
     public bool FootIk = true;
-    public bool FootIkOthers = true;         // other characters too (the nearest 10 within 20 m)
-    public bool FootIkShow = false;          // show the rays under your feet (a check)
-    public float FootIkSkirt = 1f;         // (0.99.3.1) a skirt's front chain turns with a raised thigh by this much (the side's by half)
-    // stage 3 (plugin 0.99.4): walking feet follow the ground under them; off by default
+    public bool FootIkOthers = true;
+    public bool FootIkShow = false;
+    public float FootIkSkirt = 1f;
     public bool FootIkWalk = true;
-    public bool FootIkScreen = true;        // (0.99.4) the ground from the screen (stairs' treads; add-on 0.99.9.5); on by default since 1.24
-    // (1.202) stage 3 of the foot IK audit, each off to start
-    public bool FootIkRoll = false;         //   "Feet tilt sideways on slopes" ...
-    public float FootIkRollStrength = 1f;   //   ... how much of the ground's side slope the foot takes (0 to 1; 15 degrees at most)
-    public bool FootIkSoftKnee = false;     //   "Softer knees at full stretch" (gameplay and cutscenes)
-    public bool FootIkEmotes = false;       //   "Foot IK in standing emotes"
-    public bool FootIkWorld = false;        // (1.201) the ground from the world's own models (WorldGround.cs): gameplay and cutscenes; asked before the screen's
-    // (1.63 F) feet on the ground in cutscenes (FootIkCut.cs): small corrections on planted feet only, no body lowering; off by default
+    public bool FootIkScreen = true;
+    public bool FootIkRoll = false;
+    public float FootIkRollStrength = 1f;
+    public bool FootIkSoftKnee = false;
+    public bool FootIkEmotes = false;
+    public bool FootIkWorld = false;
     public bool FootIkCut = false;
-    public float FootIkCutMax = 0.06f;       // the largest correction (m, 0.02-0.15)
-    public int FootIkCutChars = 6;           // characters followed, nearest the camera first (1-12)
-    public bool FootIkCutResetAtCuts = false; // (1.69.1) every camera cut forgets the feet's tracks (1.63's rule 4); off: they carry over a cut
-    // (plugin 1.23) the game-memory self-test (GameSelfTest.cs): on another game build (after a patch) each game-memory feature whose
-    // checks all pass stays on; off: none on any build but the verified one (the rule until 1.22). Read at load.
+    public float FootIkCutMax = 0.06f;
+    public int FootIkCutChars = 6;
+    public bool FootIkCutResetAtCuts = false;
     public bool SelfTestUnverified = true;
-    // (plugin 1.117, add-on 1.116) what a patch broke, the shader side (PatchWatch.cs, the add-on's patch_watch.hpp): on by default (a
-    // diagnostic, nothing in the frame); off: the add-on stops looking at new shaders until the game restarts
     public bool PatchWatch = true;
-    // (plugin 1.116) ReShade controls: the hotkeys (VirtualKey codes, 0 none: unset by default; mods bits 1 Ctrl, 2 Shift, 4 Alt) and the
-    // grain hotkey's "on" value (the last grain above 0 seen or set here)
     public int FxKeyScopes = 0, FxKeyScopesMods = 0;
     public int FxKeyGrain = 0, FxKeyGrainMods = 0;
     public int FxKeyLutBefore = 0, FxKeyLutBeforeMods = 0;
-    // (1.152) "The game's own picture" (Showcase.cs): its key (unset), the modifiers, only while held (else each press switches)
     public int GameOwnKey = 0, GameOwnKeyMods = 0;
     public bool GameOwnHold = false;
     public float FxGrainOn = 0.3f;
-    public Dictionary<string, AreaLightSetting> AreaLights = new();   // plugin 0.27+: "zone|environment set" -> sun/moon light there
-    // (1.132) no outdoor air effects in inn rooms (Indoors.cs; Sky & Fog tab, "Indoors"): what is left out there
-    public bool IndoorOutWeather = true;          // the weather's fog, mist and drift
-    public bool IndoorOutGround = true;           // the low-ground mist and the fine ground fog
-    public bool IndoorOutDust = true;             // sand and snow on the wind
-    public bool IndoorOutMotes = false;           // dust motes in the light
-    public bool IndoorOutShafts = false;          // light shafts in the air
-    public float IndoorRoomHaze = 6f;             // ... the haze kept for them while the weather's fog is left out (per km)
-    public bool IndoorHousing = false;            // also in housing interiors and private chambers
-    public Dictionary<uint, int> OutdoorAirZones = new();   // a zone's own choice: 1 leave out, 2 keep (missing: automatic)
-    public Dictionary<string, float> LightStrength = new();           // plugin 0.28+: "zone|shape:x,y,z" -> placed light strength (missing = 1)
+    public Dictionary<string, AreaLightSetting> AreaLights = new();
+    public bool IndoorOutWeather = true;
+    public bool IndoorOutGround = true;
+    public bool IndoorOutDust = true;
+    public bool IndoorOutMotes = false;
+    public bool IndoorOutShafts = false;
+    public float IndoorRoomHaze = 6f;
+    public bool IndoorHousing = false;
+    public Dictionary<uint, int> OutdoorAirZones = new();
+    public Dictionary<string, float> LightStrength = new();
 
-    // (plugin 1.135) Presets: the one loaded last (its name, whether it is one of the shipped two) and the look's hash then, for the
-    // "changed since" mark. Window state: never part of a preset.
     public string PresetLoaded = "";
     public string PresetLoadedHash = "";
     public bool PresetLoadedShipped;
 
-    /// <summary>(plugin 1.27.2) One-time changes to a saved settings file, by Version; true when something changed (the caller saves).
-    /// 1 -> 2: "Fast swings and zooms aren't cuts" back on. The user, 2026-11-10: "back on by default and in my settings" (he had
-    /// turned it off for missed cuts; the Nov 7-9 clips showed the floors missed them, not this rule, which now runs with the finer
-    /// cutscene floors: every cut caught, 21 false ones against 788). 2 -> 3 (1.205.2): "Follow the game's render size" on.
-    /// 3 -> 4 (1.205.4): "Show all settings" on in the public build (its default was off; the simple page is now the first tab).
-    /// 4 -> 5 (1.205.5): in the public build, the notice about the Default look's picture (PictureNotice.cs) owed once.
-    /// 5 -> 6 (1.207): "Lens dirt" moved from the old Default's 0.1 to 0.05 once the new Lens is in ReShade (FxTabs.cs
-    /// LensDirtNudgeTick), in both builds. 6 -> 7 (1.207.1): Lightwarden's six effects put in their drawing order once (FxTabs.cs
-    /// EffectOrderTick), in both builds.</summary>
+    /// <summary>(plugin 1.27.2) One-time changes to a saved settings file, by Version; true when something changed (the caller saves).</summary>
     internal bool UpdateSaved()
     {
         if (Version >= 7) return false;
         if (Version < 2) CutSwingsNotCuts = true;
-        if (Version < 3) FollowSceneSize = true;   // (1.205.2) 2 -> 3: "Follow the game's render size" on (see the field)
-        if (Version < 4 && Plugin.PublicBuild) ShowAllSettings = true;   // (1.205.4) 3 -> 4
-        if (Version < 5 && Plugin.PublicBuild) PictureNoticeOwed = true;   // (1.205.5) 4 -> 5 ((1.207) only from before 5)
-        if (Version < 6) LensDirtNudgeOwed = true;   // (1.207) 5 -> 6 ((1.207.1) only from before 6)
-        EffectOrderOwed = true;   // (1.207.1) 6 -> 7
+        if (Version < 3) FollowSceneSize = true;
+        if (Version < 4 && Plugin.PublicBuild) ShowAllSettings = true;
+        if (Version < 5 && Plugin.PublicBuild) PictureNoticeOwed = true;
+        if (Version < 6) LensDirtNudgeOwed = true;
+        EffectOrderOwed = true;
         Version = 7;
         return true;
     }
@@ -1222,10 +1000,10 @@ public sealed class Configuration : IPluginConfiguration
 
 public sealed class AreaLightSetting
 {
-    public float Sun = 1f;      // multiplier on the sun's light in this area
-    public float Moon = 1f;     // multiplier on the moon's light in this area (on top of Moonlight)
-    public float Ambient = 1f;  // plugin 0.28.1+: multiplier on World ambient in this area
-    public float FakeSpec = 1f; // plugin 0.37+: multiplier on the game's fake specular highlights in this area
+    public float Sun = 1f;
+    public float Moon = 1f;
+    public float Ambient = 1f;
+    public float FakeSpec = 1f;
 }
 
 public sealed partial class Plugin : IDalamudPlugin
@@ -1241,96 +1019,82 @@ public sealed partial class Plugin : IDalamudPlugin
     [PluginService] internal static IGameGui GameGui { get; private set; } = null!;
     [PluginService] internal static IObjectTable Objects { get; private set; } = null!;
     [PluginService] internal static IKeyState Keys { get; private set; } = null!;
-    [PluginService] internal static ITextureProvider Textures { get; private set; } = null!;   // (1.43) the hex picker's sheet of thumbnails
-    [PluginService] internal static IDataManager Data { get; private set; } = null!;   // (1.7.0) the lamp bake's export reads the models
+    [PluginService] internal static ITextureProvider Textures { get; private set; } = null!;
+    [PluginService] internal static IDataManager Data { get; private set; } = null!;
 
     private const string Command = "/lightwarden";
-    private const string CommandShort = "/lw";   // (plugin 1.20.1) the same command, shorter (left out if another plugin has it)
+    private const string CommandShort = "/lw";
     private bool commandShortAdded;
     private const uint ModeNone = 0, ModeCutscene = 1, ModeGpose = 2;
-    // (1.13.1) the sharper lamp maps' budget's range (millions of pixels; 5,400 is 20 lamps at 8,192 a face: no limit)
     private const float LampMapBudgetMin = 64f, LampMapBudgetMax = 5400f;
 
     private readonly Configuration config;
-    internal readonly LutBridge luts = new();   // (0.85) .cube LUTs for Lightwarden Grade
-    internal readonly AtmosBridge atmos = new();   // (0.90) the fog's settings and status (its own shared memory: the main block is full)
-    internal readonly CameraRig cameraRig = new();  // (0.91) the camera (Camera.cs), through the same memory
+    internal readonly LutBridge luts = new();
+    internal readonly AtmosBridge atmos = new();
+    internal readonly CameraRig cameraRig = new();
     private bool cameraBroken;
-    internal readonly LensStack lensStack;          // (0.93) the stacked depth of field (Stack.cs), through the same memory
+    internal readonly LensStack lensStack;
     private bool stackBroken;
-    internal bool stackTake, stackRelease;          // the window's buttons, for the next frame update
-    // (plugin 1.23) the game-memory self-test: which of the game-memory features this game build allows, decided once at load
+    internal bool stackTake, stackRelease;
     internal readonly GameSelfTest selfTest;
     internal bool Gm(GameFeature f) => selfTest.Ok(f);
     private readonly DofReader reader;
     private readonly NativeHider hider;
     private readonly SpeakerFinder speaker;
-    internal readonly StepSmoother steps = new();     // (0.99.2) the body's height eased after a step (Steps.cs)
-    internal readonly FootIk feet = new();            // (0.99.3) standing foot IK (FootIk.cs)
-    internal readonly WorldGround worldGround = new();   // (1.201) the ground from the world's own models, for the feet (WorldGround.cs)
+    internal readonly StepSmoother steps = new();
+    internal readonly FootIk feet = new();
+    internal readonly WorldGround worldGround = new();
     private readonly List<(Vector3 At, float Hit)> feetOverlay = new();
-    private readonly List<Vector3> feetScreenOverlay = new();   // (0.99.4) the ground the screen has shown round you
+    private readonly List<Vector3> feetScreenOverlay = new();
     private readonly FocusScene focusScene = new();
     private readonly FocusDirector director = new();
-    internal readonly MistTerrain mistTerrain = new();   // (1.85.0 MT) the low-ground mist's ground from the zone's terrain
-    internal readonly MistFloors mistFloors = new();     // (1.94 CF) ... and from the game's collision, floor by floor
-    internal Vector3? mistFeet;                          // (the player, for the two status lines)
+    internal readonly MistTerrain mistTerrain = new();
+    internal readonly MistFloors mistFloors = new();
+    internal Vector3? mistFeet;
     private bool mistTerrainBroken;
-    private readonly DepthBridge depthBridge = new();   // (0.99.1) the add-on's depth map for the director
+    private readonly DepthBridge depthBridge = new();
     private readonly DepthMap depthMap = new();
     private bool depthHave, depthBroken;
-    private double depthAt;   // when the newest map came (afClock)
+    private double depthAt;
     private bool depthWantedNow;
     private readonly System.Diagnostics.Stopwatch afClock = System.Diagnostics.Stopwatch.StartNew();
     private bool afBroken;
     private uint afLastCut;
     private Vector2 afUv = new(0.5f, 0.5f);
     private readonly SunReader sun = new();
-    private volatile bool sunReadoutShown;   // Diagnostics showed the sun readout last frame (the sun is read only then)
+    private volatile bool sunReadoutShown;
     private readonly SunAngle sunAngle = new();
-    // the part of the zone the camera is in (its environment set) and the sun/moon multipliers for it, eased
     private string areaKey = "", areaSet = "";
-    // plugin 0.63: the water's remembered sky (add-on 0.62) starts again when the sky jumps: a new zone, a loading screen, or the time of
-    // day set at once (Weatherman, a GPose time slider) rather than flowing (about 0.35 s of Eorzean time a frame). Not at a weather
-    // change: the game's own changes fade in over a while, and the map follows them (0.62 review).
     private uint skyEpoch, skyEpochTerritory = uint.MaxValue;
     private float skyEpochTime = -1f;
-    private bool skyEpochAway;   // a loading screen (or logged out) since the last bump
-    // plugin 0.63: how far the player has gone (metres, wrapping where the 16 bits sent as decimetres do): the remembered sky fades
-    // with it (by e every 25 m), not with the camera, which moves as much when it only turns round the player (0.62 review)
+    private bool skyEpochAway;
     private double travelMetres;
     private Vector3 travelLast;
     private bool travelHave;
-    private uint areaKeyTerritory = uint.MaxValue;   // what areaKey was built from
+    private uint areaKeyTerritory = uint.MaxValue;
     private string? areaKeySet;
     private bool areaBroken;
-    // turned off for this session after an exception (shown in their status lines; the saved settings stay as they are)
     private bool speakerBroken, sunAngleBroken;
     private float areaSunNow = 1f, areaMoonNow = 1f, areaAmbientNow = 1f, areaFakeNow = 1f;
     private long areaLastTick;
-    // "what lights this place" tests: one kind of light off at a time, never saved
     private volatile bool testSunMoonOff, testFillOff, testWorldAmbientOff, testGiOff, testReflOff, testFakeSpecOff;
-    private volatile bool testGlowStrengthsOff;   // (1.30) the lamps made from glowing parts as if every strength were 1 (never saved)
-    private volatile bool testCharaShadowOld;     // (1.35) characters' shadows in the lamps' light as before the two options (never saved)
-    public const uint CharaSoftAddonMinor = 135;  // (1.35) the add-on that knows the two options (the lamps record's flags bits 9 and 10)
-    public const uint LampMapAddonMinor = 148;    // (1.48) the lamps' character maps (the lamps record's 2140-2171)
-    public const uint LampMapOwnAddonMinor = 284; // (1.193) ... their soft edge by each lamp's own size (add-on 1.184: 2168 and 2172)
-    public const uint LampsHalfAddonMinor = 208;   // (1.109) the lamps' own light at half size
-    public const uint GearOneDrawAddonMinor = 207;   // (1.108) gear reflections in the game's own draw
-    public const uint FogFineHalfAddonMinor = 206;   // (1.107) the fine ground fog at half size
-    public const uint RealHalfAddonMinor = 205;   // (1.106) real thickness at half size
-    public const uint Step7cAddonMinor = 146;     // (1.46) real thickness for characters (the lamps record's 2132-2139)
-    private volatile bool testThicknessOld;       // (1.46) real thickness off while ticked, to compare (never saved)
-    public const uint Step7bAddonMinor = 136;     // (1.36) ... the see-through block by this frame's stencil, and thickness by distance
-    public const uint PomAddonMinor = 138;        // (1.38) the add-on that patches the scenery's parallax
-    public const uint GlareAddonMinor = 147;      // (1.47) the add-on that draws the game's glare at a strength (the main block's 2764)
-    public const uint SteadyAddonMinor = 148;     // (1.48) the water's reflections steady under piers and decks (WaterSteady; Atmos 3160)
-    public const uint HexAddonMinor = 143;        // (1.41) ... and hex-tiles its maps; (1.43) the picked textures' (older add-ons tiled by
-                                                  // their own rule: not asked)
-    /// <summary>(1.38) The word for the add-on (the performance region's 3484): bit 0 on, bit 1 full steps, bits 8-11 the refinement's
-    /// steps (0: none). 0 unless Lightwarden is on, one of the two options is, and the add-on knows it.</summary>
-    // (1.47) the aetherytes' own glow: the aetherytes near a place, the nearest first, at most 7; two sources joined (the object table's
-    // aetherytes and aethernet shards, and the lamp scan's glowing pieces of the aetheryte models), those within 2 m of one taken as it
+    private volatile bool testGlowStrengthsOff;
+    private volatile bool testCharaShadowOld;
+    public const uint CharaSoftAddonMinor = 135;
+    public const uint LampMapAddonMinor = 148;
+    public const uint LampMapOwnAddonMinor = 284;
+    public const uint LampsHalfAddonMinor = 208;
+    public const uint GearOneDrawAddonMinor = 207;
+    public const uint FogFineHalfAddonMinor = 206;
+    public const uint RealHalfAddonMinor = 205;
+    public const uint Step7cAddonMinor = 146;
+    private volatile bool testThicknessOld;
+    public const uint Step7bAddonMinor = 136;
+    public const uint PomAddonMinor = 138;
+    public const uint GlareAddonMinor = 147;
+    public const uint SteadyAddonMinor = 148;
+    public const uint HexAddonMinor = 143;
+    /// <summary>The word for the add-on (the performance region's 3484).</summary>
     internal static int PickAetherytes(List<(Vector3 Pos, float Radius)> found, Vector3 from, Vector4[] dst)
     {
         var kept = new List<(Vector3 Pos, float Radius)>();
@@ -1353,17 +1117,12 @@ public sealed partial class Plugin : IDalamudPlugin
 
     private readonly Vector4[] aetherytes = new Vector4[7];
     private readonly List<(Vector3 Pos, float Radius)> aetherytesFound = new();
-    internal int AetherytesNow;   // (for the status line)
+    internal int AetherytesNow;
 
-    // (framework thread) fills `aetherytes` with those within 200 m of the camera (or of the player without a camera); returns how many
-    // (1.48) the cylinder round each aetheryte that the add-on's general way dims: from 2 m under its foot to this far above (the
-    // large aetherytes' crystal and glow reach about 20 m; the shards' columns less; 40 m leaves room)
     internal const float AetheryteHeight = 40f;
-    internal const uint AeGeneralAddonMinor = 148;   // (1.48) the add-on that dims whatever the effect pass adds round one
+    internal const uint AeGeneralAddonMinor = 148;
 
-    /// <summary>(1.48) Whether an aetheryte's cylinder (radius r, height h above its foot) can be on screen: its bounding sphere against the
-    /// view's cone (the vertical field of view and aspect: the half-diagonal, plus a margin), or the camera inside the sphere. With no
-    /// camera (fov 0): yes.</summary>
+    /// <summary>Whether an aetheryte's cylinder (radius r, height h above its foot) can be on screen.</summary>
     internal static bool AetheryteInView(Vector3 pos, float r, float h, Vector3 cam, Vector3 look, float fovY, float aspect)
     {
         if (!(fovY > 0.01f && fovY < 3.1f) || !(aspect > 0.1f && aspect < 10f)) return true;
@@ -1376,7 +1135,7 @@ public sealed partial class Plugin : IDalamudPlugin
         var dist = to.Length();
         if (dist <= rad) return true;
         var ty = MathF.Tan(fovY * 0.5f);
-        var half = MathF.Atan(ty * MathF.Sqrt(1f + aspect * aspect));   // the half-diagonal angle
+        var half = MathF.Atan(ty * MathF.Sqrt(1f + aspect * aspect));
         var ang = MathF.Acos(Math.Clamp(Vector3.Dot(to / dist, dir), -1f, 1f));
         return ang <= half + MathF.Asin(Math.Clamp(rad / dist, 0f, 1f)) + 0.05f;
     }
@@ -1393,15 +1152,13 @@ public sealed partial class Plugin : IDalamudPlugin
             {
                 if (o == null || o.ObjectKind != Dalamud.Game.ClientState.Objects.Enums.ObjectKind.Aetheryte) continue;
                 if (Vector3.DistanceSquared(o.Position, from.Value) > 200f * 200f) continue;
-                if (shardsOnly && !IsShard(o.BaseId)) continue;   // (plugin 1.124) the large ones keep the game's glow
+                if (shardsOnly && !IsShard(o.BaseId)) continue;
                 aetherytesFound.Add((o.Position, Math.Max(o.HitboxRadius, 1f) + 3f));
             }
-            // (the glowing models placed in the zone's layout: the large aetherytes' crystals; not with the shards only)
             if (!shardsOnly)
                 foreach (var r in lampBake.GlowRows)
                     if (r.Path.Contains("/world/aet/", StringComparison.OrdinalIgnoreCase) && Vector3.DistanceSquared(r.Pos, from.Value) <= 200f * 200f)
                         aetherytesFound.Add((r.Pos, 4f));
-            // (1.48) only those whose cylinder can be on screen (none: the add-on copies and draws nothing)
             if (camera != null && look != null && AddonMinorNow >= AeGeneralAddonMinor)
                 aetherytesFound.RemoveAll(f => !AetheryteInView(f.Pos, Math.Clamp(f.Radius, 1f, 64f), AetheryteHeight, camera.Value, look.Value, fovY, aspect));
             AetherytesNow = PickAetherytes(aetherytesFound, from.Value, aetherytes);
@@ -1410,7 +1167,6 @@ public sealed partial class Plugin : IDalamudPlugin
         return AetherytesNow;
     }
 
-    // (plugin 1.124) an aethernet shard: the Aetheryte sheet's row for the object is not a large aetheryte (IsAetheryte false); unknown: not one
     private readonly Dictionary<uint, bool> shardOf = new();
     private bool IsShard(uint baseId)
     {
@@ -1426,14 +1182,12 @@ public sealed partial class Plugin : IDalamudPlugin
         return s;
     }
 
-    // (1.79.1 AP) the add-on knows the aetherytes' own draws (its status bit 14), so the choice of ways is offered and sent
     internal bool AeOwnKnown() => atmos.TryReadGiLamps(out var aeo) && (aeo.AeStatus & 0x4000u) != 0;
 
     internal static string AetheryteGlowStatusText(uint addonMinor, uint status, int near)
     {
         if (addonMinor < GlareAddonMinor) return $"Needs the ReShade add-on 1.47 (this one is 1.{addonMinor % 100:00}): the glow is the game's.";
         if ((status & 1u) == 0) return "Waiting for the add-on to take it up.";
-        // (1.79.1 AP) only the aetherytes' own draws
         if ((status & 1024u) != 0 && (status & 256u) != 0)
         {
             if ((status & 8u) != 0) return "The add-on couldn't build its pass, so the glow is the game's (ReShade.log says why; " + ReportThis + ").";
@@ -1451,15 +1205,13 @@ public sealed partial class Plugin : IDalamudPlugin
                 + "(untick"
                 + " \"Only the aetheryte's own glow\" to dim it the 1.48 way meanwhile)." + left;
         }
-        // (1.48) the general way: whatever the effect pass adds round an aetheryte
         if (addonMinor >= AeGeneralAddonMinor && (status & 256u) != 0)
         {
             if ((status & 8u) != 0) return "The add-on couldn't build its pass, so the glow is the game's (ReShade.log says why; " + ReportThis + ").";
             if (near == 0) return "No aetheryte within 200 m in view.";
-            // (1.56 X) at 1 the add-on does nothing at all (1.48-1.55 then said the effect pass wasn't found)
             if ((status & 2u) == 0) return $"{near} aetheryte(s) in view; at 1 the glow is the game's own (nothing copied or drawn).";
             if ((status & 32u) != 0) return $"Active: {near} aetheryte(s) in view; what the effect pass added round them dimmed last frame"
-                + $"{((status & 512u) != 0 ? " (the camera taken from the fog pass: the game drew no sky this frame, as in Fog weather)" : "")}.";   // (1.56 X)
+                + $"{((status & 512u) != 0 ? " (the camera taken from the fog pass: the game drew no sky this frame, as in Fog weather)" : "")}.";
             if ((status & 16u) != 0) return $"{near} aetheryte(s) in view; the picture before the effects was kept, but not blended back (an unexpected depth or size: " + ReportThis + ").";
             if ((status & 128u) != 0) return $"{near} aetheryte(s) in view; the scene wasn't the one expected, so nothing was dimmed (" + ReportThis + ").";
             return $"{near} aetheryte(s) in view; the game's effect pass wasn't found last frame (indoors, a loading screen?).";
@@ -1479,24 +1231,14 @@ public sealed partial class Plugin : IDalamudPlugin
         if (!enabled || addonMinor < PomAddonMinor || (!refine && !full)) return 0u;
         return 1u | (full ? 2u : 0u) | (refine ? (uint)Math.Clamp(steps, 1, 8) << 8 : 0u);
     }
-    /// <summary>(1.41) Hex tiling's part of the same word: bit 2 on, bits 12-15 the weights' power (1-10); (1.42) bits 16-23 the
-    /// judge's ease + 1 (1-101). 0 unless Lightwarden is on, the option is, and the add-on knows it.</summary>
-    /// (1.43) bit 3: picked textures only (the judge's answer not used).
+    /// <summary>Hex tiling's part of the same word.</summary>
     internal static uint HexFlagsOf(bool enabled, bool hex, int sharpness, int ease, bool automatic, uint addonMinor)
         => !enabled || !hex || addonMinor < HexAddonMinor ? 0u
            : 4u | (automatic ? 0u : 8u) | ((uint)Math.Clamp(sharpness, 1, 10) << 12) | ((uint)(Math.Clamp(ease, 0, 100) + 1) << 16);
-    // (1.36) the share the add-on gets: the setting's per cent as a fraction, 0 while the option or its contact shadows are off
     public static float ContactShareOf(bool contact, bool byDistance, float percent)
         => contact && byDistance && float.IsFinite(percent) ? Math.Clamp(percent, 0.1f, 5f) * 0.01f : 0f;
-    // debug view (add-on 0.28+): 0 normal, 1 opaque pass only, 2 glowing parts only, 3 only what's added after the
-    // opaque pass, 4 no light buffers
     private volatile int sceneView;
 
-    // Every test and debug view that changes the picture, saved or not (plugin 0.62.x; before, only the light tests): listed
-    // at the top of the window while on, and all turned off there with Clear tests. A saved one counts only while Lightwarden
-    // and its feature are on; Clear tests leaves the saved ones of features that are off as they are.
-    // (plugin 1.24) the defaults (Configuration's initializers: the user's settings since 1.24), read by every Reset button, so a
-    // Reset always matches a new settings file. Never written to.
     internal static readonly Configuration Defaults = new();
 
     private static readonly (string Name, Func<Configuration, bool> On, Action<Configuration> Off)[] SavedTests =
@@ -1507,43 +1249,41 @@ public sealed partial class Plugin : IDalamudPlugin
         ("baked lamp shadows Compare", c => c.LampBake && c.LampBakeCompare, c => c.LampBakeCompare = false),
         ("baked lamp shadows only (grey)", c => c.LampBake && c.LampBakeView, c => c.LampBakeView = false),
         ("the lights' kinds shown", c => c.LampBake && c.LampBakeShow, c => c.LampBakeShow = false),
-        ("the lamps' own light Compare", c => c.GiLamps && c.GiLampsCompare, c => c.GiLampsCompare = false),   // (plugin 1.12)
+        ("the lamps' own light Compare", c => c.GiLamps && c.GiLampsCompare, c => c.GiLampsCompare = false),
         ("the lamps' own light alone", c => c.GiLamps && c.GiLampsView, c => c.GiLampsView = false),
-        ("the lamps' bounce Compare", c => c.GiLamps && c.GiLampsBounce && c.GiLampsBounceCompare, c => c.GiLampsBounceCompare = false),   // (plugin 1.14)
+        ("the lamps' bounce Compare", c => c.GiLamps && c.GiLampsBounce && c.GiLampsBounceCompare, c => c.GiLampsBounceCompare = false),
         ("the lamps' bounce alone", c => c.GiLamps && c.GiLampsBounce && c.GiLampsBounceView, c => c.GiLampsBounceView = false),
         ("the capsules shown", c => c.CapsuleShadows && c.CapsuleShow, c => c.CapsuleShow = false),
         ("the rays under your feet shown", c => c.FootIk && c.FootIkShow, c => c.FootIkShow = false),
         ("AO is only the capsules", c => c.CapsuleShadows && c.CapsuleOnly, c => c.CapsuleOnly = false),
         ("GI: bounce light only", c => c.Gi && c.GiDebug, c => c.GiDebug = false),
         ("GI: light from glows and effects only", c => c.Gi && c.GiDebugGlow, c => c.GiDebugGlow = false),
-        ("the GI's fill light Compare", c => c.Gi && c.GiFill && c.GiFillCompare, c => c.GiFillCompare = false),   // (plugin 1.20)
+        ("the GI's fill light Compare", c => c.Gi && c.GiFill && c.GiFillCompare, c => c.GiFillCompare = false),
         ("how much sky the GI sees (grey)", c => c.Gi && c.GiFill && c.GiFillView, c => c.GiFillView = false),
         ("this frame's bounce Compare", c => c.Gi && c.GiThisFrame && c.GiThisFrameCompare, c => c.GiThisFrameCompare = false),
-        ("the GI's world cache Compare", c => c.Gi && c.WorldGi && c.WorldGiCompare, c => c.WorldGiCompare = false),   // (plugin 1.48)
+        ("the GI's world cache Compare", c => c.Gi && c.WorldGi && c.WorldGiCompare, c => c.WorldGiCompare = false),
         ("the GI's world cache view", c => c.Gi && c.WorldGi && c.WorldGiView != 0, c => c.WorldGiView = 0),
         ("reflections only", c => c.Refl && c.ReflDebug, c => c.ReflDebug = false),
-        ("better noise Compare", c => c.BetterNoise && c.BetterNoiseCompare, c => c.BetterNoiseCompare = false),   // (plugin 1.19)
+        ("better noise Compare", c => c.BetterNoise && c.BetterNoiseCompare, c => c.BetterNoiseCompare = false),
         ("better noise's passes chosen by hand", c => c.BetterNoise && c.BetterNoiseByHand, c => c.BetterNoiseByHand = false),
         ("skin Compare", c => c.Skin && c.SkinCompare, c => c.SkinCompare = false),
         ("skin and hair show only the light coming through", c => (c.SkinTransmission || c.HairTransmission) && c.SkinTransmissionTest, c => c.SkinTransmissionTest = false),
-        ("hair in the sun Compare", c => (c.HairSoftLight || c.HairSoftShadows || c.HairDepthColour) && c.HairSunCompare, c => c.HairSunCompare = false),   // (plugin 1.18)
+        ("hair in the sun Compare", c => (c.HairSoftLight || c.HairSoftShadows || c.HairDepthColour) && c.HairSunCompare, c => c.HairSunCompare = false),
         ("hair's sunlight only", c => c.HairSoftLight && c.HairSunTest, c => c.HairSunTest = false),
-        ("hair's see-through shadows Compare", c => c.HairOpacity && c.HairOpacityCompare, c => c.HairOpacityCompare = false),   // (plugin 1.40)
+        ("hair's see-through shadows Compare", c => c.HairOpacity && c.HairOpacityCompare, c => c.HairOpacityCompare = false),
         ("the flare alone", c => c.LensFlare && !c.LensInReshade && c.LensTest, c => c.LensTest = false),
-        // ((1.22 prune) sky occlusion's three: its debug view, the map kept remaking, its redraws not batched: parked)
         ("planar reflections debug view", c => c.Planar && c.ReflWater && c.PlanarDebug > 0, c => c.PlanarDebug = 0),
         ("water reflections coloured by their source", c => c.ReflWater && c.WaterSourceView, c => c.WaterSourceView = false),
-        ("the rivers' flow as colour", c => c.WaterOwn && c.WaterWaves && c.WaterFlow && c.WaterFlowView, c => c.WaterFlowView = false),   // (plugin 1.112.1)
+        ("the rivers' flow as colour", c => c.WaterOwn && c.WaterWaves && c.WaterFlow && c.WaterFlowView, c => c.WaterFlowView = false),
         ("the water parallax's shift as colour", c => c.WaterOwn && c.WaterWaves && c.WaterParallax && c.WaterParallaxView, c => c.WaterParallaxView = false),
-        ("the mist's air from above", c => c.Fog && c.FogWeather && c.FogFluid && c.FogFluidView, c => c.FogFluidView = false),   // (plugin 1.80 FM)
-        ("the fine ground fog's compare", c => c.Fog && c.FogWeather && c.FogFluid && c.FogFine && c.FogFineCompare, c => c.FogFineCompare = false),   // (plugin 1.81 FM)
-        ("the spells' shade itself", c => c.Fog && c.FogLamps && c.FogSpellLight && c.FogShadeView, c => c.FogShadeView = false),   // (1.205)
+        ("the mist's air from above", c => c.Fog && c.FogWeather && c.FogFluid && c.FogFluidView, c => c.FogFluidView = false),
+        ("the fine ground fog's compare", c => c.Fog && c.FogWeather && c.FogFluid && c.FogFine && c.FogFineCompare, c => c.FogFineCompare = false),
+        ("the spells' shade itself", c => c.Fog && c.FogLamps && c.FogSpellLight && c.FogShadeView, c => c.FogShadeView = false),
         ("only the spells' light in the mist", c => c.Fog && c.FogLamps && c.FogSpellLight && c.FogSpellLightView, c => c.FogSpellLightView = false),
         ("the spells' pushes on the mist", c => c.Fog && c.FogSpellLight && c.FogSpellPush && c.FogSpellPushView, c => c.FogSpellPushView = false),
     };
     private readonly System.Text.StringBuilder testsOn = new();
 
-    // the tests on now, for the window's banner ("" = none)
     private string TestsOnText()
     {
         var sb = testsOn;
@@ -1557,12 +1297,11 @@ public sealed partial class Plugin : IDalamudPlugin
         if (testFakeSpecOff) Add("fake highlights off");
         if (testGiOff) Add("Lightwarden GI off");
         if (testReflOff) Add("Lightwarden reflections off");
-        if (testGlowStrengthsOff) Add("the lamps' and windows' strengths ignored");   // (1.30)
-        if (testCharaShadowOld) Add("characters' shadows in the lamps' light as before");   // (1.35)
-        if (testThicknessOld) Add("contact shadows' thickness as before");   // (1.46)
-        if (overcastTestClear) Add("overcast light: as if clear");                    // (1.32)
+        if (testGlowStrengthsOff) Add("the lamps' and windows' strengths ignored");
+        if (testCharaShadowOld) Add("characters' shadows in the lamps' light as before");
+        if (testThicknessOld) Add("contact shadows' thickness as before");
+        if (overcastTestClear) Add("overcast light: as if clear");
         if (overcastTestOn) Add("overcast light: cover by hand");
-        // ((1.22 prune) the ray-tracing prototype's four tests: parked)
         if (sceneView != 0) Add("View: " + BridgeWindow.SceneViewNames[Math.Clamp(sceneView, 0, BridgeWindow.SceneViewNames.Length - 1)]);
         var shadowTests = sceneLights.ShadowTestCount;
         if (shadowTests > 0) Add($"shadow test on {shadowTests} placed light(s)");
@@ -1572,7 +1311,6 @@ public sealed partial class Plugin : IDalamudPlugin
         return sb.Length == 0 ? "" : sb.ToString();
     }
 
-    // Clear tests: every unsaved test, and the saved ones listed now
     private void ClearTests()
     {
         ClearLightTests();
@@ -1583,15 +1321,12 @@ public sealed partial class Plugin : IDalamudPlugin
             if (t.On(config)) { t.Off(config); any = true; }
         if (any) MarkConfigChanged();
     }
-    // the game's placed lights around the camera, a strength per light
     private readonly SceneLights sceneLights = new();
-    private bool lampBakeLive;          // (1.8.0 review) the bake drawing in this zone: the picks add character shadows only
+    private bool lampBakeLive;
     private uint lampBakeLiveZone = uint.MaxValue;
     private readonly Vector4[] lampFades = new Vector4[16];
     private readonly SharedBridge.LampProbe[] lampProbes = new SharedBridge.LampProbe[16];
-    // the add-on can measure the lamps' fixtures: 0.46 or later (0.45 published fewer numbers), and its probe was made
     private bool FixtureProbeUsable => bridge != null && bridge.AddonMinor >= 46 && (bridge.LampStatus & 8u) == 0;
-    // lamp light drawn by Lightwarden (add-on 0.40): for soft lamp shadows, and so lamp shadows can fade in and out
     private int LampDrawMode()
     {
         if (!LwOn || !(config.SoftLampShadows || config.LampShadows)) return 0;
@@ -1600,82 +1335,75 @@ public sealed partial class Plugin : IDalamudPlugin
     }
     private volatile bool sceneLightsShown;
     private bool sceneLightsBroken;
-    internal readonly LampBake lampBake = new();   // (1.8.0) baked lamp shadows
+    internal readonly LampBake lampBake = new();
     private bool lampBakeBroken;
     private Func<string, int>? lampBakeOverrideOf;
     private readonly List<(Vector3 Pos, LampBake.Kind Kind, bool Baked, int Override, Vector3 O0, Vector3 O1, int Origins, string Key)> lampBakeOverlay = new();
     private uint lightZone, lightZoneCached = uint.MaxValue;
     private bool lightZoneHasSettings;
     private volatile bool lightSettingsDirty = true;
-    // (plugin 1.20.1) the zone whose saved light edits apply here (SceneLights.PickSettingsZone): this zone, or the zone whose map it's a
-    // copy of (the game plays many quest cutscenes and solo duties in a copy). lightZone stays the game's zone (the lamp bake's files,
-    // SceneLights' forgetting; the night dimming's kind of place reads both); lightSettingsZone keys LightStrength, LampBakeOverride and AreaLights
     internal uint lightSettingsZone;
     private uint settingsZoneOf = uint.MaxValue, lightSettingsZoneCached = uint.MaxValue;
-    private volatile bool zoneEditsDirty = true;                          // a zone gained or lost edits (the pick may change)
-    private Dictionary<string, uint[]>? mapFamilies;                      // the sheet's Bg -> the zones with that map (read once)
+    private volatile bool zoneEditsDirty = true;
+    private Dictionary<string, uint[]>? mapFamilies;
     private readonly Dictionary<uint, (string Bg, uint Use)> zoneMapInfo = new();
-    private readonly Dictionary<uint, string> zoneNames = new();         // the light list's note: a zone's place name
+    private readonly Dictionary<uint, string> zoneNames = new();
     private bool mapFamiliesBroken;
-    // (1.72.1) the zone whose map is loaded (MapZone.cs): worked out once an update on the framework thread (UpdateMapZone), read
-    // anywhere through ZoneNow. mapZoneGame the game's own number, mapZoneLayout the loaded layout's (0: none)
     private volatile uint mapZone;
     private volatile uint mapZoneGame, mapZoneLayout;
-    private volatile int mapZoneHow;                 // MapZone.How
+    private volatile int mapZoneHow;
     private volatile string mapZoneFolder = "";
     private nint mapZoneKeyLayout, mapZoneKeyTerrain, mapZoneKeyLevel;
     private uint mapZoneKeyGame = uint.MaxValue, mapZoneKeyLayoutZone;
     private bool mapZoneKeyCut, mapZoneBroken, mapZoneLoggedOutside;
-    private Dictionary<string, uint[]>? mapFolders;   // a map's folder ("ffxiv/roc_r1/twn/r1t1") -> its zones (under zoneLock)
-    private readonly Dictionary<uint, uint> skyZoneOf = new();   // (framework thread) a zone -> the zone whose sky rule applies there
+    private Dictionary<string, uint[]>? mapFolders;
+    private readonly Dictionary<uint, uint> skyZoneOf = new();
     private bool skyCopiesWas = true;
-    /// <summary>(1.72.1) The zone to go by: the game's, or in a replayed cutscene the zone whose map is loaded.</summary>
+    /// <summary>The zone to go by.</summary>
     internal uint ZoneNow { get { var z = mapZone; return z != 0 ? z : (uint)Client.TerritoryType; } }
-    private readonly object zoneLock = new();                             // the frame update and the window both ask (SettingsZoneNow)
+    private readonly object zoneLock = new();
     private Func<string, float>? lightStrengthOf;
-    private Func<string, float>? lampDimOf;                              // (1.8.0) the night dimming's callback for SceneLights
-    private readonly Dictionary<uint, bool> nightDimZones = new();       // (1.8.0) territory -> a town, the open world or a ward
+    private Func<string, float>? lampDimOf;
+    private readonly Dictionary<uint, bool> nightDimZones = new();
     private bool nightDimHere, nightDimActive;
-    // the per-area and per-light dictionaries are edited by the window and read by the frame update
     private readonly object settingsLock = new();
     private readonly EnvHook envHook;
     private readonly LightingControls lighting = new();
-    private float nightNow, worldAmbientNow = 1f;   // day/night blend of the lighting controls (this frame)
+    private float nightNow, worldAmbientNow = 1f;
     private float camLightNow = 1f;
-    internal volatile bool depthNoJitterCompare;     // (1.184) not saved: the depth without the camera's jitter on the right half only
-    internal volatile bool lampOwnSizeCompare;       // (1.193) not saved: "Softer from a larger lamp" on the right half only
-    internal volatile bool microAfterCompare;        // (1.194) not saved: micro-shadowing after the denoiser's filter on the right half only
-    internal volatile bool godRaysFogCompare;        // (1.195) not saved: the god rays in the game's fog on the right half only
-    internal volatile bool hazeSunCompare;           // (1.195) not saved: the sun's colour in sun-lit haze and mist on the right half only
-    internal volatile bool glowHistoryCompare;       // (1.195) not saved: the glow light's history where the point was, on the right half only
-    internal volatile bool lampCloserCompare;        // (1.195) not saved: the baked lamp shadows closer to their casters, right half only
-    internal volatile bool planarMemMoreCompare;     // (1.195) not saved: "Remember more" on the mirror's right half only
-    internal volatile bool planarLightMoreCompare;   // (1.195) not saved: the mirror's light on more of it, on its right half only
-    internal volatile bool reflHistMoreCompare;      // (1.195) not saved: the reflections' history for mirror-like surfaces, right half only
-    internal volatile bool hairTipsCompare;          // (1.75.1 HS) not saved: the tips' shadow on the right half only                 // (plugin 1.15) the camera light's (this frame, before Lighting controls' switch)
-    // (1.73 LX) Follow the light: the night amount the three use (nightNow unless it's on and has a reading), its eased value, the main
-    // light read (luminance after Lightwarden's scaling), how far under a clear day it is (stops), the raw amount, and why not used
+    internal volatile bool depthNoJitterCompare;
+    internal volatile bool lampOwnSizeCompare;
+    internal volatile bool microAfterCompare;
+    internal volatile bool godRaysFogCompare;
+    internal volatile bool hazeSunCompare;
+    internal volatile bool glowHistoryCompare;
+    internal volatile bool giFilter2Compare;
+    internal volatile bool lampCloserCompare;
+    internal volatile bool planarMemMoreCompare;
+    internal volatile bool planarLightMoreCompare;
+    internal volatile bool reflHistMoreCompare;
+    internal volatile bool reflSteadyCompare;
+    internal volatile bool fogGlowShapeCompare;
+    internal volatile bool fogSkyColourCompare;
+    internal volatile bool hairTipsCompare;
     private float threeNight, followNight = float.NaN, followKey = float.NaN, followStops = float.NaN, followRaw = float.NaN;
     private string followWhy = "";
     private bool followIsMoon;
     private long followLastTick;
-    internal volatile bool followCompare;           // (1.73 LX) not saved: the three by the sun's height, as before
-    internal const float FollowBrightLum = 1.0f;    // (1.73 LX) a clear day's sun in the game's numbers (luminance; 0.98-1.37 from 7:00 to 17:00)
-    internal const float FollowMoonClearLum = 0.32f;// (1.73 LX) a clear night's moon before Moonlight (Nov 14's captures: 0.31-0.32)
-    internal const float FollowEaseSeconds = 2f;    // (1.73 LX) the amount eased (the game's 6:00 / 18:00 swap, area changes)
-    private float meterKey = float.NaN;               // (0.99) the camera meter's key (log2)
+    internal volatile bool followCompare;
+    internal const float FollowBrightLum = 1.0f;
+    internal const float FollowMoonClearLum = 0.32f;
+    internal const float FollowEaseSeconds = 2f;
+    private float meterKey = float.NaN;
     private static float Lerp(float a, float b, float t) => a + (b - a) * t;
     private readonly LampShadowSize lampSize;
-    private readonly ShadowMapSizes shadowMaps;   // (plugin 1.17) the game's shadow maps sized by Lightwarden instead of BetterShadows
-    private bool betterShadowsLoaded;             // (plugin 1.17) BetterShadows is loaded: Lightwarden's sizes stay off
-    private long betterShadowsCheckedAt;          //   when that was last looked at (Environment.TickCount64)
-    private int betterShadowsAbsentChecks;        //   (the review) checks in a row it wasn't loaded: gone only after 2, 2 s apart (Dalamud
-                                                  //   says a plugin isn't loaded while it's still unloading, its maps still in the slots)
-    private bool shadowMapsBroken;                //   its frame step threw: off for the session
-    // the shadow block version this plugin writes (v34) is read by add-on 0.46 and later; older add-ons ignore it
-    // plugin 0.62 + add-on 0.61: GPU time per feature (the add-on's prof.hpp; its lw_prof::Id order)
+    private readonly ShadowMapSizes shadowMaps;
+    private bool betterShadowsLoaded;
+    private long betterShadowsCheckedAt;
+    private int betterShadowsAbsentChecks;
+    private bool shadowMapsBroken;
     internal static readonly string[] GpuMeterNames = { "Sun shadow pass", "Skin", "AO (and capsule shadows)", "GI", "Reflections",
-        "Water reflections", "Sunlight through skin and leaves", "Hair edges", "Lamp shadows", "Lens flare", "" /* (1.22 prune) free: was Sky occlusion; skipped */, "World ambient",
+        "Water reflections", "Sunlight through skin and leaves", "Hair edges", "Lamp shadows", "Lens flare", ""  , "World ambient",
         "Planar reflections", "Wet surfaces in rain", "Ripples on water", "Fog" };
     internal static readonly string[] CpuHandlerNames = { "Frame end (present)", "Draw", "Draw (indexed)", "Draw (indirect)", "Dispatch",
         "Shader and state binds", "Buffer and texture binds", "Render target binds", "Viewport binds", "Buffer maps", "Buffer unmaps",
@@ -1683,61 +1411,48 @@ public sealed partial class Plugin : IDalamudPlugin
         "Command list resets", "Shaders created", "Shaders initialised", "Shaders destroyed", "Resources destroyed", "Views destroyed",
         "Samplers destroyed", "ReShade effects begin", "ReShade techniques", "ReShade effects reloaded", "ReShade runtime destroyed",
         "ReShade effects end", "Devices created (DX12 bridge)", "ReShade runtime created", "Buffer region copies" };
-    // (1.0) the add-on's version as it reports it: 0.<n> before 1.0, then 100 + n for 1.n ("0.100" would read wrong)
-    // ((1.101) the add-on 1.100 writes 200: 1.<minor - 100> from 200 on)
     internal static string AddonVer(uint minor) => minor >= FullVersionFrom ? $"1.{minor / 100 - 100}.{minor % 100}"
         : minor >= 200 ? $"1.{minor - 100}" : minor >= 100 ? $"{minor / 100}.{minor % 100}" : $"0.{minor}";
-    // (1.207.2) the add-on reports its full version from 1.207.2 on (100 x (100 + minor) + patch: 30702 = 1.207.2; the add-on's
-    // lightwarden_addon.cpp, blk->addon_minor); before, 294 or less. MadeForAddon: the release of the add-on this plugin was made for,
-    // raised with every release that changes the add-on (the plugin updates itself through Dalamud, the add-on is copied by hand)
     internal const uint FullVersionFrom = 10000;
-    internal const uint MadeForAddon = 30800;   // (1.208.0: AMD FSR, and 1.207.3's and 1.207.4's work, which weren't released alone; 30702: 1.207.2)
-    // (plugin 1.12.1) the add-on's version for the features from 1.9 on: the atmosphere memory's (byte 128) has said 103 since add-on 1.3
-    // (the fog's own call writes a fixed number), so 1.11's cut-outs and 1.12's lamps were never sent; the shadows block's (byte 1244)
-    // is the add-on's real one. The larger of the two
+    internal const uint MadeForAddon = 30801;
+    internal const uint GiFilter2Addon = 30801;
+    internal const uint ReflSteadyAddon = 30801;
     internal uint AddonMinorNow => Math.Max(atmos.AddonMinor, bridge?.AddonMinor ?? 0u);
-    internal const uint WaterCineAddonMinor = 148;   // (1.48) cinematic water
-    internal const uint SceneSizeAddonMinor = 231;   // (1.136) the scene's size inside the game's buffers (DLSS and FSR upscaling)
-    internal const uint DepthNoJitterAddonMinor = 272;   // (1.184) add-on 1.172.0: the depth without the camera's jitter
-    internal const uint DepthFollowAddonMinor = 273;     // (1.185) add-on 1.173.0: its edges follow the picture
-    internal const uint UnderwaterAddonMinor = 196;  // (1.97) under water: no wavy warp, the colour by distance
-    internal const uint WaterOceanAddonMinor = 187;   // (1.87 OC) the simulated sea
-    internal const uint WaterRiverOceanAddonMinor = 190;   // (1.90) the rivers on it
-    internal const uint WaterW3AddonMinor = 191;   // (1.91 W3) its foam and the light through its crests
-    internal const uint WaterStage2AddonMinor = 211;   // (1.112 WS2) the water's second stage: the rivers' flow, water parallax
-    // (1.114.1) the add-on 1.113.1 (addon_minor still 213): the fog fixes' status bit 12 says it reads 2752 bits 7 and 12-28
+    internal const uint WaterCineAddonMinor = 148;
+    internal const uint SceneSizeAddonMinor = 231;
+    internal const uint DepthNoJitterAddonMinor = 272;
+    internal const uint DepthFollowAddonMinor = 273;
+    internal const uint UnderwaterAddonMinor = 196;
+    internal const uint WaterOceanAddonMinor = 187;
+    internal const uint WaterRiverOceanAddonMinor = 190;
+    internal const uint WaterW3AddonMinor = 191;
+    internal const uint WaterStage2AddonMinor = 211;
     internal bool AddonSpells => AddonMinorNow >= 213 && (atmos.FogFixStatus & 1u) != 0 && (atmos.FogFixStatus & (1u << 12)) != 0;
-    // (1.114.3) the add-on 1.113.3: the glows' status (160) bit 18 (the spells' numbers in bits 19-31, the test light, the strength to 15.5)
     internal bool AddonSpells3 => AddonSpells && (atmos.GlowStatus & (1u << 18)) != 0;
-    // (1.114.5) the add-on 1.113.5: the fluid's status bit 9 (the spells' push strength read on a log scale to x40, 2752 bit 31)
     internal bool AddonPush40 => AddonSpells3 && (atmos.FogFluidStatus & 1u) != 0 && (atmos.FogFluidStatus & (1u << 9)) != 0;
-    internal long spellTestUntilMs;                    // (1.114.3) the test light on until then (0: off)
-    internal const uint WaterSeaKeptAddonMinor = 192;   // (1.92) its sums kept (what it cost), its rivers' and foam's constants whole; the snow's skip of white ground
-    internal const uint WaterTessAddonMinor = 186;    // (1.86 W2) the waves move the water's surface (seas and lakes)
-    internal const uint WaterWavesAddonMinor = 183;   // (1.83 W1) the water, stage 1: waves by weather and wind, the game's wave texture, our finer layer
-    // (plugin 1.20) the add-on that knows the GI's fill light and this frame's bounce ((1.22 prune) GiFillOn, the GI's fill light asked for
-    // and possible, used only by bent normals (it took them over): parked with them)
+    internal long spellTestUntilMs;
+    internal const uint WaterSeaKeptAddonMinor = 192;
+    internal const uint WaterTessAddonMinor = 186;
+    internal const uint WaterWavesAddonMinor = 183;
     internal const uint GiFillAddonMinor = 120;
-    internal const uint WorldGiAddonMinor = 148;   // (1.48) the GI's world cache
-    internal const uint GiReviewAddonMinor = 254;  // (1.164) add-on 1.154.0: the GI review's four options
-    internal const uint ShadowReviewAddonMinor = 255;   // (1.165) add-on 1.155.0: the shadows review's option
-    internal const uint EvenEdgesAddonMinor = 267;      // (1.178) add-on 1.167.0: even soft edges
-    internal const uint MicroAfterAddonMinor = 285;     // (1.194) add-on 1.185.0: micro-shadowing after the denoiser's filter
-    internal const uint LookStackAddonMinor = 286;      // (1.195) add-on 1.186.0: the audits' look items, each with its own switch
-    internal const uint ReflReviewAddonMinor = 256;     // (1.166) add-on 1.156.0: the reflections review's option
-    internal const uint WaterReviewAddonMinor = 257;    // (1.167) add-on 1.157.0: the water review's option
-    internal const uint WaterHeaveAddonMinor = 282;     // (1.190) add-on 1.182.0: the game's own heave on moved seas by its wave share
-    internal const uint SmokeSelfAddonMinor = 258;      // (1.168) add-on 1.158.0: the smoke shades itself
-    internal const uint RequiredAddonMinor = 119;   // (1.19: the shadow block v65, better noise at 3820-3827: an older add-on ignores a newer block entirely, so every shadow setting with it); (0.99: leaves lit through from behind, the atmosphere memory's bytes 1024-1151; specular anti-aliasing, snow and the lens's rain, bytes 1152-1407; fog stages 3 and 4, bytes 72-127 and 152-159; the planar mirror's constants captured as the game writes them); (0.98: the stacked depth of field, the atmosphere memory's bytes 768-1023); (0.97: the lamps in the fog, the atmosphere memory's bytes 60-68 and 144-148); (0.96: the camera, its region in Local\Lightwarden.Atmos.v1, bytes 512-767); (0.95: froxel fog stage 1, its own shared memory Local\Lightwarden.Atmos.v1; the block stays v64); (0.94: block v64, bent normals and specular occlusion in the game's ambient pass); (0.93: block v63, the shadows round: exact placement, rays towards the sun, micro-shadowing); (0.92: block v62, round D: the AO steadier over time, the GI's new denoiser); (0.91: block v61, the tonemap stage); (0.90: block v60, effects on the game's light); (0.89: block v59, effects before the UI; an older add-on ignores a newer block entirely); (0.85: rays through the scene, block v55: its section asks for 0.85 itself); 0.83: ray tracing's scene captured (block v54); 0.82: the DX12 bridge test once a frame; 0.81: the DX12 bridge test (block v53); 0.80: ripples on water (block v52, the player's position in the capsules' header); 0.79: wet surfaces in rain (block v51); 0.78: glows in the planar mirror (planar flags bit 8); 0.77: the glow light at eighth resolution (block v50); 0.74: the sun's shadow mask denoised (block v49); 0.73: rough surfaces' rays at half resolution (block v48); 0.71: the anamorphic lens flare (block v47: an older add-on ignores the whole block); 0.68: the sky drawn into the planar mirror (flags bit 7 off, status bit 20); 0.63: the planar mirror's light with the game's lamps and soft sun shadows (status bit 19); 0.62: the water's remembered sky (block v46), planar's light fitted without lamp-lit points; 0.61: GPU time per feature (block v44), planar water reflections' prototype (block v45); 0.60: sky occlusion's batched redraws, soft cover edges and smoothing, applied to characters and objects (block v43); 0.59: sky occlusion under covers, applied to the ambient light (block v42); 0.58: sky occlusion step 2a, the map made on demand, GPU timing, the sky visibility view (block v41); 0.57: sky occlusion step 1 (block v40); 0.55: the organic lens flare, optionally in ReShade (block v39); 0.54: lens flare (block v38); 0.53: the hair edges' motion and normals for Crashpad (block v37 flag bit 3); 0.52: hair (block v37; an older add-on ignores a newer block entirely)
+    internal const uint WorldGiAddonMinor = 148;
+    internal const uint GiReviewAddonMinor = 254;
+    internal const uint ShadowReviewAddonMinor = 255;
+    internal const uint EvenEdgesAddonMinor = 267;
+    internal const uint MicroAfterAddonMinor = 285;
+    internal const uint LookStackAddonMinor = 286;
+    internal const uint ReflReviewAddonMinor = 256;
+    internal const uint WaterReviewAddonMinor = 257;
+    internal const uint WaterHeaveAddonMinor = 282;
+    internal const uint SmokeSelfAddonMinor = 258;
+    internal const uint RequiredAddonMinor = 119;
     private readonly SharedBridge? bridge;
-    private readonly SceneryFx sceneryFx = new();   // (1.76 WF) the map's placed effects near the camera
-    private bool sceneryFxCapture;                   // (1.76 WF) read them now
-    // (1.76 WF) the light scale the add-on compares with: the diffuse light buffer on sunlit ground in his captures of Nov 14 16:45 and 16:46
-    // (Rhalgr's Reach 08:42, Kozama'uka 08:56: medians 0.241 and 0.218 where the sun reaches); the fill's share is a first guess
+    private readonly SceneryFx sceneryFx = new();
+    private bool sceneryFxCapture;
     internal const float SceneryFxSunDay = 0.24f, SceneryFxAmbient = 0.1f, SceneryFxReach = 3f;
     internal const uint SceneryFxAddonMinor = 176;
     private readonly string bridgeError = "";
-    private readonly CapsuleShadows? capsules;   // plugin 0.50: their own shared memory
+    private readonly CapsuleShadows? capsules;
     private readonly string capsuleError = "";
     private bool capsulesBroken;
     private readonly List<(Vector3 A, Vector3 B, float R)> capsuleOverlay = new();
@@ -1752,16 +1467,13 @@ public sealed partial class Plugin : IDalamudPlugin
     private uint publishedMode;
     private bool hiding;
 
-    // Camera cut detection: a sudden jump in camera position, direction or FoV between
-    // two frames. The shader racks focus smoothly unless this counter changes.
-    // (plugin 0.97) In CutDetector.cs (replayed on the focus clips), with fast swings and zooms no longer counted as cuts.
     private uint cutCounter;
     private readonly CutDetector cutDetector = new();
 
     private void DetectCut()
     {
         cutDetector.SwingsNotCuts = config.CutSwingsNotCuts;
-        cutDetector.Fine = state == "Cutscene";   // (1.27.2) the finer floors in cutscenes
+        cutDetector.Fine = state == "Cutscene";
         if (!haveSnapshot || !current.HasLens) { cutDetector.Reset(); return; }
         if (cutDetector.Update(current.CameraOrigin, current.CameraLookAt, current.FoV)) unchecked { cutCounter++; }
     }
@@ -1770,46 +1482,39 @@ public sealed partial class Plugin : IDalamudPlugin
     {
         var savedConfig = PluginInterface.GetPluginConfig() as Configuration ?? MigrateFromDofBridge();
         config = savedConfig ?? new();
-        if (savedConfig == null) config.FirstLook = 1;   // (1.183.3) no settings file yet: the shipped look is loaded (FirstLook.cs)
-        RetireOptions(config);   // (1.105) the options hidden in 1.105: set once to what they stay at; the compares off while their boxes are hidden
+        if (savedConfig == null) config.FirstLook = 1;
+        RetireOptions(config);
         if (config.LensLook < 2)
         {
-            // plugin 0.57: the organic flare's defaults (0.56's flare had a higher threshold and halo, and never ran)
             config.LensThreshold = 4f; config.LensHalo = 0.5f; config.LensSoftness = 1f; config.LensColour = 1f;
             config.LensLook = 2;
         }
         if (config.LampShadowRev < 2)
         {
-            // 0.39.0's default (scenery and characters) shadowed lamps inside closed lanterns with their own lantern
             if (config.LampShadowRev < 1) config.LampShadowKind = 1;
-            // 0.42: the Lamp size slider shows the lamp's width (it showed the radius), so start again from the default
             config.LampSize = 0.05f;
             config.LampShadowRev = 2;
-            try { PluginInterface.SavePluginConfig(config); } catch { /* saved later */ }
+            try { PluginInterface.SavePluginConfig(config); } catch {   }
         }
-        // (plugin 1.27.2) the saved file's one-time changes (Configuration.UpdateSaved)
         if (config.UpdateSaved())
         {
             Log.Information("Lightwarden: settings updated to version 6 (\"Follow the game's render size\" on for DLSS and FSR upscaling if it "
                 + "wasn't yet; \"Show all settings\" on in the public build; the notice about the Default look's picture owed in the public build; "
                 + "(1.207) \"Lens dirt\" at the old 0.1 to move to 0.05 once the new Lens is in ReShade).");
-            try { PluginInterface.SavePluginConfig(config); } catch { /* saved later */ }
+            try { PluginInterface.SavePluginConfig(config); } catch {   }
         }
         try { if (config.LutA.Length > 0) luts.Load(0, config.LutA); if (config.LutB.Length > 0) luts.Load(1, config.LutB); }
         catch (Exception ex) { Log.Error(ex, "Lightwarden: the LUTs couldn't be loaded."); }
-        // (plugin 1.23) the game-memory self-test first: every game-memory feature below takes its verdict and addresses from it
         try { selfTest = GameSelfTest.FromGame(Scanner, config.SelfTestUnverified); }
         catch (Exception ex)
         {
-            // (review must-fix 2) never let the self-test stop the plugin from loading: everything that touches game memory stays off
             Log.Error(ex, "Lightwarden: the game-memory self-test failed; every game-memory feature is off.");
             selfTest = GameSelfTest.Failed(config.SelfTestUnverified, ex.GetType().Name + ": " + ex.Message);
         }
         Log.Information("Lightwarden: " + selfTest.Summary());
         if (!selfTest.VerifiedBuild || selfTest.Error.Length > 0 || GameProbeTable.Features.Any(f => !selfTest.Ok(f.Feature)))
             Log.Information("Lightwarden: the game-memory self-test's report:\n" + selfTest.Report());
-        // (plugin 1.117) the shaders' watch switched off: the add-on told (it watches from the game's start until it reads this)
-        try { if (!config.PatchWatch) patchWatch.SetOff(true); } catch { /* the report says so */ }
+        try { if (!config.PatchWatch) patchWatch.SetOff(true); } catch {   }
         reader = new DofReader(selfTest);
         hider = new NativeHider(reader, Interop, selfTest);
         speaker = new SpeakerFinder(GameGui, Objects);
@@ -1818,11 +1523,9 @@ public sealed partial class Plugin : IDalamudPlugin
         try { capsules = new CapsuleShadows(); }
         catch (Exception ex) { capsuleError = ex.Message; Log.Error(ex, "Lightwarden: could not open the capsule shadows' shared memory."); }
 
-        // Each step guarded on its own (plugin 0.51): an exception escaping this callback makes NativeHider drop it for the
-        // rest of the session, silently, and everything in it would stop running before the scene.
-        Action beforeScene = () =>   // (1.21.2 cpu)
+        Action beforeScene = () =>
         {
-            PublishCapsules(true);   // catches its own errors
+            PublishCapsules(true);
             Guarded(0, "true sun angle", () => sunAngle.Apply());
             Guarded(1, "lighting (before the scene)", LightingBeforeScene);
             if (!sceneLightsBroken)
@@ -1833,17 +1536,15 @@ public sealed partial class Plugin : IDalamudPlugin
         };
         hider.BeforeScene = beforeScene;
         envHook = new EnvHook(Interop, selfTest);
-        sunAngle.Attach(Interop, selfTest);   // (0.94: its hook on the game's light hand-over goes in the first time True sun angle is on)
+        sunAngle.Attach(Interop, selfTest);
         sunAngle.OffText = selfTest.Off(GameFeature.SunRead);
-        feet.SelfTest = selfTest;   // (1.23) the animation update's address
+        feet.SelfTest = selfTest;
         lampSize = new LampShadowSize(Interop, selfTest);
-        shadowMaps = new ShadowMapSizes(Interop, selfTest);   // (plugin 1.17)
-        lensStack = new LensStack(Interop, selfTest);   // (0.93: its hook is installed the first time the stack is on in GPose)
+        shadowMaps = new ShadowMapSizes(Interop, selfTest);
+        lensStack = new LensStack(Interop, selfTest);
         envHook.Lighting = lighting;
         Framework.Update += Update;
 
-        // The window and the command last (plugin 0.62.x): the plugin is built off the game's thread, and before this the
-        // window could be drawn (or /lightwarden typed) while the hooks it shows didn't exist yet. Dispose removes them first.
         loaded = true;
         window = new BridgeWindow(this);
         windows.AddWindow(window);
@@ -1851,11 +1552,10 @@ public sealed partial class Plugin : IDalamudPlugin
         PluginInterface.UiBuilder.Draw += DrawCapsuleOverlay;
         PluginInterface.UiBuilder.Draw += DrawFeetOverlay;
         PluginInterface.UiBuilder.Draw += DrawLampBakeOverlay;
-        PluginInterface.UiBuilder.Draw += DrawGposeFocusOverlay;   // (1.29)
+        PluginInterface.UiBuilder.Draw += DrawGposeFocusOverlay;
         PluginInterface.UiBuilder.OpenMainUi += Open;
         PluginInterface.UiBuilder.OpenConfigUi += Open;
         Commands.AddHandler(Command, new CommandInfo(OnCommand) { HelpMessage = "Lightwarden: open settings. '/lightwarden on' or 'off' turns everything on or off." });
-        // (plugin 1.20.1) /lw too, the same command; if another plugin already has /lw, Lightwarden leaves it (and says so in the log)
         try
         {
             commandShortAdded = Commands.AddHandler(CommandShort, new CommandInfo(OnCommand) { HelpMessage = "Lightwarden: open settings (the same as /lightwarden; '/lw on' or 'off' turns everything on or off)." });
@@ -1865,21 +1565,14 @@ public sealed partial class Plugin : IDalamudPlugin
         Log.Information($"Lightwarden: reader: {reader.Status} hider: {hider.Status}");
     }
 
-    // set at the end of the constructor and cleared first thing in Dispose; the window and the overlay draw nothing without it
     private volatile bool loaded;
 
     private unsafe void ReleaseLighting() => lighting.Release(Gm(GameFeature.Lighting) ? EnvHook.LiveState() : null);
 
-    // only when the game memory is vouched for (plugin 0.62.x: the verified game build; 1.23: the self-test's "characters' shapes"),
-    // like every other game-memory feature: CapsuleShadows reads fixed offsets in the character (its scale factors, race and body
-    // type) and Havok's pose and skeleton layouts
     private bool CapsulesOn => LwOn && config.CapsuleShadows && capsules != null && !capsulesBroken && Gm(GameFeature.Characters);
-    // plugin 0.74: the ripples need the characters' capsules and the player's position too (published while either is on)
     private bool RipplesOn => LwOn && config.ReflWater && config.Ripples && capsules != null && !capsulesBroken && Gm(GameFeature.Characters);
 
-    // the steps of the before-scene callback, each switched off after its first exception (logged once)
     private readonly bool[] beforeSceneBroken = new bool[4];
-
 
     private static readonly Vector4 WarnColour = new(1f, 0.75f, 0.3f, 1f);
     private static void WarnText(string text)
@@ -1895,9 +1588,6 @@ public sealed partial class Plugin : IDalamudPlugin
         catch (Exception ex) { beforeSceneBroken[slot] = true; Log.Error(ex, $"Lightwarden: {what} failed right before the scene render; that step is off for this session."); }
     }
 
-    // (plugin 1.17) the game's shadow maps at Lightwarden's sizes (ShadowMapSizes): what the settings ask (lamps' character maps at
-    // 16384 in GPose when asked), kept within video memory by the add-on's reading, and never while BetterShadows is loaded (looked
-    // at every 2 s: both change the same part of the game)
     private void UpdateShadowMaps()
     {
         var now = Environment.TickCount64;
@@ -1918,11 +1608,8 @@ public sealed partial class Plugin : IDalamudPlugin
             state == "Loading", !betterShadowsGone, Math.Clamp(config.ShadowCascades, 0, 1), config.ShadowCascadeReach);
     }
 
-    // a map size from the settings: the power of two at or above it, from min to 16384
     internal static int MapSize(int v, int min) => ShadowMapSizes.MapSize(v, min);
 
-    // capsule shadows: this frame's characters as capsules, right before the world-scene render (main thread). The frame
-    // update publishes instead when the scene callback hasn't for a few frames (no scene hook, or the callback dropped).
     private int capsuleSceneFrames, capsuleUpdatesWithout;
     private void PublishCapsules(bool fromScene)
     {
@@ -1936,14 +1623,12 @@ public sealed partial class Plugin : IDalamudPlugin
         catch (Exception ex) { capsulesBroken = true; Log.Error(ex, "Lightwarden: capsule shadows failed; turned off."); }
     }
 
-    // Show the capsules: each one's outline over the game (to check they fit the bodies)
-    // (plugin 1.29) the focus in GPose: its point picked with a click or the hotkey, and marked for a moment after it moves
-    internal bool gposeFocusPicking;          // the Camera page's "Pick" is waiting for a click on the picture
-    internal long gposeFocusMarkUntil;        // the point is marked until this tick
+    internal bool gposeFocusPicking;
+    internal long gposeFocusMarkUntil;
     private bool gposeFocusHotkeyDown;
-    private bool gposeFocusRawLeft;   // (1.78.2) the left button as Windows saw it last frame
+    private bool gposeFocusRawLeft;
 
-    /// <summary>The focus for GPose as the add-on gets it: (0 not set / 1 a point / 2 a distance, the point, the area or the distance).</summary>
+    /// <summary>The focus for GPose as the add-on gets it.</summary>
     internal Vector4 GposeFocusNow()
     {
         if (!config.Enabled || state != "GPose") return default;
@@ -1952,26 +1637,23 @@ public sealed partial class Plugin : IDalamudPlugin
         {
             1 => new Vector4(1f, Or(config.GposeFocusX, 0f, 1f, 0.5f), Or(config.GposeFocusY, 0f, 1f, 0.45f), Or(config.GposeFocusArea, 0.002f, 0.5f, 0.02f)),
             2 => new Vector4(2f, 0f, 0f, Or(config.GposeFocusDistance, 0.05f, 10000f, 3f)),
-            3 => GposeAfPublished(),   // (1.160) face / eye autofocus
+            3 => GposeAfPublished(),
             _ => default,
         };
     }
 
     private void DrawGposeFocusOverlay()
     {
-        if (loaded) DrawGposeAf();   // (1.160) face / eye autofocus: the middle mouse and its mark
+        if (loaded) DrawGposeAf();
         if (!loaded || !config.Enabled || config.GposeFocus != 1 || state != "GPose") { gposeFocusPicking = false; gposeFocusHotkeyDown = false; return; }
         try
         {
             var ds = ImGui.GetIO().DisplaySize;
             if (ds.X <= 0f || ds.Y <= 0f) return;
             var now = Environment.TickCount64;
-            // the hotkey: the point goes under the mouse (once per press)
             var hotkey = config.GposeFocusHotkey && Keys[VirtualKey.F10] && Keys[VirtualKey.CONTROL] && Keys[VirtualKey.SHIFT];
             var take = hotkey && !gposeFocusHotkeyDown;
             gposeFocusHotkeyDown = hotkey;
-            // the Camera page's Pick: the next click on the picture (not on a window)
-            // (1.78.2) read through Windows too: the game keeps clicks outside Dalamud's windows, so ImGui alone never saw them
             var raw = RawMouse.Read();
             var rawClick = raw.Ok && raw.Left && !gposeFocusRawLeft;
             gposeFocusRawLeft = raw.Ok && raw.Left;
@@ -2007,7 +1689,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 dl.AddLine(c + new Vector2(0f, r), c + new Vector2(0f, r + 12f), col, w);
             }
         }
-        catch { /* the mark is only a help */ }
+        catch {   }
     }
 
     private void DrawCapsuleOverlay()
@@ -2039,11 +1721,9 @@ public sealed partial class Plugin : IDalamudPlugin
                 if (len > 0.5f) dl.AddCircle(sb, rb, edge, 20, 1.5f);
             }
         }
-        catch { /* the overlay is only a check */ }
+        catch {   }
     }
 
-    // (plugin 0.99.3) Show the rays under your feet: where each of the foot IK's rays went down (under the body, each heel and toe)
-    // and what it hit: a green dot on the ground it found, red where it found none
     private void DrawFeetOverlay()
     {
         if (!loaded || !config.Enabled || !config.FootIk || !config.FootIkShow) return;
@@ -2052,7 +1732,6 @@ public sealed partial class Plugin : IDalamudPlugin
             feet.CopyOverlay(feetOverlay, feetScreenOverlay);
             if (feetOverlay.Count == 0) return;
             var dl = ImGui.GetBackgroundDrawList();
-            // (0.99.4) the ground the screen has shown (small cyan dots: each a 5 cm cell's height)
             if (feetScreenOverlay.Count > 0)
             {
                 var scrC = ImGui.GetColorU32(new Vector4(0.3f, 0.9f, 1f, 0.8f));
@@ -2075,10 +1754,9 @@ public sealed partial class Plugin : IDalamudPlugin
                 else if (GameGui.WorldToScreen(at, out var s)) dl.AddCircle(s, 6f, missC, 12, 2f);
             }
         }
-        catch { /* the overlay is only a check */ }
+        catch {   }
     }
 
-    // (1.8.0) Show the lights' kinds: each light near you marked by what the bake found around it
     private void DrawLampBakeOverlay()
     {
         if (!loaded || !config.Enabled || !config.LampBake || !config.LampBakeShow) return;
@@ -2102,7 +1780,6 @@ public sealed partial class Plugin : IDalamudPlugin
                 var cu = ImGui.GetColorU32(col);
                 if (o.Baked) dl.AddCircleFilled(sp, 6f, cu); else dl.AddCircle(sp, 6f, cu, 12, 2f);
                 if (o.Override != 0) dl.AddCircle(sp, 10f, white, 16, 1.5f);
-                // (1.8.1) and a light at a lamp whose shadows come from its glowing shade: a line to it
                 if (o.Kind == LampBake.Kind.Between || o.Kind == LampBake.Kind.BesideLamp
                     || (o.Kind == LampBake.Kind.AtLamp && Vector3.DistanceSquared(o.O0, o.Pos) > 0.0025f))
                 {
@@ -2111,7 +1788,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 }
             }
         }
-        catch { /* the overlay is only a check */ }
+        catch {   }
     }
 
     private static string NightDimStatusText(Plugin p, Configuration c)
@@ -2128,9 +1805,7 @@ public sealed partial class Plugin : IDalamudPlugin
     {
         var b = p.lampBake;
         var text = p.lampBakeBroken ? "Stopped after an error (see the log)." : b.Status;
-        // (1.37) the ground
         if (c.LampBakeTerrain && b.TerrainStatus.Length > 0) text += " " + b.TerrainLine;
-        // (1.8.2; plugin 1.104.3 from 1 ms, with the walk through the zone's parts) its time on the game's main thread
         if (b.ScanMs >= 1f) text += string.Format(System.Globalization.CultureInfo.InvariantCulture, " (Its scan took {0:0.0} ms, {1:0.0} of it walking the zone's {2:N0} parts.)", b.ScanMs, b.WalkMs, b.Walked);
         var a = p.atmos.TryReadLampBake(out var r);
         if (!a || (r.Status & 64u) == 0) return text + " The ReShade add-on 1.8 isn't running: nothing is drawn.";
@@ -2138,7 +1813,7 @@ public sealed partial class Plugin : IDalamudPlugin
         if ((r.Status & 16u) != 0) text += " The add-on couldn't make its video memory for it.";
         if ((r.Status & 32u) != 0) text += " The add-on's bake shaders didn't compile.";
         if ((r.Status & 128u) != 0) text += " The camera's constants weren't found at the lamp draws, so no lamp was matched.";
-        if ((r.Status & 256u) != 0) text += " The add-on couldn't make the cut-outs' shaders or textures: they cast nothing.";   // (1.11)
+        if ((r.Status & 256u) != 0) text += " The add-on couldn't make the cut-outs' shaders or textures: they cast nothing.";
         else if (r.Masks > 0) text += $" The add-on has {r.Masks} see-through texture(s).";
         if ((r.Status & 2u) != 0)
             text += $" Add-on: {r.Cubes} of {r.Lamps} lamps baked{((r.Status & 4u) != 0 ? " (baking)" : "")}, {r.CubeMb} MB; last frame {r.Drawn} lamp draws "
@@ -2147,7 +1822,6 @@ public sealed partial class Plugin : IDalamudPlugin
         return text;
     }
 
-    // a capsule end's radius on screen: the largest of three world-axis offsets, projected
     private static float ScreenRadius(Vector3 p, float r, Vector2 s)
     {
         var best = 0f;
@@ -2155,7 +1829,6 @@ public sealed partial class Plugin : IDalamudPlugin
             if (GameGui.WorldToScreen(p + o * r, out var q)) best = MathF.Max(best, Vector2.Distance(q, s));
         return best;
     }
-    // the game's fake specular highlights: x Fake highlights x this area's, 0 while the test is on, 1 when off
     private float FakeSpecularNow()
     {
         if (!LwOn) return 1f;
@@ -2167,12 +1840,10 @@ public sealed partial class Plugin : IDalamudPlugin
     private unsafe void LightingFrameStart() => lighting.FrameStart(Gm(GameFeature.Lighting) ? EnvHook.LiveState() : null);
     private unsafe void LightingBeforeScene() => lighting.BeforeScene(Gm(GameFeature.Lighting) ? EnvHook.LiveState() : null);
 
-    // First run as Lightwarden: carry over the settings saved under the old DoF Bridge name.
     private static Configuration? MigrateFromDofBridge()
     {
         try
         {
-            // pluginConfigs\Lightwarden (own folder) -> pluginConfigs\DofBridge.json (old settings file)
             var configsRoot = Directory.GetParent(PluginInterface.GetPluginConfigDirectory())?.FullName ?? "";
             var oldFile = Path.Combine(configsRoot, "DofBridge.json");
             if (!File.Exists(oldFile)) return null;
@@ -2196,21 +1867,16 @@ public sealed partial class Plugin : IDalamudPlugin
     {
         switch (arguments.Trim().ToLowerInvariant())
         {
-            // (1.51) a running cost sweep stops first (every setting back), so the command's change is the one kept
             case "on": StopSweep("a command changed a setting"); config.Enabled = true; SaveConfigNow(); break;
             case "off": StopSweep("a command changed a setting"); config.Enabled = false; SaveConfigNow(); break;
             default: Open(); break;
         }
     }
 
-    // Settings changed in the window are saved once they settle (plugin 0.62.x). A slider changes them on every frame while
-    // it's dragged, and Dalamud's save (the whole config, a SQLite transaction and a flushed file, on the game's thread) on
-    // each of those frames made the game stutter. Saved when no widget is active and half a second has passed since the
-    // last change, when the window closes, and when the plugin unloads.
     private bool configDirty;
     private long configChangedTick;
-    private bool windowItemActive;   // a widget was active (a slider held, a value being typed) in the window's last frame
-    private long windowDrawTick;     // when the window was last drawn (not while it's closed or collapsed)
+    private bool windowItemActive;
+    private long windowDrawTick;
     private const long SaveDelayMs = 500;
 
     private void MarkConfigChanged()
@@ -2219,7 +1885,6 @@ public sealed partial class Plugin : IDalamudPlugin
         configChangedTick = Environment.TickCount64;
     }
 
-    // the frame update: save a change once it has settled
     private void SaveConfigIfSettled()
     {
         if (!configDirty) return;
@@ -2231,7 +1896,6 @@ public sealed partial class Plugin : IDalamudPlugin
 
     private void SaveConfigNow()
     {
-        // (1.51) never while a cost sweep has an option changed: kept for after it, when every setting is back
         if (SweepRunning) { configDirty = true; configChangedTick = Environment.TickCount64; return; }
         configDirty = false;
         try { lock (settingsLock) PluginInterface.SavePluginConfig(config); }
@@ -2247,12 +1911,6 @@ public sealed partial class Plugin : IDalamudPlugin
             || Conditions[ConditionFlag.OccupiedInCutSceneEvent]) return "Cutscene";
         if (Conditions[ConditionFlag.BetweenAreas] || Conditions[ConditionFlag.BetweenAreas51])
         {
-            // (1.103) the game sets BetweenAreas as the fade to black starts, while the old zone is still drawn: everything that goes by
-            // "Loading" (the overcast readings and the clouds with them, the true sun angle, the lighting tweaks, the area's settings...)
-            // went off then, a flash under the fade (his ask, Nov 20 00:30: "as soon as I teleport or enter a duty, everything turns off
-            // for a split second when the fade to black happens"). Now "Gameplay" is kept through the fade: up to HoldFadeSeconds from
-            // BetweenAreas, while the zone is the same and the player's object is still in the table (the zone's unloading takes it);
-            // then "Loading" as before, once the screen is black.
             var now = DateTime.UtcNow;
             betweenClear = 0;
             if (betweenSince == DateTime.MinValue)
@@ -2263,49 +1921,40 @@ public sealed partial class Plugin : IDalamudPlugin
             var hold = config.HoldThroughFade && betweenFrom == "Gameplay" && (now - betweenSince).TotalSeconds < HoldFadeSeconds
                 && Client.TerritoryType == betweenTerritory && Objects[0] != null;
             if (hold) { betweenHeldFrames++; fadeHeld = true; return "Gameplay"; }
-            betweenFrom = "";   // (once let go, not taken up again in the same loading)
+            betweenFrom = "";
             return "Loading";
         }
-        // ((review) a loading ends after several updates without the flags: a one-update gap mid-load (the two flags handing over) doesn't
-        // start a new hold)
         if (++betweenClear >= 10) betweenSince = DateTime.MinValue;
         return "Gameplay";
     }
-    private const double HoldFadeSeconds = 1.5;   // (1.103) the game's fade to black takes about a second
-    private DateTime betweenSince = DateTime.MinValue;   // (1.103) when BetweenAreas was first seen (MinValue: not now)
+    private const double HoldFadeSeconds = 1.5;
+    private DateTime betweenSince = DateTime.MinValue;
     private uint betweenTerritory;
     private string betweenFrom = "";
-    internal uint betweenHeldFrames;   // (1.103) frames kept as "Gameplay" through a fade (a running count, for the status)
-    private int betweenClear = 10;     // (review) updates in a row without BetweenAreas
-    // (review) this update's "Gameplay" is a fade held: what writes into the zone's own objects (the placed lights) goes by "Loading" as
-    // before (they are let go, put back as the game made them, while the zone is still there; none written as it unloads)
+    internal uint betweenHeldFrames;
+    private int betweenClear = 10;
     private bool fadeHeld;
 
-    // (1.21.2 cpu) the frame update
     private void Update(IFramework framework)
     {
         UpdateFrame(framework);
     }
 
-
     private void UpdateFrame(IFramework framework)
     {
-        FirstLookTick();   // (1.183.3) a first start's look (FirstLook.cs); nothing otherwise
-        PictureNoticeTick();   // (1.205.5) the notice about the Default look's picture, once (PictureNotice.cs)
+        FirstLookTick();
+        PictureNoticeTick();
         try { LightingFrameStart(); }
         catch (Exception ex) { Log.Error(ex, "Lightwarden: lighting frame start failed."); }
         state = CurrentState();
-        try { UpdateMapZone(); }   // (1.72.1) the zone whose map is loaded, before anything goes by the zone
+        try { UpdateMapZone(); }
         catch (Exception ex) { mapZoneBroken = true; mapZone = 0; Log.Warning($"Lightwarden: the loaded map's zone couldn't be read ({ex.Message}): the game's zone number is used."); }
-        try { IndoorFrame(); }     // (1.132) what is left out in an inn room, before anything is published
+        try { IndoorFrame(); }
         catch (Exception ex) { Log.Warning($"Lightwarden: the indoor rule failed this frame ({ex.Message})."); }
         haveSnapshot = reader.TryRead(out current);
-        // (1.51) the cost sweep (Diagnostics): this frame's time, the camera and the zone; it may change settings for this frame
         try { SweepFrame(); }
         catch (Exception ex) { Log.Error(ex, "Lightwarden: the cost sweep's frame failed."); }
 
-        // A cutscene "uses DoF" once any of its shots turns the game's DoF on. Older
-        // cutscenes never do, so the shader keeps plain autofocus for them.
         if (state == "Cutscene")
         {
             if (lastState != "Cutscene") authored = false;
@@ -2316,8 +1965,8 @@ public sealed partial class Plugin : IDalamudPlugin
             authored = false;
         }
         lastState = state;
-        GameOwnUpdate();  // (1.152) "The game's own picture": its hotkey (Showcase.cs); its own try/catch
-        FxUpdate();       // (1.116) ReShade controls: the hotkeys and their edits (FxTabs.cs); its own try/catch; nothing with no hotkey set
+        GameOwnUpdate();
+        FxUpdate();
 
         var mode = ModeNone;
         if (LwOn && haveSnapshot)
@@ -2329,18 +1978,15 @@ public sealed partial class Plugin : IDalamudPlugin
 
         var dofOn = haveSnapshot && current.DofOn;
         DetectCut();
-        // a feature that throws is off for this session only (plugin 0.62.x): the saved setting is left alone (it used to be
-        // unticked, and the next save of any setting made that permanent)
-        speaker.UseEyes = config.EyeFocus && Gm(GameFeature.Characters);   // (1.23) the eyes read the skeleton's raw offsets
+        speaker.UseEyes = config.EyeFocus && Gm(GameFeature.Characters);
         try { speaker.Update(config.Enabled && (config.FindSpeaker || config.Autofocus) && !speakerBroken && mode == ModeCutscene); }
         catch (Exception ex) { speakerBroken = true; Log.Error(ex, "Lightwarden: speaker lookup failed; it's off for this session."); }
-        // (plugin 0.82) what the autofocus sees (once a frame, for the director) and the director's choice
         const bool recOn = false;
         var afOn = config.Enabled && config.Autofocus && !afBroken && mode == ModeCutscene && current.HasLens;
         try
         {
-            focusScene.Raw = Gm(GameFeature.Characters);   // (1.23) its race byte and the eyes read raw offsets
-            if (((recOn || afOn) && haveSnapshot && current.HasLens) || GposeAfWanted)   // (1.160) and the GPose face / eye autofocus
+            focusScene.Raw = Gm(GameFeature.Characters);
+            if (((recOn || afOn) && haveSnapshot && current.HasLens) || GposeAfWanted)
                 focusScene.Update(current.CameraOrigin, (recOn || afOn) ? speaker.Name : "", GameGui);
             else focusScene.Clear();
             var ds = director.Set;
@@ -2353,13 +1999,11 @@ public sealed partial class Plugin : IDalamudPlugin
             ds.UseDepth = config.AfDepth; ds.DepthHidden = config.AfDepthHidden; ds.DepthObjects = config.AfDepthObjects;
             ds.DepthHeld = config.AfDepthHeld; ds.DepthShown = config.AfDepthShown; ds.TargetHint = config.AfTargetHint;
             ds.Fixes0991 = config.AfClipFixes; ds.HintFixes = config.AfHintFixes;
-            // (1.72 AF) the calmer focus
             ds.Calm = config.AfCalm; ds.CalmActor = config.AfCalmActor; ds.CalmWinner = config.AfCalmWinner; ds.CalmDepthFollow = config.AfCalmDepthFollow;
             ds.CalmNoSnaps = config.AfCalmNoSnaps; ds.CalmFNumber = config.AfCalmFNumber; ds.CalmDepthHysteresis = config.AfCalmDepthHysteresis;
             ds.CalmRackLength = config.AfCalmRackLength; ds.CalmEmptyAir = config.AfCalmEmptyAir;
-            // (0.99.1) the depth map: asked for while the director uses it, in cutscenes
             var depthWanted = !depthBroken && haveSnapshot && current.HasLens && ((afOn && config.AfDepth) || recOn
-                || GposeAfWanted);   // (1.160) the GPose face / eye autofocus: faces behind things, and clicks on things
+                || GposeAfWanted);
             depthWantedNow = depthWanted;
             try
             {
@@ -2367,7 +2011,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 var nowD = afClock.Elapsed.TotalSeconds;
                 if (!depthWanted) depthHave = false;
                 else if (depthBridge.TryRead(depthMap)) { depthHave = true; depthAt = nowD; }
-                else if (nowD - depthAt > 0.25) depthHave = false;   // none new for a quarter second (the add-on stopped): none
+                else if (nowD - depthAt > 0.25) depthHave = false;
             }
             catch (Exception ex) { depthBroken = true; depthHave = false; Log.Error(ex, "Lightwarden: the depth map failed; it's off for this session."); }
             if (afOn)
@@ -2378,7 +2022,7 @@ public sealed partial class Plugin : IDalamudPlugin
                     FoV = current.FoV, Aspect = current.AspectRatio, DofOn = current.DofOn, Authored = authored,
                     AuthFocus = current.P.FocusDistance, AuthF = current.P.FNumber, Speaker = focusScene.Speaker, Text = focusScene.Text,
                     Swing = cutDetector.LastWasSwing,
-                    Night = sunAngle.NightAmount,   // (0.99, last frame's: worked out further down)
+                    Night = sunAngle.NightAmount,
                     Depth = depthHave ? depthMap : null,
                 }, focusScene.Chars.AsSpan(0, focusScene.Count));
                 if (director.Valid && FocusScene.ToScreen(director.Point, out var uv)) afUv = uv;
@@ -2387,52 +2031,40 @@ public sealed partial class Plugin : IDalamudPlugin
             afLastCut = cutCounter;
         }
         catch (Exception ex) { afBroken = true; director.Reset(); Log.Error(ex, "Lightwarden: the autofocus failed; it's off for this session."); }
-        UiHideFrame(false);   // (1.205) Dalamud's hiding of the plugin's drawing: the GPose face / eye autofocus's part
-        GposeAfFrame();   // (1.160) the GPose face / eye autofocus (GposeFocusNow publishes it)
-        // (plugin 0.99.2) characters: the step smoothing (only in gameplay, when the self-test allows it)
+        UiHideFrame(false);
+        GposeAfFrame();
         var aloftNow = Conditions[ConditionFlag.InFlight] || Conditions[ConditionFlag.Diving] || Conditions[ConditionFlag.Swimming];
-        // (plugin 0.99.3) the foot IK: the step smoothing carries its body drop (the draw offset), so it runs for either; then the
-        // foot IK's rays for this frame (its legs are solved in the game's animation update, later in the frame)
-        var inGameplay = config.Enabled && state == "Gameplay";   // (1.23) each with its own game-memory verdict
+        var inGameplay = config.Enabled && state == "Gameplay";
         var smoothOn = inGameplay && config.StepSmoothing && Gm(GameFeature.Steps);
         var feetOn = inGameplay && config.FootIk && Gm(GameFeature.FootIk);
         steps.Frame(Interop, smoothOn || feetOn, smoothOn, config.StepOthers, (smoothOn && config.StepOthers) || (feetOn && config.FootIkOthers),
             config.StepSettle, config.StepLargest, (float)framework.UpdateDelta.TotalSeconds, aloftNow);
-        // (1.201) the ground from the world's own models: asked by the gameplay feet and the cutscene feet alike (set before both)
-        // ((review) its walk of the layout is the lamp bake's, so under the lamp bake's own game-memory verdict too)
         var worldGroundOn = config.Enabled && config.FootIkWorld && Gm(GameFeature.FootIk) && Gm(GameFeature.LampBake) && (config.FootIk || config.FootIkCut);
         feet.World = worldGround; feet.WorldOn = worldGroundOn;
-        // (1.202) stage 3's options
         feet.RollStrength = config.FootIkRoll ? Math.Clamp(float.IsFinite(config.FootIkRollStrength) ? config.FootIkRollStrength : 1f, 0f, 1f) : 0f;
         feet.SoftKnee = config.FootIkSoftKnee;
         feet.Emotes = config.FootIkEmotes;
         feet.Frame(Interop, Scanner, feetOn, config.FootIkOthers, config.FootIkSkirt, (float)framework.UpdateDelta.TotalSeconds, aloftNow, steps,
             config.FootIkWalk, config.FootIkScreen);
-        // (1.63 F) feet on the ground in cutscenes: in the plugin's "Cutscene" state only (a cutscene, or a conversation with the event
-        // camera: CurrentState's WatchingCutscene, WatchingCutscene78, OccupiedInCutSceneEvent; GPose is tested before those), not
-        // while a loading screen is up, with the gameplay feet's own self-test verdict; the camera (for who's in view) and the cut counter
         var cutFeetOn = config.Enabled && config.FootIkCut && state == "Cutscene" && !Conditions[ConditionFlag.BetweenAreas]
             && !Conditions[ConditionFlag.BetweenAreas51] && !Client.IsGPosing && Gm(GameFeature.FootIk);
         feet.CutFrame(Interop, Scanner, cutFeetOn,
             !(config.Enabled && config.FootIkCut) ? "Off: the cutscenes' own feet." : !Gm(GameFeature.FootIk) ? selfTest.Off(GameFeature.FootIk)
                 : "Waiting: only in cutscenes (not in gameplay, GPose or loading screens).",
             cutCounter, haveSnapshot && current.HasLens, current.CameraOrigin, current.CameraLookAt, current.FoV, current.AspectRatio,
-            config.FootIkCutChars, config.FootIkCutMax, config.FootIkCutResetAtCuts);   // (1.69.1) the last
-        // (1.201) ... its parts read round whoever the feet follow this frame (gameplay's characters or the cutscene's); nothing while off
-        // ((review) not through a held fade: the zone may be unloading under it, as for the lamp bake)
+            config.FootIkCutChars, config.FootIkCutMax, config.FootIkCutResetAtCuts);
         worldGround.Frame(worldGroundOn && (feetOn || cutFeetOn), state != "Not logged in" && state != "Loading" && !fadeHeld, ZoneNow, feet.GroundPoints, Data);
         sun.BuildVerified = Gm(GameFeature.SunRead);
         sunAngle.BuildVerified = Gm(GameFeature.SunRead);
         sunAngle.Enabled = LwOn && config.TrueSunAngle && !sunAngleBroken && state != "Not logged in" && state != "Loading";
         sunAngle.MinElevationDegrees = config.SunMinElevation;
-        // (1.36) the overcast light: the sun's light from higher up (last frame's cover; the hook applies it by day)
         sunAngle.LiftOn = LwOn && config.OvercastSunHigher && !sunAngleBroken && !overcastBroken && state != "Not logged in" && state != "Loading";
         sunAngle.Lift = sunAngle.LiftOn ? ovSunLift : 0f;
-        sunAngle.NightLift = sunAngle.LiftOn && config.OvercastByWeather && config.OvercastMoon ? ovSunLift : 0f;   // (1.77 OV) the moon too
+        sunAngle.NightLift = sunAngle.LiftOn && config.OvercastByWeather && config.OvercastMoon ? ovSunLift : 0f;
         sunAngle.Amount = config.SunAngleAmount;
         sunAngle.SmoothTransitions = LwOn && config.SmoothDawnDusk && state != "Not logged in" && state != "Loading";
         sunAngle.TransitionMinutes = config.DawnDuskMinutes;
-        sunAngle.Smooth = LwOn && config.SmoothSun && !sunAngleBroken && state != "Not logged in" && state != "Loading";   // (1.21.1 sun)
+        sunAngle.Smooth = LwOn && config.SmoothSun && !sunAngleBroken && state != "Not logged in" && state != "Loading";
         try { sunAngle.Apply(); }
         catch (Exception ex)
         {
@@ -2441,18 +2073,16 @@ public sealed partial class Plugin : IDalamudPlugin
         }
         lighting.BuildVerified = Gm(GameFeature.Lighting);
         var lightingOn = LwOn && state != "Not logged in" && state != "Loading";
-        // (1.32) the weather's cover and fog density, and this frame's multipliers from them (1 each unless an overcast option is on)
         try { UpdateOvercast(lightingOn); }
         catch (Exception ex)
         {
             if (!overcastBroken) Log.Error(ex, "Lightwarden: the overcast light's readings failed; off for this session.");
             overcastBroken = true; ovShadow = ovSun = ovSky = ovBounce = ovAoRadius = ovAoAmount = ovShafts = 1f;
-            ovMoon = 1f;   // (1.77 OV)
-            ovPoolOn = false; ovPoolAmount = ovPoolSoft = 0f;   // (1.78 OV)
-            ovSunLift = 0f;   // (1.36)
+            ovMoon = 1f;
+            ovPoolOn = false; ovPoolAmount = ovPoolSoft = 0f;
+            ovSunLift = 0f;
             ovRoofFill = ovRoofHaze = ovReflRough = 0f;
         }
-        // (1.48) volumetric clouds: the weather's cover eased, the settings to the add-on (bytes 3760-3855)
         try { UpdateClouds(); }
         catch (Exception ex)
         {
@@ -2460,13 +2090,10 @@ public sealed partial class Plugin : IDalamudPlugin
             cloudsBroken = true;
             try { atmos.PublishClouds(false, false, false, false, 0f, 1500f, 1500f, 0f, 0f, 1f, 1f, 1f, 30000f, 64); } catch { }
         }
-        // (1.56 C) the game's own cloud cover: the add-on's report read, its log written (a failure stops only this)
         try { CloudCoverFrame(); }
         catch (Exception ex) { if (!cloudCoverBroken) Log.Error(ex, "Lightwarden: reading the game's own cloud cover failed; off for this session."); cloudCoverBroken = true; }
-        // (1.52) the character budget: the player and the nearest characters to the add-on (bytes 1588-1791), every frame update
         try { CharaBudgetFrame(); }
         catch (Exception ex) { if (!charaBudgetBroken) Log.Error(ex, "Lightwarden: the character budget's frame failed."); charaBudgetBroken = true; }
-        // (1.80 FM) the mist's fluid: the player, his mount and the nearest characters as discs to the add-on (bytes 808-855, 1920-2039)
         try { FogFluidFrame(); }
         catch (Exception ex)
         {
@@ -2474,8 +2101,6 @@ public sealed partial class Plugin : IDalamudPlugin
             fogFluidBroken = true;
             try { atmos.PublishFogFluid(false, false, false, false, false, 1f, 15f, 0f, System.Numerics.Vector3.Zero, ReadOnlySpan<AtmosBridge.FluidDisc>.Empty, 0u); } catch { }
         }
-        // (1.82 SS) sparkle on snow and sand, steps that ripple the puddles: the settings and the steps to the add-on (1436-1471, 1496-1535,
-        // 2716-2739)
         try { SparkleFrame(); }
         catch (Exception ex)
         {
@@ -2483,57 +2108,50 @@ public sealed partial class Plugin : IDalamudPlugin
             sparkleBroken = true;
             try { atmos.PublishSparkle(false, false, false, false, false, 1f, 0.5f, 1f, 1f, false, System.Numerics.Vector3.Zero, ReadOnlySpan<AtmosBridge.StepSent>.Empty); } catch { }
         }
-        // (1.50) the weather's layers round you: the ticked ones to the add-on (bytes 3952-4031)
         try
         {
             config.WeatherLayersHidden ??= new List<ulong>();
             atmos.PublishWeatherLayers(LwOn && config.WeatherLayers && AddonMinorNow >= WeatherLayersAddonMinor, config.WeatherLayersHidden,
-                WindFlags());   // ((1.62 W) the wind when flying, in the same region: 4024)
+                WindFlags());
         }
         catch { }
         lighting.Enabled = lightingOn && config.LightingTweaks;
         nightNow = config.DayNight ? sunAngle.NightAmount : 0f;
         UpdateArea(lightingOn);
-        threeNight = nightNow;   // (1.73 LX) Follow the light: the three's night amount from the main light (its own try: off on an error)
+        threeNight = nightNow;
         try { threeNight = ThreeNight(lightingOn); }
         catch (Exception ex) { if (!followBroken) Log.Error(ex, "Lightwarden: Follow the light failed; the sun's height for this session."); followBroken = true; }
         lighting.AmbientStrengthScale = Lerp(config.AmbientStrength, config.AmbientStrengthNight, threeNight);
         lighting.MoonlightScale = config.Moonlight * areaMoonNow;
         lighting.SunlightScale = areaSunNow;
-        lighting.WeatherSunScale = ovSun;   // (1.32) the sun's light under cloud (applies whether or not the lighting controls are on)
-        lighting.WeatherMoonScale = ovMoon;   // (1.77 OV) the moon's, with "At night, the moon too" (1 otherwise)
+        lighting.WeatherSunScale = ovSun;
+        lighting.WeatherMoonScale = ovMoon;
         lighting.TestSunMoonOff = LwOn && testSunMoonOff;
         lighting.TestFillOff = LwOn && testFillOff;
-        worldAmbientNow = Lerp(config.WorldAmbient, config.WorldAmbientNight, threeNight);   // ((1.73 LX) threeNight: nightNow unless following)
-        camLightNow = Lerp(config.CameraLight, config.CameraLightNight, threeNight);   // (plugin 1.15; nightNow is 0 without DayNight)
+        worldAmbientNow = Lerp(config.WorldAmbient, config.WorldAmbientNight, threeNight);
+        camLightNow = Lerp(config.CameraLight, config.CameraLightNight, threeNight);
         lighting.ShadowCoolness = config.ShadowCoolness;
         lighting.Smooth = config.SmoothLighting;
         lighting.SmoothSeconds = config.SmoothLightingSeconds;
         lighting.DawnDuskScale = sunAngle.LightScale;
-        lampSize.ByShare = config.LampMapByShare;   // (1.37)
+        lampSize.ByShare = config.LampMapByShare;
         lampSize.Set(config.Enabled && config.LampGameMaps, config.LampGameMapScale, config.LampLiftGposeCap,
             config.Enabled ? config.LampMapNearest : 0, haveSnapshot ? current.CameraOrigin : Vector3.Zero,
             Math.Clamp(config.LampGameMapBudget, LampMapBudgetMin, LampMapBudgetMax));
-        if (!shadowMapsBroken)   // (plugin 1.17)
+        if (!shadowMapsBroken)
         {
             try { UpdateShadowMaps(); }
             catch (Exception ex) { shadowMapsBroken = true; Log.Error(ex, "Lightwarden: shadow map sizes failed; that step is off for this session."); }
         }
-        // the scene callback publishes the capsules; if it hasn't for three updates, from here (a frame behind)
         if (capsuleSceneFrames > 0) { capsuleSceneFrames = 0; capsuleUpdatesWithout = 0; }
         else if (++capsuleUpdatesWithout >= 3) PublishCapsules(false);
-        // the sun direction is only read for the Diagnostics readout now (it used to go to ReShade for
-        // FFXIV_ContactShadows.fx, which Lightwarden's own contact shadows replaced): read only while one of them wants it
-        // (plugin 0.62.x; every frame before)
         if (state == "Not logged in" || state == "Loading") sun.Clear();
         else if (sunReadoutShown
                  || (config.Enabled && config.LensFlare)
                  || (config.Enabled && config.Clouds && config.CloudsMoon)
-                 || (config.Enabled && config.SceneryFxLit) || MotesAsked) { sun.Update(); sunReadThisUpdate = true; }   // ((1.95) the motes' sun; (0.83: the flare's sun; (1.58 S) the moon's night weight; (1.76 WF) the sun now; (plugin 1.119) sent to the bridge)
+                 || (config.Enabled && config.SceneryFxLit) || MotesAsked) { sun.Update(); sunReadThisUpdate = true; }
         sunReadoutShown = false;
         UpdateSceneLights();
-        // (plugin 1.119) the sun's direction in camera space again (the physical flare places an off-screen sun by it), only while it was
-        // read this update (else zeros, as since 0.62)
         var sunSent = sunReadThisUpdate;
         sunReadThisUpdate = false;
         bridge?.Publish(mode, dofOn, authored, current.P.FocusDistance, current.P.FNumber, current.P.NearBlurRate,
@@ -2541,14 +2159,11 @@ public sealed partial class Plugin : IDalamudPlugin
             speaker.Found, speaker.ScreenUv.X, speaker.ScreenUv.Y, cutCounter, speaker.ViewDepth,
             sunSent && sun.Valid, sunSent ? sun.ViewToLight : default, sunSent && sun.Valid ? sun.WorldToLight.Y : 0f,
             sunSent ? sun.SkyView : default);
-        // (1.76 WF) the map's placed effects near the camera, and the light the add-on lights the see-through ones with
         try
         {
             var wfOn = LwOn && config.SceneryFxLit && config.Fog && config.FogEffects && state != "Not logged in" && state != "Loading";
-            // (1.113 SH2) the shafts tell spells from the map's placed effects by the same spheres: read and sent while they are on too (the
-            // region's "on" bit stays the waterfalls' own)
             var shaftsOn = LwOn && config.Fog && config.FogLamps && (
-                config.FogSpellLight && AddonSpells)   // ((1.114.1) and the spells' emitters: what lies inside the spheres is left out)
+                config.FogSpellLight && AddonSpells)
                 && state != "Not logged in" && state != "Loading";
             var camOk = haveSnapshot && current.HasLens;
             var fwd = camOk ? current.CameraLookAt - current.CameraOrigin : Vector3.UnitZ;
@@ -2566,24 +2181,23 @@ public sealed partial class Plugin : IDalamudPlugin
         UpdateTravel();
         UpdateWet();
         var (pcf, search) = SoftShadowTaps(config.SoftShadowQuality);
-        if (bridge != null) bridge.NoiseFlags = NoiseFlags(config);   // (plugin 1.19) better noise, written with the block below
-        if (bridge != null) { bridge.OvFill = ovRoofFill; bridge.OvHaze = ovRoofHaze; bridge.OvRough = ovReflRough; }   // (1.33) the overcast light's
-        if (bridge != null)   // (1.36) the contact shadows' thickness by distance
+        if (bridge != null) bridge.NoiseFlags = NoiseFlags(config);
+        if (bridge != null) { bridge.OvFill = ovRoofFill; bridge.OvHaze = ovRoofHaze; bridge.OvRough = ovReflRough; }
+        if (bridge != null)
         {
             bridge.ContactShare = ContactShareOf(config.SunContactShadows, config.SunContactByDistance, config.SunContactShare);
             bridge.LampContactShare = ContactShareOf(config.LampContact, config.LampContactByDistance, config.LampContactShare);
         }
-        var afPub = (Valid: director.Valid, Focus: director.Focus, F: director.FNumber, Uv: afUv, Shot: (uint)director.Shot);   // (1.205) the director's
-        // (1.32) the overcast light's multipliers, each held to the range the add-on takes (it reads a value out of range as its default)
-        FlarePhysToBridge();   // (plugin 1.118) the physical lens flare's fields, written with this call
+        var afPub = (Valid: director.Valid, Focus: director.Focus, F: director.FNumber, Uv: afUv, Shot: (uint)director.Shot);
+        FlarePhysToBridge();
         if (bridge != null)
             bridge.SceneFlags = (LwOn && config.FollowSceneSize ? 1u : 0u)
-                              | (GameOwnNow ? 8u : 0u)   // (1.152, add-on 1.147) bit 3: the game's own picture (ReShade's effects not drawn)
-                              | (LwOn && config.SteadyLights ? 2u : 0u)   // (1.141) steady small lights: on, strength x 255, from (m)
+                              | (GameOwnNow ? 8u : 0u)
+                              | (LwOn && config.SteadyLights ? 2u : 0u)
                               | ((uint)Math.Clamp((int)MathF.Round(Math.Clamp(config.SteadyLightsStrength, 0f, 1f) * 255f), 0, 255) << 8)
                               | ((uint)Math.Clamp((int)MathF.Round(config.SteadyLightsFrom), 1, 255) << 16)
-                              | (LwOn && config.LongerHistory ? 4u : 0u)   // (1.143) longer history at a smaller render size: on, strength x 255
-                              | ((uint)Math.Clamp((int)MathF.Round(Math.Clamp(config.LongerHistoryStrength, 0f, 1f) * 255f), 0, 255) << 24);   // (1.136) written by PublishShadows
+                              | (LwOn && config.LongerHistory ? 4u : 0u)
+                              | ((uint)Math.Clamp((int)MathF.Round(Math.Clamp(config.LongerHistoryStrength, 0f, 1f) * 255f), 0, 255) << 24);
         bridge?.PublishShadows(enabled: LwOn && config.SoftShadows, softness: ovShadow != 1f ? Math.Clamp(config.SoftShadowSize * ovShadow, 0f, 10f) : config.SoftShadowSize, sharpest: config.SoftShadowSharpest,
             maxCaster: config.SoftShadowMaxDistance, pcfTaps: pcf, searchTaps: search,
             compare: config.SoftShadowCompare, temporal: config.SoftShadowTemporal, slopeBias: config.SoftShadowSlopeBias, constBiasMetres: config.SoftShadowBiasMm / 1000f,
@@ -2595,7 +2209,7 @@ public sealed partial class Plugin : IDalamudPlugin
             aoQuality: config.AoQuality, aoMode: config.AoMode, aoFilter: config.AoFilter,
             gi: LwOn && config.Gi && !testGiOff && sceneView != 4, giIntensity: ovBounce != 1f ? Math.Clamp(config.GiIntensity * ovBounce, 0f, 8f) : config.GiIntensity,
             giRadius: config.GiLamps && config.GiLampsBounce && config.GiLampsBounceNear && LampsBounceDrawn()
-                ? Math.Min(config.GiRadius, 1f) : config.GiRadius,   // (plugin 1.14: the SSGI to contact range while the lamps' bounce draws)
+                ? Math.Min(config.GiRadius, 1f) : config.GiRadius,
             giThickness: config.GiThickness,
             giQuality: config.GiQuality, giDebug: config.GiDebugGlow ? 2u : config.GiDebug ? 1u : 0u, giBounce: config.GiBounce,
             refl: LwOn && config.Refl && !testReflOff, reflIntensity: config.ReflIntensity, reflQuality: config.ReflQuality, reflDebug: config.ReflDebug,
@@ -2606,8 +2220,8 @@ public sealed partial class Plugin : IDalamudPlugin
             worldAmbient: LwOn && testWorldAmbientOff ? 0f
                 : ovSky != 1f ? Math.Clamp((config.LightingTweaks ? worldAmbientNow * areaAmbientNow : 1f) * ovSky, 0f, 2f)
                 : LwOn && config.LightingTweaks ? worldAmbientNow * areaAmbientNow : 1f, giEffects: config.GiEffects,
-            giGlow: config.GiGlow, giFalloff: config.GiFalloff, waterHaze: config.WaterHaze,   // ((1.22 prune) waterGame: parked)
-            sceneDebug: LwOn ? (uint)(sceneView == 5 && AddonMinorNow < AoSmoothAddonMinor ? 0 : Math.Clamp(sceneView, 0, 5)) : 0u,   // ((1.151) 5: the AO alone)
+            giGlow: config.GiGlow, giFalloff: config.GiFalloff, waterHaze: config.WaterHaze,
+            sceneDebug: LwOn ? (uint)(sceneView == 5 && AddonMinorNow < AoSmoothAddonMinor ? 0 : Math.Clamp(sceneView, 0, 5)) : 0u,
             giGlowShadows: config.GiGlowShadows, giGlowSoft: config.GiGlowShadowSoft, giGlowThick: config.GiGlowShadowThick, giGlowMinHeight: config.GiGlowShadowMinHeight,
             waterSky: config.WaterSky ? config.WaterSkyBrightness : 0f,
             fakeSpec: FakeSpecularNow(), lampMode: LampDrawMode(),
@@ -2625,18 +2239,16 @@ public sealed partial class Plugin : IDalamudPlugin
             transStrength: config.SkinTransmissionStrength, transReach: config.SkinTransmissionReach, charaLiftMm: LwOn ? config.SoftShadowCharaLift : 0f,
             transLampFlags: (LwOn && config.SkinTransmissionLamps ? 1u : 0u) | (LwOn && config.SkinTransmissionLamps && transLampsCompare ? 2u : 0u)
                 | (LwOn && config.SkinTransmissionLights && AddonMinorNow >= TransLightsAddonMinor
-                    ? 4u | (transLightsCompare ? 8u : 0u) | ((uint)Math.Clamp(config.SkinTransmissionLightsMax, 1, 8) << 4) : 0u),   // (1.131) bits 2-7   // (1.79 TL)
+                    ? 4u | (transLightsCompare ? 8u : 0u) | ((uint)Math.Clamp(config.SkinTransmissionLightsMax, 1, 8) << 4) : 0u),
             transLampStrength: config.SkinTransmissionLampsStrength,
             hairFlags: (LwOn && config.HairTransmission ? 1u : 0u) | (LwOn && config.HairEdgesMatch ? 2u : 0u)
                 | (LwOn && config.HairEdgesInDepth ? 4u : 0u)
                 | (LwOn && config.HairEdgesInDepth && config.HairEdgesSource ? 8u : 0u)
-                | (LwOn && config.HairEdgesMatch && config.HairTipsShadow ? 16u : 0u)   // (1.75.1 HS) the tips take the core's shadow
+                | (LwOn && config.HairEdgesMatch && config.HairTipsShadow ? 16u : 0u)
                 | (LwOn && config.HairEdgesMatch && config.HairTipsShadow && hairTipsCompare ? 32u : 0u)
-                // (1.184, add-on 1.172) the depth without the camera's jitter: on, its compare, how much ((amount + 2) x 50 in a byte)
                 | (LwOn && config.DepthNoJitter ? 256u : 0u) | (LwOn && config.DepthNoJitter && depthNoJitterCompare ? 512u : 0u)
                 | ((uint)Math.Clamp((int)MathF.Round((Math.Clamp(float.IsFinite(config.DepthNoJitterAmount) ? config.DepthNoJitterAmount : 1f,
                     -1.5f, 1.5f) + 2f) * 50f), 0, 255) << 16)
-                // (1.185, add-on 1.173) its edges follow the picture: on, the least difference (/ 0.5 x 255 in a byte)
                 | (LwOn && config.DepthNoJitter && config.DepthFollowPicture ? 1024u : 0u)
                 | ((uint)Math.Clamp((int)MathF.Round(Math.Clamp(float.IsFinite(config.DepthFollowMargin) ? config.DepthFollowMargin : 0.15f,
                     0.02f, 0.5f) / 0.5f * 255f), 0, 255) << 24),
@@ -2644,24 +2256,25 @@ public sealed partial class Plugin : IDalamudPlugin
             hairDepthCoverage: config.HairEdgesDepthCoverage,
             flareFlags: (LwOn && config.LensFlare ? 1u : 0u) | (LwOn && config.LensHideGameFlare ? 2u : 0u)
                 | (config.LensInReshade ? 4u : 0u) | (config.LensTest && !config.LensInReshade ? 8u : 0u),
-            gameGlare: LwOn ? config.GameGlare : 1f,   // (1.47)
+            gameGlare: LwOn ? config.GameGlare : 1f,
             flareStrength: config.LensStrength, flareThreshold: config.LensThreshold, flareGhosts: config.LensGhosts, flareHalo: config.LensHalo,
             flareSoftness: config.LensSoftness, flareColour: config.LensColour, flareFringe: config.LensFringe,
             flareOval: config.LensOval, flareStreak: config.LensStreak, flareStreakLength: config.LensStreakLength, flareStreakColour: config.LensStreakColour,
             flareSun: config.LensSun, flareOther: config.LensOther, flareFavour: config.LensFavour, flareLimit: config.LensCrowd,
             flareSunOn: sun.SunInFront, flareSunOnly: config.LensSunOnlyGhosts, flareSunU: sun.SunUv.X, flareSunV: sun.SunUv.Y,
             postFlags: (config.PostBeforeUi ? 1u : 0u) | (config.PostKeepAlpha ? 2u : 0u) | (config.PostMotion ? 4u : 0u) | (config.PostScene ? 8u : 0u)
-                | (config.PostHandOff ? 16u : 0u),   // (1.28) the frame before the UI handed to OptiScaler
-            reflFlags: (config.ReflReuse ? 2u : 0u) | (config.ReflBright ? 4u : 0u) | (config.ReflGear ? 8u : 0u)   // ((1.22 prune) bit 0, ReflHalfRough: parked, free)
-                | (config.ReflFixes ? 16u : 0u) | (config.ReflFixes && config.ReflFixesCompare ? 32u : 0u)   // (plugin 1.9)
-                | (config.ReflFixes && config.ReflProbe ? 64u : 0u)   // (plugin 1.10)
-                | (config.ReflGear && config.ReflGearOneDraw && AddonMinorNow >= GearOneDrawAddonMinor ? 128u : 0u)   // (plugin 1.108)
-                | (config.ReflHistEdges ? 256u : 0u)    // (plugin 1.172) the history kept inside edges
-                | (config.ReflHistEdges && config.ReflHistMore && AddonMinorNow >= LookStackAddonMinor ? 512u | (reflHistMoreCompare ? 1024u : 0u) : 0u),   // (1.195)
+                | (config.PostHandOff ? 16u : 0u),
+            reflFlags: (config.ReflReuse ? 2u : 0u) | (config.ReflBright ? 4u : 0u) | (config.ReflGear ? 8u : 0u)
+                | (config.ReflFixes ? 16u : 0u) | (config.ReflFixes && config.ReflFixesCompare ? 32u : 0u)
+                | (config.ReflFixes && config.ReflProbe ? 64u : 0u)
+                | (config.ReflGear && config.ReflGearOneDraw && AddonMinorNow >= GearOneDrawAddonMinor ? 128u : 0u)
+                | (config.ReflHistEdges ? 256u : 0u)
+                | (config.ReflHistEdges && config.ReflHistMore && AddonMinorNow >= LookStackAddonMinor ? 512u | (reflHistMoreCompare ? 1024u : 0u) : 0u)
+                | (config.ReflSteady && AddonMinorNow >= ReflSteadyAddon ? 2048u | (reflSteadyCompare ? 4096u : 0u)
+                    | ((uint)Math.Clamp(MathF.Round(config.ReflSteadyStrength * 100f), 0f, 200f) << 13) : 0u),
             shadowFlags: config.SoftShadowDenoise ? 1u : 0u,
             wetFlags: LwOn && config.Wet ? 1u | (config.WetGameMask && !wetTest && !wetDropsTest ? 2u : 0u) | (config.WetRings ? 4u : 0u) | (wetView ? 8u : 0u)
-                | 16u | ((uint)Math.Clamp(MathF.Round(rainLevel * 255f), 0f, 255f) << 8)   // (1.20.1) the rain now: the rings follow it
-                // (1.31) bit 6: the game's own wetness asked for; bit 5 with bits 16-23 and 24-31: the first drops' share and a spot's wetness
+                | 16u | ((uint)Math.Clamp(MathF.Round(rainLevel * 255f), 0f, 255f) << 8)
                 | (config.WetFollowGame ? 64u : 0u)
                 | (wetDrops > 0f ? 32u | ((uint)Math.Clamp(MathF.Round(wetDrops * 255f), 1f, 255f) << 16)
                                          | ((uint)Math.Clamp(MathF.Round(Math.Clamp(config.WetStrength, 0f, 1f) * 255f), 0f, 255f) << 24) : 0u) : 0u,
@@ -2669,84 +2282,77 @@ public sealed partial class Plugin : IDalamudPlugin
             rippleFlags: RipplesOn ? (1u | (config.RipplesWakes && AddonMinorNow >= RipplesWakesAddonMinor ? 2u : 0u)
                                       | (config.RipplesBow && AddonMinorNow >= RipplesWakesAddonMinor
                                          ? 4u | ((uint)Math.Clamp(MathF.Round((float.IsFinite(config.RipplesBowStrength) ? config.RipplesBowStrength : 1f) * 100f), 0f, 250f) << 8) : 0u)
-                                      | (config.RipplesFar && config.RipplesRain && AddonMinorNow >= RipplesFarAddonMinor   // (1.175) bit 3, its strength x 100 in bits 16-23
+                                      | (config.RipplesFar && config.RipplesRain && AddonMinorNow >= RipplesFarAddonMinor
                                          ? 8u | ((uint)Math.Clamp(MathF.Round((float.IsFinite(config.RipplesFarStrength) ? config.RipplesFarStrength : 1f) * 100f), 0f, 200f) << 16) : 0u)) : 0u, rippleStrength: config.RipplesStrength, rippleRain: config.RipplesRain ? rainLevel : 0f,
-            // ((1.22 prune) bit 0, GiGlowEighth: parked, free; bit 1, the new denoiser, always set: an add-on before 1.22 would otherwise fall back to
-            // the old denoiser, which 1.22's add-on no longer has (it ignores the bit))
-            giFlags: 2u | (config.GiGlowShadowReuse ? 4u : 0u) | (config.GiDepthOnePass ? 0u : 8u)   // (1.26) bit 3: the depth pass's eight dispatches
-                | (config.GiMovingHistory && AddonMinorNow >= GiReviewAddonMinor ? 16u : 0u)              // (1.164) bit 4: moving characters keep their GI
-                | (config.GiGlowHistoryFollow && AddonMinorNow >= LookStackAddonMinor ? 32u | (glowHistoryCompare ? 64u : 0u) : 0u),   // (1.195) bits 5, 6
-            aoFlags: (config.AoTemporal ? 2u : 0u) | (AoSmoothAsked ? 4u | (config.AoSmoothCharaCompare ? 8u : 0u) : 0u)   // ((1.151) bits 2, 3)
+            giFlags: 2u | (config.GiGlowShadowReuse ? 4u : 0u) | (config.GiDepthOnePass ? 0u : 8u)
+                | (config.GiMovingHistory && AddonMinorNow >= GiReviewAddonMinor ? 16u : 0u)
+                | (config.GiGlowHistoryFollow && AddonMinorNow >= LookStackAddonMinor ? 32u | (glowHistoryCompare ? 64u : 0u) : 0u)
+                | (!PublicBuild && config.GiFilter2 && AddonMinorNow >= GiFilter2Addon ? 128u | (giFilter2Compare ? 256u : 0u)
+                    | ((uint)Math.Clamp(MathF.Round((float.IsFinite(config.GiFilter2Strength) ? config.GiFilter2Strength : 1f) * 100f), 0f, 200f) << 9) : 0u),
+            aoFlags: (config.AoTemporal ? 2u : 0u) | (AoSmoothAsked ? 4u | (config.AoSmoothCharaCompare ? 8u : 0u) : 0u)
                 | (AoGroundAsked ? 16u | (config.AoSmoothGroundCompare ? 32u : 0u)
-                    | ((uint)Math.Clamp((int)MathF.Round(config.AoSmoothGroundAmount * 255f), 1, 255) << 8) : 0u)   // ((1.207.3) 4, 5, 8-15)
-                | (AoFoliageShown && AddonMinorNow >= AoFoliageAddon ? 64u                                                         // ((1.208.0) 6, 16-23, 24-31)
+                    | ((uint)Math.Clamp((int)MathF.Round(config.AoSmoothGroundAmount * 255f), 1, 255) << 8) : 0u)
+                | (AoFoliageShown && AddonMinorNow >= AoFoliageAddon ? 64u
                     | (uint)Math.Clamp((int)MathF.Round((float.IsFinite(config.AoGrass) ? config.AoGrass : 1f) * 100f), 0, 200) << 16
                     | (uint)Math.Clamp((int)MathF.Round((float.IsFinite(config.AoLeaves) ? config.AoLeaves : 1f) * 100f), 0, 200) << 24 : 0u),
             shadowFlags2: (config.SoftShadowExact ? 1u : 0u) | (config.SoftShadowRays ? 2u : 0u) | (config.MicroShadows ? 4u : 0u)
-                | (config.SunContactFine && AddonMinorNow >= ShadowReviewAddonMinor ? 8u : 0u)   // (1.165) bit 3: finer near the contact
-                | (config.SunEvenEdges && AddonMinorNow >= EvenEdgesAddonMinor   // (1.178) bit 4: even soft edges, its strength x 100 in bits 8-15
+                | (config.SunContactFine && AddonMinorNow >= ShadowReviewAddonMinor ? 8u : 0u)
+                | (config.SunEvenEdges && AddonMinorNow >= EvenEdgesAddonMinor
                    ? 16u | ((uint)Math.Clamp(MathF.Round((float.IsFinite(config.SunEvenEdgesStrength) ? config.SunEvenEdgesStrength : 1f) * 100f), 0f, 100f) << 8) : 0u)
-                // (1.194) bit 5: micro-shadowing after the denoiser's filter, how much x 100 in bits 16-23; bit 6 its compare
                 | (config.MicroShadows && config.MicroShadowsAfterDenoise && config.SoftShadowDenoise && AddonMinorNow >= MicroAfterAddonMinor
                    ? 32u | (microAfterCompare ? 64u : 0u)
                      | ((uint)Math.Clamp(MathF.Round((float.IsFinite(config.MicroShadowsAfterStrength) ? config.MicroShadowsAfterStrength : 1f) * 100f), 0f, 100f) << 16)
                    : 0u),
             shadowRays: SoftShadowRayCount(config.SoftShadowQuality).Rays, shadowRaySteps: SoftShadowRayCount(config.SoftShadowQuality).Steps,
             microStrength: config.MicroShadowStrength,
-            // ((1.22 prune) bentFlags, bentStrength, bentSpec: bent normals parked, their bytes (3804-3819) freed)
-            profFlags: (config.GpuMeter ? 1u : 0u) | (config.CpuMeter ? 2u : 0u),   // ((1.22 prune) skyFlags, skyRange, skyBudget, skyStrength: parked)
+            profFlags: (config.GpuMeter ? 1u : 0u) | (config.CpuMeter ? 2u : 0u),
             planarFlags: (LwOn && config.ReflWater && config.Planar
                 ? 1u | ((uint)Math.Clamp(config.PlanarDebug, 0, 3) << 1) | (config.PlanarWater ? 8u : 0u) | (config.PlanarWater && config.PlanarFirst ? 16u : 0u) | (config.PlanarFull ? 32u : 0u)
                      | (config.PlanarSky ? 0u : 128u) | (config.PlanarWater && config.PlanarGlows ? 256u : 0u) : 0u)
                 | (LwOn && config.ReflWater && config.WaterSourceView ? 64u : 0u)
-                | (LwOn && config.ReflWater && config.Planar && config.PlanarWater && config.PlanarFillGaps && AddonMinorNow >= PlanarFillAddonMinor ? 512u : 0u)   // (1.125)
+                | (LwOn && config.ReflWater && config.Planar && config.PlanarWater && config.PlanarFillGaps && AddonMinorNow >= PlanarFillAddonMinor ? 512u : 0u)
                 | (LwOn && config.ReflWater && config.PlanarWhereView && AddonMinorNow >= PlanarFillAddonMinor ? 2048u : 0u)
                 | (LwOn && config.ReflWater && config.Planar && config.PlanarWater && config.PlanarFillGaps && config.PlanarMemory
-                   && AddonMinorNow >= PlanarMemAddonMinor ? 1024u | (MemSecondsCode(config.PlanarMemorySeconds, AddonMinorNow) << 12) : 0u)   // (1.126)
+                   && AddonMinorNow >= PlanarMemAddonMinor ? 1024u | (MemSecondsCode(config.PlanarMemorySeconds, AddonMinorNow) << 12) : 0u)
                 | (LwOn && config.ReflWater && config.WaterSky && config.WaterSkyMemory && config.FarMemory
-                   && AddonMinorNow >= FarMemAddonMinor ? 65536u : 0u)   // (1.127)
+                   && AddonMinorNow >= FarMemAddonMinor ? 65536u : 0u)
                 | (LwOn && config.ReflWater && config.Planar && config.PlanarWater && config.PlanarSmooth
-                   && AddonMinorNow >= ReflReviewAddonMinor ? 131072u : 0u)   // (1.166) bit 17: smoother mirror on calm water
+                   && AddonMinorNow >= ReflReviewAddonMinor ? 131072u : 0u)
                 | (LwOn && config.ReflWater && config.WaterPpr && AddonMinorNow >= PprAddonMinor
-                   ? 262144u | ((uint)Math.Clamp(config.WaterPprFill, 0, 7) << 19) : 0u)   // (1.170) bit 18: pixel-projected reflections, 19-21
+                   ? 262144u | ((uint)Math.Clamp(config.WaterPprFill, 0, 7) << 19) : 0u)
                 | (LwOn && config.ReflWater && config.WaterSteadySlopes && AddonMinorNow >= PprAddonMinor
-                   ? 4194304u | ((uint)Math.Clamp((config.WaterSlopeBlend + 1) / 3, 0, 7) << 23) : 0u)    // (1.170) bits 22-25
-                // (1.195, add-on 1.186) bit 26 "Remember more" (27 its compare), bit 28 the mirror's light on more of it (29 its compare)
+                   ? 4194304u | ((uint)Math.Clamp((config.WaterSlopeBlend + 1) / 3, 0, 7) << 23) : 0u)
                 | (LwOn && config.ReflWater && config.Planar && config.PlanarWater && config.PlanarFillGaps && config.PlanarMemory && config.PlanarMemoryMore
                    && AddonMinorNow >= LookStackAddonMinor ? (1u << 26) | (planarMemMoreCompare ? 1u << 27 : 0u) : 0u)
                 | (LwOn && config.ReflWater && config.Planar && config.PlanarWater && config.PlanarLightMore
                    && AddonMinorNow >= LookStackAddonMinor ? (1u << 28) | (planarLightMoreCompare ? 1u << 29 : 0u) : 0u),
             waterFlags: (config.WaterSky && config.WaterSkyMemory ? 1u : 0u) | ((skyEpoch & 0xFFu) << 8)
                 | (((uint)(travelMetres * 10.0) & 0xFFFFu) << 16),
-            afFlags: (afPub.Valid ? 1u : 0u) | (director.CutNow ? 2u : 0u), afFocus: afPub.Focus, afFNumber: afPub.F,   // (1.71 TL) afPub
+            afFlags: (afPub.Valid ? 1u : 0u) | (director.CutNow ? 2u : 0u), afFocus: afPub.Focus, afFNumber: afPub.F,
             afU: afPub.Uv.X, afV: afPub.Uv.Y, afShot: afPub.Shot);
-        // (plugin 0.90, add-on 0.95) the fog, through its own shared memory; (0.94) stages 3 and 4, the weather's values for now
         var fogExtra = FogWeatherNow(out var fogHazeMul);
-        fogExtra.Glows = config.FogGlows; fogExtra.GlowBright = config.FogGlowBright;   // (plugin 0.95)
-        // (1.113 SH2) shafts from spells and glows: only to an add-on that reads them (an older one would take nothing from bits 13-31 anyway)
-        float keepS = IndoorKeep(4), keepG = IndoorKeep(1), keepWx = IndoorKeep(0);   // (1.132) in an inn room: shafts, ground mists, the weather's
-        // (1.114.1) only to the add-on 1.113.1 (its status bit 12; 1.113.0 reads none of these bits and the strength as 0-1)
+        fogExtra.Glows = config.FogGlows; fogExtra.GlowBright = config.FogGlowBright;
+        float keepS = IndoorKeep(4), keepG = IndoorKeep(1), keepWx = IndoorKeep(0);
         var spellsOk = AddonSpells;
         fogExtra.ShaftsStrength2 = spellsOk;
         fogExtra.ShadeView = spellsOk && config.FogShadeView && config.FogLamps && config.FogSpellLight;
         fogExtra.SpellLight = spellsOk && config.FogLamps && config.FogSpellLight;
         fogExtra.SpellLightCompare = config.FogSpellLightCompare; fogExtra.SpellLightView = config.FogSpellLightView;
         fogExtra.SpellLightStrength = config.FogSpellLightStrength;
-        fogExtra.SpellLightScale2 = AddonSpells3;   // (1.114.3) 0-15.5 only to the add-on 1.113.3
+        fogExtra.SpellLightScale2 = AddonSpells3;
         fogExtra.SpellTest = AddonSpells3 && spellTestUntilMs > Environment.TickCount64;
         fogExtra.SpellPush = config.FogSpellPush && config.FogFluid; fogExtra.SpellPushHeat = config.FogSpellPushHeat;
         fogExtra.SpellPushView = config.FogSpellPushView; fogExtra.SpellPushStrength = config.FogSpellPushStrength;
-        fogExtra.SpellPushLog = AddonPush40;   // (1.114.5) to x40 only to the add-on 1.113.5
-        fogExtra.Transparents = config.FogTransparents;   // (0.98, fog transparents)
-        fogExtra.Effects = config.FogEffects;             // (0.99.5, effects in our fog)
-        fogExtra.EffectsLit = config.FogEffectsLit;       // (0.99.6, lit by the fog's light)
+        fogExtra.SpellPushLog = AddonPush40;
+        fogExtra.Transparents = config.FogTransparents;
+        fogExtra.Effects = config.FogEffects;
+        fogExtra.EffectsLit = config.FogEffectsLit;
         fogExtra.EffectsLamps = config.FogEffectsLamps;
         fogExtra.EffectsShade = config.FogEffectsShade;
-        fogExtra.PrecipLit = config.FogPrecip;            // (1.1, rain and snow lit by the fog's light)
+        fogExtra.PrecipLit = config.FogPrecip;
         fogExtra.PrecipLamps = config.FogPrecipLamps;
         fogExtra.PrecipShade = config.FogPrecipShade;
-        fogExtra.SnowWord = GameSnowWord;                 // (1.145) the game's snowflakes' size and amount (fog on or off)
-        // (1.18) the fog's fixes, and smoke lit by the fog (its own glow eased toward "Own glow at night" by the night)
+        fogExtra.SnowWord = GameSnowWord;
         fogExtra.HistoryClamp = config.FogHistoryClamp; fogExtra.ClampWidth = config.FogClampWidth; fogExtra.MissSamples = config.FogMissSamples;
         fogExtra.JumpTest = config.FogJumpTest; fogExtra.JumpMetres = config.FogJumpMetres; fogExtra.JumpDegrees = config.FogJumpDegrees;
         fogExtra.Smooth = config.FogSmooth; fogExtra.LampBake = config.FogLampBake;
@@ -2756,27 +2362,20 @@ public sealed partial class Plugin : IDalamudPlugin
         if (!ReferenceEquals(fogSmokeDenyText, config.FogSmokeDeny)) { fogSmokeDenyText = config.FogSmokeDeny; fogSmokeDeny = ParseCrcList(config.FogSmokeDeny); }
         if (!ReferenceEquals(fogSmokeAllowText, config.FogSmokeAllow)) { fogSmokeAllowText = config.FogSmokeAllow; fogSmokeAllow = ParseCrcList(config.FogSmokeAllow); }
         fogExtra.SmokeDeny = fogSmokeDeny; fogExtra.SmokeAllow = fogSmokeAllow;
-        // (1.56 X) glows fade in the fog, dust takes the fog (an older add-on ignores 200-223)
         fogExtra.GlowFade = config.FogGlowFade; fogExtra.GlowStrength = config.FogGlowStrength; fogExtra.DustFog = config.FogDustFog;
-        fogExtra.SmokeSelf = config.FogEffectsLit && config.FogSmokeSelf; fogExtra.SmokeSelfStrength = config.FogSmokeSelfStrength;   // (1.168)
+        fogExtra.GlowShape = LwOn && config.FogGlowShape && AddonMinorNow >= ReflSteadyAddon; fogExtra.GlowShapeCompare = fogGlowShapeCompare;
+        fogExtra.GlowShapeTight = config.FogGlowShapeTight; fogExtra.GlowShapeBright = config.FogGlowShapeBright;
+        fogExtra.SmokeSelf = config.FogEffectsLit && config.FogSmokeSelf; fogExtra.SmokeSelfStrength = config.FogSmokeSelfStrength;
         if (!ReferenceEquals(fogGlowNeverText, config.FogGlowNever)) { fogGlowNeverText = config.FogGlowNever; fogGlowNever = ParseCrcList(config.FogGlowNever).Take(4).ToArray(); }
         fogExtra.GlowDeny = fogGlowNever;
-        // (1.57 R) the thin-fog cut-off, rolling mist, mist in low ground and over water (an older add-on ignores 224 and 480-511)
         fogExtra.ThinSkip = config.FogThinSkip; fogExtra.ThinBelow = config.FogThinBelow / 100f;
         fogExtra.Rolling = config.FogRolling && keepWx > 0f; fogExtra.RollStrength = config.FogRollStrength * keepWx; fogExtra.RollSize = config.FogRollSize; fogExtra.RollSpeed = config.FogRollSpeed;
         fogExtra.Pools = config.FogPools && keepG > 0f; fogExtra.PoolStrength = config.FogPoolStrength * keepG; fogExtra.PoolFill = config.FogPoolFill;
         fogExtra.PoolWater = config.FogPoolWater; fogExtra.PoolReach = config.FogPoolReach;
-        // (0.94 review) the haze clamped to the add-on's range: the weather's factor could take it past 100 / km, which the add-on read as
-        // its default 3
-        // (1.132) in an inn room: the shafts' part by how much of them is kept, a thin room haze for them while the weather's fog is
-        // left out, and the whole pass off where nothing of it is wanted
         atmos.PublishFog(LwOn && config.Fog && !IndoorFogOff, config.FogCompare, config.FogDebug, config.FogQuality,
-            (ovShafts != 1f && !GodRaysAsked ? Math.Clamp(config.FogShadow * ovShafts, 0f, 1f) : config.FogShadow) * keepS,   // ((1.158) the god rays: the clouds do it   // (1.32) fainter shafts under cloud; ((1.22 prune) keepGame: parked)
+            (ovShafts != 1f && !GodRaysAsked ? Math.Clamp(config.FogShadow * ovShafts, 0f, 1f) : config.FogShadow) * keepS,
             Math.Max(Math.Clamp(config.FogHaze * fogHazeMul, 0f, 100f) * keepS, IndoorRoomHazeNow), config.FogHazeBright, config.FogHazeG, config.FogHazeAmbient, config.FogReach, config.FogHistory,
             config.FogLamps, config.FogLampShadows, config.FogLampBright, config.FogLampG, config.FogLampNear, fogExtra);
-        // (MD) with "Mist gathers in low ground": how far along the camera's view the player is (his head, 1.5 m over his feet), so that the
-        // add-on's ground map doesn't take him and his mount for ground (a cell seen only through them flying took their height); 0 when he
-        // isn't near the view's middle (more than 3 m off it) or the option is off
         {
             var pd = 0f;
             try
@@ -2796,14 +2395,10 @@ public sealed partial class Plugin : IDalamudPlugin
             catch (Exception) { pd = 0f; }
             atmos.PublishMistPlayer(pd);
         }
-        // (1.85.0 MT) the mist's ground from the zone's terrain: the plates round the camera read and sent (MistTerrain; nothing while
-        // the low-ground mist, the option or the add-on's part is off, or with "the old way")
         if (!mistTerrainBroken)
         {
             try
             {
-                // ((1.94 CF) the floors from the game's collision ride in the same window: with them on the terrain is read too. Not while
-                // a zone loads: its collision isn't there yet, and a cell gathered then would be empty)
                 var mfOn = config.FogPoolsFloors && AddonMinorNow >= MistFloors.AddonMinor && state != "Loading" && state != "Not logged in";
                 var mtOn = LwOn && config.Fog && config.FogWeather && config.FogPools && IndoorKeep(0) > 0f && IndoorKeep(1) > 0f && (config.FogPoolsTerrain || mfOn)
                     && AddonMinorNow >= MistTerrain.AddonMinor && haveSnapshot && Client.IsLoggedIn;
@@ -2815,7 +2410,6 @@ public sealed partial class Plugin : IDalamudPlugin
             }
             catch (Exception ex) { mistTerrainBroken = true; Log.Error(ex, "Lightwarden: the mist's terrain failed; turned off."); }
         }
-        // (1.18) the fog's last history drop and why (for its status line: the add-on reports last frame's only)
         {
             var fs = atmos.FogFixStatus;
             if ((fs & 3u) == 3u)
@@ -2825,32 +2419,25 @@ public sealed partial class Plugin : IDalamudPlugin
                 fogLastDropTick = Environment.TickCount64;
             }
         }
-        // (plugin 0.91, add-on 0.96) the camera: its mode for what you're doing and its settings, through the same memory; the
-        // meter read back from Lightwarden Tonemap by the add-on
         try
         {
-            var gposeFocus = GposeFocusNow();   // (1.29) with the camera in any mode, or off
-            // (1.60 HDR) asked for only with Lightwarden on and an add-on that knows it
+            var gposeFocus = GposeFocusNow();
             atmos.HdrOn = config.Enabled && config.HdrOutput && AddonMinorNow >= HdrAddonMinor;
             atmos.HdrPeak = config.HdrPeakNits; atmos.HdrPaper = MathF.Min(config.HdrPaperNits, config.HdrPeakNits);
-            atmos.HdrUiOn = atmos.HdrOn && config.HdrUiPaper && AddonMinorNow >= HdrUiAddonMinor;   // (1.62 P)
-            atmos.HdrUiBright = config.HdrUiBrightness;                                              // (1.62 P)
-            atmos.HdrPq = atmos.HdrOn && config.HdrFinerDark && AddonMinorNow >= HdrPqAddonMinor;    // (1.67 H)
+            atmos.HdrUiOn = atmos.HdrOn && config.HdrUiPaper && AddonMinorNow >= HdrUiAddonMinor;
+            atmos.HdrUiBright = config.HdrUiBrightness;
+            atmos.HdrPq = atmos.HdrOn && config.HdrFinerDark && AddonMinorNow >= HdrPqAddonMinor;
             atmos.HdrDeep = config.HdrDeepBackBuffer && AddonMinorNow >= HdrBbAddonMinor;
-            // (1.174) the box alone: a start setting; (1.207.4) not in the game's Full Screen mode, where the 10-bit flip-model picture
-            // crashed the game at its start (a player's report, Dec 8): the file is then set off, and a start asks again in Borderless
             atmos.HdrOwn = config.HdrOwn && AddonMinorNow >= HdrOwnAddonMinor && !GameFullScreen();
-            atmos.DlssCtl = DlssCtlWord(config, AddonMinorNow);   // (1.173)
-            atmos.FsrCtl = FsrCtlWord();   // (1.207.4) AMD FSR (UpscalingPlugin.cs; (stage 3) both builds)
-            // (1.182) the render size while playing, and the jitter's test (DlssLive.cs)
-            try { DlssSizeLiveTick(); DlssJitterTick(); FsrJitterTick(); }   // ((1.207.4) FSR's jitter)
+            atmos.DlssCtl = DlssCtlWord(config, AddonMinorNow);
+            atmos.FsrCtl = FsrCtlWord();
+            try { DlssSizeLiveTick(); DlssJitterTick(); FsrJitterTick(); }
             catch (Exception e) { if (!dlssLiveErrSaid) { dlssLiveErrSaid = true; Log.Error(e, "Lightwarden: the DLSS controls' frame step"); } }
             if (cameraBroken) atmos.PublishCamera(0u, 0u, cameraRig.Epoch, 0f, 1.5f, 0.5f, 2.8f, 180f, 0f, 100f, 0f, gposeFocus);
             else
             {
                 var haveReading = atmos.TryReadCamera(out var camReading);
                 var toneDrawn = bridge != null && (bridge.ToneStatus & 0xFFu) == 1u;
-                // (0.99) the meter's key (next frame): only while it's measuring
                 meterKey = haveReading && (camReading.Status & 6u) == 6u && toneDrawn && float.IsFinite(camReading.Key) ? camReading.Key : float.NaN;
                 cameraRig.Update(config, state, haveSnapshot && current.HasLens, current.CameraOrigin, current.CameraLookAt, current.FoV,
                     haveReading, camReading, toneDrawn);
@@ -2863,13 +2450,10 @@ public sealed partial class Plugin : IDalamudPlugin
             if (!cameraBroken) Log.Error(ex, "Lightwarden: the camera failed; it's off for this session.");
             cameraBroken = true;
         }
-        // (plugin 0.93, add-on 0.98) the stacked depth of field (GPose): the lens stepped each frame, Lightwarden DoF adding them up
         try
         {
             var take = stackTake; var release = stackRelease;
             stackTake = false; stackRelease = false;
-            // (review: as the other hooks, only when the game memory is vouched for: after a patch the signature could find something
-            // else; 1.23: the self-test's "stacked depth of field" checks the call and the function it reaches)
             var stackOn = config.Enabled && config.Stack && state == "GPose" && !stackBroken && Gm(GameFeature.Stack);
             if (stackBroken) atmos.PublishStack(0u, lensStack.Epoch, 0f, 0f, 0u, 0u);
             else
@@ -2889,16 +2473,12 @@ public sealed partial class Plugin : IDalamudPlugin
         {
             if (!stackBroken) Log.Error(ex, "Lightwarden: the stacked depth of field failed; it's off for this session.");
             stackBroken = true;
-            try { lensStack.Halt(); } catch { }   // (review: the lens back at its centre at once)
+            try { lensStack.Halt(); } catch { }
         }
-        // (plugin 0.94, add-on 0.99) the specular anti-aliasing's and the snow's settings, and the rain and the camera for Lightwarden_Lens.fx's raindrops
         try
         {
             if (!surfacesBroken) UpdateLensCamera();
             var snowOn = LwOn && config.Snow;
-            // (plugin 0.94.1) the game's roof camera, for the snow kept from under roofs; the scene camera it's from; a new zone or a
-            // loading screen counted (the add-on forgets a map it holds from before)
-            // (1.33) ... and for the sky's light under roofs (the overcast light's roofs and haze), whether or not it snows
             var snowRoofOn = snowOn && config.SnowRoofs;
             var skyRoofOn = LwOn && (ovRoofFill > 0f || ovRoofHaze > 0f);
             var roofOn = snowRoofOn || skyRoofOn;
@@ -2908,7 +2488,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 try { roofOk = ReadRoofCamera(); }
                 catch (Exception ex) { roofBroken = true; Log.Error(ex, "Lightwarden: reading the game's roof camera failed; snow lies under roofs too for this session."); }
             }
-            var roofZoneNow = ZoneNow;   // (1.72.1: the zone whose map is loaded)
+            var roofZoneNow = ZoneNow;
             if (roofZoneNow != roofZone || state == "Loading" || state == "Not logged in") { roofZone = roofZoneNow; roofEpoch++; }
             var camRead = roofOn && haveSnapshot && current.HasLens && Gm(GameFeature.Roof);
             System.Numerics.Vector3? roofCam = camRead ? current.CameraOrigin : null;
@@ -2918,7 +2498,6 @@ public sealed partial class Plugin : IDalamudPlugin
                 snowOn ? snowLevel * Math.Clamp(config.SnowStrength, 0f, 1f) : 0f, Math.Clamp(config.SnowWhite, 0.3f, 1f), snowOn && snowView,
                 snowRoofOn, roofOk ? roofRows : null, roofCam, roofEpoch, roofLook, skyRoof: skyRoofOn, snowOnWhite: snowOn && config.SnowOnWhite,
                 roofSteady: snowRoofOn && config.SnowRoofSteady);
-            // (the fast melt's signals: a map was used in this zone; how long there's been none for here)
             var rst = atmos.SurfacesStatus;
             if ((rst & 8u) != 0) roofSeenEpoch = roofEpoch;
         }
@@ -2928,22 +2507,16 @@ public sealed partial class Plugin : IDalamudPlugin
             surfacesBroken = true;
             lensCamUp = 0f; lensCamSpeed = 0f;
         }
-        // (plugin 0.94, add-on 0.99) leaves and grass lit through from behind: the settings through the same memory
         atmos.PublishLeaves(LwOn && config.Leaves, config.LeavesTrees, config.LeavesGrass, config.LeavesTest,
             config.LeavesStrength, config.LeavesReach, config.LeavesLobe);
-        // (plugin 0.96, add-on 0.99.4) characters in lamp shadows: their own caster offset, with the sun's low-poly lift (Low-poly edges
-        // on characters)
         atmos.PublishLampChara(LwOn && config.LampCharaOwn, Math.Clamp(config.LampCharaCaster, 0.05f, 1.5f),
             Math.Clamp(config.SoftShadowCharaLift, 0f, 5f) / 1000f);
-        // (plugin 1.18, add-on 1.18) hair in the sun as a volume (bytes 2624-2687): all off while Lightwarden is
         atmos.PublishHairSun(LwOn && config.HairSoftLight, config.HairSoftLightShare, config.HairSoftLightBrightness, config.HairSoftLightShape,
             LwOn && config.HairSoftShadows, config.HairSoftShadowReach, LwOn && config.HairDepthColour, config.HairDepthColourReach,
             LwOn && config.HairSunCompare, LwOn && config.HairSoftLight && config.HairSunTest,
-            LwOn && config.HairOpacity, config.HairOpacityStrength, config.HairOpacityCompare,   // (1.40)
-            LwOn && config.HairWideSoft && AddonMinorNow >= HairWideAddonMinor ? config.HairWideStart : 0f, config.HairWideDark);   // (1.129)
-        PublishFaces();   // (1.128) faces, stage 1: the eyes (bytes 2464-2527; Faces.cs)
-        // (1.83 W1) the water, stage 1: the weather's wave level eased (with the weather change's ramp, as the clouds and the fog), its
-        // values first, its switches with the rest below (bits 8-12); only to an add-on that knows them, only with the own water shaders on
+            LwOn && config.HairOpacity, config.HairOpacityStrength, config.HairOpacityCompare,
+            LwOn && config.HairWideSoft && AddonMinorNow >= HairWideAddonMinor ? config.HairWideStart : 0f, config.HairWideDark);
+        PublishFaces();
         uint waveBits = 0u;
         {
             var nowW = DateTime.UtcNow;
@@ -2956,17 +2529,16 @@ public sealed partial class Plugin : IDalamudPlugin
             {
                 waveBits = (config.WaterWaves ? 256u : 0u) | (config.WaterFineWaves && config.WaterGameWaves < 1f ? 512u : 0u) | (config.WaterGameWavesWind ? 1024u : 0u)
                     | (config.WaterGameWaves < 1f ? 2048u : 0u) | (config.FogOwnWind ? 4096u : 0u)
-                    | (config.WaterTess && config.WaterWaves && AddonMinorNow >= WaterTessAddonMinor ? 8192u : 0u)   // (1.86 W2)
-                    | (config.WaterTess && config.WaterWaves && config.WaterTessAll && AddonMinorNow >= WaterTessAddonMinor ? 16384u : 0u)   // (1.86.2)
-                    | (config.WaterOcean && config.WaterWaves && AddonMinorNow >= WaterOceanAddonMinor ? 32768u : 0u)   // (1.87 OC)
-                    | (config.WaterOcean && config.WaterWaves && config.WaterRiverOcean && AddonMinorNow >= WaterRiverOceanAddonMinor   // (1.90)
+                    | (config.WaterTess && config.WaterWaves && AddonMinorNow >= WaterTessAddonMinor ? 8192u : 0u)
+                    | (config.WaterTess && config.WaterWaves && config.WaterTessAll && AddonMinorNow >= WaterTessAddonMinor ? 16384u : 0u)
+                    | (config.WaterOcean && config.WaterWaves && AddonMinorNow >= WaterOceanAddonMinor ? 32768u : 0u)
+                    | (config.WaterOcean && config.WaterWaves && config.WaterRiverOcean && AddonMinorNow >= WaterRiverOceanAddonMinor
                         ? 65536u | ((uint)Math.Clamp((int)MathF.Round((float.IsFinite(config.WaterRiverSize) ? config.WaterRiverSize : 0.5f) * 32f), 1, 127) << 17) : 0u)
-                    | (config.WaterWaves && AddonMinorNow >= WaterStage2AddonMinor   // (1.112 WS2) bits 24-27: the flow, its compare, the parallax, its compare
+                    | (config.WaterWaves && AddonMinorNow >= WaterStage2AddonMinor
                         ? (config.WaterFlow ? 1u << 24 : 0u) | (config.WaterFlow && config.WaterFlowCompare ? 1u << 25 : 0u)
                         | (config.WaterParallax ? 1u << 26 : 0u) | (config.WaterParallax && config.WaterParallaxCompare ? 1u << 27 : 0u)
-                        | (config.WaterFlow && config.WaterFlowView ? 1u << 28 : 0u) | (config.WaterParallax && config.WaterParallaxView ? 1u << 29 : 0u)   // (1.112.1)
+                        | (config.WaterFlow && config.WaterFlowView ? 1u << 28 : 0u) | (config.WaterParallax && config.WaterParallaxView ? 1u << 29 : 0u)
                         | (config.WaterFlow && config.WaterFlowFoam ? 1u << 30 : 0u) : 0u);
-                // (1.91 W3) the simulated sea's foam and crest light (3224-3235), before the switches
                 {
                     var w3 = config.WaterOcean && config.WaterWaves && AddonMinorNow >= WaterW3AddonMinor;
                     atmos.PublishWaterW3(w3 && config.WaterFoam ? config.WaterFoamStrength : 0f, config.WaterFoamAmount, w3 && config.WaterCrestLight ? config.WaterCrestStrength : 0f);
@@ -2975,78 +2547,61 @@ public sealed partial class Plugin : IDalamudPlugin
                     config.WaterFineStrength, config.FogWindDir, config.WaterTessDensity);
             }
         }
-        // (1.89) sand and snow on the wind: its settings to the add-on (bytes 3164-3223), after the waves' level it takes the wind's speed from
-        try { RainFrame(); } catch (Exception ex) { if (!rainBroken) Log.Error(ex, "Lightwarden: falling rain failed; off for this session."); rainBroken = true; }   // (1.149)
-        try { SnowFrame(); } catch (Exception ex) { if (!snowBroken) Log.Error(ex, "Lightwarden: falling snow failed; off for this session."); snowBroken = true; }   // (1.146)
+        try { RainFrame(); } catch (Exception ex) { if (!rainBroken) Log.Error(ex, "Lightwarden: falling rain failed; off for this session."); rainBroken = true; }
+        try { SnowFrame(); } catch (Exception ex) { if (!snowBroken) Log.Error(ex, "Lightwarden: falling snow failed; off for this session."); snowBroken = true; }
         try { DustFrame(); }
         catch (Exception ex) { if (!dustBroken) Log.Error(ex, "Lightwarden: sand and snow on the wind failed; off for this session."); dustBroken = true; }
-        // (1.21 water) Lightwarden's own water shaders and their upgrades (bytes 2880-3007): all off while Lightwarden is
         atmos.PublishWaterOwn(LwOn && config.WaterOwn, config.WaterOwnRipples, config.WaterOwnRippleStrength, config.WaterOwnGlint,
             config.WaterOwnGlintStrength, config.WaterOwnSunDeg, config.WaterOwnRefract, config.WaterOwnDepthMax, config.WaterOwnAbsorb,
-            config.WaterOwnClarity, config.WaterOwnCompare, config.WaterOwnCaustics, config.WaterOwnCausticsStrength, config.WaterOwnCausticsDepth,   // (1.44 the caustics)
-            config.WaterOwnDiveCaustics, config.WaterOwnDiveStrength, waveBits);   // (1.46 under water; (1.83 W1) the waves' switches)
-        // (1.48) cinematic water (bytes 2932-2979): only to an add-on that knows it, and only with Lightwarden's own water shaders on
+            config.WaterOwnClarity, config.WaterOwnCompare, config.WaterOwnCaustics, config.WaterOwnCausticsStrength, config.WaterOwnCausticsDepth,
+            config.WaterOwnDiveCaustics, config.WaterOwnDiveStrength, waveBits);
         {
             var cineOn = LwOn && config.WaterOwn && AddonMinorNow >= WaterCineAddonMinor;
             var cf = !cineOn ? 0u : (config.WaterCineShafts ? 1u : 0u) | (config.WaterCineSparkle ? 2u : 0u) | (config.WaterCineDetail ? 4u : 0u)
                 | (config.WaterCineColour ? 8u : 0u) | (config.WaterCineCrisp ? 16u : 0u);
-            // (1.97) under water (add-on 1.96): bit 5 no wavy warp, 6 the colour by distance, 7 its compare, 8-15 its strength x 32
             if (cineOn && AddonMinorNow >= UnderwaterAddonMinor)
             {
                 var us = float.IsFinite(config.UnderwaterColourStrength) ? Math.Clamp(config.UnderwaterColourStrength, 0f, 4f) : 1f;
                 cf |= (config.UnderwaterNoWarp ? 32u : 0u) | (config.UnderwaterColour ? 64u : 0u) | (config.UnderwaterColourCompare ? 128u : 0u)
                     | ((uint)Math.Clamp((int)MathF.Round(us * 32f), 0, 255) << 8);
             }
-            // (1.112 WS2) the water's second stage's strengths (add-on 1.111): bits 16-23 the flow's x 32, 24-31 the parallax's (at least 1)
             if (cineOn && AddonMinorNow >= WaterStage2AddonMinor)
             {
                 static uint S32(float v, float hi) => (uint)Math.Clamp((int)MathF.Round((float.IsFinite(v) ? Math.Clamp(v, 0f, hi) : 1f) * 32f), 1, 255);
-                cf |= (S32(config.WaterFlowStrength, 3f) << 16) | (S32(config.WaterParallaxStrength, 7.96875f) << 24);   // ((1.112.1) the parallax's to 8)
+                cf |= (S32(config.WaterFlowStrength, 3f) << 16) | (S32(config.WaterParallaxStrength, 7.96875f) << 24);
             }
             atmos.PublishWaterCine(cf, config.WaterCineShaftStrength, config.WaterCineShaftReach, config.WaterCineShaftSteps, config.WaterCineShaftWidth,
                 config.WaterCineSparkleStrength, config.WaterCineSparkleSize, config.WaterCineDetailStrength, config.WaterCineRichness,
                 config.WaterCineClarity, config.WaterCineCrispPower, config.WaterCineFringe);
         }
-        // (plugin 1.21 mirror, add-on 1.21) the planar mirror's cull and the remembered world (bytes 3136-3391): off while Lightwarden, its water
-        // reflections or the mirror are; the territory drops the add-on's meshes' bounds and library at a zone change
         {
             var mirrorOn = LwOn && config.ReflWater && config.Planar;
             var remember = mirrorOn && config.PlanarWater && config.PlanarRemember;
             atmos.PublishMirror((mirrorOn && config.PlanarCull ? 1u : 0u) | (mirrorOn && config.PlanarCull && config.PlanarCullRect ? 2u : 0u)
                 | (remember ? 4u : 0u) | (remember && !config.PlanarRememberCount ? 8u : 0u) | (remember && config.PlanarRememberTint ? 16u : 0u)
-                | (remember && !config.PlanarRememberCount && config.PlanarRememberFront ? 64u : 0u), ZoneNow,   // ((1.21 review) bit 6)
-                (config.WaterSteady ? 0u : 1u) | (config.PlanarHoldPlane ? 0u : 2u) | (config.WaterSunSky ? 0u : 4u)   // (1.48: the steady
-                | (mirrorOn && config.PlanarCull && config.PlanarCullTiny ? 8u : 0u)   // ((1.98) bit 3: what is tiny in the mirror left out too)
+                | (remember && !config.PlanarRememberCount && config.PlanarRememberFront ? 64u : 0u), ZoneNow,
+                (config.WaterSteady ? 0u : 1u) | (config.PlanarHoldPlane ? 0u : 2u) | (config.WaterSunSky ? 0u : 4u)
+                | (mirrorOn && config.PlanarCull && config.PlanarCullTiny ? 8u : 0u)
                 | (config.WaterOcean && config.WaterWaves && config.WaterCrestLight && config.WaterCrestSun && AddonMinorNow >= WaterReviewAddonMinor
-                   ? 16u : 0u)   // ((1.167) bit 4: the crest light in the sun's colour)
-                | (config.WaterWaves && config.WaterTess && config.WaterGameHeaveShare && AddonMinorNow >= WaterHeaveAddonMinor ? 32u : 0u)   // ((1.190) bit 5)
-                | ((uint)Math.Clamp((int)MathF.Round(float.IsFinite(config.PlanarMinSize) ? config.PlanarMinSize : 0f), 0, 255) << 8)   // ((1.96) bits 8-15)
-                | ((uint)Math.Clamp((int)MathF.Round((float.IsFinite(config.WaterFlowFoamStrength) ? Math.Clamp(config.WaterFlowFoamStrength, 0f, 3f) : 1f) * 32f), 1, 96) << 16));   // ((1.112.1) bits 16-23: the foam on the flow's strength; its switch is the water's flags bit 30)
-                // reflections under things, off only when unticked; (1.79.1 AP) bit 1 the plane held, (1.84.2) bit 2 the sky kept round the sun
-                // and moon, the same)
+                   ? 16u : 0u)
+                | (config.WaterWaves && config.WaterTess && config.WaterGameHeaveShare && AddonMinorNow >= WaterHeaveAddonMinor ? 32u : 0u)
+                | ((uint)Math.Clamp((int)MathF.Round(float.IsFinite(config.PlanarMinSize) ? config.PlanarMinSize : 0f), 0, 255) << 8)
+                | ((uint)Math.Clamp((int)MathF.Round((float.IsFinite(config.WaterFlowFoamStrength) ? Math.Clamp(config.WaterFlowFoamStrength, 0f, 3f) : 1f) * 32f), 1, 96) << 16));
         }
-        // (1.21.2 gpu) the performance round's options (bytes 3456-3519)
         hexPicker.NextCommand(out var hexSeq, out var hexCmd);
         atmos.PublishPerfGpu((LwOn && config.GiLamps && config.GiLampsImportance ? 1u : 0u)
-            | (LwOn && config.GiEffectsHalfRate ? 4u : 0u), config.GiLampsImportanceK, config.GiLampsImportanceFade,   // ((1.21.2 review) bit 1, the crowd cap: out)
+            | (LwOn && config.GiEffectsHalfRate ? 4u : 0u), config.GiLampsImportanceK, config.GiLampsImportanceFade,
             PomFlagsOf(LwOn, config.PomRefine, config.PomRefineSteps, config.PomFullSteps, AddonMinorNow)
-            | HexFlagsOf(LwOn, config.HexTiling, config.HexTilingSharpness, config.HexTilingEase, config.HexTilingAuto, AddonMinorNow),   // (1.38; 1.41 hex tiling)
-            hexPicker.SheetReq, hexSeq, hexCmd);   // (1.43) the picker's requests
-        // (plugin 1.8.0, add-on 1.8) baked lamp shadows and the lamps' cost limit (bytes 1536-2047)
-        // (plugin 1.12) on for the lamps' own light too (its lamps' shadow cubes are the bake's)
-        // (1.13) the lamps' own light's cubes at their own size with the add-on 1.13 (0: in the placed lights' array, as 1.12)
+            | HexFlagsOf(LwOn, config.HexTiling, config.HexTilingSharpness, config.HexTilingEase, config.HexTilingAuto, AddonMinorNow),
+            hexPicker.SheetReq, hexSeq, hexCmd);
         atmos.PublishLampBake(config.Enabled && (config.LampBake || config.GiLamps) && !lampBakeBroken && lampBake.Published, config.LampBakeSoft,
             config.LampBakeView, config.LampBakeCompare, lampBake.Seq, lampBake.Slot, ZoneNow,
             config.LampBakeFace, LampBake.MaxCubes, config.Enabled ? config.LampSoftNearest : 0, config.LampBakeBias,
             AddonMinorNow >= LampBake.PoolAddonMinor ? GiLampsFaceOf(config.GiLampsFace) : 0,
-            config.LampBakeCloser && AddonMinorNow >= LookStackAddonMinor ? config.LampBakeCloserStrength : 0f, lampCloserCompare,   // (1.195)
-            inData: lampBake.PublishedInData);   // (1.207.2) the file in Lightwarden's data folder (LampBake.cs)
-        // (plugin 1.12, add-on 1.12) the lamps' own light and lights at 0 truly off (bytes 2048-2559): outdoors (towns, the open world,
-        // housing wards) its strength follows the night when asked
+            config.LampBakeCloser && AddonMinorNow >= LookStackAddonMinor ? config.LampBakeCloserStrength : 0f, lampCloserCompare,
+            inData: lampBake.PublishedInData);
         {
             var giNight = config.GiLampsNight && nightDimHere ? Math.Clamp(sunAngle.NightAmount, 0f, 1f) : 1f;
-            // (plugin 1.14, add-on 1.14) the bounce (its probes' box round the camera) and characters' shadows, with the rest (older add-ons
-            // ignore them: reserved bytes)
             var camOk = haveSnapshot && reader.Available;
             var gx = new AtmosBridge.GiExtra
             {
@@ -3057,62 +2612,48 @@ public sealed partial class Plugin : IDalamudPlugin
                 Chara = config.GiLampsChara, CharaThickness = config.GiLampsCharaThickness, CharaReach = config.GiLampsCharaReach,
                 CharaSoft = config.GiLampsCharaSoft && AddonMinorNow >= CharaSoftAddonMinor && !testCharaShadowOld,
                 CharaEven = config.GiLampsCharaEven && AddonMinorNow >= CharaSoftAddonMinor && !testCharaShadowOld,
-                Highlights = config.GiLampsHighlights, HighlightStrength = config.GiLampsHighlightStrength,   // (plugin 1.16)
-                Semi = config.GiLampsSemi,   // (plugin 1.18)
-                SemiNow = config.GiLampsSemi && config.GiLampsSemiNow && AddonMinorNow >= Step7bAddonMinor,   // (1.36)
-                Half = config.GiLampsHalf && AddonMinorNow >= LampsHalfAddonMinor, HalfCompare = config.GiLampsHalfCompare,   // (1.109)
-                Crisp = config.GiLampsHighlights && config.GiLampsCrisp && AddonMinorNow >= GiReviewAddonMinor,                  // (1.164)
-                BounceSqrt = config.GiLampsBounceSqrt && AddonMinorNow >= GiReviewAddonMinor,                                    // (1.164)
-                // (1.46) step 7: real thickness whether the lamps' own light is on or not (the sun's and the lamps' contact shadows read it)
+                Highlights = config.GiLampsHighlights, HighlightStrength = config.GiLampsHighlightStrength,
+                Semi = config.GiLampsSemi,
+                SemiNow = config.GiLampsSemi && config.GiLampsSemiNow && AddonMinorNow >= Step7bAddonMinor,
+                Half = config.GiLampsHalf && AddonMinorNow >= LampsHalfAddonMinor, HalfCompare = config.GiLampsHalfCompare,
+                Crisp = config.GiLampsHighlights && config.GiLampsCrisp && AddonMinorNow >= GiReviewAddonMinor,
+                BounceSqrt = config.GiLampsBounceSqrt && AddonMinorNow >= GiReviewAddonMinor,
                 T7Flags = AddonMinorNow < Step7cAddonMinor || !LwOn ? 0u
                     : (config.ContactRealThickness && !testThicknessOld
-                        ? 1u | (config.GiLampsCharaRealThickness ? 2u : 0u)   // (1.47) bit 1: in the lamps' own light too
-                            | (config.ContactRealHalf && AddonMinorNow >= RealHalfAddonMinor ? 4u : 0u) : 0u),   // (1.106) bit 2: at half size
+                        ? 1u | (config.GiLampsCharaRealThickness ? 2u : 0u)
+                            | (config.ContactRealHalf && AddonMinorNow >= RealHalfAddonMinor ? 4u : 0u) : 0u),
                 T7Least = Math.Clamp(config.ContactRealLeast, 0.1f, 5f) * 0.01f,
-                // (1.47) the aetherytes' own glow: the strength and the aetherytes near the camera (or the player)
                 AeStrength = LwOn && AddonMinorNow >= GlareAddonMinor ? config.AetheryteGlow : 1f,
                 Aetherytes = aetherytes,
                 AeCount = LwOn && config.AetheryteGlow < 0.9995f
                     ? FindAetherytes(camOk ? current.CameraOrigin : (Vector3?)null, camOk ? current.CameraLookAt : (Vector3?)null, camOk ? current.FoV : 0f,
                                      camOk ? current.AspectRatio : 0f) : 0,
-                AeHeight = AetheryteHeight,   // (1.48)
-                // (1.79.1 AP) 1.48's way only when asked for and to an add-on that knows the choice (its status bit 14)
+                AeHeight = AetheryteHeight,
                 AeOldWay = !config.AetheryteOwnOnly && AeOwnKnown(),
-                // (1.48) the lamps' character maps: only to an add-on that knows them, and only with a target (the player and the
-                // characters near them)
                 LmFlags = AddonMinorNow >= LampMapAddonMinor && LwOn && config.GiLamps && config.GiLampsChara && config.GiLampsCharaMaps
                     ? 1u | (config.GiLampsCharaMapCompare ? 2u : 0u) : 0u,
                 LmLamps = (uint)Math.Clamp(config.GiLampsCharaMapLamps, 1, 4),
                 LmSize = config.GiLampsCharaMapSize == 512 ? 512u : 1024u,
                 LmTarget = config.GiLampsCharaMaps && LampMapTarget.Find(out var lmSphere) ? lmSphere : System.Numerics.Vector4.Zero,
-                // (1.193, add-on 1.184) the maps' soft edge by each lamp's own size (0: off, "Lamp size" for every lamp as before)
                 LmOwnCap = config.GiLampsCharaMapOwnSize && AddonMinorNow >= LampMapOwnAddonMinor ? Math.Clamp(config.GiLampsCharaMapOwnSizeMost, 0.05f, 1f) : 0f,
-                LmOwnShare = Math.Clamp(config.GiLampsCharaMapOwnSizeShare, 0f, 1f) * (lampOwnSizeCompare ? -1f : 1f),   // (below 0: the compare)
+                LmOwnShare = Math.Clamp(config.GiLampsCharaMapOwnSizeShare, 0f, 1f) * (lampOwnSizeCompare ? -1f : 1f),
             };
             atmos.PublishGiLamps(LwOn && config.GiLamps && !lampBakeBroken, config.GiLampsCompare, config.GiLampsView, config.GiLampsScreenGlow,
                 LwOn && config.LightsTrulyOff, Math.Clamp(config.GiLampsStrength, 0f, 64f) * giNight, config.GiLampsTaps, config.GiLampsFade, gx);
         }
-        // (plugin 1.20, add-on 1.20) the GI replaces the game's fill light and bounces this frame's light (bytes 352-479; with the GI on)
         {
             var giOn = LwOn && config.Gi;
             atmos.PublishGiFill(giOn && config.GiFill, config.GiFillKeepBake, config.GiFillStrength, config.GiFillBend, config.GiFillSkyShare,
                 config.GiFillReflections, config.GiFillNearRadius, config.GiFillCompare, config.GiFillView,
                 giOn && config.GiThisFrame, config.GiThisFrameFill, config.GiThisFrameCompare,
-                giOn && config.GiFill && ovPoolOn, poolCompare, poolTest, ovPoolAmount, ovPoolSoft,   // (1.78 OV) the sky's shade from above
-                config.GiFillCharSky,   // (1.78.2)
-                (config.OvercastRoofsSoft ? 0u : 1u) | (config.CloudsShadowsSteady ? 0u : 4u) | CloudLayerBits());   // (1.79.1 LF) the round's fixes: a bit asks for
-                                                                                                    // the old way; (1.188) the cloud layer's share
-            // (plugin 1.48, add-on 1.48) the world cache (bytes 3568-3647): with the GI and the lamps' own light (its shapes) on
+                giOn && config.GiFill && ovPoolOn, poolCompare, poolTest, ovPoolAmount, ovPoolSoft,
+                config.GiFillCharSky,
+                (config.OvercastRoofsSoft ? 0u : 1u) | (config.CloudsShadowsSteady ? 0u : 4u) | CloudLayerBits());
             if (AddonMinorNow >= WorldGiAddonMinor)
                 atmos.PublishWorldGi(giOn && config.WorldGi, config.WorldGiStrength, config.WorldGiCells, config.WorldGiReach, config.WorldGiCellPx,
-                    config.WorldGiCompare, config.WorldGiView, config.WorldGiLamps && AddonMinorNow >= GiReviewAddonMinor);   // ((1.164) lamps)
+                    config.WorldGiCompare, config.WorldGiView, config.WorldGiLamps && AddonMinorNow >= GiReviewAddonMinor);
         }
-        // (0.99.8, effects DoF) effects keep their own depth in Lightwarden DoF, through the same memory (bytes 256-271)
         atmos.PublishFxDepth(LwOn && config.DofEffectsDepth);
-        // (plugin 1.2, add-on 1.2) gear polish and shine (bytes 280-295); (plugin 1.3, add-on 1.3) hair polish (296); (plugin 1.4, add-on 1.4)
-        // older gear's metal like newer gear's (flags bit 3); (plugin 1.5, add-on 1.5) with it, its sun highlight (bit 4) and bare metal (bit 5, 300);
-        // (plugin 1.6, add-on 1.6) its sharp reflections (bit 6); (plugin 1.18, add-on 1.18) its lamp highlights (bit 7) and camera light highlight
-        // (bit 8)
         var olderMetal = LwOn && config.Refl && config.ReflGear && config.OlderMetalLikeNewer;
         atmos.PublishGear(LwOn ? Math.Clamp(config.GearPolish, 0f, 1f) : 0f,
             LwOn && config.Refl && config.ReflGear ? Math.Clamp(config.GearShine, 1f, 4f) : 1f,
@@ -3124,11 +2665,8 @@ public sealed partial class Plugin : IDalamudPlugin
             olderMetal && config.OlderMetalSharp,
             olderMetal && config.OlderMetalLamps,
             olderMetal && config.OlderMetalCamera);
-        // (plugin 1.15, add-on 1.15) the game's camera light on characters (bytes 304-319), as world ambient: with Lighting controls on;
-        // (1.73 LX) and the eyes' value (316): the camera light's to the strength's power, or not sent (-1) with the option off
-        atmos.PublishCameraLight(LwOn && config.LightingTweaks ? camLightNow : 1f, EyeScaleNow(), RimScaleNow());   // ((1.75 RM) gear's rim)
+        atmos.PublishCameraLight(LwOn && config.LightingTweaks ? camLightNow : 1f, EyeScaleNow(), RimScaleNow());
 
-        // Only hide the game's blur when a game-driven depth of field effect (Lightwarden DoF) is loaded and on.
         var shaderReady = bridge?.AddonStatus == 3;
         hiding = shaderReady && dofOn
             && ((mode == ModeCutscene && config.HideInCutscenes) || (mode == ModeGpose && config.HideInGpose));
@@ -3136,26 +2674,24 @@ public sealed partial class Plugin : IDalamudPlugin
         SaveConfigIfSettled();
     }
 
-    // plugin 0.63: bump skyEpoch when the sky jumps (see its declaration); the zone from the client, the time of day from EnvManager
-    // (+0x10 seconds of the day), read only when the self-test vouches for it (1.23; a verified game build before)
     private unsafe void UpdateSkyEpoch()
     {
         if (state == "Not logged in" || state == "Loading") { skyEpochTime = -1f; skyEpochAway = true; return; }
-        var territory = ZoneNow;   // (1.72.1)
-        var jump = territory != skyEpochTerritory || skyEpochAway;   // a new zone, or back from a loading screen (the same zone too)
+        var territory = ZoneNow;
+        var jump = territory != skyEpochTerritory || skyEpochAway;
         skyEpochTerritory = territory;
         skyEpochAway = false;
         var env = Gm(GameFeature.EnvTime) ? FFXIVClientStructs.FFXIV.Client.Graphics.Environment.EnvManager.Instance() : null;
         if (env != null)
         {
-            var t = *(float*)((byte*)env + 0x10);   // seconds of the day
+            var t = *(float*)((byte*)env + 0x10);
             if (float.IsFinite(t))
             {
                 if (skyEpochTime >= 0f)
                 {
                     var d = t - skyEpochTime;
-                    if (d < -43200f) d += 86400f;   // past midnight
-                    if (d < -1f || d > 120f) jump = true;   // set back, or on by more than two Eorzean minutes in one update
+                    if (d < -43200f) d += 86400f;
+                    if (d < -1f || d > 120f) jump = true;
                 }
                 skyEpochTime = t;
             }
@@ -3163,8 +2699,6 @@ public sealed partial class Plugin : IDalamudPlugin
         if (jump) skyEpoch = (skyEpoch + 1u) & 0xFFu;
     }
 
-    // plugin 0.63: travelMetres (see its declaration), from the player's position each frame. Not counted across a loading screen
-    // (the remembered sky starts again then anyway); a jump within the zone (a teleport) counts in full, which clears it as it should.
     private void UpdateTravel()
     {
         if (state == "Not logged in" || state == "Loading") { travelHave = false; return; }
@@ -3181,10 +2715,7 @@ public sealed partial class Plugin : IDalamudPlugin
         travelHave = true;
     }
 
-    // which area of the zone the camera is in, and that area's sun/moon multipliers, eased over about a second
-    // (the game fades between areas' environments too)
-    // (plugin 1.32) the overcast light's section (Sky & Fog tab)
-    /// <summary>(1.48) Sky & Fog tab: volumetric clouds.</summary>
+    /// <summary>Sky & Fog tab.</summary>
     private static bool DrawClouds(Plugin p, Configuration c)
     {
         var changed = false;
@@ -3197,7 +2728,6 @@ public sealed partial class Plugin : IDalamudPlugin
         ImGui.PushTextWrapPos(0f);
         ImGui.TextDisabled(p.CloudsStatusText());
         ImGui.PopTextWrapPos();
-        // (1.72.1) which zone a replayed cutscene and a copy of a map go by ((1.105) hidden: both stay on)
         if (ShowRetired)
         {
         var mz1721 = Ui.Checkbox("In a replayed cutscene, go by the zone whose map is loaded (1.72.1)##mapzone", ref c.MapZoneInReplays);
@@ -3214,8 +2744,7 @@ public sealed partial class Plugin : IDalamudPlugin
         changed |= Ui.Checkbox("Volumetric clouds##clouds", ref c.Clouds);
         if (ImGui.IsItemHovered()) Ui.Tip("Lightwarden's own clouds in the game's cloud layer.\nCost: about 0.3 ms (0.6 ms with \"Every pixel each frame\"); the "
             + "status line shows the measured time. Needs add-on 1.49.");
-        // (1.56 C) the game's own cover, read and logged (works with the clouds above off)
-        if (Ui.Exp(c.CloudsReadGame))   // (1.134) experimental: hidden while off, unless shown
+        if (Ui.Exp(c.CloudsReadGame))
         {
             changed |= Ui.Checkbox("Read the game's own cloud cover (to check) (experimental)##clouds", ref c.CloudsReadGame);
             if (ImGui.IsItemHovered()) Ui.Tip("Measures the cover painted into the game's own cloud textures and shows it beside ours; the picture doesn't change. Logged to " + CloudCoverPath + ".\nCost: nothing per frame. Needs add-on 1.56.");
@@ -3231,7 +2760,6 @@ public sealed partial class Plugin : IDalamudPlugin
         ImGui.Indent();
         changed |= Ui.Checkbox("Hide the game's own clouds##clouds", ref c.CloudsHideGame);
         if (ImGui.IsItemHovered()) Ui.Tip("On: the game's cloud layers are left out where ours draw. Off: ours behind the game's.");
-        // (1.84 MC) the clouds in the water's mirror
         changed |= Ui.Checkbox("In the water's mirror too##clouds", ref c.CloudsMirror);
         if (ImGui.IsItemHovered()) Ui.Tip("With the planar mirror on, still water reflects our clouds instead of the game's.\nCost: under 0.2 ms with water "
             + "filling the screen (estimated). Needs add-on 1.84.");
@@ -3239,13 +2767,12 @@ public sealed partial class Plugin : IDalamudPlugin
         ImGui.SetNextItemWidth(220);
         if (Ui.SliderFloat("Cover: + the weather's##clouds", ref c.CloudsCoverOffset, -0.5f, 0.5f, "%+.2f")) { changed = true; p.cloudsSnap = true; }
         if (ImGui.IsItemHovered()) Ui.Tip("Added to every weather's share of the sky covered (the list below).");
-        // (1.55) the cover of each weather, his own to set (the first stage of the clouds' second round): the table's values until moved
         if (Ui.TreeNode("Cover per weather##clouds"))
         {
             Help("How much of the sky each weather's clouds cover, from 0 (none) to 1 (all of it). Each starts at Lightwarden's first "
                 + "guess (never tuned); move one and it is saved as yours, and \"as before\" beside it puts the guess back. The weather "
                 + "you are in now is marked, and its slider shows at once (a weather change still eases: with \"Weather changes: one "
-                + "ramp\" over the game's own change, about 20 seconds). "   // (1.80.1 WX)
+                + "ramp\" over the game's own change, about 20 seconds). "
                 + "\"Cover: + the weather's\" above is added on top of all of them.");
             foreach (var (id, name) in Clouds.Weathers)
             {
@@ -3270,10 +2797,10 @@ public sealed partial class Plugin : IDalamudPlugin
             if (c.CloudsCoverOf.Count > 0 && ImGui.SmallButton("All as before (the first guesses)##cloudscoverall")) { c.CloudsCoverOf.Clear(); changed = true; p.cloudsSnap = true; }
             Ui.TreePop();
         }
-        changed |= DrawCloudsHn(p, c);   // (1.163) experimental: light inside the clouds, cloud shapes
-        changed |= DrawCloudsK(p, c);   // (1.57 K)
-        changed |= DrawCloudsS(p, c);   // (1.58 S)
-        var typesOn = c.CloudsTypes && p.AddonMinorNow >= CloudsKAddonMinor;   // (1.57 K) the profile sets base, thickness and wind
+        changed |= DrawCloudsHn(p, c);
+        changed |= DrawCloudsK(p, c);
+        changed |= DrawCloudsS(p, c);
+        var typesOn = c.CloudsTypes && p.AddonMinorNow >= CloudsKAddonMinor;
         ImGui.BeginDisabled(typesOn);
         ImGui.SetNextItemWidth(220);
         changed |= Ui.SliderFloat("Height of the base (m)##clouds", ref c.CloudsHeight, 200f, 6000f, "%.0f");
@@ -3301,7 +2828,7 @@ public sealed partial class Plugin : IDalamudPlugin
         ImGui.SetNextItemWidth(220);
         changed |= Ui.SliderInt("Steps##clouds", ref c.CloudsSteps, 32, 128);
         if (ImGui.IsItemHovered()) Ui.Tip("Samples along each ray: more is smoother and costs more (64 to start).");
-        if (true)   // (1.186) no longer marked experimental: part of the shipped look
+        if (true)
         {
             changed |= Ui.Checkbox("Every pixel each frame##clouds", ref c.CloudsEvery);
             if (ImGui.IsItemHovered()) Ui.Tip("Marches every half-resolution pixel each frame instead of one in four: steadier in fast turns, but four times "
@@ -3310,40 +2837,40 @@ public sealed partial class Plugin : IDalamudPlugin
         Ui.Checkbox("Test: cover by hand (not saved)##clouds", ref p.cloudsTestOn);
         if (p.cloudsTestOn) { ImGui.SameLine(); ImGui.SetNextItemWidth(160); Ui.SliderFloat("##cloudstestcover", ref p.cloudsTestCover, 0f, 1f, "%.2f"); }
         Ui.Checkbox("Test: the cover alone, grey (not saved)##clouds", ref p.cloudsDebug);
-        if (ImGui.SmallButton("Reset the clouds' values##clouds"))   // ((1.55) the covers per weather have their own button, above: not reset here)
+        if (ImGui.SmallButton("Reset the clouds' values##clouds"))
         {
             c.CloudsHideGame = Defaults.CloudsHideGame; c.CloudsCoverOffset = Defaults.CloudsCoverOffset; c.CloudsHeight = Defaults.CloudsHeight;
-            c.CloudsMirror = Defaults.CloudsMirror;   // (1.84 MC)
+            c.CloudsMirror = Defaults.CloudsMirror;
             c.CloudsThickness = Defaults.CloudsThickness; c.CloudsSpeed = Defaults.CloudsSpeed; c.CloudsWindDeg = Defaults.CloudsWindDeg;
             c.CloudsDensity = Defaults.CloudsDensity; c.CloudsSun = Defaults.CloudsSun; c.CloudsSky = Defaults.CloudsSky; c.CloudsFadeKm = Defaults.CloudsFadeKm;
             c.CloudsSteps = Defaults.CloudsSteps; c.CloudsEvery = Defaults.CloudsEvery;
-            c.CloudsReadGame = Defaults.CloudsReadGame;   // (1.56 C)
-            c.CloudsTypes = Defaults.CloudsTypes; c.CloudsTowersHeight = Defaults.CloudsTowersHeight; c.CloudsRaggedness = Defaults.CloudsRaggedness;   // (1.57 K)
+            c.CloudsReadGame = Defaults.CloudsReadGame;
+            c.CloudsTypes = Defaults.CloudsTypes; c.CloudsTowersHeight = Defaults.CloudsTowersHeight; c.CloudsRaggedness = Defaults.CloudsRaggedness;
             c.CloudsCirrus = Defaults.CloudsCirrus; c.CloudsCirrusAmount = Defaults.CloudsCirrusAmount; c.CloudsCirrusHeight = Defaults.CloudsCirrusHeight;
-            c.CloudsCirrusReal = Defaults.CloudsCirrusReal; c.CloudsCirrusCompare = Defaults.CloudsCirrusCompare;   // (1.98)
-            c.CloudsTowersSky = Defaults.CloudsTowersSky; c.CloudsTowersSkyAmount = Defaults.CloudsTowersSkyAmount;   // (1.102)
+            c.CloudsCirrusReal = Defaults.CloudsCirrusReal; c.CloudsCirrusCompare = Defaults.CloudsCirrusCompare;
+            c.CloudsTowersSky = Defaults.CloudsTowersSky; c.CloudsTowersSkyAmount = Defaults.CloudsTowersSkyAmount;
             c.CloudsTowersSkyHeightKm = Defaults.CloudsTowersSkyHeightKm; c.CloudsTowersSkyCompare = Defaults.CloudsTowersSkyCompare;
-            c.CloudsMid = Defaults.CloudsMid; c.CloudsMidAmount = Defaults.CloudsMidAmount; c.CloudsMidHeight = Defaults.CloudsMidHeight;   // (1.103)
+            c.CloudsMid = Defaults.CloudsMid; c.CloudsMidAmount = Defaults.CloudsMidAmount; c.CloudsMidHeight = Defaults.CloudsMidHeight;
             c.CloudsMidCompare = Defaults.CloudsMidCompare;
             c.CloudsBanks = Defaults.CloudsBanks; c.CloudsBanksAmount = Defaults.CloudsBanksAmount; c.CloudsTowersFar = Defaults.CloudsTowersFar;
-            c.CloudsBanksEase = Defaults.CloudsBanksEase; c.CloudsBanksEaseReach = Defaults.CloudsBanksEaseReach;   // (1.190)
-            c.CloudsMoon = Defaults.CloudsMoon; c.CloudsMoonStrength = Defaults.CloudsMoonStrength;   // (1.58 S)
+            c.CloudsBanksEase = Defaults.CloudsBanksEase; c.CloudsBanksEaseReach = Defaults.CloudsBanksEaseReach;
+            c.CloudsMoon = Defaults.CloudsMoon; c.CloudsMoonStrength = Defaults.CloudsMoonStrength;
             c.CloudsShadows = Defaults.CloudsShadows; c.CloudsShadowStrength = Defaults.CloudsShadowStrength;
-            c.SunBreaks = Defaults.SunBreaks; c.SunBreaksLight = Defaults.SunBreaksLight; c.SunBreaksEdge = Defaults.SunBreaksEdge;   // (1.153)
-            c.CloudShadowsFollow = Defaults.CloudShadowsFollow; c.CloudShadowsFollowAmount = Defaults.CloudShadowsFollowAmount;   // (1.155)
-            c.GodRays = Defaults.GodRays; c.GodRaysBright = Defaults.GodRaysBright; c.GodRaysDark = Defaults.GodRaysDark;   // (1.158)
-            c.GodRaysFog = Defaults.GodRaysFog; c.GodRaysFogStrength = Defaults.GodRaysFogStrength;   // (1.195)
-            c.CloudsLightInside = Defaults.CloudsLightInside; c.CloudsLightInsideStrength = Defaults.CloudsLightInsideStrength;   // (1.163)
-            c.CloudsLightDim = Defaults.CloudsLightDim; c.CloudsLightDimStrength = Defaults.CloudsLightDimStrength;   // (1.191)
+            c.SunBreaks = Defaults.SunBreaks; c.SunBreaksLight = Defaults.SunBreaksLight; c.SunBreaksEdge = Defaults.SunBreaksEdge;
+            c.CloudShadowsFollow = Defaults.CloudShadowsFollow; c.CloudShadowsFollowAmount = Defaults.CloudShadowsFollowAmount;
+            c.GodRays = Defaults.GodRays; c.GodRaysBright = Defaults.GodRaysBright; c.GodRaysDark = Defaults.GodRaysDark;
+            c.GodRaysFog = Defaults.GodRaysFog; c.GodRaysFogStrength = Defaults.GodRaysFogStrength;
+            c.CloudsLightInside = Defaults.CloudsLightInside; c.CloudsLightInsideStrength = Defaults.CloudsLightInsideStrength;
+            c.CloudsLightDim = Defaults.CloudsLightDim; c.CloudsLightDimStrength = Defaults.CloudsLightDimStrength;
             c.CloudsShapesNubis = Defaults.CloudsShapesNubis; c.CloudsShapesNubisStrength = Defaults.CloudsShapesNubisStrength;
-            c.CloudsShadowsSteady = Defaults.CloudsShadowsSteady;   // (1.79.1 LF)
+            c.CloudsShadowsSteady = Defaults.CloudsShadowsSteady;
             changed = true;
         }
         ImGui.Unindent();
         return changed;
     }
 
-    /// <summary>(1.57 K) Sky & Fog tab, volumetric clouds: the second round's three options and their trims.</summary>
+    /// <summary>Sky & Fog tab, volumetric clouds.</summary>
     private static bool DrawCloudsK(Plugin p, Configuration c)
     {
         var changed = false;
@@ -3355,7 +2882,7 @@ public sealed partial class Plugin : IDalamudPlugin
         }
         changed |= Ui.Checkbox("Cloud types per weather##cloudsk", ref c.CloudsTypes);
         if (ImGui.IsItemHovered()) Ui.Tip("Each weather gets its own kind of cloud (height, thickness, shape, wind); the cover stays yours. While on, the sliders "
-            + "below are the weather's.\nCost: none beyond the clouds' own.");   // (1.80.1 WX)
+            + "below are the weather's.\nCost: none beyond the clouds' own.");
         if (c.CloudsTypes)
         {
             ImGui.Indent();
@@ -3384,7 +2911,7 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.SetNextItemWidth(160);
             changed |= Ui.SliderFloat("Their height (m)##cloudsk", ref c.CloudsCirrusHeight, 5000f, 15000f, "%.0f");
             if (ImGui.IsItemHovered()) Ui.Tip("In the world's own height. Higher looks smaller and moves slower across the sky.");
-            changed |= Ui.Checkbox("Realistic cirrus##cloudsk", ref c.CloudsCirrusReal);   // (1.98)
+            changed |= Ui.Checkbox("Realistic cirrus##cloudsk", ref c.CloudsCirrusReal);
             if (ImGui.IsItemHovered()) Ui.Tip("Draws the high clouds as real cirrus: fine strands, mares' tails, a halo round the sun, and sunset colours that "
                 + "linger.\nCost: one more texture read a sky pixel. Needs add-on 1.97.");
             if (c.CloudsCirrusReal) changed |= CompareBox("Compare: left half the old layer##cloudsk", ref c.CloudsCirrusCompare);
@@ -3399,9 +2926,8 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.SetNextItemWidth(160);
             changed |= Ui.SliderFloat("Their strength##cloudsk", ref c.CloudsBanksAmount, 0f, 1f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("0: the same cover everywhere (as before); 1: deep banks and wide clear stretches.");
-            if (ShowRefinements)   // (1.196) the public build has no box for this: it follows the look (PublicBuild.cs)
+            if (ShowRefinements)
             {
-                // (1.190, the clouds' audit C-G) the banks eased out toward a clear and toward an overcast sky (the plugin alone: the strength sent)
                 changed |= Ui.Checkbox("Fade them out in clear and overcast skies##cloudsk", ref c.CloudsBanksEase);
                 if (ImGui.IsItemHovered()) Ui.Tip("The cloud banks fade out as the sky nears fully clear or fully overcast, so clear skies stay clear and overcast "
                     + "skies keep few holes (Snow and Thunder skies close up).\nCost: none.");
@@ -3421,7 +2947,6 @@ public sealed partial class Plugin : IDalamudPlugin
             if (ImGui.IsItemHovered()) Ui.Tip("Towers toward the horizon, by the weather (0: none). To try: they may only show as faint streaks.");
             ImGui.Unindent();
         }
-        // (1.103) "Middle clouds" (add-on 1.102, clouds.hpp md_*, Lightwarden-Clouds.hlsl MidClouds)
         changed |= Ui.Checkbox("Middle clouds##cloudsmd", ref c.CloudsMid);
         if (ImGui.IsItemHovered()) Ui.Tip("Altocumulus and altostratus between our clouds and the cirrus, by the weather.\nCost: well under 0.1 ms (estimated). "
             + "Needs add-on 1.102.");
@@ -3439,7 +2964,6 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.TextDisabled(p.CloudsMidStatusText());
             ImGui.Unindent();
         }
-        // (1.102) "Massive clouds in the sky zones" (add-on 1.101, clouds.hpp t_march)
         changed |= Ui.Checkbox("Massive clouds in the sky zones##cloudsk", ref c.CloudsTowersSky);
         if (ImGui.IsItemHovered()) Ui.Tip("A few towering clouds rising from below the islands in the Sea of Clouds, the Churning Mists and Elpis.\nCost: in "
             + "those zones about 50 % more march steps; elsewhere none. Needs add-on 1.101.");
@@ -3460,7 +2984,7 @@ public sealed partial class Plugin : IDalamudPlugin
         return changed;
     }
 
-    /// <summary>(1.58 S) Sky & Fog tab, volumetric clouds: the third round's two options and their sliders.</summary>
+    /// <summary>Sky & Fog tab, volumetric clouds.</summary>
     private static bool DrawCloudsS(Plugin p, Configuration c)
     {
         var changed = false;
@@ -3490,20 +3014,19 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.SetNextItemWidth(160);
             changed |= Ui.SliderFloat("Their strength##cloudsshadow", ref c.CloudsShadowStrength, 0f, 1f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("How much of the sun our clouds take away on the ground (1: all that the march says; 0: none).");
-            if (ShowRefinements)   // (1.197) the public build has no box for this: it follows the look (PublicBuild.cs)
+            if (ShowRefinements)
             {
-                // (1.79.1 LF) the steady shadows (a fix: on)
                 changed |= Ui.Checkbox("Steady##cloudsshadowsteady", ref c.CloudsShadowsSteady);
                 if (ImGui.IsItemHovered()) Ui.Tip("The cloud shade follows the light on the ground, eased, so sunlit ground doesn't flicker at dawn and dusk or "
                     + "jump when the weather changes.\nCost: none. The fades are untested.");
             }
-            changed |= DrawSunBreaks(p, c);   // (1.153, 1.155) experimental: each hidden while off, unless shown
+            changed |= DrawSunBreaks(p, c);
             ImGui.Unindent();
         }
         return changed;
     }
 
-    /// <summary>(1.80.1 WX) "Weather changes: one ramp" (WeatherRamp.cs), above the overcast light and the clouds it ties together.</summary>
+    /// <summary>"Weather changes.</summary>
     private static bool DrawWeatherRamp(Plugin p, Configuration c)
     {
         var changed = false;
@@ -3527,7 +3050,7 @@ public sealed partial class Plugin : IDalamudPlugin
         ImGui.PushTextWrapPos(0f);
         ImGui.TextDisabled(p.OvercastStatusText());
         ImGui.PopTextWrapPos();
-        changed |= DrawOvercastByWeather(p, c);   // (1.77 OV)
+        changed |= DrawOvercastByWeather(p, c);
 
         changed |= Ui.Checkbox("Softer sun shadows under cloud##ovc", ref c.OvercastShadows);
         if (ImGui.IsItemHovered()) Ui.Tip("Soft sun shadows grow softer with cloud cover, as under a bright patch of sky. Needs \"Soft sun "
@@ -3553,8 +3076,7 @@ public sealed partial class Plugin : IDalamudPlugin
             if (ImGui.IsItemHovered()) Ui.Tip("The GI's intensity x (1 + this x cover).");
             ImGui.Unindent();
         }
-        // (1.36) the light from higher up
-        if (Ui.Exp(c.OvercastSunHigher))   // (1.134) experimental: hidden while off, unless shown
+        if (Ui.Exp(c.OvercastSunHigher))
         {
             changed |= Ui.Checkbox("Under cloud the sun's light comes from higher up (experimental)##ovc", ref c.OvercastSunHigher);
             if (ImGui.IsItemHovered()) Ui.Tip("Under cloud the sun's light comes from higher up, so shadows shorten and at full cover fall straight down. By day "
@@ -3565,7 +3087,6 @@ public sealed partial class Plugin : IDalamudPlugin
                 changed |= Ui.SliderFloat("At full cover: this much of the way to straight down##ovc", ref c.OvercastSunHigherAmount, 0f, 1f, "%.2f");
                 if (ImGui.IsItemHovered()) Ui.Tip("The sun's angle from overhead x (1 - this x cover). 1: straight down under a full overcast; "
                     + "at Rain's usual cover (about 0.4) a sun 30 degrees up then lights from about 54.");
-                // (1.37) a floor under any cloud
                 ImGui.SetNextItemWidth(220);
                 changed |= Ui.SliderFloat("Under any cloud: cover counts as at least##ovcleast", ref c.OvercastSunHigherLeast, 0f, 1f, "%.2f");
                 if (ImGui.IsItemHovered()) Ui.Tip("Whenever the sky isn't clear, cover counts as at least this for raising the light (0.35 is about Rain's). 0: by cover "
@@ -3607,7 +3128,6 @@ public sealed partial class Plugin : IDalamudPlugin
             changed |= Ui.SliderFloat("Cover at midday##ovc", ref c.OvercastMorningFogCover, 0f, 1f, "%.2f");
             ImGui.Unindent();
         }
-        // (1.33) the add-on's three
         changed |= Ui.Checkbox("Darker under roofs under cloud##ovc", ref c.OvercastRoofs);
         if (ImGui.IsItemHovered()) Ui.Tip("Under cloud, the scenery's fill light is lowered where the game's roof map has something above. Only while it rains or "
             + "snows. Needs \"The GI replaces the fill light\" and add-on 1.33.\nCost: about 0.1 ms (estimated).");
@@ -3616,9 +3136,8 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.Indent(); ImGui.SetNextItemWidth(220);
             changed |= Ui.SliderFloat("Under a roof at full cover: -##ovcroof", ref c.OvercastRoofsStrength, 0f, 1f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("The fill under a roof x (1 - this x cover). 1 at Showers' cover of 0.46: about half the fill gone there.");
-            if (ShowRefinements)   // (1.197) the public build has no box for this: it follows the look (PublicBuild.cs)
+            if (ShowRefinements)
             {
-                // (1.79.1 LF) the soft cover (a fix: on)
                 changed |= Ui.Checkbox("Soft cover under trees and roofs##ovcsoft", ref c.OvercastRoofsSoft);
                 if (ImGui.IsItemHovered()) Ui.Tip("On: the fill under trees and roofs follows how much sky each point sees, fading past the edge. Off: hard-edged blocks "
                     + "from the roof map.\nCost: about 0.05-0.15 ms (estimated).");
@@ -3649,8 +3168,7 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.TextDisabled(p.OvercastAddonStatusText());
             ImGui.PopTextWrapPos();
         }
-        changed |= DrawOvercastPool(p, c);   // (1.78 OV)
-        // the tests (never saved)
+        changed |= DrawOvercastPool(p, c);
         Ui.Checkbox("Test: as if the sky were clear (not saved)##ovc", ref p.overcastTestClear);
         if (ImGui.IsItemHovered()) Ui.Tip("To compare: every option above as under a clear sky. (These options change the game's own light "
             + "values, so they can't be shown on half the screen; flip this instead.)");
@@ -3672,8 +3190,8 @@ public sealed partial class Plugin : IDalamudPlugin
             c.OvercastRoofsStrength = Defaults.OvercastRoofsStrength; c.OvercastHazeRoofsStrength = Defaults.OvercastHazeRoofsStrength;
             c.OvercastReflRough = Defaults.OvercastReflRough; c.OvercastSunHigherAmount = Defaults.OvercastSunHigherAmount;
             c.OvercastSunHigherLeast = Defaults.OvercastSunHigherLeast;
-            c.OvercastPoolStrength = Defaults.OvercastPoolStrength; c.OvercastPoolSoftness = Defaults.OvercastPoolSoftness;   // (1.78 OV)
-            c.OvercastRoofsSoft = Defaults.OvercastRoofsSoft;   // (1.79.1 LF)
+            c.OvercastPoolStrength = Defaults.OvercastPoolStrength; c.OvercastPoolSoftness = Defaults.OvercastPoolSoftness;
+            c.OvercastRoofsSoft = Defaults.OvercastRoofsSoft;
             changed = true;
         }
         if (ImGui.IsItemHovered()) Ui.Tip("Puts the strengths back to their starting values (the options stay as they are).");
@@ -3687,15 +3205,15 @@ public sealed partial class Plugin : IDalamudPlugin
         return changed;
     }
 
-    /// <summary>(1.78 OV) "Shade from the sky under trees and roofs": its box, strength, softness, compare and test view, and its status.</summary>
+    /// <summary>"Shade from the sky under trees and roofs".</summary>
     private static bool DrawOvercastPool(Plugin p, Configuration c)
     {
         var changed = false;
-        if (Ui.Exp(c.OvercastPool))   // (1.134) experimental: hidden while off, unless shown
+        if (Ui.Exp(c.OvercastPool))
         {
             changed |= Ui.Checkbox("Shade from the sky under trees and roofs (experimental)##ovcpool", ref c.OvercastPool);
             if (ImGui.IsItemHovered()) Ui.Tip("Under overcast, a spot is as dark as the sky it can't see: soft pools under canopies and benches. Only the sky's light "
-                + "is darkened.\nCost: about 0.2-0.3 ms.");   // (1.78.1 OV)
+                + "is darkened.\nCost: about 0.2-0.3 ms.");
         }
         if (!c.OvercastPool) return changed;
         ImGui.Indent();
@@ -3708,7 +3226,6 @@ public sealed partial class Plugin : IDalamudPlugin
         if (ImGui.IsItemHovered()) Ui.Tip("The left half of the screen without the sky's shade, the right half with it. Not saved.");
         if (ShowCompares) ImGui.SameLine();
         Ui.Checkbox("Test view (the shade alone)##ovcpool", ref p.poolTest);
-        // (1.78.1 OV) the test view is the fill's own grey test view, showing the shade alone (1.78.0 put it in the light: a picture in full colour)
         if (ImGui.IsItemHovered()) Ui.Tip("The scenery in plain grey: white where the sky above is open, grey to black under trees and roofs: the "
             + "sky's shade alone, at full strength whatever the cover. Characters stay as they are. Not saved.");
         ImGui.PushTextWrapPos(0f);
@@ -3718,7 +3235,7 @@ public sealed partial class Plugin : IDalamudPlugin
         return changed;
     }
 
-    /// <summary>(1.78 OV) What the sky's shade from above did last frame, and what it still needs, in words.</summary>
+    /// <summary>What the sky's shade from above did last frame, and what it still needs, in words.</summary>
     internal string PoolStatusText()
     {
         var inv = System.Globalization.CultureInfo.InvariantCulture;
@@ -3746,8 +3263,7 @@ public sealed partial class Plugin : IDalamudPlugin
         return (needs.Count > 0 ? "Needs " + string.Join(" and ", needs) + ". " : "") + light + cover + " " + addon;
     }
 
-    /// <summary>(1.77 OV) "How overcast: by weather, not by the game's dimming", its list per weather (laid out as the clouds' cover per weather,
-    /// 1.55) and its two choices.</summary>
+    /// <summary>"How overcast.</summary>
     private static bool DrawOvercastByWeather(Plugin p, Configuration c)
     {
         var changed = false;
@@ -3761,7 +3277,7 @@ public sealed partial class Plugin : IDalamudPlugin
         }
         if (!c.OvercastByWeather) return changed;
         ImGui.Indent();
-        if (Ui.Exp(c.OvercastFollowClouds))   // (1.134) experimental: hidden while off, unless shown
+        if (Ui.Exp(c.OvercastFollowClouds))
         {
             changed |= Ui.Checkbox("Follow the volumetric clouds' cover instead (experimental)##ovcw", ref c.OvercastFollowClouds);
             if (ImGui.IsItemHovered()) Ui.Tip("How overcast it is follows how much sky our volumetric clouds cover, so the sky and the light agree.");
@@ -3781,7 +3297,6 @@ public sealed partial class Plugin : IDalamudPlugin
                 + "full strength). Each starts at the research chat's value; move one and it is saved as yours, \"as before\" beside it "
                 + "puts the starting value back. The weather you are in now is marked. With \"Morning fog\" on, Fog's value is the most "
                 + "it gets, at noon; less toward dawn and dusk.");
-            // (1.81.1) while following the clouds the list isn't used, but for Fog's row with "In Fog, the list's value"
             var listOff = c.OvercastFollowClouds;
             foreach (var (id, name) in Clouds.Weathers)
             {
@@ -3810,54 +3325,44 @@ public sealed partial class Plugin : IDalamudPlugin
         return changed;
     }
 
-    // ---- (plugin 1.32) overcast light: the game's weather values read once a frame (Overcast.cs has the rules), the multipliers they give
     private Overcast? overcast;
     private Dictionary<string, float>? overcastFor;
     private bool overcastBroken;
-    private uint cloudsSStatusLast;   // (1.153) the clouds' third round's status as last read (SunBreaks.cs)
+    private uint cloudsSStatusLast;
     private float ovShadow = 1f, ovSun = 1f, ovSky = 1f, ovBounce = 1f, ovAoRadius = 1f, ovAoAmount = 1f, ovShafts = 1f;
-    private float ovMoon = 1f;   // (1.77 OV) the moon's light under cloud (1: as it is; only with "At night, the moon too")
-    // (1.78 OV) the sky's shade from above: asked for, its amount (strength x cover, fainter in fog) and softness (mip levels, wider in fog)
+    private float ovMoon = 1f;
     private bool ovPoolOn;
     private float ovPoolAmount, ovPoolSoft;
-    internal bool poolCompare, poolTest;   // its compare and test view (not saved)
-    private float ovRoofFill, ovRoofHaze, ovReflRough;   // (1.33) the add-on's three (0: none)
-    private float ovSunLift;                             // (1.36) the sun's light from higher up: the share of the way to overhead (0: none)
-    private float ovCover, ovDensity;                 // the cover and density in use (the test's, when it's on)
-    private float ovCloud;                            // (1.37) how far the sky is "not clear" (0..1; with the test by hand: any cover past 0.1)
+    internal bool poolCompare, poolTest;
+    private float ovRoofFill, ovRoofHaze, ovReflRough;
+    private float ovSunLift;
+    private float ovCover, ovDensity;
+    private float ovCloud;
     private Overcast.Reading ovReading;
     private bool ovReadOk, ovZoneOn, ovWeatherOn;
     private int ovWeather = -1, ovWeatherLast = -2;
     private float ovHours, ovClearSeconds;
     private uint ovZone;
-    private volatile uint ovPlaceZone;   // (1.72.1) the zone whose map is loaded (ovZone: the zone whose sky rule applies)
+    private volatile uint ovPlaceZone;
     private DateTime ovLast = DateTime.MinValue, ovWeatherSince = DateTime.MinValue, ovPendingSince = DateTime.MinValue;
     private bool ovSavePending;
     private readonly Dictionary<uint, uint> ovZoneUse = new();
-    // its tests (never saved): as if the sky were clear; or a cover and a fog density by hand
     internal bool overcastTestClear, overcastTestOn;
     internal float overcastTestCover = 0.5f, overcastTestDensity;
-    // (1.80.1 WX) "Weather changes: one ramp" (WeatherRamp.cs): the ramp, stepped in UpdateOvercast once a frame (the clouds and the fog's
-    // per-weather values read it after), the game's transition as read then, and the ramped values of the overcast light's readings
     private readonly WeatherRamp weatherRamp = new();
     private WeatherTransition weatherGame;
     private RampedValue rampOvWeather, rampOvCover, rampOvDensity, rampOvCloud, rampFogDens, rampFogHaze, rampFogMist;
-    // (1.83 W1) the water, stage 1: the weather's wave level and its ease (WaterWaves.cs)
     private readonly WaterWaves waterWaves = new();
     private DateTime waterWavesLast = DateTime.MinValue;
     private uint waterWavesZone;
-    internal bool waterWavesSnap;   // a slider of the weather now moved: its level at once
-    private float cloudsGameNone;   // seconds ours were asked for and not drawn ((1.101) before: no cloud draw of the game's; Fog draws none)
-    private float cloudsCantDraw;   // (1.188) seconds the sky was drawn without ours (the add-on's status bits 7 or 21); kept while the sky is out of view
-    // (1.188, add-on 1.174) The cloud layer's share in this weather, eased over the game's change: 0 in a weather the game draws no sky
-    // in (Fog), 1 in every other. The add-on writes our clouds' shade x this share, so it is gone by the time a change into Fog ends and
-    // grows back over a change out of it (until now it stayed about a minute after the clouds went, then left in one frame).
+    internal bool waterWavesSnap;
+    private float cloudsGameNone;
+    private float cloudsCantDraw;
     public const uint CloudShadeFadeAddonMinor = 274;
     private EasedShare cloudLayerShare, raysShare;
     internal uint CloudLayerBits() => AddonMinorNow >= CloudShadeFadeAddonMinor && cloudLayerShare.Started
         ? 8u | ((uint)Math.Clamp(MathF.Round(cloudLayerShare.Now * 255f), 0f, 255f) << 8) : 0u;
-    /// <summary>(1.188) A share that moves to its target in a straight line over the game's weather change (Clouds.EaseSeconds); at once
-    /// at the first step and at a zone change.</summary>
+    /// <summary>A share that moves to its target in a straight line over the game's weather change (Clouds.EaseSeconds); at once at the first step and at a zone change.</summary>
     internal struct EasedShare
     {
         public float Now;
@@ -3871,15 +3376,13 @@ public sealed partial class Plugin : IDalamudPlugin
             return Now;
         }
     }
-    private const float CloudsNoneSeconds = 5f;   // ... this long before a change: our clouds start from nothing (a glance down doesn't count)
-    private bool WeatherRampOn => weatherRamp.Active && weatherRamp.Applies;   // (the option on as the ramp began, and still)
+    private const float CloudsNoneSeconds = 5f;
+    private bool WeatherRampOn => weatherRamp.Active && weatherRamp.Applies;
 
     private bool AnyOvercastOption => config.OvercastShadows || config.OvercastSky || config.OvercastSunHigher || config.OvercastAo || config.OvercastShafts
-        || config.OvercastRoofs || config.OvercastHazeRoofs || config.OvercastReflections || config.OvercastPool;   // ((1.78 OV) pool)
+        || config.OvercastRoofs || config.OvercastHazeRoofs || config.OvercastReflections || config.OvercastPool;
 
-
-
-    /// <summary>(1.80.1 WX) The weather change's ramp in words (its line under the box).</summary>
+    /// <summary>The weather change's ramp in words (its line under the box).</summary>
     internal string WeatherRampStatusText()
     {
         var inv = System.Globalization.CultureInfo.InvariantCulture;
@@ -3898,7 +3401,7 @@ public sealed partial class Plugin : IDalamudPlugin
         return $"No change under way. The last: {Name(r.From)} to {Name(r.To)}, over {How(r.LastFollowedGame, r.LastSeconds)}.";
     }
 
-    /// <summary>(1.33) What the add-on did with the overcast light's three add-on options last frame, in words.</summary>
+    /// <summary>What the add-on did with the overcast light's three add-on options last frame, in words.</summary>
     internal string OvercastAddonStatusText()
     {
         var inv = System.Globalization.CultureInfo.InvariantCulture;
@@ -3947,15 +3450,12 @@ public sealed partial class Plugin : IDalamudPlugin
     private unsafe bool ReadOvercast(out Overcast.Reading r, out int weather, out float hours)
     {
         r = default; weather = -1; hours = 0f;
-        // the environment state's place and size, and the time and weather: vouched for by the self-test's Lighting and EnvTime parts
         if (!Gm(GameFeature.Lighting) || !Gm(GameFeature.EnvTime)) return false;
         var env = FFXIVClientStructs.FFXIV.Client.Graphics.Environment.EnvManager.Instance();
         if (env == null) return false;
         var e = (byte*)env;
-        weather = WeatherNow(e);   // the weather drawn (Weatherman's while it sets one)
+        weather = WeatherNow(e);
         hours = *(float*)(e + 0x10) / 3600f;
-        // the sunlight as the game has it: the lighting controls' copy of the game's own block (the live one may hold Lightwarden's
-        // scaled values), or the live one before any copy was seen
         var gx = lighting.GameValue(0); var gy = lighting.GameValue(1); var gz = lighting.GameValue(2);
         r.Sun = lighting.Updates > 0 && float.IsFinite(gx) && float.IsFinite(gy) && float.IsFinite(gz)
             ? new Vector3(gx, gy, gz) : new Vector3(*(float*)(e + 0x78), *(float*)(e + 0x7C), *(float*)(e + 0x80));
@@ -3966,10 +3466,7 @@ public sealed partial class Plugin : IDalamudPlugin
         return true;
     }
 
-    /// <summary>(1.80.1 WX) The game's weather transition this frame (WeatherRamp.cs has what the fields do): EnvManager + 0x14 its length, + 0x18
-    /// the time into it, + 0x1C its progress (FFXIVClientStructs' ActiveTransitionTime, CurrentTransitionTime, TransitionProgress, which the
-    /// self-test's checks of its fields vouch for with EnvTime), + 0x27 the weather asked for (EnvTime, as the overcast reading's), + 0x26 the
-    /// weather the environment blends toward (WeatherDrawn: the self-test's env.weather_draw is the render's load of that byte).</summary>
+    /// <summary>The game's weather transition this frame (WeatherRamp.cs has what the fields do).</summary>
     private unsafe WeatherTransition ReadWeatherTransition()
     {
         var t = new WeatherTransition { Target = -1, Asked = -1 };
@@ -3987,30 +3484,26 @@ public sealed partial class Plugin : IDalamudPlugin
     private void UpdateOvercast(bool inWorld)
     {
         ovShadow = ovSun = ovSky = ovBounce = ovAoRadius = ovAoAmount = ovShafts = 1f;
-        ovMoon = 1f;   // (1.77 OV)
-        ovPoolOn = false; ovPoolAmount = ovPoolSoft = 0f;   // (1.78 OV)
-        ovRoofFill = ovRoofHaze = ovReflRough = 0f;   // (1.33: these are amounts: 0 is none)
-        ovSunLift = 0f;                               // (1.36)
-        if (overcastBroken) { weatherRamp.Step(-1, false, true, default, 0f); return; }   // ((1.80.1 WX) no ramp without the readings)
+        ovMoon = 1f;
+        ovPoolOn = false; ovPoolAmount = ovPoolSoft = 0f;
+        ovRoofFill = ovRoofHaze = ovReflRough = 0f;
+        ovSunLift = 0f;
+        if (overcastBroken) { weatherRamp.Step(-1, false, true, default, 0f); return; }
         if (overcast == null || !ReferenceEquals(overcastFor, config.OvercastLearned))
         { overcastFor = config.OvercastLearned; overcast = new Overcast(config.OvercastLearned, settingsLock); }
         var now = DateTime.UtcNow;
         var dt = ovLast == DateTime.MinValue ? 0f : (float)Math.Clamp((now - ovLast).TotalSeconds, 0.0, 10.0);
         ovLast = now;
-        // a clear sky learned since the last save goes out with the settings at a loading screen or a zone change, where a file
-        // write doesn't show, or after five minutes (below): not every time a quarter-hour is learned
         if (!inWorld)
         {
             if (ovSavePending) { ovSavePending = false; MarkConfigChanged(); }
             overcast.Snap(); ovCover = ovDensity = ovCloud = 0f; ovReadOk = false; ovWeatherLast = -2;
-            weatherRamp.Step(-1, false, true, default, 0f);   // (1.80.1 WX) a loading screen: no ramp (the new zone's weather at once)
+            weatherRamp.Step(-1, false, true, default, 0f);
             return;
         }
-        // (1.72.1) the zone whose map is loaded, and of that the zone whose sky rule applies (a copy of a map: the map's own zone,
-        // which also shares its learned clear sky)
         ovPlaceZone = ZoneNow;
         var zone = SkyZoneFor(ovPlaceZone);
-        var zoneSnap = false;   // (1.80.1 WX)
+        var zoneSnap = false;
         if (zone != ovZone)
         {
             ovZone = zone; overcast.Snap(); ovWeatherLast = -2;
@@ -4018,8 +3511,6 @@ public sealed partial class Plugin : IDalamudPlugin
             zoneSnap = true;
         }
         ovReadOk = ReadOvercast(out ovReading, out ovWeather, out ovHours);
-        // (1.80.1 WX) a weather change's ramp: stepped here once a frame, before the clouds (UpdateClouds) and the fog's per-weather values
-        // (FogWeatherNow) read it; a new zone takes its weather at once, as before
         weatherGame = ReadWeatherTransition();
         weatherRamp.Step(ovWeather, ovReadOk, zoneSnap, weatherGame, dt, config.WeatherOneRamp);
         if (ovWeather != ovWeatherLast) { ovWeatherLast = ovWeather; ovWeatherSince = now; }
@@ -4031,19 +3522,11 @@ public sealed partial class Plugin : IDalamudPlugin
                       config.OvercastMorningFog, config.OvercastMorningFogCover, sine, dt);
         if (overcast.LearnedSomething && !ovSavePending) { ovSavePending = true; ovPendingSince = now; }
         if (ovSavePending && (now - ovPendingSince).TotalSeconds >= 300.0) { ovSavePending = false; MarkConfigChanged(); }
-        // (1.77 OV) the cover by weather, stepped every frame (shown beside the game's); in use only with the option on. The clouds' cover is
-        // last frame's (UpdateClouds runs after this), what the add-on was sent
-        var wcBefore = overcast.WeatherCover;   // (1.80.1 WX)
+        var wcBefore = overcast.WeatherCover;
         overcast.StepWeather(Overcast.WeatherTarget(overcast.Used, ovWeather, config.OvercastCoverOf, config.OvercastFollowClouds, cloudsCoverSent,
                                                     config.OvercastMorningFog, sine, config.OvercastFogFromList), dt);
-        // (1.81.1) a ramp into or out of Fog with "In Fog, the list's value" goes by the ramp's progress, as the list does (its own value
-        // isn't the clouds' to trail)
         var followTrail = config.OvercastFollowClouds && !(config.OvercastFogFromList
             && (Overcast.NoCloudsDrawn(ovWeather) || Overcast.NoCloudsDrawn(weatherRamp.From) || Overcast.NoCloudsDrawn(weatherRamp.To)));
-        // (1.80.1 WX) on a weather change's ramp: the cover by weather following the clouds trails their cover now by a short ease in place of
-        // its own 8 s one (1 s, shortening to nothing as the ramp ends: the clouds are on the ramp, so the light is never ahead of them, and
-        // where his mapping starts is rounded off); the list's value goes by the ramp's progress from where it was; the game's readings (its
-        // own transition's, eased) likewise, never ahead of the ramp
         var ramp = WeatherRampOn;
         if (ramp) overcast.SetWeatherCover(followTrail
             ? wcBefore + (overcast.WeatherCoverNow - wcBefore) * weatherRamp.TrailShare(dt)
@@ -4054,13 +3537,13 @@ public sealed partial class Plugin : IDalamudPlugin
         ovDensity = overcastTestClear ? 0f : overcastTestOn ? Math.Clamp(overcastTestDensity, 0f, 1f)
                   : ramp ? rampOvDensity.Step(ovDensity, overcast.Density, weatherRamp) : overcast.Density;
         ovCloud = overcastTestClear ? 0f : overcastTestOn ? Math.Clamp(overcastTestCover * 10f, 0f, 1f)
-                : ramp ? rampOvCloud.Step(ovCloud, overcast.Cloud, weatherRamp) : overcast.Cloud;   // (1.37)
+                : ramp ? rampOvCloud.Step(ovCloud, overcast.Cloud, weatherRamp) : overcast.Cloud;
         if (!LwOn) return;
         if (config.OvercastShadows) ovShadow = Overcast.ShadowSize(ovCover, config.OvercastShadowSize);
         if (config.OvercastSky)
         {
             ovSun = Overcast.SunLight(ovCover, config.OvercastSun);
-            if (config.OvercastByWeather && config.OvercastMoon) ovMoon = ovSun;   // (1.77 OV) the moon by the same rule
+            if (config.OvercastByWeather && config.OvercastMoon) ovMoon = ovSun;
             ovSky = Overcast.SkyLight(ovCover, config.OvercastSkyLight);
             ovBounce = Overcast.Bounce(ovCover, config.OvercastBounce);
         }
@@ -4070,17 +3553,13 @@ public sealed partial class Plugin : IDalamudPlugin
             ovAoAmount = Overcast.AoAmount(ovCover, ovDensity, config.OvercastAoAmount);
         }
         if (config.OvercastShafts) ovShafts = Overcast.Shafts(ovCover, config.OvercastShaftsFade);
-        if (config.OvercastSunHigher) ovSunLift = Overcast.SunLift(ovCover, config.OvercastSunHigherAmount, ovCloud, config.OvercastSunHigherLeast);   // (1.36; 1.37: the floor)
-        // (1.33) the add-on's three: how much of the fill goes under a roof (strength x cover), how much of the haze's sky light does (its
-        // strength: a roof blocks the sky whatever the weather; the test "as if clear" turns it off with the rest), the roughness added
+        if (config.OvercastSunHigher) ovSunLift = Overcast.SunLift(ovCover, config.OvercastSunHigherAmount, ovCloud, config.OvercastSunHigherLeast);
         if (AddonMinorNow >= OvercastAddonMinor)
         {
             if (config.OvercastRoofs) ovRoofFill = Overcast.RoofFill(ovCover, config.OvercastRoofsStrength);
             if (config.OvercastHazeRoofs && !overcastTestClear) ovRoofHaze = Overcast.RoofHaze(config.OvercastHazeRoofsStrength);
             if (config.OvercastReflections) ovReflRough = Overcast.ReflRough(ovCover, config.OvercastReflRough);
         }
-        // (1.78 OV) the sky's shade from above: strength x cover (stage 1's cover when "by weather" is on, else the game's; 0 at clear: nothing
-        // runs); in fog a wider and fainter pool, by its density (the light comes from all round there)
         if (config.OvercastPool)
         {
             ovPoolOn = true;
@@ -4090,13 +3569,12 @@ public sealed partial class Plugin : IDalamudPlugin
     }
     internal const uint OvercastAddonMinor = 133;
 
-    // ---- (1.50) the weather's layers round you (the add-on's wlayer.hpp)
     internal const uint WeatherLayersAddonMinor = 150;
 
-    /// <summary>(1.50) One layer in words: its size and the shader that draws it (what tells two layers apart).</summary>
+    /// <summary>One layer in words.</summary>
     internal static string WeatherLayerName(ulong v) => $"{(v & 0xFFFFFFFFul) / 3:N0} triangles, shader {(uint)(v >> 32):X8}";
 
-    /// <summary>(1.50) The weather layers' state in words, for their section.</summary>
+    /// <summary>The weather layers' state in words, for their section.</summary>
     internal string WeatherLayersStatusText()
     {
         if (AddonMinorNow < WeatherLayersAddonMinor) return $"Needs the ReShade add-on 1.50 (this one is 1.{AddonMinorNow % 100:00}): nothing is listed or hidden.";
@@ -4109,7 +3587,7 @@ public sealed partial class Plugin : IDalamudPlugin
             : $"{r.Seen.Length} large layer(s) drawn round you now; {hidden} draw(s) left out last frame.";
     }
 
-    /// <summary>(1.50) Sky & Fog tab: the weather's layers round you.</summary>
+    /// <summary>Sky & Fog tab.</summary>
     private static bool DrawWeatherLayers(Plugin p, Configuration c)
     {
         var changed = false;
@@ -4149,18 +3627,16 @@ public sealed partial class Plugin : IDalamudPlugin
         return changed;
     }
 
-    // ---- (1.62 W) the wind the game draws round you when flying (the add-on's wind.hpp)
     internal const uint WindAddonMinor = 162;
 
-
-    /// <summary>(1.62 W) The flags for the add-on (the weather layers' region, 4024): bit 0 on, bit 1 kind 1, bit 2 kind 2; 0 off.</summary>
+    /// <summary>The flags for the add-on (the weather layers' region, 4024).</summary>
     internal uint WindFlags()
     {
         if (!LwOn || !config.HideWind || AddonMinorNow < WindAddonMinor) return 0u;
         return config.HideWindWhich == 1 ? 3u : config.HideWindWhich == 2 ? 5u : 7u;
     }
 
-    /// <summary>(1.62 W) The wind's state in words, for its section.</summary>
+    /// <summary>The wind's state in words, for its section.</summary>
     internal string WindStatusText()
     {
         if (AddonMinorNow < WindAddonMinor) return $"Needs the ReShade add-on 1.62 (this one is 1.{AddonMinorNow % 100:00}): nothing is hidden.";
@@ -4176,7 +3652,7 @@ public sealed partial class Plugin : IDalamudPlugin
         return s;
     }
 
-    /// <summary>(1.62 W) Sky & Fog tab: the wind when flying.</summary>
+    /// <summary>Sky & Fog tab.</summary>
     private static bool DrawWind(Plugin p, Configuration c)
     {
         var changed = false;
@@ -4203,42 +3679,36 @@ public sealed partial class Plugin : IDalamudPlugin
         return changed;
     }
 
-    // ---- (1.48) volumetric clouds (Clouds.cs; the add-on's clouds.hpp)
-    internal const uint CloudsAddonMinor = 149;   // (1.49: the 1.48.0 add-on showed planes in the sky when the camera turned)
-    internal const uint CloudsKAddonMinor = 157;  // (1.57 K) the second round: cloud types per weather, high thin clouds, banks and gaps
-    internal const uint HdrAddonMinor = 160;      // (1.60 HDR) HDR output through OptiScaler
-    internal const uint HdrUiAddonMinor = 162;    // (1.62 P) HDR: the game's UI at paper white
-    internal const uint HdrBbAddonMinor = 168;    // (1.68 T) HDR: the 10-bit back buffer
-    internal const uint HdrOwnAddonMinor = 264;   // (1.174) add-on 1.164.0: HDR output without OptiScaler
-    internal const uint DlssCtlAddonMinor = 263;     // (1.173) add-on 1.163.0: the DLSS controls
+    internal const uint CloudsAddonMinor = 149;
+    internal const uint CloudsKAddonMinor = 157;
+    internal const uint HdrAddonMinor = 160;
+    internal const uint HdrUiAddonMinor = 162;
+    internal const uint HdrBbAddonMinor = 168;
+    internal const uint HdrOwnAddonMinor = 264;
+    internal const uint DlssCtlAddonMinor = 263;
     private bool dlssLiveErrSaid;
-    internal const uint DlssLiveAddonMinor = 266;    // (1.176) add-on 1.166.0: the model changes while the game plays
-    internal const bool StylesUi = true;             // (1.176) picture styles (PictureStyles.cs): their boxes, shown since 1.183.1 (the simple page is built)
-    internal const uint PprAddonMinor = 260;         // (1.170) add-on 1.160.0: pixel-projected reflections, steady sloped water
-    internal const uint HdrPqAddonMinor = 167;    // (1.67 H) HDR: the PQ-shaped signal ("Finer steps in the dark")
+    internal const uint DlssLiveAddonMinor = 266;
+    internal const bool StylesUi = true;
+    internal const uint PprAddonMinor = 260;
+    internal const uint HdrPqAddonMinor = 167;
     internal const uint PlanarMemAddonMinor = 225;
-    internal const uint HairWideAddonMinor = 228;     // (1.129) the add-on 1.128: hair in the sun's wider maps
-    internal const uint FarMemAddonMinor = 226;       // (1.127) the add-on 1.126: far scenery remembered; the mirror's memory to 60 s
-    // (1.127) the remembered mirror's seconds as planar flags bits 12-15: 1-10 as they are, 20-60 as 11-15 (add-on 1.126; before, 15 at most)
+    internal const uint HairWideAddonMinor = 228;
+    internal const uint FarMemAddonMinor = 226;
     internal static uint MemSecondsCode(int s, uint addonMinor)
     {
         s = Math.Clamp(s, 1, 60);
         if (addonMinor < FarMemAddonMinor) return (uint)Math.Min(s, 15);
         return s <= 10 ? (uint)s : (uint)Math.Clamp(10 + (int)Math.Round((s - 10) / 10.0), 11, 15);
-    }    // (1.126) the add-on 1.125: the remembered mirror
-    internal const uint PlanarFillAddonMinor = 224;   // (1.125) the add-on 1.124: the mirror's gaps filled, the where-from view
-    internal const uint CloudsMidAddonMinor = 202;   // (1.103) the add-on 1.102 (202): middle clouds
-    internal const uint RipplesWakesAddonMinor = 203;   // (1.104) the add-on 1.103 (203): the wakes
-    internal const uint RipplesFarAddonMinor = 265;     // (1.175) the add-on 1.165: the rain's rings past the near water
-    internal const uint CloudsTowersSkyAddonMinor = 201;   // (1.102) the add-on 1.101: massive clouds in the sky zones
-    internal const uint CloudsSAddonMinor = 158;  // (1.58 S) the third round: moonlight on the clouds, our clouds' shadows on the ground
-    internal const uint CloudsMirrorAddonMinor = 184;   // (1.84 MC) our clouds in the water's mirror
+    }
+    internal const uint PlanarFillAddonMinor = 224;
+    internal const uint CloudsMidAddonMinor = 202;
+    internal const uint RipplesWakesAddonMinor = 203;
+    internal const uint RipplesFarAddonMinor = 265;
+    internal const uint CloudsTowersSkyAddonMinor = 201;
+    internal const uint CloudsSAddonMinor = 158;
+    internal const uint CloudsMirrorAddonMinor = 184;
     private readonly Clouds clouds = new();
     private bool cloudsBroken, cloudsOn;
-    // (1.190, the clouds' audit C-G) The banks' share by the cover. The banks shift the cover up in places and down in others by up to
-    // 0.6 x their strength, whatever the weather's cover is: at a cover of 0 (Clear Skies) that still makes clouds, at 1 (Snow, Thunder)
-    // holes. With "Fade them out in clear and overcast skies": 0 at a cover of 0 and of 1, whole from the reach in, a smooth step each
-    // side. Off, or a cover that isn't a number: 1 (as before).
     internal static float BanksEase(Configuration c, float cover)
     {
         if (!c.CloudsBanksEase || !float.IsFinite(cover)) return 1f;
@@ -4250,14 +3720,12 @@ public sealed partial class Plugin : IDalamudPlugin
     }
     private uint cloudsZone;
     private DateTime cloudsLast = DateTime.MinValue;
-    internal bool cloudsTestOn;                  // test (not saved): the cover by hand, whatever the weather
+    internal bool cloudsTestOn;
     internal float cloudsTestCover = 0.5f;
-    internal bool cloudsSnap;                    // (1.55) a cover slider moved: the next step takes its value at once (no 20 s ease while tuning)
-    internal bool cloudsDebug;                   // test (not saved): the debug view (the cover alone, grey)
+    internal bool cloudsSnap;
+    internal bool cloudsDebug;
 
-    /// <summary>(1.48) Each frame after the overcast readings: the weather's cover eased, and the clouds' settings to the add-on. On only
-    /// with Lightwarden and the option on, an add-on that has them, a sound reading, and the overcast list's zone and weather (the
-    /// allow-list: towns, the open world and housing wards; Clear Skies to Blizzards), or the test.</summary>
+    /// <summary>Each frame after the overcast readings.</summary>
     private void UpdateClouds()
     {
         var now = DateTime.UtcNow;
@@ -4266,14 +3734,8 @@ public sealed partial class Plugin : IDalamudPlugin
         var snap = ovZone != cloudsZone;
         cloudsZone = ovZone;
         var weatherOk = ovReadOk && ovZoneOn && ovWeatherOn && Clouds.Known(ovWeather);
-        // (1.80.1 WX) how long the add-on has reported no cloud draw of the game's while ours were asked for (Fog draws none, and ours are
-        // drawn at the game's cloud draw): a weather change out of such a weather starts our clouds' cover from 0, not from what was sent
-        // ((1.101) ours not drawn last frame, rather than no cloud draw of the game's: the add-on 1.100 draws ours when the game draws none,
-        // so a change out of Fog or Dust Storms carries on from their cover; an older add-on reports the same bits as before there)
         var cloudsSeenOk = atmos.TryReadClouds(out var cloudsSeen);
-        cloudsStatusLast = cloudsSeenOk ? cloudsSeen.Status : 0xFFFFFFFFu;   // (plugin 1.124)
-        // (1.188, add-on 1.174) the add-on's read-back of the game's cloud shadow level and how much of ours it wrote (RegionS a_status
-        // bits 9-31, a_shadow_texels' top byte); NaN: not known
+        cloudsStatusLast = cloudsSeenOk ? cloudsSeen.Status : 0xFFFFFFFFu;
         cloudsLevelNow = cloudsLevelEased = cloudsShadeWritten = float.NaN;
         if (cloudsSeenOk && (cloudsSeen.SStatus & (1u << 9)) != 0)
         {
@@ -4284,29 +3746,15 @@ public sealed partial class Plugin : IDalamudPlugin
             cloudsShadeWritten = ((cloudsSeen.SShadowTexels >> 24) - 1u) / 254f;
         if (cloudsSeenOk && (cloudsSeen.Status & 2u) != 0 && (cloudsSeen.Status & 4u) == 0) cloudsGameNone += dt;
         else cloudsGameNone = 0f;
-        // (1.188) "ours not drawn" is also what a camera looking down gives (the game draws no sky then), and a weather change began from
-        // a cover of 0 after 5 s of that: the clouds went and grew back over 20 s for no reason, and with them their shade and the sun in
-        // the breaks. From nothing now only where ours really weren't in the sky: a change out of a weather the game draws no sky in
-        // (Fog), or a sky the add-on saw and couldn't draw ours into (its status bits 4 to 7, or 21) for that long
         if (!cloudsSeenOk || (cloudsSeen.Status & 2u) == 0 || (cloudsSeen.Status & 4u) != 0 || snap) cloudsCantDraw = 0f;
-        // (1.198, his report of Dec 3: "at 12:00 a.m. the sky flickered") ... but not while the game's own clouds were in the sky in ours'
-        // place (its cloud draw seen, bit 3: the add-on keeps it whenever it can't draw ours). At midnight in Coerthas' Snow the game fills
-        // the sky with one flat colour (no gradient draw, bit 4) and draws its two cloud layers over it: the sky was overcast, and "from
-        // nothing" emptied it in the frame the change began (ours took over at cover 0, the game's hidden) and grew it back over 20 s.
-        // Now ours carry on from the old weather's cover there (1 in Snow): overcast stays overcast and eases to the new cover.
         else if ((cloudsSeen.Status & 8u) != 0) cloudsCantDraw = 0f;
         else if ((cloudsSeen.Status & (0xF0u | (1u << 21))) != 0) cloudsCantDraw += dt;
         var fromNothing = (cloudsGameNone >= CloudsNoneSeconds && Overcast.NoCloudsDrawn(weatherRamp.From)) || cloudsCantDraw >= CloudsNoneSeconds;
-        // (1.188) the shares that follow the weather: the cloud layer's for our clouds' shade, and the god rays' (which until now went
-        // from the old weather's to the new one's in one frame: the fog's sunlight jumped as a change into or out of Fog began)
-        // (should ours be drawn in a settled Fog after all, somewhere, the share goes back up: their shade with them)
         var oursDrawnSettled = cloudsSeenOk && (cloudsSeen.Status & 4u) != 0 && !WeatherRampOn;
         cloudLayerShare.Step(ovReadOk && ovWeather > 0 && Overcast.NoCloudsDrawn(ovWeather) && !oursDrawnSettled ? 0f : 1f, dt, snap);
         raysShare.Step(ovReadOk && ovWeather > 0 ? SunMoonShare(ovWeather) : 1f, dt, snap);
         if (weatherOk && WeatherRampOn && weatherRamp.To == ovWeather && !snap)
         {
-            // (1.80.1 WX) on a weather change's ramp: the cover, density and profile together, by its progress (a slider moved: its value at
-            // once, as before, and the ramp holds it)
             if (cloudsSnap)
             {
                 clouds.Step(ovWeather, config.CloudsCoverOffset, dt, true, config.CloudsCoverOf);
@@ -4314,48 +3762,40 @@ public sealed partial class Plugin : IDalamudPlugin
                 clouds.RampRebase();
             }
             else clouds.Ramp(ovWeather, config.CloudsCoverOffset, config.CloudsCoverOf, weatherRamp, fromNothing);
-            // (1.188) the middle clouds ease on their own through the ramp too (until now they waited for its end, 20 s late)
             clouds.StepMid(ovWeather, dt, cloudsSnap);
         }
         else
         {
-            clouds.RampEnd();   // (1.80.1 WX)
+            clouds.RampEnd();
             if (weatherOk) clouds.Step(ovWeather, config.CloudsCoverOffset, dt, snap || cloudsSnap, config.CloudsCoverOf);
-            if (weatherOk) clouds.StepShape(ovWeather, dt, snap || cloudsSnap);   // (1.57 K) the weather's profile, eased as the cover
-            if (weatherOk) clouds.StepMid(ovWeather, dt, snap || cloudsSnap);   // (1.103) the middle clouds, eased the same
+            if (weatherOk) clouds.StepShape(ovWeather, dt, snap || cloudsSnap);
+            if (weatherOk) clouds.StepMid(ovWeather, dt, snap || cloudsSnap);
         }
         cloudsSnap = false;
         cloudsOn = LwOn && config.Clouds && !overcastBroken && AddonMinorNow >= CloudsAddonMinor && ovReadOk && (weatherOk || cloudsTestOn);
         var cover = cloudsTestOn ? Math.Clamp(cloudsTestCover, 0f, 1f) : clouds.Cover;
         var density = (cloudsTestOn ? 1f : clouds.Density) * config.CloudsDensity;
-        cloudsCoverSent = cover;   // (1.56 C) beside the game's own cover
-        // (1.57 K) the second round: with "Cloud types per weather" the profile's base, thickness and wind take the sliders' place
+        cloudsCoverSent = cover;
         var kOk = AddonMinorNow >= CloudsKAddonMinor;
         var types = kOk && config.CloudsTypes;
         var shape = Clouds.Trimmed(clouds.Shape, config.CloudsTowersHeight, config.CloudsRaggedness, config.CloudsCirrusAmount, config.CloudsTowersFar);
-        // ((1.190) the banks' strength x their fade toward a clear and an overcast sky, when that is on)
         var k = new AtmosBridge.CloudsK(types, kOk && config.CloudsCirrus, kOk && config.CloudsBanks, shape.Type, shape.Ragged, shape.Cirrus,
             config.CloudsCirrusHeight, config.CloudsBanksAmount * BanksEase(config, cover), shape.Towers);
-        // (1.58 S) the third round: the moon only while the night's weight (from the sky's sun) is above 0; unread sun: as night (the add-on
-        // then decides on the GPU from the same sun, with its moon's shaders)
         var sOk = AddonMinorNow >= CloudsSAddonMinor;
         var night = sun.Valid ? Clouds.NightWeight(sun.SkySun.Y) : 1f;
         var sv = new AtmosBridge.CloudsS(sOk && config.CloudsMoon, sOk && config.CloudsShadows, config.CloudsMoonStrength, night, config.CloudsShadowStrength,
-            SunBreaksWord(), GodRaysWord() | CloudsHnWord());   // ((1.153) the breaks: the steps word's bits 8-23; (1.158) the god rays)
+            SunBreaksWord(), GodRaysWord() | CloudsHnWord());
         atmos.PublishClouds(cloudsOn, config.CloudsHideGame, config.CloudsEvery, cloudsDebug, cover, types ? shape.BaseM : config.CloudsHeight,
             types ? shape.ThickM : config.CloudsThickness, types ? shape.Wind : config.CloudsSpeed, config.CloudsWindDeg, density, config.CloudsSun,
             config.CloudsSky, config.CloudsFadeKm * 1000f, config.CloudsSteps,
             CloudCoverOn, k, sv, config.CloudsMirror, config.CloudsCirrusReal, config.CloudsCirrusCompare,
-            TowersSkyNow(), config.CloudsTowersSkyCompare, MidNow(), config.CloudsMidCompare, SunMoonGapsBits() | SunBreaksBits() | CloudsHnFlags());   // ((1.153) bits 19, 20; (1.155) 21)   // ((1.111) bits 17, 18, 24-31)   // ((1.102) bits 13, 14 and the steps word's bits 8-31)   // ((1.98) bits 11, 12)   // (1.56 C) flags bit 4, whatever cloudsOn says; ((1.57 K) k: bits 5-7 and 3832-3855; (1.58 S) sv: bits 8, 9 and 2688-2739;
-                                                         //  (1.84 MC) bit 10)
-        atmos.PublishCloudsX(CloudsDimWord() | GodRaysFogWord());   // (1.191; add-on 1.183) "Dimmed by the cloud above"; (1.195) the god rays in the game's fog
+            TowersSkyNow(), config.CloudsTowersSkyCompare, MidNow(), config.CloudsMidCompare, SunMoonGapsBits() | SunBreaksBits() | CloudsHnFlags());
+        atmos.PublishCloudsX(CloudsDimWord() | GodRaysFogWord());
     }
 
-    // ---- (plugin 1.124) "Record weather changes"
     private uint cloudsStatusLast = 0xFFFFFFFFu;
-    private float cloudsLevelNow = float.NaN, cloudsLevelEased = float.NaN, cloudsShadeWritten = float.NaN;   // (1.188)
+    private float cloudsLevelNow = float.NaN, cloudsLevelEased = float.NaN, cloudsShadeWritten = float.NaN;
 
-    // ---- (1.56 C) "Read the game's own cloud cover (to check)" (CloudCover.cs; the add-on's clouds.hpp, the Region's cov_* fields)
     private readonly byte[] cloudCoverBytes = new byte[CloudCover.Bytes], cloudCoverPrev = new byte[CloudCover.Bytes];
     private CloudCoverDraw[] cloudCoverDraws = Array.Empty<CloudCoverDraw>();
     private uint cloudCoverStatus;
@@ -4364,10 +3804,9 @@ public sealed partial class Plugin : IDalamudPlugin
     private readonly CloudCoverLog cloudCoverLog = new();
     private readonly Dictionary<int, string> weatherNames = new();
     internal bool CloudCoverOn => config.Enabled && config.CloudsReadGame && AddonMinorNow >= CloudCover.AddonMinor && !cloudsBroken && !cloudCoverBroken;
-    internal static string CloudCoverPath => Path.Combine(LwData.Reports, CloudCover.FileName);   // ((1.207.2) the data folder's reports)
+    internal static string CloudCoverPath => Path.Combine(LwData.Reports, CloudCover.FileName);
 
-    /// <summary>(1.56 C) Each frame after UpdateClouds: the add-on's report read (decoded when its bytes change), and a log line when the
-    /// rules in CloudCoverLog say one is due (in the world, the weather read).</summary>
+    /// <summary>Each frame after UpdateClouds.</summary>
     private void CloudCoverFrame()
     {
         if (!CloudCoverOn) { cloudCoverAnswered = false; cloudCoverDraws = Array.Empty<CloudCoverDraw>(); return; }
@@ -4387,7 +3826,7 @@ public sealed partial class Plugin : IDalamudPlugin
         else Log.Error("Lightwarden: the cloud cover log couldn't be written (" + cloudCoverLog.LastError + "); it is stopped for this session.");
     }
 
-    /// <summary>(1.56 C) Our cover beside the game's: this weather's (his own or the table's), the offset, and what our clouds use now.</summary>
+    /// <summary>Our cover beside the game's.</summary>
     private CloudCover.Ours CloudCoverOurs()
     {
         var known = ovReadOk && Clouds.Known(ovWeather);
@@ -4396,7 +3835,7 @@ public sealed partial class Plugin : IDalamudPlugin
         return new CloudCover.Ours(cover, from, config.CloudsCoverOffset, cloudsOn ? cloudsCoverSent : null);
     }
 
-    /// <summary>(1.56 C) The status lines, and the log's state, for the clouds' section.</summary>
+    /// <summary>The status lines, and the log's state, for the clouds' section.</summary>
     internal string[] CloudCoverStatusLines()
     {
         if (cloudCoverBroken) return new[] { "Failed (see the log): off for this session." };
@@ -4408,7 +3847,6 @@ public sealed partial class Plugin : IDalamudPlugin
         return lines.ToArray();
     }
 
-    // (1.56 C) a zone's place name alone (the log's zone_name; empty when the sheet has none)
     private string ZonePlaceName(uint territory)
     {
         var t = ZoneName(territory);
@@ -4416,7 +3854,6 @@ public sealed partial class Plugin : IDalamudPlugin
         return t.EndsWith(tail, StringComparison.Ordinal) ? t[..^tail.Length] : "";
     }
 
-    // (1.56 C) a weather's name from the game's Weather sheet (Clouds.cs's names, or empty, when it has none)
     private string WeatherName(int weather)
     {
         if (weather < 0) return "";
@@ -4433,7 +3870,7 @@ public sealed partial class Plugin : IDalamudPlugin
         return text;
     }
 
-    /// <summary>(1.48) The clouds' state in words, for their section.</summary>
+    /// <summary>The clouds' state in words, for their section.</summary>
     internal string CloudsStatusText()
     {
         var inv = System.Globalization.CultureInfo.InvariantCulture;
@@ -4445,19 +3882,17 @@ public sealed partial class Plugin : IDalamudPlugin
         var head = cloudsTestOn ? string.Format(inv, "A test is on: cover {0:0.00} by hand. ", cloudsTestCover)
             : why != null ? "Waiting: " + why + ". " : string.Format(inv, "Weather {0}: cover {1:0.00} ({5} {2:0.00}{3:+0.00;-0.00;+0}), density x {4:0.00}. ",
                 ovWeather, clouds.Cover, Clouds.CoverFor(ovWeather, config.CloudsCoverOf), config.CloudsCoverOffset, clouds.Density * config.CloudsDensity,
-                config.CloudsCoverOf.ContainsKey(Clouds.Key(ovWeather)) ? "yours" : "the table's");   // ((1.55) his own cover for this weather, if set)
+                config.CloudsCoverOf.ContainsKey(Clouds.Key(ovWeather)) ? "yours" : "the table's");
         if (!atmos.TryReadClouds(out var r)) return head + "The add-on hasn't answered yet.";
         var bits = new List<string>();
         if ((r.Status & 4u) != 0) bits.Add($"drawn last frame ({r.Half & 0xFFFF} x {r.Half >> 16} march, the game's layer {r.Counts >> 16} wide)");
         else if ((r.Status & 2u) != 0) bits.Add("asked for, not drawn last frame");
         if ((r.Status & 8u) == 0 && (r.Status & 2u) != 0) bits.Add("the game drew no clouds last frame (indoors, or its sky has none here)");
-        // (1.101) the add-on 1.100's own when the game draws none (Dust Storms, Fog)
         if ((r.Status & (1u << 20)) != 0) bits.Add("ours drawn at the game's sky composite instead (it drew none of its own: Fog, Dust Storms)");
         if ((r.Status & (1u << 21)) != 0) bits.Add("the game drew none and none since the game started: ours start with the first weather that has clouds");
-        if ((r.Status & (7u << 26)) != 0)   // (1.103) which of the composite's tests said no
+        if ((r.Status & (7u << 26)) != 0)
             bits.Add("at the game's sky composite: " + ((r.Status & (1u << 26)) != 0 ? "its blend" : (r.Status & (1u << 27)) != 0 ? "its layer" : "our view on its layer")
                 + " not as expected" + (AddonMinorNow >= 292 && (r.Status & (1u << 27)) != 0 ? " (ReShade.log names the test and the numbers)" : ""));
-        // (1.199; add-on 1.190) a sky filled with one colour (Snow at night in Coerthas, some fog)
         if ((r.Status & (1u << 29)) != 0) bits.Add("the game's sky is one colour here: ours set up on it (the camera from the velocity pass)");
         if ((r.Status & (1u << 30)) != 0) bits.Add("a one-colour sky draw that couldn't be used (ReShade.log says why)");
         if ((r.Status & 16u) != 0) bits.Add("no sky gradient before the clouds: the game's kept (a flat-colour sky, as Snow's at night in Coerthas, has none)");
@@ -4466,36 +3901,34 @@ public sealed partial class Plugin : IDalamudPlugin
         if ((r.Status & 128u) != 0) bits.Add("the game's cloud layer isn't as expected: the game's kept");
         if ((r.Status & 256u) != 0) bits.Add("the game's clouds kept in front of ours");
         if ((r.Status & 512u) != 0) bits.Add("a draw on another thread or an indirect draw: the game's kept");
-        if ((r.Status & (1u << 15)) != 0) bits.Add("the second round's shaders failed (ReShade.log): its options do nothing");   // (1.57 K)
-        cloudsSStatusLast = r.SStatus;   // (1.153) for the breaks' own line
-        if ((r.SStatus & 1u) != 0)   // (1.58 S) the third round's own status (RegionS a_status)
+        if ((r.Status & (1u << 15)) != 0) bits.Add("the second round's shaders failed (ReShade.log): its options do nothing");
+        cloudsSStatusLast = r.SStatus;
+        if ((r.SStatus & 1u) != 0)
         {
             if ((r.SStatus & 2u) != 0) bits.Add("the moon's shaders failed (ReShade.log): \"Moonlight on the clouds\" does nothing");
             if ((r.SStatus & 4u) != 0) bits.Add("lit by the moon last frame");
             if ((r.SStatus & 8u) != 0) bits.Add($"our shadows in the game's cloud shadow map last frame ({r.SShadowTexels & 0xFFFFFFu} texels marched)");
-            // (1.188) what the add-on 1.174 reads back
             if (float.IsFinite(cloudsShadeWritten)) bits.Add($"{cloudsShadeWritten * 100f:0} % of our shade written");
             if (float.IsFinite(cloudsLevelNow)) bits.Add($"the game's cloud shadow level near the camera {cloudsLevelNow:0.000} (eased {cloudsLevelEased:0.000})");
             if ((r.SStatus & 16u) != 0) bits.Add("the shadows' shader or textures failed (ReShade.log)");
             if ((r.SStatus & 32u) != 0) bits.Add("the game's cloud shadow map isn't as expected: left alone");
         }
         else if ((r.Status & (1u << 16)) != 0) bits.Add("with the second round's options");
-        if ((r.Status & (1u << 17)) != 0) bits.Add("in the water's mirror too");   // (1.84 MC)
+        if ((r.Status & (1u << 17)) != 0) bits.Add("in the water's mirror too");
         if ((r.Status & (1u << 18)) != 0) bits.Add("the mirror's clouds failed (ReShade.log): the game's stay in the water");
         bits.Add($"the game's cloud draws skipped {r.Counts & 0xFF}, left {(r.Counts >> 8) & 0xFF}; CPU {r.CpuUs} us; {r.Frames} frames drawn");
-        if (r.GpuMs > 0f && float.IsFinite(r.GpuMs)) bits.Add(string.Format(inv, "GPU {0:0.00} ms a frame", r.GpuMs));   // (1.49)
+        if (r.GpuMs > 0f && float.IsFinite(r.GpuMs)) bits.Add(string.Format(inv, "GPU {0:0.00} ms a frame", r.GpuMs));
         else if ((r.Status & 4u) != 0) bits.Add("GPU time not measured (Diagnostics: Measure)");
         return head + "Add-on: " + string.Join("; ", bits) + ".";
     }
 
-    /// <summary>(1.102) "Massive clouds in the sky zones" now: on, in a zone of the list, with the add-on 1.101; their chance, height and base
-    /// (m, world: about 1.5 km under the zone's islands). Null: none.</summary>
+    /// <summary>"Massive clouds in the sky zones" now.</summary>
     internal AtmosBridge.TowersSky? TowersSkyNow()
     {
         if (!config.CloudsTowersSky || AddonMinorNow < CloudsTowersSkyAddonMinor || !Clouds.SkyZoneBase.TryGetValue(ovZone, out var baseM)) return null;
         return new AtmosBridge.TowersSky(config.CloudsTowersSkyAmount, config.CloudsTowersSkyHeightKm * 1000f, baseM);
     }
-    /// <summary>(1.103) "Middle clouds" now: on, with the add-on 1.102; this weather's covers (eased) x his amount, and the height. Null: none.</summary>
+    /// <summary>"Middle clouds" now.</summary>
     internal AtmosBridge.CloudsMid? MidNow()
     {
         if (!config.CloudsMid || AddonMinorNow < CloudsMidAddonMinor) return null;
@@ -4523,7 +3956,7 @@ public sealed partial class Plugin : IDalamudPlugin
         return (r.Status & (1u << 22)) != 0 ? $"Drawn last frame (base {b:0} m)." : "Not drawn last frame (our clouds weren't).";
     }
 
-    /// <summary>(1.32) The overcast light's readings in words, for its section.</summary>
+    /// <summary>The overcast light's readings in words, for its section.</summary>
     internal string OvercastStatusText()
     {
         var inv = System.Globalization.CultureInfo.InvariantCulture;
@@ -4535,10 +3968,9 @@ public sealed partial class Plugin : IDalamudPlugin
         var o = overcast;
         var test = overcastTestClear ? " A test is on: as if the sky were clear." : overcastTestOn ? string.Format(inv, " A test is on: cover {0:0.00}, fog {1:0.00} by hand.", ovCover, ovDensity) : "";
         var known = o.LearnedBands(ovZone);
-        // (1.77 OV) by weather: the list's cover first, the game's reading beside it
         var byWeather = config.OvercastByWeather && !overcastTestClear && !overcastTestOn
             ? string.Format(inv, "By weather: cover {0:0.00} ({1} {2:0.00}{3}); the game's own reading: ", o.WeatherCover,
-                config.OvercastFollowClouds && !(config.OvercastFogFromList && Overcast.NoCloudsDrawn(ovWeather))   // (1.81.1) Fog from the list
+                config.OvercastFollowClouds && !(config.OvercastFogFromList && Overcast.NoCloudsDrawn(ovWeather))
                     ? "from the clouds' cover, now" : "the list's value for weather " + ovWeather.ToString(inv) + ":", o.WeatherCoverNow,
                 o.Used ? "" : ", not used here") : "";
         return byWeather + string.Format(inv, "Cover {0:0.00}, fog {1:0.00} (the game's values now: cover {2:0.00}, fog {3:0.00}). {4} Weather {5}{6}, {7:00}:{8:00}; "
@@ -4548,13 +3980,9 @@ public sealed partial class Plugin : IDalamudPlugin
             o.VisClearLearned ? "" : ", not learned yet", known, test + (AnyOvercastOption ? "" : " No option below is on: nothing is changed."));
     }
 
-    // ---- (1.73 LX) Follow the light: the three (World ambient, Character fill, Camera light) from how bright the main light is
     private bool followBroken;
 
-    /// <summary>The night amount the three use this frame: the sun's height's (nightNow) unless Follow the light is on and has a reading;
-    /// then how far the main light now is from a clear day's sun towards a clear night's moon (under his Moonlight), in stops, eased.
-    /// No new game reads: the lighting controls' copy of the game's own sun and moon colours, the clock SunAngle reads, the area's and
-    /// the overcast light's multipliers.</summary>
+    /// <summary>The night amount the three use this frame.</summary>
     private float ThreeNight(bool lightingOn)
     {
         var now = Environment.TickCount64;
@@ -4577,15 +4005,12 @@ public sealed partial class Plugin : IDalamudPlugin
         else if (!float.IsFinite(hours)) followWhy = "The game's clock isn't readable here: by the sun's height meanwhile.";
         else
         {
-            followIsMoon = !(hours >= 6f && hours < 18f);   // the game lights with the moon from 18:00 to 6:00
-            var i = followIsMoon ? 3 : 0;                   // the moonlight colour (EnvState + 0x2C) or the sunlight colour (+ 0x20)
+            followIsMoon = !(hours >= 6f && hours < 18f);
+            var i = followIsMoon ? 3 : 0;
             var lum = Overcast.Lum(new Vector3(lighting.GameValue(i), lighting.GameValue(i + 1), lighting.GameValue(i + 2)));
-            var fade = float.IsFinite(sunAngle.LightScale) ? Math.Clamp(sunAngle.LightScale, 0f, 1f) : 1f;   // Smooth dawn and dusk's fade
+            var fade = float.IsFinite(sunAngle.LightScale) ? Math.Clamp(sunAngle.LightScale, 0f, 1f) : 1f;
             var mult = followIsMoon ? Math.Clamp(config.Moonlight, 0f, 4f) * Math.Clamp(areaMoonNow, 0f, 4f)
                                     : Math.Clamp(areaSunNow, 0f, 4f) * (float.IsFinite(ovSun) ? Math.Clamp(ovSun, 0f, 1f) : 1f);
-            // (1.74.1) a place with no sun and no moon at all (an inn room lit by its lamps: his captures of Nov 14 15:52, "the game's
-            // sun 0, moon 0", which got his full night values at 14:42): there is no main light to follow, so the sun's height, as
-            // before the option
             var other = Overcast.Lum(new Vector3(lighting.GameValue(3 - i), lighting.GameValue(4 - i), lighting.GameValue(5 - i)));
             if (!float.IsFinite(lum) || lum < 0f || lum > 64f) followWhy = "The game's light values aren't usable now: by the sun's height meanwhile.";
             else if (lum <= FollowNoLightLum && !(other > FollowNoLightLum))
@@ -4599,15 +4024,13 @@ public sealed partial class Plugin : IDalamudPlugin
         }
         if (!float.IsFinite(raw)) { followNight = followRaw = float.NaN; return nightNow; }
         followRaw = raw;
-        // eased; snapped when there is no eased value yet or after a pause (a loading screen)
         if (!float.IsFinite(followNight) || dt > 1.0) followNight = raw;
         else followNight += (raw - followNight) * (float)(1.0 - Math.Exp(-dt / FollowEaseSeconds));
         return followCompare ? nightNow : followNight;
     }
 
-    internal const float FollowNoLightLum = 0.001f;   // (1.74.1) the game's sun and moon both at or under this: no main light here
-    /// <summary>(1.73 LX) The night amount for a main light of `key` (the game's luminance after Lightwarden's scaling): 0 at a clear
-    /// day's sun or brighter, 1 at a clear night's moon under this Moonlight or darker, in stops between (at least one stop apart).</summary>
+    internal const float FollowNoLightLum = 0.001f;
+    /// <summary>The night amount for a main light of `key` (the game's luminance after Lightwarden's scaling).</summary>
     internal static float FollowAmount(float key, float moonlight, out float stopsUnder)
     {
         var dim = MathF.Max(FollowMoonClearLum * Math.Clamp(float.IsFinite(moonlight) ? moonlight : 1f, 0f, 4f), 1e-4f);
@@ -4617,9 +4040,7 @@ public sealed partial class Plugin : IDalamudPlugin
         return Math.Clamp(stopsUnder / span, 0f, 1f);
     }
 
-    /// <summary>(1.73 LX) The eyes' value sent to the add-on: the camera light's to the strength's power; -1 (not sent) when off.</summary>
-    /// <summary>(1.75 RM) Gear's rim value sent to the add-on (flags bits 2, 16-31): Camera light's (if it follows) x its strength; -1 (not
-    /// sent: the add-on gives gear's rim the eyes' value, as 1.73) with Lighting controls off.</summary>
+    /// <summary>The eyes' value sent to the add-on.</summary>
     private float RimScaleNow()
     {
         if (!(LwOn && config.LightingTweaks)) return -1f;
@@ -4642,8 +4063,6 @@ public sealed partial class Plugin : IDalamudPlugin
         {
             try { areaSet = Area.CurrentEnvSet(); }
             catch (Exception ex) { areaBroken = true; areaSet = ""; Log.Error(ex, "Lightwarden: area lookup failed; area lighting turned off."); }
-            // the key only when the zone or the set changes (plugin 0.62.x: built anew every frame); (1.20.1) the zone whose edits apply
-            // here (a copy of a zone's map: that zone's)
             var territory = SettingsZoneNow();
             if (territory != areaKeyTerritory || !ReferenceEquals(areaSet, areaKeySet))
             {
@@ -4682,14 +4101,13 @@ public sealed partial class Plugin : IDalamudPlugin
         if (MathF.Abs(areaFakeNow - fake) < 0.002f) areaFakeNow = fake;
     }
 
-    // the game's placed lights: scan now and then, apply the per-light strengths every frame
     private void UpdateSceneLights()
     {
         if (!sceneLightsBroken)
         {
-            var inWorld = state != "Not logged in" && state != "Loading" && !fadeHeld;   // ((review) not through a held fade)
-            lightZone = ZoneNow;   // (1.72.1) the zone whose map is loaded: in a replayed cutscene not the inn's
-            var settingsZone = SettingsZoneNow();   // (1.20.1) this zone, or the zone it's a copy of
+            var inWorld = state != "Not logged in" && state != "Loading" && !fadeHeld;
+            lightZone = ZoneNow;
+            var settingsZone = SettingsZoneNow();
             if (lightZone != lightZoneCached || settingsZone != lightSettingsZoneCached || lightSettingsDirty)
             {
                 lightSettingsDirty = false;
@@ -4704,9 +4122,6 @@ public sealed partial class Plugin : IDalamudPlugin
             var player = haveSnapshot ? current.CameraLookAt : cam;
             sceneLights.AutoOn = LwOn && config.LampShadows;
             sceneLights.AutoCount = Math.Clamp(config.LampShadowCount, 1, SceneLights.MaxLamps);
-            // (1.8.0 review) with baked lamp shadows drawing (the add-on has this zone's file), the picks add character shadows only: the
-            // scenery's come from the bake, and the game doesn't draw scenery maps nobody reads. Held for the zone once it's so (no
-            // flags switched back and forth)
             if (!(config.Enabled && config.LampBake) || lightZone != lampBakeLiveZone) lampBakeLive = false;
             if (!lampBakeLive && config.Enabled && config.LampBake && !lampBakeBroken && lampBake.Published &&
                 atmos.TryReadLampBake(out var lbr) && (lbr.Status & 66u) == 66u && lbr.FileSeq == lampBake.Seq)
@@ -4714,11 +4129,8 @@ public sealed partial class Plugin : IDalamudPlugin
             sceneLights.AutoBitsRaw = SceneLights.BitsFor(lampBakeLive ? 1 : config.LampShadowKind);
             sceneLights.AutoMaxRange = Math.Clamp(config.LampShadowMaxRange, 2f, 100f);
             sceneLights.AutoClearance = Math.Clamp(config.LampShadowClearance, 0.1f, 3f);
-            // plugin 0.47 (add-on 0.45): measure the fixture of each lamp given scenery shadows
             sceneLights.FixtureAuto = config.LampFixtureAuto && FixtureProbeUsable;
             sceneLights.FixtureClearSmall = config.LampFixtureClear;
-            // only while fixtures are measured, the one time they're read (lamp shadows on scenery and characters); still every
-            // frame then, since the add-on updates each measurement's age every frame (plugin 0.62.x: always copied before)
             if (bridge != null && sceneLights.FixtureAuto && LwOn && config.LampShadows && config.LampShadowKind != 1)
             {
                 var n = bridge.ReadLampProbes(lampProbes);
@@ -4726,19 +4138,16 @@ public sealed partial class Plugin : IDalamudPlugin
             }
             try
             {
-                // (1.8.0) lights without a lamp, at night: sorted by the lamp bake's scan (sorting only, without the bake), dimmed through
-                // the placed lights' strengths
-                nightDimHere = NightDimZone(lightZone) || NightDimZone(lightSettingsZone);   // (1.20.1: a copy as the zone it copies too)
+                nightDimHere = NightDimZone(lightZone) || NightDimZone(lightSettingsZone);
                 nightDimActive = LwOn && config.LightingTweaks && config.NightLampLess < 0.995f && nightDimHere && inWorld
                                  && sunAngle.NightAmount > 0.001f;
                 lampBake.SortOnly = nightDimActive;
                 sceneLights.DimOf = nightDimActive ? (lampDimOf ??= new Func<string, float>(LampDimOf)) : null;
-                sceneLights.TrulyOff = config.LightsTrulyOff;   // (plugin 1.12) a light at 0: no shadow maps either
+                sceneLights.TrulyOff = config.LightsTrulyOff;
                 sceneLights.Update(inWorld && Gm(GameFeature.SceneLights), lightZone, sceneLightsShown, (lightZoneHasSettings || nightDimActive) && LwOn, cam, player, lightStrengthOf ??= new Func<string, float>(LightStrengthOf));
                 sceneLights.Apply(LwOn, false);
             }
             catch (Exception ex) { sceneLightsBroken = true; Log.Error(ex, "Lightwarden: light controls failed; turned off."); }
-            // (plugin 1.8.0) baked lamp shadows: the bake set and its shapes, the file for the add-on (LampBake.cs)
             if (!lampBakeBroken)
             {
                 try
@@ -4748,31 +4157,25 @@ public sealed partial class Plugin : IDalamudPlugin
                     lampBake.MaxRange = Math.Clamp(config.LampShadowMaxRange, 2f, 100f);
                     lampBake.NoLampToo = config.LampBakeNoLamp;
                     lampBake.BetweenToo = config.LampBakeBetween;
-                    lampBake.CutOuts = config.LampBakeCutOuts;   // (1.11)
-                    lampBake.TerrainOn = config.LampBakeTerrain;   // (1.37)
-                    // (1.48) the GI's world cache: the shapes round the camera in the file too (its rays' world)
+                    lampBake.CutOuts = config.LampBakeCutOuts;
+                    lampBake.TerrainOn = config.LampBakeTerrain;
                     lampBake.ShapesRound = config.Enabled && config.Gi && config.WorldGi && config.GiLamps && AddonMinorNow >= WorldGiAddonMinor;
-                    lampBake.GlowOn = config.Enabled && config.GiLamps && Gm(GameFeature.LampBake);   // (1.12) the lamps' own light
+                    lampBake.GlowOn = config.Enabled && config.GiLamps && Gm(GameFeature.LampBake);
                     lampBake.GlowSkipLit = config.GiLampsSkipLit;
-                    lampBake.AddonMinor = AddonMinorNow;   // (1.12.1: was atmos.AddonMinor, 103 whatever the add-on)
+                    lampBake.AddonMinor = AddonMinorNow;
                     lampBake.GlowStrength = Math.Clamp(config.GiLampsStrength, 0f, 64f);
-                    lampBake.GlowWithin = Math.Clamp(config.GiLampsReach, 20f, 150f);   // (1.13)
-                    lampBake.GlowFollowObject = config.GiLampsFollow;                  // (1.13.1)
-                    lampBake.GlowUserScale = glowUserScaleOf ??= new Func<string, bool, float>(GlowUserScaleOf);   // (1.30)
-                    lampBake.GlowPeakCap = LampBake.GlowPeakCapNow(config.GiLampsPeakCap, testGlowStrengthsOff);   // (1.39)
-                    lampBake.GlowEmberScale = LampBake.GlowEmberNow(config.GiLampsEmbers, testGlowStrengthsOff);   // (1.39)
-                    // (1.34) the game's lights by a glowing piece
+                    lampBake.GlowWithin = Math.Clamp(config.GiLampsReach, 20f, 150f);
+                    lampBake.GlowFollowObject = config.GiLampsFollow;
+                    lampBake.GlowUserScale = glowUserScaleOf ??= new Func<string, bool, float>(GlowUserScaleOf);
+                    lampBake.GlowPeakCap = LampBake.GlowPeakCapNow(config.GiLampsPeakCap, testGlowStrengthsOff);
+                    lampBake.GlowEmberScale = LampBake.GlowEmberNow(config.GiLampsEmbers, testGlowStrengthsOff);
                     lampBake.ByGlowDist = float.IsFinite(config.ByGlowDist) ? Math.Clamp(config.ByGlowDist, LampBake.ByGlowMin, LampBake.ByGlowMax) : LampBake.ByGlowDefault;
                     lampBake.WindowTakesLights = config.GiLampsWindowHue && !testGlowStrengthsOff;
                     lampBake.KeepByGlow = config.NightKeepByGlow;
-                    // (1.12.3) as many lamps as the add-on holds: 128 from 1.12.1 (it says so at 2328), 64 for 1.12.0 (it says nothing)
                     lampBake.GlowCap = atmos.TryReadGiLamps(out var glr) && glr.MaxLamps > 0 ? (int)Math.Min(glr.MaxLamps, (uint)LampBake.MaxGlowLamps) : 64;
-                    // (1.12.3) the view, for the lamps ahead (twice "Lamps within" in the direction the camera looks)
                     lampBake.ViewFov = haveSnapshot ? current.FoV : 0f;
                     lampBake.ViewAspect = haveSnapshot ? current.AspectRatio : 0f;
-                    lampBake.Relaxed = !window.IsOpen && !config.LampBakeShow;   // (plugin 1.104.3) no list or overlay to keep fresh
-                    // (1.207.2) the file goes to Lightwarden's data folder while the add-on says it reads it there (its status bit 9, with
-                    // bit 6: it's running); as it was on a frame its status can't be read (one write would go next to the game otherwise)
+                    lampBake.Relaxed = !window.IsOpen && !config.LampBakeShow;
                     if (atmos.TryReadLampBake(out var lbData)) lampBake.AddonReadsData = (lbData.Status & 576u) == 576u;
                     lampBake.Frame(inWorld && Gm(GameFeature.LampBake), lightZone, cam, player, Data, lampBakeOverrideOf ??= new Func<string, int>(LampBakeOverrideOf));
                 }
@@ -4782,8 +4185,6 @@ public sealed partial class Plugin : IDalamudPlugin
         sceneLightsShown = false;
     }
 
-    // (1.8.0) a light's night dimming: lamp-less by the lamp bake's sorting, and no strength of its own in this zone (its own wins, a
-    // kept one too: 1.00 stored)
     private float LampDimOf(string key)
     {
         var hash = key.IndexOf('#');
@@ -4792,11 +4193,9 @@ public sealed partial class Plugin : IDalamudPlugin
         return 1f + (Math.Clamp(config.NightLampLess, 0f, 1f) - 1f) * Math.Clamp(sunAngle.NightAmount, 0f, 1f);
     }
 
-    // (plugin 1.20.1) the zone whose saved light edits apply now (SceneLights.PickSettingsZone), worked out again when the zone changes or
-    // a zone gains or loses edits
     private uint SettingsZoneNow()
     {
-        var t = ZoneNow;   // (1.72.1)
+        var t = ZoneNow;
         lock (zoneLock)
         {
             if (t != settingsZoneOf || zoneEditsDirty)
@@ -4809,8 +4208,6 @@ public sealed partial class Plugin : IDalamudPlugin
         }
     }
 
-    // (1.72.1) the zone whose map is loaded (MapZone.cs), once an update on the framework thread; worked out again only when the
-    // layout, its first terrain, either zone number or "in a cutscene" changes
     private void UpdateMapZone()
     {
         var game = (uint)Client.TerritoryType;
@@ -4829,8 +4226,6 @@ public sealed partial class Plugin : IDalamudPlugin
         uint folderZone = 0, levelZone = 0; var folder = "";
         if (cut && (lz == 0 || lz == game))
         {
-            // the layout's number says nothing new: the loaded level file's folder, then the terrain's, against this zone's own
-            // ((1.72.2) the level file: in a replay the number is 0 and the terrain gave nothing)
             if (level != 0)
             {
                 folder = MapZone.FolderOfBg(MapZoneReader.LevelPath());
@@ -4856,7 +4251,6 @@ public sealed partial class Plugin : IDalamudPlugin
         mapZone = zone; mapZoneHow = (int)how; mapZoneFolder = folder;
     }
 
-    // (1.72.1) the zone of a loaded terrain's map folder (0: it is this zone's own, or no zone has it)
     private uint ZoneOfMapFolder(string folder, uint game)
     {
         lock (zoneLock)
@@ -4892,8 +4286,6 @@ public sealed partial class Plugin : IDalamudPlugin
         }
     }
 
-    // (1.72.1) the zone whose sky rule (the clouds, the overcast light) applies in this zone: itself, or for a copy of a town's or
-    // the open world's map that zone (framework thread)
     private uint SkyZoneFor(uint zone)
     {
         if (skyCopiesWas != config.SkyInCopies) { skyCopiesWas = config.SkyInCopies; skyZoneOf.Clear(); }
@@ -4920,7 +4312,7 @@ public sealed partial class Plugin : IDalamudPlugin
         return s;
     }
 
-    /// <summary>(1.72.1) For the window and the capture: the zone gone by, and why.</summary>
+    /// <summary>For the window and the capture.</summary>
     internal string MapZoneStatusText()
     {
         uint game = mapZoneGame, zone = ZoneNow, lz = mapZoneLayout;
@@ -4953,7 +4345,6 @@ public sealed partial class Plugin : IDalamudPlugin
         }
     }
 
-    // (plugin 1.20.1) every zone's map (the TerritoryType sheet's Bg) and kind (TerritoryIntendedUse), and the zones of each map
     private void LoadMapFamilies()
     {
         var lists = new Dictionary<string, List<uint>>(StringComparer.Ordinal);
@@ -4972,7 +4363,6 @@ public sealed partial class Plugin : IDalamudPlugin
         Log.Information($"Lightwarden: {zoneMapInfo.Count} zones, {families.Count} maps ({families.Count(f => f.Value.Length > 1)} with copies).");
     }
 
-    // (plugin 1.20.1) how many saved light edits each of these zones has (placed lights, the lamp bake's choices, the area lights)
     private Dictionary<uint, int> ZoneEditCounts(uint[] zones)
     {
         var want = new HashSet<uint>(zones);
@@ -4990,12 +4380,11 @@ public sealed partial class Plugin : IDalamudPlugin
         lock (settingsLock)
         {
             Count(config.LightStrength.Keys); Count(config.LampBakeOverride.Keys); Count(config.AreaLights.Keys);
-            Count(config.GlowLampStrength.Keys);   // (1.30)
+            Count(config.GlowLampStrength.Keys);
         }
         return counts;
     }
 
-    // (plugin 1.20.1) the place name of a zone (for the light list's note), or its number
     private string ZoneName(uint territory)
     {
         lock (zoneLock)
@@ -5017,8 +4406,6 @@ public sealed partial class Plugin : IDalamudPlugin
         }
     }
 
-    // (1.8.0) towns, the open world and housing wards (TerritoryIntendedUse 0, 1, 13): not inns, houses' insides, dungeons or duties,
-    // whose fills are their whole light
     private bool NightDimZone(uint territory)
     {
         if (nightDimZones.TryGetValue(territory, out var ok)) return ok;
@@ -5037,7 +4424,6 @@ public sealed partial class Plugin : IDalamudPlugin
         return ok;
     }
 
-    // (1.8.0) a light's bake override in this zone: 1 on, 2 off, 0 auto
     private int LampBakeOverrideOf(string key)
     {
         lock (settingsLock) return config.LampBakeOverride.TryGetValue(SceneLights.ZoneKey(lightSettingsZone, key), out var v) ? v : 0;
@@ -5048,12 +4434,10 @@ public sealed partial class Plugin : IDalamudPlugin
         lock (settingsLock) return config.LightStrength.TryGetValue(SceneLights.ZoneKey(lightSettingsZone, key), out var v) ? v : 1f;
     }
 
-    // (plugin 1.30) your strength for a lamp made from a glowing part: its own in this zone (missing: 1) times window glass's, if it's
-    // one. 1 for every lamp while nothing is set: the lamp bake then does exactly what it did
     private Func<string, bool, float>? glowUserScaleOf;
     private float GlowUserScaleOf(string key, bool window)
     {
-        if (testGlowStrengthsOff) return 1f;   // (the test below the list: as before, to compare)
+        if (testGlowStrengthsOff) return 1f;
         var s = 1f;
         if (window)
         {
@@ -5070,21 +4454,16 @@ public sealed partial class Plugin : IDalamudPlugin
     private void ClearLightTests()
     {
         testSunMoonOff = testFillOff = testWorldAmbientOff = testGiOff = testReflOff = testFakeSpecOff = false;
-        testGlowStrengthsOff = false;   // (1.30)
-        testCharaShadowOld = false;     // (1.35)
-        testThicknessOld = false;       // (1.46)
-        overcastTestClear = overcastTestOn = false;   // (1.32)
+        testGlowStrengthsOff = false;
+        testCharaShadowOld = false;
+        testThicknessOld = false;
+        overcastTestClear = overcastTestOn = false;
         sceneLights.AllOffTest = false;
         sceneLights.SpecOffTest = false;
         sceneView = 0;
     }
 
-
-
-
-    // Unloading (plugin 0.62.x): the window and the command first, so nothing draws from what is torn down below (the shared
-    // memory, the hooks), then every step on its own, so one that fails doesn't leave the rest in place.
-    internal readonly HexPicker hexPicker = new();   // (1.43) hex tiling's texture picker
+    internal readonly HexPicker hexPicker = new();
     public void Dispose()
     {
         loaded = false;
@@ -5095,32 +4474,32 @@ public sealed partial class Plugin : IDalamudPlugin
             PluginInterface.UiBuilder.Draw -= DrawCapsuleOverlay;
             PluginInterface.UiBuilder.Draw -= DrawFeetOverlay;
             PluginInterface.UiBuilder.Draw -= DrawLampBakeOverlay;
-            PluginInterface.UiBuilder.Draw -= DrawGposeFocusOverlay;   // (1.29)
+            PluginInterface.UiBuilder.Draw -= DrawGposeFocusOverlay;
             PluginInterface.UiBuilder.OpenMainUi -= Open;
             PluginInterface.UiBuilder.OpenConfigUi -= Open;
         });
         UnloadStep("the command", () => Commands.RemoveHandler(Command));
         UnloadStep("the short command", () => { if (commandShortAdded) Commands.RemoveHandler(CommandShort); commandShortAdded = false; });
         UnloadStep("the window system", () => windows.RemoveAllWindows());
-        UnloadStep("the cost sweep (every setting back)", () => StopSweep("the plugin unloaded"));   // (1.51) before the save
+        UnloadStep("the cost sweep (every setting back)", () => StopSweep("the plugin unloaded"));
         UnloadStep("saving the settings", () => { if (configDirty || ovSavePending) SaveConfigNow(); });
         UnloadStep("the LUTs", () => luts.Dispose());
-        UnloadStep("the ReShade controls", () => fx.Dispose());   // (plugin 1.116)
-        UnloadStep("what a patch broke's report", () => patchWatch.Dispose());   // (plugin 1.117)
-        UnloadStep("the lamp bake's reading and writing", () => lampBake.Stop());   // (1.8.0 review: its worker finished first)
+        UnloadStep("the ReShade controls", () => fx.Dispose());
+        UnloadStep("what a patch broke's report", () => patchWatch.Dispose());
+        UnloadStep("the lamp bake's reading and writing", () => lampBake.Stop());
         UnloadStep("the fog's settings", () => atmos.Dispose());
         UnloadStep("the frame update", () => { Framework.Update -= Update; });
-        UnloadStep("the DLSS jitter test (the game's own multiplier back)", DlssJitterRelease);   // (1.182) after the last frame update
+        UnloadStep("the DLSS jitter test (the game's own multiplier back)", DlssJitterRelease);
         UnloadStep("the depth map's shared memory", () => depthBridge.Dispose());
-        UnloadStep("the mist's terrain", () => mistTerrain.Dispose());   // (1.85.0 MT: its worker finished, its cells taken back)
+        UnloadStep("the mist's terrain", () => mistTerrain.Dispose());
         UnloadStep("the scene callback", () => { hider.BeforeScene = null; });
         UnloadStep("the scene hook", () => hider.Dispose());
         UnloadStep("the environment hook", () => envHook.Dispose());
         UnloadStep("the stacked depth of field's camera hook", () => lensStack.Dispose());
         UnloadStep("the lamp shadow size hook", () => lampSize.Dispose());
-        UnloadStep("the shadow map sizes (the game's own back)", () => shadowMaps.Dispose());   // (plugin 1.17)
+        UnloadStep("the shadow map sizes (the game's own back)", () => shadowMaps.Dispose());
         UnloadStep("the foot IK", () => feet.Dispose());
-        UnloadStep("the ground from the world's models", () => worldGround.Stop());   // (1.201) its worker finished
+        UnloadStep("the ground from the world's models", () => worldGround.Stop());
         UnloadStep("the step smoothing", () => steps.Dispose());
         UnloadStep("the lighting", ReleaseLighting);
         UnloadStep("the placed lights", () => sceneLights.RestoreAll());
@@ -5136,7 +4515,7 @@ public sealed partial class Plugin : IDalamudPlugin
     }
 
     private static readonly string[] SoftShadowQualities = { "Fast (16 taps)", "Balanced (24 taps)", "High (32 taps)", "Ultra (48 taps)", "Light (8 taps)" };
-    private static readonly int[] SoftShadowQualityOrder = { 4, 0, 1, 2, 3 };   // as listed, lightest first (4 = Light: plugin 0.69, stored after the others)
+    private static readonly int[] SoftShadowQualityOrder = { 4, 0, 1, 2, 3 };
 
     private static (int Pcf, int Search) SoftShadowTaps(int quality) => quality switch
     {
@@ -5147,7 +4526,6 @@ public sealed partial class Plugin : IDalamudPlugin
         _ => (24, 12),
     };
 
-    // (plugin 0.88) the same Quality for "Rays towards the sun": rays a pixel, steps a ray
     private static (int Rays, int Steps) SoftShadowRayCount(int quality) => quality switch
     {
         4 => (6, 10),
@@ -5160,16 +4538,10 @@ public sealed partial class Plugin : IDalamudPlugin
     private static readonly string[] AoQualities = { "Low (8 samples)", "Medium (16)", "High (40)", "Very high (72)", "Ultra (112)", "Extreme (192)" };
     private static readonly string[] AoModes = { "GTAO (high contrast, fast)", "Solid angle (smoother, fastest)", "Visibility bitmask (best, slower)", "Bitmask + solid angle (smoother)" };
 
-
-
-    // (1.151, add-on 1.146) smoother AO on characters
     internal const uint AoSmoothAddonMinor = 246;
     internal bool AoSmoothAsked => LwOn && config.Ao && config.AoSmoothChara && AddonMinorNow >= AoSmoothAddonMinor;
-    // (1.207.3) smoother AO on the ground: the add-on reads it from 1.207.3 (an older one leaves the bits alone)
     internal const uint AoGroundAddon = 30703;
-    internal const uint AoFoliageAddon = 30800;   // (1.208.0) the AO on grass and on leaves
-    // (1.208.0) held back: the game keeps AO off grass in its ambient light (its G-buffer's AO mask is 0.3 at most there), so the
-    // sliders barely showed. Hidden and not sent until the ambient pass honours them.
+    internal const uint AoFoliageAddon = 30800;
     internal static readonly bool AoFoliageShown = false;
     internal bool AoGroundAsked => LwOn && config.Ao && config.AoSmoothGround && AddonMinorNow >= AoGroundAddon;
 
@@ -5235,13 +4607,10 @@ public sealed partial class Plugin : IDalamudPlugin
             changed |= Ui.Checkbox("Glow shadows from every light, shared between pixels##gi", ref c.GiGlowShadowReuse);
             if (ImGui.IsItemHovered()) Ui.Tip("Glow shadows from every light instead of the four strongest, sharing rays between pixels: less flicker.\nCost: about "
                 + "the same. Needs glow shadows above 0.");
-            // ((1.22 prune) "Glow light at lower resolution (faster)" (plugin 0.71, add-on 0.77): parked)
-            // (1.21.2 gpu) the effects' light every other frame
             changed |= Ui.Checkbox("Glow light every other frame (faster)##gi", ref c.GiEffectsHalfRate);
             if (ImGui.IsItemHovered()) Ui.Tip("Works out glow light every other frame, saving about half its time. While the camera turns, it lags a frame.");
-            if (ShowRefinements)   // (1.196) the public build has no box for this: it follows the look (PublicBuild.cs)
+            if (ShowRefinements)
             {
-                // (1.195, add-on 1.186; the GI audit's item 1) the glow light's history where the point was last frame
                 changed |= Ui.Checkbox("Glow shadows hold while the camera moves##giglowhist", ref c.GiGlowHistoryFollow);
                 if (ImGui.IsItemHovered()) Ui.Tip("Keeps the glow light steady while you walk, so glow shadows don't flicker and light doesn't smear over "
                     + "edges.\nCost: about 0.01 ms.");
@@ -5254,9 +4623,27 @@ public sealed partial class Plugin : IDalamudPlugin
                     ImGui.Unindent();
                 }
             }
-            if (ShowRefinements)   // (1.197) the public build has no box for this: it follows the look (PublicBuild.cs)
+            if (ShowRefinements)
             {
-                // (plugin 1.164, add-on 1.154) moving characters keep their GI
+                if (p.AddonMinorNow < GiFilter2Addon) ImGui.BeginDisabled();
+                changed |= Ui.Checkbox("Cleaner, quicker GI filter##gifilter2", ref c.GiFilter2);
+                if (p.AddonMinorNow < GiFilter2Addon) ImGui.EndDisabled();
+                if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Clips rare hot samples before they flash as bright blotches, "
+                    + "follows real changes in the light sooner, and lets lights of different colour bleed into each other less.\n"
+                    + "Light that only a few rays ever find gets a little dimmer.\nCost: next to none. Needs add-on 1.208.1.");
+                if (c.GiFilter2)
+                {
+                    ImGui.Indent();
+                    changed |= Ui.SliderFloat("Strength##gifilter2", ref c.GiFilter2Strength, 0f, 2f, "x %.2f");
+                    if (ImGui.IsItemHovered()) Ui.Tip("How hard it clips and how readily it lets go of old light. 1 is as tuned. Higher: fewer blotches "
+                        + "and quicker, but dimmer sparse light and more flicker.");
+                    var f2Cmp = p.giFilter2Compare;
+                    if (CompareBox("Compare (left half as before)##gifilter2", ref f2Cmp)) p.giFilter2Compare = f2Cmp;
+                    ImGui.Unindent();
+                }
+            }
+            if (ShowRefinements)
+            {
                 if (p.AddonMinorNow < GiReviewAddonMinor) ImGui.BeginDisabled();
                 changed |= Ui.Checkbox("Moving characters keep their GI##gimoving", ref c.GiMovingHistory);
                 if (p.AddonMinorNow < GiReviewAddonMinor) ImGui.EndDisabled();
@@ -5274,24 +4661,22 @@ public sealed partial class Plugin : IDalamudPlugin
                     if (ImGui.Selectable(GiQualities[i], i == q)) { c.GiQuality = i; changed = true; }
                 ImGui.EndCombo();
             }
-            // ((1.22 prune) "New denoiser (steadier, cleaner edges)" (plugin 0.87): always on, its checkbox gone; the old denoiser parked)
-            changed |= DrawGiFill(p, c);   // (plugin 1.20)
-            changed |= DrawWorldGi(p, c);  // (plugin 1.48)
+            changed |= DrawGiFill(p, c);
+            changed |= DrawWorldGi(p, c);
             if (ImGui.SmallButton("Reset GI")) { c.GiIntensity = Defaults.GiIntensity; c.GiRadius = Defaults.GiRadius; c.GiThickness = Defaults.GiThickness; c.GiQuality = Defaults.GiQuality; c.GiBounce = Defaults.GiBounce; c.GiSky = Defaults.GiSky; c.GiEffects = Defaults.GiEffects; c.GiGlow = Defaults.GiGlow; c.GiFalloff = Defaults.GiFalloff; c.GiDebug = Defaults.GiDebug; c.GiDebugGlow = Defaults.GiDebugGlow;
-                c.GiGlowShadows = Defaults.GiGlowShadows; c.GiGlowShadowSoft = Defaults.GiGlowShadowSoft; c.GiGlowShadowThick = Defaults.GiGlowShadowThick; c.GiGlowShadowMinHeight = Defaults.GiGlowShadowMinHeight; c.GiGlowShadowReuse = Defaults.GiGlowShadowReuse; c.GiEffectsHalfRate = Defaults.GiEffectsHalfRate; /* (1.21.2 gpu) */
-                c.GiFill = Defaults.GiFill; c.GiFillStrength = Defaults.GiFillStrength; c.GiFillKeepBake = Defaults.GiFillKeepBake; c.GiFillBend = Defaults.GiFillBend; c.GiFillSkyShare = Defaults.GiFillSkyShare; c.GiFillCharSky = Defaults.GiFillCharSky; c.GiFillReflections = Defaults.GiFillReflections; c.GiFillNearRadius = Defaults.GiFillNearRadius;   // (1.20)
+                c.GiGlowShadows = Defaults.GiGlowShadows; c.GiGlowShadowSoft = Defaults.GiGlowShadowSoft; c.GiGlowShadowThick = Defaults.GiGlowShadowThick; c.GiGlowShadowMinHeight = Defaults.GiGlowShadowMinHeight; c.GiGlowShadowReuse = Defaults.GiGlowShadowReuse; c.GiEffectsHalfRate = Defaults.GiEffectsHalfRate;
+                c.GiFill = Defaults.GiFill; c.GiFillStrength = Defaults.GiFillStrength; c.GiFillKeepBake = Defaults.GiFillKeepBake; c.GiFillBend = Defaults.GiFillBend; c.GiFillSkyShare = Defaults.GiFillSkyShare; c.GiFillCharSky = Defaults.GiFillCharSky; c.GiFillReflections = Defaults.GiFillReflections; c.GiFillNearRadius = Defaults.GiFillNearRadius;
                 c.GiFillCompare = Defaults.GiFillCompare; c.GiFillView = Defaults.GiFillView; c.GiThisFrame = Defaults.GiThisFrame; c.GiThisFrameFill = Defaults.GiThisFrameFill; c.GiThisFrameCompare = Defaults.GiThisFrameCompare;
-                c.WorldGi = Defaults.WorldGi; c.WorldGiStrength = Defaults.WorldGiStrength; c.WorldGiCells = Defaults.WorldGiCells; c.WorldGiReach = Defaults.WorldGiReach; c.WorldGiCellPx = Defaults.WorldGiCellPx; c.WorldGiCompare = Defaults.WorldGiCompare; c.WorldGiView = Defaults.WorldGiView;   // (1.48)
-                c.GiMovingHistory = Defaults.GiMovingHistory; c.WorldGiLamps = Defaults.WorldGiLamps;   // (1.164)
-                c.GiGlowHistoryFollow = Defaults.GiGlowHistoryFollow;   // (1.195)
+                c.WorldGi = Defaults.WorldGi; c.WorldGiStrength = Defaults.WorldGiStrength; c.WorldGiCells = Defaults.WorldGiCells; c.WorldGiReach = Defaults.WorldGiReach; c.WorldGiCellPx = Defaults.WorldGiCellPx; c.WorldGiCompare = Defaults.WorldGiCompare; c.WorldGiView = Defaults.WorldGiView;
+                c.GiMovingHistory = Defaults.GiMovingHistory; c.WorldGiLamps = Defaults.WorldGiLamps;
+                c.GiGlowHistoryFollow = Defaults.GiGlowHistoryFollow;
+                c.GiFilter2 = Defaults.GiFilter2; c.GiFilter2Strength = Defaults.GiFilter2Strength;
                 changed = true; }
         }
         if (Ui.Pg("gilamps")) changed |= DrawGiLamps(p, c);
-        // ((1.22 prune) DrawSky, the sky occlusion section: parked)
         return changed;
     }
 
-    // (plugin 1.20, add-on 1.20) the GI replaces the game's fill light where it sees surfaces, and bounces this frame's light
     private static bool DrawGiFill(Plugin p, Configuration c)
     {
         var changed = false;
@@ -5366,11 +4751,9 @@ public sealed partial class Plugin : IDalamudPlugin
         if ((r.Status & 64u) != 0) return "Waiting for the GI to run (keep the game's Screen Space Ambient Occlusion on GTAO).";
         var sky = (r.Status & 32768u) != 0 ? ", Sky light in it" : "";
         var warn = (r.Status & 8192u) != 0 ? " Some of the scenery missed its Sky light last frame (an ambient draw Lightwarden couldn't take)." : "";
-        // ((1.20 review) the reflections' probe for their misses gone with this on: its ambient-pass variant with the fill failed)
         if ((r.Status & 65536u) != 0) warn += " The reflections' \"Where the screen has nothing: the game's probe\" is off while this is on: its shader with the fill failed (Lightwarden-Ambient-errors.txt in " + LwData.ShownOrGame + ").";
         if (r.Drawn > 0) return $"In use: the scenery's fill light from the GI ({r.Drawn} ambient-pass draw(s) last frame{sky}; near radius {r.NearUsed:0.00} m).{warn}";
         if (r.Seen == 0) return "Waiting for the game's ambient pass (it draws the scenery's fill light).";
-        // the add-on's reasons (bent.hpp): 1 no far visibility this frame, 2 the ambient pass's variant failed, 3 / 4 / 7 a draw it doesn't handle
         return r.Why switch
         {
             1u => "Waiting for the GI's far visibility this frame (the GI must run at the scene's size).",
@@ -5380,12 +4763,11 @@ public sealed partial class Plugin : IDalamudPlugin
         } + warn;
     }
 
-    // (plugin 1.48, add-on 1.48) the GI sees off screen: the world cache
     private static readonly string[] WorldGiViews = { "Off", "The cache's light alone", "Its cells (a colour each)" };
     private static bool DrawWorldGi(Plugin p, Configuration c)
     {
         var changed = false;
-        if (!ShowRetired) return false;   // (1.105) hidden: an experiment that stayed off
+        if (!ShowRetired) return false;
         if (p.AddonMinorNow < WorldGiAddonMinor)
         {
             ImGui.TextDisabled("The GI seeing off screen (the world cache) needs the ReShade add-on 1.48.");
@@ -5409,7 +4791,6 @@ public sealed partial class Plugin : IDalamudPlugin
             changed |= Ui.SliderFloat("Cell size on screen (pixels)##worldgi", ref c.WorldGiCellPx, 8f, 64f, "%.0f");
             if (ImGui.IsItemHovered()) Ui.Tip("How large a cell is, in pixels on screen (never smaller than 0.25 m). Smaller: finer detail, more cells to "
                 + "fill (slower to settle, noisier). No cost of its own.");
-            // (plugin 1.164, add-on 1.154) the baked lamps light the cache
             if (p.AddonMinorNow < GiReviewAddonMinor) ImGui.BeginDisabled();
             changed |= Ui.Checkbox("Lamps light the cache##worldgilamps", ref c.WorldGiLamps);
             if (p.AddonMinorNow < GiReviewAddonMinor) ImGui.EndDisabled();
@@ -5468,14 +4849,9 @@ public sealed partial class Plugin : IDalamudPlugin
         return "Waiting.";
     }
 
-    // (plugin 1.12, add-on 1.12) the lamps' own light (LampBake.cs, gi_lamps.hpp)
-    // (1.13) the lamps' own light's cube size: 128, 256 or 512 (anything else 256)
     private static int GiLampsFaceOf(int face) => face == 128 || face == 512 ? face : 256;
 
-    // (plugin 1.30) window glass as its own kind, and the lamps made from glowing parts one by one: each with a strength, saved per zone
-    // by where the lamp is (as the placed lights' strengths are). Everything at 1 leaves the lamps as they were
     private bool glowListWindowsOnly;
-    // (1.34) how near one of the game's lights has to be to a glowing piece to be "by it" (one setting, shown under both options)
     private static bool DrawByGlowDist(Configuration c, string id)
     {
         var changed = false;
@@ -5502,7 +4878,6 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.SameLine();
             if (ImGui.SmallButton("Reset##gilampswin")) { c.GiLampsWindows = Defaults.GiLampsWindows; changed = true; }
         }
-        // (1.39) embers and unlit fires: a kind of their own
         ImGui.SetNextItemWidth(220);
         if (Ui.SliderFloat("Embers and unlit fires (deep red glows)##gilampsember", ref c.GiLampsEmbers, 0f, 4f, "%.2f")) changed = true;
         if (ImGui.IsItemHovered()) Ui.Tip("The strength of light from embers and unlit fires (deep red glows the game gives no light). 1 as it is, 0 none.");
@@ -5516,7 +4891,6 @@ public sealed partial class Plugin : IDalamudPlugin
             var ne = p.lampBake.GlowRows.Count(r => r.Ember);
             ImGui.TextDisabled(ne == 0 ? "No embers among the glowing parts near you." : $"{ne} of the glowing parts near you count as embers.");
         }
-        // (1.39) a limit on what one glowing part may light with
         ImGui.SetNextItemWidth(220);
         if (Ui.SliderFloat("No glowing part lights more strongly than (0 = no limit)##gilampscap", ref c.GiLampsPeakCap, 0f, LampBake.GlowPeakCapMax, c.GiLampsPeakCap > 0f ? "%.2f" : "no limit", ImGuiSliderFlags.Logarithmic)) changed = true;
         if (ImGui.IsItemHovered()) Ui.Tip("A ceiling on any one glowing part's light, for materials that flood their surroundings (like embers). Try 0.3; 0 no "
@@ -5531,7 +4905,6 @@ public sealed partial class Plugin : IDalamudPlugin
             if (top != null && c.Enabled && c.GiLamps)
                 ImGui.TextDisabled(LampBake.GlowCapText(top.Peak, LampBake.FileName(top.Path), p.lampBake.GlowRows.Count(r => r.Capped), p.lampBake.GlowPeakCap));
         }
-        // (1.34) window glass with the hue of the game's lights by it
         if (Ui.Checkbox("Window glass takes the colour of the game's lights by it##gilampswinhue", ref c.GiLampsWindowHue)) changed = true;
         if (ImGui.IsItemHovered()) Ui.Tip("A lit window with the game's own lights beside it takes their colour (keeping its brightness), so the wall is lit as "
             + "the game meant.");
@@ -5542,7 +4915,6 @@ public sealed partial class Plugin : IDalamudPlugin
                 : $"{p.lampBake.GlowTinted} window(s) lit in the colour of the game's lights by them (of the lamps sent now).");
         }
         {
-            // a test, never saved: every strength as 1, to compare with yours (the lamps' own Compare below is the left half without any)
             var off = p.testGlowStrengthsOff;
             if (Ui.Checkbox("Test: as if every strength were 1##gilampsstr", ref off)) p.testGlowStrengthsOff = off;
             if (ImGui.IsItemHovered()) Ui.Tip("Sends every lamp and window as it was before you set any strength, to compare with yours; "
@@ -5628,8 +5000,6 @@ public sealed partial class Plugin : IDalamudPlugin
         return changed;
     }
 
-    // (1.207.4) while "Outdoors, only at night" holds the light at 0 (a town's map by day, rooms in it too), the line says so first:
-    // a player saw the lamps lighting and drawn but nothing lit, and the strength doing nothing
     private static string GiLampsStatusText(Plugin p, Configuration c)
     {
         var t = GiLampsStatusCore(p, c);
@@ -5648,7 +5018,7 @@ public sealed partial class Plugin : IDalamudPlugin
         if (b.GlowCoveredCount > 0) more.Add($"{b.GlowCoveredCount} left to their own placed light");
         if (b.GlowDropped > 0) more.Add($"{b.GlowDropped} past the {Math.Clamp(b.GlowCap, 1, LampBake.MaxGlowLamps)} kept");
         if (b.GlowClosedIn > 0) more.Add($"{b.GlowClosedIn} closed in");
-        if (b.GlowOff > 0) more.Add($"{b.GlowOff} at strength 0 (yours: the lamp's own or window glass's, below)");   // (1.30)
+        if (b.GlowOff > 0) more.Add($"{b.GlowOff} at strength 0 (yours: the lamp's own or window glass's, below)");
         var plugin = $"{b.GlowInFile} lamp(s) sent ({b.GlowFound} glowing piece(s) near you" + (more.Count > 0 ? "; " + string.Join("; ", more) : "") + ").";
         if (b.ModelsWanted > b.ModelsLoaded + b.ModelsFailed) plugin += $" Reading the models around you: {b.ModelsLoaded} of {b.ModelsWanted}.";
         if (!p.atmos.TryReadGiLamps(out var a) || (a.Status & 32u) == 0) return plugin + " The add-on hasn't answered yet.";
@@ -5664,8 +5034,6 @@ public sealed partial class Plugin : IDalamudPlugin
         return plugin + " " + addon;
     }
 
-    // (plugin 1.16) the lamps' highlights: as the add-on answers (2376: bit 0 asked for, 1 drawn last frame, 2 their shader didn't compile,
-    // 3 the material pass's inputs weren't all there, 4 their texture couldn't be made, 5 known; 2380 the material draws that read them)
     private static string GiSpecStatusText(Plugin p, Configuration c)
     {
         if (!c.Enabled || !c.GiLamps || !c.GiLampsHighlights) return "Off.";
@@ -5678,11 +5046,6 @@ public sealed partial class Plugin : IDalamudPlugin
         return $"Drawn last frame; {a.HDraws} of the game's material draws read them.";
     }
 
-    // (plugin 1.18) the lamps' own light on what the game draws see-through (hair's soft edges, water, sheer cloth), as the add-on answers
-    // (2384: bit 0 asked for, 1 its light drawn last frame, 2 its highlights drawn last frame, 3 its light's shader didn't compile, 4 the
-    // game didn't bind all it needs, 5 known, 6 its light's texture couldn't be made, 7 its pixels counted, 8 its highlights' shader didn't
-    // compile, 9 their texture couldn't be made, 10 not drawn for Lightwarden's own reasons; 2388 the draws that read it; 2392 its pixels)
-    // (1.21.2 gpu) importance's status (Atmos 3488-3519: bit 1 used last frame, 2 its shaders failed, 6 preparing)
     private static string PerfGpuStatusText(AtmosBridge atmos)
     {
         if (!atmos.TryReadPerfGpu(out var status)) return "Needs the ReShade add-on 1.21.2 (not seen yet).";
@@ -5692,7 +5055,6 @@ public sealed partial class Plugin : IDalamudPlugin
         return "Importance: in use.";
     }
 
-    // (1.38) the scenery's parallax: what the add-on counts (Atmos 3496-3515)
     internal static string PomStatusText(bool read, AtmosBridge.PomReading r, bool on, uint addonMinor)
     {
         if (addonMinor < PomAddonMinor || !read) return "Needs the ReShade add-on 1.38 (not seen yet).";
@@ -5726,7 +5088,6 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.TextDisabled(PomStatusText(read, r, PomFlagsOf(c.Enabled, c.PomRefine, c.PomRefineSteps, c.PomFullSteps, p.AddonMinorNow) != 0u, p.AddonMinorNow));
             ImGui.PopTextWrapPos();
         }
-        // (1.41) hex tiling
         ImGui.Spacing();
         Ui.Heading("Scenery: tiled textures without the repeats (hex tiling)");
         changed |= Ui.Checkbox("Hex tiling on the textures I pick##hex", ref c.HexTiling);
@@ -5745,7 +5106,7 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.SetNextItemWidth(220);
             changed |= Ui.SliderInt("Blend sharpness##hex", ref c.HexTilingSharpness, 1, 10);
             if (ImGui.IsItemHovered()) Ui.Tip("How sharply one hexagon gives way to the next. Low blends softly but washes out contrast. 6 to start.");
-            if (ShowRetired)   // (1.133) hidden: retired, stays off
+            if (ShowRetired)
             {
                 changed |= Ui.Checkbox("Also tile what looks like natural ground (automatic)##hex", ref c.HexTilingAuto);
                 if (ImGui.IsItemHovered()) Ui.Tip("On: also tiles any scenery texture the add-on takes for natural ground. It's sometimes wrong; right-click a texture in "
@@ -5769,7 +5130,6 @@ public sealed partial class Plugin : IDalamudPlugin
         }
         return changed;
     }
-    // (1.41) hex tiling: what the add-on counts (the patched twins are the parallax's too)
     internal static string HexStatusText(bool read, AtmosBridge.PomReading r, bool on, uint addonMinor)
     {
         if (addonMinor < HexAddonMinor || !read) return "Needs the ReShade add-on 1.43 (not seen yet).";
@@ -5780,8 +5140,6 @@ public sealed partial class Plugin : IDalamudPlugin
         return s + (on ? $". {r.HexDraws} draws were hex-tiled last frame." : ". Off: the game's own shaders are drawn.");
     }
 
-    // (1.46) step 7: real thickness for characters. One box for the three marches that assume a thickness behind what's seen: the sun's
-    // contact shadows, the lamps' contact shadows and characters' shadows in the lamps' own light
     private static bool DrawRealThickness(Plugin p, Configuration c)
     {
         var changed = Ui.Checkbox("Real thickness for characters##realthick", ref c.ContactRealThickness);
@@ -5793,7 +5151,6 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.PushTextWrapPos(0f);
             ImGui.TextDisabled(RealThicknessStatusText(p, c));
             ImGui.PopTextWrapPos();
-            // (1.106) the back faces' depth at half the size each way
             if (p.AddonMinorNow < RealHalfAddonMinor) ImGui.BeginDisabled();
             changed |= Ui.Checkbox("At half size (faster)##realthick", ref c.ContactRealHalf);
             if (p.AddonMinorNow < RealHalfAddonMinor) ImGui.EndDisabled();
@@ -5805,7 +5162,7 @@ public sealed partial class Plugin : IDalamudPlugin
             changed |= Ui.Checkbox("Also for characters' shadows in the lamps' own light##realthickgi", ref c.GiLampsCharaRealThickness);
             if (ImGui.IsItemHovered()) Ui.Tip("Uses real thickness for characters' shadows in the lamps' own light too. It can break those shadows into spots. Needs "
                 + "add-on 1.47.");
-            if (ShowRetired)   // (1.133) hidden: the old-behaviour test
+            if (ShowRetired)
             {
                 var old = p.testThicknessOld;
                 if (Ui.Checkbox("Test: thickness as before##realthickold", ref old)) p.testThicknessOld = old;
@@ -5816,7 +5173,6 @@ public sealed partial class Plugin : IDalamudPlugin
         return changed;
     }
 
-    // (1.48) characters' shadow maps for the nearest lamps of the lamps' own light (lamp_map.hpp)
     private static void DrawCharaMaps(Plugin p, Configuration c, ref bool changed)
     {
         changed |= Ui.Checkbox("Shadow maps of characters for the nearest lamps##gilampscharamaps", ref c.GiLampsCharaMaps);
@@ -5833,9 +5189,8 @@ public sealed partial class Plugin : IDalamudPlugin
         var big = c.GiLampsCharaMapSize != 512;
         if (Ui.Checkbox("Sharper maps (1024)##gilampscharamapsize", ref big)) { c.GiLampsCharaMapSize = big ? 1024 : 512; changed = true; }
         if (ImGui.IsItemHovered()) Ui.Tip("Each map 1024 x 1024 (on, the start) or 512 x 512 (cheaper, softer, fine detail lost).");
-        if (ShowRefinements)   // (1.196) the public build has no box for this: it follows the look (PublicBuild.cs)
+        if (ShowRefinements)
         {
-            // (1.193, add-on 1.184; the GI audit's item 2) the maps' soft edge by each lamp's own size
             changed |= Ui.Checkbox("Softer from a larger lamp##gilampscharamapown", ref c.GiLampsCharaMapOwnSize);
             if (ImGui.IsItemHovered()) Ui.Tip("Each lamp softens these shadows by its own size, so a wide glowing window casts softer shadows than a "
                 + "lantern.\nCost: up to about 0.1 ms.");
@@ -5876,8 +5231,7 @@ public sealed partial class Plugin : IDalamudPlugin
         if ((a.LmStatus & 8u) != 0) s += " No character draw of the game's shadow passes to take last frame: the old guess was used.";
         else if ((a.LmStatus & 4u) == 0) s += " Not read last frame.";
         if ((a.LmStatus & 128u) != 0) s += " A lamp closer to you than the maps can cover was left to the old guess.";
-        var culled = a.LmStatus >> 16;   // (add-on 1.49) character draws of the game's other shadow cascades left out
-        // ((1.175, add-on 1.165) bit 9: no one cascade holds everyone round you: the ones that reach them)
+        var culled = a.LmStatus >> 16;
         if ((a.LmStatus & 256u) != 0)
             s += (a.LmStatus & 512u) != 0 ? $" No one shadow cascade holds everyone round you, so those that reach them are drawn again: {culled:N0} draws of the others left out."
                                           : $" Only the shadow cascade round you is drawn again: {culled:N0} draws of the others left out.";
@@ -5900,7 +5254,6 @@ public sealed partial class Plugin : IDalamudPlugin
         return s;
     }
 
-    // (1.36) the contact shadows' thickness as a share of the distance (the sun's and the lamps' controls share this)
     private static bool DrawContactByDistance(Plugin p, string id, ref bool on, ref float share)
     {
         var changed = Ui.Checkbox("Thickness by distance##" + id, ref on);
@@ -5924,14 +5277,12 @@ public sealed partial class Plugin : IDalamudPlugin
         if (!p.atmos.TryReadGiLamps(out var a) || (a.Status & 32u) == 0) return "The add-on hasn't answered yet.";
         if ((a.SStatus & 32u) == 0) return "Needs the ReShade add-on 1.18.";
         var pixels = (a.SStatus & 128u) != 0 ? $" ({a.SPixels:N0} pixels of them on screen)" : "";
-        // (1.36) and of those, the ones this frame's see-through layers were drawn to (the game's stencil)
         if ((a.SStatus & 128u) != 0 && (a.SStatus & 2048u) != 0)
             pixels = $" ({a.SPixels:N0} pixels the game's see-through buffer marks as covered; {a.SPixelsNow:N0} of them drawn to this frame"
                    + ((a.SStatus & 4096u) != 0 ? ", and only those are lit)" : ")");
         else if ((a.SStatus & 128u) != 0 && (a.SStatus & 8192u) != 0) pixels += " (this frame's can't be told: no stencil the add-on can read)";
         if ((a.SStatus & 2u) != 0)
         {
-            // drawn: with or without the highlights (and why not)
             var spec = !c.GiLampsHighlights ? ""
                      : (a.SStatus & 4u) != 0 ? ", with their highlights"
                      : (a.SStatus & 256u) != 0 ? ", without their highlights (their shader didn't compile: see ReShade.log)"
@@ -5948,16 +5299,12 @@ public sealed partial class Plugin : IDalamudPlugin
         return "Not drawn last frame: nothing see-through on screen.";
     }
 
-    // (plugin 1.14) the add-on drew the lamps' bounce last frame (its status bit 1): not by day at the lamps' Strength 0, without trees or a
-    // camera, or with an older add-on (it never sets it)
     private bool LampsBounceDrawn() => atmos.TryReadGiLamps(out var r) && (r.BStatus & 2u) != 0;
 
-    // (plugin 1.14, add-on 1.14) the bounce's and characters' shadows' state, from the add-on's words (2332-2375)
     private static string GiBounceStatusText(Plugin p, Configuration c)
     {
         if (!c.Enabled || !c.GiLamps || !c.GiLampsBounce) return "Off.";
         if (p.AddonMinorNow < LampBake.BounceAddonMinor) return "Needs the ReShade add-on 1.14.";
-        // (1.164) the world cache takes the lamps' bounce: the probes aren't updated (add-on 1.154)
         if (c.Gi && c.WorldGi && c.WorldGiLamps && p.AddonMinorNow >= GiReviewAddonMinor)
             return "The world cache carries the lamps' bounce (\"Lamps light the cache\" is on): these probes aren't updated, so the settings below do nothing now.";
         if (!p.atmos.TryReadGiLamps(out var a) || (a.BStatus & 32u) == 0) return "The add-on hasn't answered yet.";
@@ -5982,7 +5329,7 @@ public sealed partial class Plugin : IDalamudPlugin
         if ((a.CStatus & 4u) != 0) return "The game's depth has no stencil to find characters in: nothing to do.";
         if ((a.CStatus & 16u) != 0) return "The characters' mask isn't the size of the lamps' light (a resolution scaler?): not used.";
         if ((a.CStatus & 2u) == 0) return "Not made last frame (it's made at the game's velocity pass while the lamps' own light draws).";
-        if ((a.CStatus & 32u) == 0) return "On.";   // (not counted yet: the first count is read a few frames after it's made)
+        if ((a.CStatus & 32u) == 0) return "On.";
         if (a.CPixels == 0) return "On, but it finds no characters on screen. If there are some in view, the game's marks for them may not be "
             + "there at this step: please mention it.";
         return string.Format(System.Globalization.CultureInfo.InvariantCulture, "On: {0:N0} pixels of characters on screen (last count).", a.CPixels);
@@ -6028,7 +5375,7 @@ public sealed partial class Plugin : IDalamudPlugin
         changed |= Ui.Checkbox("Leave a lamp to its own placed light##gilamps", ref c.GiLampsSkipLit);
         if (ImGui.IsItemHovered()) Ui.Tip("A lamp with a placed light at it is left to that light, so it isn't lit twice (turn that light to 0 and the "
             + "lamp's glow takes over). Off: every glow lights.");
-        changed |= DrawGlowLampList(p, c);   // (plugin 1.30)
+        changed |= DrawGlowLampList(p, c);
         changed |= Ui.Checkbox("Outdoors, only at night##gilamps", ref c.GiLampsNight);
         if (ImGui.IsItemHovered()) Ui.Tip("In towns, the open world and housing wards the lamps' light follows the night (the game lights "
             + "most outdoor lamps only at night). Inns, houses' insides and dungeons: always.");
@@ -6041,7 +5388,6 @@ public sealed partial class Plugin : IDalamudPlugin
         changed |= CompareBox("Compare (left half without)##gilamps", ref c.GiLampsCompare);
         if (ShowCompares) ImGui.SameLine();
         changed |= Ui.Checkbox("Its light alone##gilamps", ref c.GiLampsView);
-        // (1.109) at half size
         if (p.AddonMinorNow < LampsHalfAddonMinor) ImGui.BeginDisabled();
         changed |= Ui.Checkbox("At half size (faster)##gilampshalf", ref c.GiLampsHalf);
         if (p.AddonMinorNow < LampsHalfAddonMinor) ImGui.EndDisabled();
@@ -6053,7 +5399,6 @@ public sealed partial class Plugin : IDalamudPlugin
             changed |= CompareBox("Compare (left half at full size)##gilampshalf", ref c.GiLampsHalfCompare);
         }
 
-        // (plugin 1.14, add-on 1.14) characters' shadows in it
         ImGui.Spacing();
         changed |= Ui.Checkbox("Characters cast shadows in it##gilampschara", ref c.GiLampsChara);
         if (ImGui.IsItemHovered()) Ui.Tip("Characters on screen cast shadows in the two lamps lighting each spot most. Needs add-on 1.14.");
@@ -6071,15 +5416,14 @@ public sealed partial class Plugin : IDalamudPlugin
             changed |= Ui.SliderFloat("Looked for within##gilampschara", ref c.GiLampsCharaReach, 0.25f, 16f, "%.2f m", ImGuiSliderFlags.Logarithmic);
             if (ImGui.IsItemHovered()) Ui.Tip("How far from each spot toward its lamp characters are looked for: a character farther than this "
                 + "from the floor or wall casts nothing on it. Farther: longer shadows, the same 16 steps spread thinner.");
-            // (1.35) step 7: the comb teeth along these shadows' edges, and the rounded blob with a hard rim
             var knows = p.AddonMinorNow >= CharaSoftAddonMinor;
-            if (ShowRefinements)   // (1.197) the public build has no box for this: it follows the look (PublicBuild.cs)
+            if (ShowRefinements)
             {
                 changed |= Ui.Checkbox("A soft hit##gilampscharasoft", ref c.GiLampsCharaSoft);
                 if (ImGui.IsItemHovered()) Ui.Tip("A character's shadow in lamp light fades over the back half of its thickness, softening the rim and keeping closer to "
                     + "the outline. No cost to speak of.");
             }
-            if (ShowRefinements)   // ((1.207.2) back from the 1.133 tidy, his call of Dec 8; the public build follows the look)
+            if (ShowRefinements)
             {
                 changed |= Ui.Checkbox("Even steps on screen##gilampscharaeven", ref c.GiLampsCharaEven);
                 if (ImGui.IsItemHovered()) Ui.Tip("Spreads the steps toward the lamp evenly on screen, so a long shadow's far end isn't missed and "
@@ -6087,10 +5431,9 @@ public sealed partial class Plugin : IDalamudPlugin
             }
             if ((c.GiLampsCharaSoft || c.GiLampsCharaEven) && !knows)
                 ImGui.TextDisabled($"These two need the ReShade add-on 1.35 (this one is 1.{p.AddonMinorNow % 100:00}): the shadows are as before.");
-            DrawCharaMaps(p, c, ref changed);   // (1.48)
-            if (ShowRetired && (c.GiLampsCharaSoft || c.GiLampsCharaEven))   // (1.133) hidden: the old-behaviour test
+            DrawCharaMaps(p, c, ref changed);
+            if (ShowRetired && (c.GiLampsCharaSoft || c.GiLampsCharaEven))
             {
-                // a test, never saved: the march as it was, to compare
                 var old = p.testCharaShadowOld;
                 if (Ui.Checkbox("Test: these shadows as before##gilampscharaold", ref old)) p.testCharaShadowOld = old;
                 if (ImGui.IsItemHovered()) Ui.Tip("Switches both options off while it's ticked, to compare. Not saved; \"Clear tests\" turns it off.");
@@ -6098,7 +5441,6 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.Unindent();
         }
 
-        // (plugin 1.16, add-on 1.16) their highlights
         ImGui.Spacing();
         changed |= Ui.Checkbox("Their highlights##gilampsspec", ref c.GiLampsHighlights);
         if (ImGui.IsItemHovered()) Ui.Tip("Each lamp's highlight on what it lights: glints on wet stone and metal, sheen on skin and hair. Needs add-on 1.16.");
@@ -6111,7 +5453,6 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.SetNextItemWidth(220);
             changed |= Ui.SliderFloat("Strength##gilampsspec", ref c.GiLampsHighlightStrength, 0f, 4f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("1 = as the game's own lamps would shine with this light (the lamps' Strength above already in it).");
-            // (plugin 1.164, add-on 1.154) crisper highlights
             if (p.AddonMinorNow < GiReviewAddonMinor) ImGui.BeginDisabled();
             changed |= Ui.Checkbox("Crisper highlights##gilampscrisp", ref c.GiLampsCrisp);
             if (p.AddonMinorNow < GiReviewAddonMinor) ImGui.EndDisabled();
@@ -6120,7 +5461,6 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.Unindent();
         }
 
-        // (plugin 1.18, add-on 1.18) on what the game draws see-through
         ImGui.Spacing();
         changed |= Ui.Checkbox("On hair's soft edges, water and sheer cloth##gilampssemi", ref c.GiLampsSemi);
         if (ImGui.IsItemHovered()) Ui.Tip("The lamps' own light on hair's soft edges, water and sheer cloth too.\nCost: about 0.2 ms and 80 MB of video memory. "
@@ -6128,7 +5468,6 @@ public sealed partial class Plugin : IDalamudPlugin
         if (c.GiLampsSemi)
         {
             ImGui.Indent();
-            // (1.36) only where this frame's see-through layers were drawn
             changed |= Ui.Checkbox("Only the pixels drawn to this frame##gilampsseminow", ref c.GiLampsSemiNow);
             if (ImGui.IsItemHovered()) Ui.Tip("Lights only the pixels this frame's see-through layers covered, not every pixel ever covered. Needs add-on 1.36.");
             if (c.GiLampsSemiNow && p.AddonMinorNow < Step7bAddonMinor)
@@ -6139,7 +5478,6 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.Unindent();
         }
 
-        // (1.21.2 gpu) importance: soft shadows and highlights for the brightest lamps at each spot only
         ImGui.Spacing();
         changed |= Ui.Checkbox("Soft shadows only from the brightest lamps at each spot (faster)##gilampsimp", ref c.GiLampsImportance);
         if (ImGui.IsItemHovered()) Ui.Tip("Where many lamps light one spot, only the brightest few get soft shadows and highlights; the rest get plain "
@@ -6159,8 +5497,7 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.Unindent();
         }
 
-        // (plugin 1.14, add-on 1.14) their light bounces (plugin 1.16: marked experimental)
-        if (!ShowRetired) return changed;   // (1.105) hidden: an experiment that stayed off
+        if (!ShowRetired) return changed;
         ImGui.Spacing();
         changed |= Ui.Checkbox("Their light bounces (experimental)##gilampsbounce", ref c.GiLampsBounce);
         if (ImGui.IsItemHovered()) Ui.Tip("The lamps' light bounces off walls, floors and furniture into the rest of the room, through probes round the camera. "
@@ -6171,7 +5508,6 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.PushTextWrapPos(0f);
             ImGui.TextDisabled(GiBounceStatusText(p, c));
             ImGui.PopTextWrapPos();
-            // (plugin 1.164, add-on 1.154) the probes against light leaks
             if (p.AddonMinorNow < GiReviewAddonMinor) ImGui.BeginDisabled();
             changed |= Ui.Checkbox("Probes against light leaks##gilampsbouncesqrt", ref c.GiLampsBounceSqrt);
             if (p.AddonMinorNow < GiReviewAddonMinor) ImGui.EndDisabled();
@@ -6209,14 +5545,8 @@ public sealed partial class Plugin : IDalamudPlugin
         return changed;
     }
 
-    // (1.22 prune) sky occlusion's section of the GI pages (plugin 0.58-0.61: DrawSky, SkyDebugViews, SkyWhy, SkyMs, SkyDirectWhy,
-    // SkyStatusText): parked/sky-occlusion
+    private static readonly string[] ReflQualities = { "Low (up to 32 steps)", "Medium (48)", "High (64)", "Ultra (96)" };
 
-    private static readonly string[] ReflQualities = { "Low (up to 32 steps)", "Medium (48)", "High (64)", "Ultra (96)" };   // add-on 0.30+: steps through the depth pyramid
-
-    // two compact sliders (day, night) on one line; Reset puts back the given defaults (the night ones aren't 1)
-    // ---- (1.73 LX) Follow the light and the eyes, in the Lighting controls
-    // beside each of the three while Follow the light is on: the value in use now
     private static void NowBeside(Configuration c, float v)
     {
         if (!(c.DayNight && c.FollowLight)) return;
@@ -6267,7 +5597,7 @@ public sealed partial class Plugin : IDalamudPlugin
         if (ImGui.IsItemHovered())
             Ui.Tip("The catchlight in characters' eyes follows the Camera light setting, so eyes don't stay at full strength in a dark "
                 + "face. Needs add-on 1.73.");
-        changed |= DrawGearRim(p, c);   // (1.75 RM) shown whether or not the eyes' box is ticked
+        changed |= DrawGearRim(p, c);
         if (!c.CameraLightEyes) return changed;
         ImGui.Indent();
         ImGui.SetNextItemWidth(220);
@@ -6282,7 +5612,6 @@ public sealed partial class Plugin : IDalamudPlugin
         return changed;
     }
 
-    // (1.75 RM) gear's rim light, apart from the eyes
     private static bool DrawGearRim(Plugin p, Configuration c)
     {
         var changed = Ui.Checkbox("Gear's rim light dims with the camera light##gearrim", ref c.GearRimFollow);
@@ -6343,7 +5672,6 @@ public sealed partial class Plugin : IDalamudPlugin
         + "floors look wet or lit by a light that isn't there. 0 = none, 1.00 = the game's. "
         + "Needs the ReShade add-on.";
 
-    // (plugin 0.94, add-on 0.99) leaves and grass lit through from behind by the sun (the add-on's foliage.hpp)
     private static bool DrawLeaves(Plugin p, Configuration c)
     {
         var changed = Ui.Checkbox("Leaves lit through from behind: trees and grass glow with the sun behind them", ref c.Leaves);
@@ -6426,7 +5754,6 @@ public sealed partial class Plugin : IDalamudPlugin
         return text;
     }
 
-    // (plugin 1.15, add-on 1.15) the camera light's line under its slider (the add-on's half of the atmosphere memory's bytes 304-351)
     private static string CameraLightStatusText(Plugin p, Configuration c)
     {
         var want = c.Enabled && c.LightingTweaks ? p.camLightNow : 1f;
@@ -6438,7 +5765,7 @@ public sealed partial class Plugin : IDalamudPlugin
         var text = $"Camera light: {r.Scaled:N0} character draws at x{r.Scale:0.00} last frame";
         if (r.GameDiffuse >= 0f)
             text += r.HasSkin && r.GameSkinDiffuse >= 0f
-                ? $" (the game's light {r.GameDiffuse:0.00}, highlight {r.GameSpecular:0.00}; on skin {r.GameSkinDiffuse:0.00}, {r.GameSkinSpecular:0.00})"   // (plugin 1.18)
+                ? $" (the game's light {r.GameDiffuse:0.00}, highlight {r.GameSpecular:0.00}; on skin {r.GameSkinDiffuse:0.00}, {r.GameSkinSpecular:0.00})"
                 : $" (the game's light {r.GameDiffuse:0.00}, highlight {r.GameSpecular:0.00})";
         if (r.Left > 0) text += $", {r.Left:N0} left as the game's";
         return text + ".";
@@ -6446,13 +5773,12 @@ public sealed partial class Plugin : IDalamudPlugin
 
     private static readonly string[] SkinQualities = { "Low (12 samples)", "Medium (16)", "High (24)", "Ultra (32)" };
 
-    // (plugin 0.99.2) characters: steps and feet. Stage 1: the body's height eased after a step
     private static bool DrawCharacters(Plugin p, Configuration c)
     {
         var changed = false;
         if (Ui.Pg("body"))
         {
-            changed |= DrawCharaBudget(p, c);   // (plugin 1.52)
+            changed |= DrawCharaBudget(p, c);
             Ui.Heading("Steps");
             Help("When a character steps onto something (running across a chair, up a ledge), the game lifts it at once, and the model "
                 + "pops up and back down. With this on, the model's height eases after such a step instead (about 0.15 s), while the "
@@ -6481,7 +5807,6 @@ public sealed partial class Plugin : IDalamudPlugin
             if (ImGui.IsItemHovered()) Ui.Tip("Height changes bigger than this in one frame (a drop, a teleport) pass at once.");
             if (ImGui.SmallButton("Reset steps")) { c.StepSettle = Defaults.StepSettle; c.StepLargest = Defaults.StepLargest; c.StepOthers = Defaults.StepOthers; changed = true; }
 
-            // (plugin 0.99.3) stage 2: standing foot IK
             Ui.Heading("Feet");
             Help("While a character stands or turns on the spot, each foot goes onto the ground under it: lifted onto a seat, a "
                 + "ledge or the high side of a slope with the knee bent, and the body lowered a little when a foot is over lower "
@@ -6502,7 +5827,6 @@ public sealed partial class Plugin : IDalamudPlugin
                 + (c.FootIkWalk && p.feet.WalkingNow > 0 ? $" Walking with the ground: {p.feet.WalkingNow}." : "");
             ImGui.PushTextWrapPos(0f);
             ImGui.TextDisabled(fs);
-            // (0.99.4) the ground from the screen
             if (c.Enabled && c.FootIk && c.FootIkScreen && p.state == "Gameplay" && p.feet.Status == "Ready.")
             {
                 var sst = p.feet.ScreenStatus;
@@ -6520,7 +5844,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 ImGui.TextDisabled(ss);
             }
             ImGui.PopTextWrapPos();
-            changed |= Ui.Checkbox("Foot IK###Feet on the ground", ref c.FootIk);   // ((1.183.1) renamed; the same ID)
+            changed |= Ui.Checkbox("Foot IK###Feet on the ground", ref c.FootIk);
             ImGui.SameLine();
             changed |= Ui.Checkbox("Other characters too##feet", ref c.FootIkOthers);
             if (ImGui.IsItemHovered()) Ui.Tip("Off: only your own character. On: also the 10 nearest characters within 20 m.");
@@ -6530,7 +5854,6 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.SameLine();
             changed |= Ui.Checkbox("Ground from the screen##feet", ref c.FootIkScreen);
             if (ImGui.IsItemHovered()) Ui.Tip("Finds stair steps from the picture, since the game's collision makes them ramps. Needs add-on 0.99.9.5.");
-            // (1.201) the same steps from the scenery's own models
             changed |= Ui.Checkbox("Ground from the world's models##feet", ref c.FootIkWorld);
             if (ImGui.IsItemHovered()) Ui.Tip("Finds stair steps in the scenery's models around characters, so a skirt or a crowd can't hide them; works in "
                 + "cutscenes too.\nCost: about 1 ms once a second (more often while you move fast), and up to about 200 MB for nearby models.");
@@ -6547,8 +5870,6 @@ public sealed partial class Plugin : IDalamudPlugin
                       + (wg.WideMost > 200 ? $" (One part has {wg.WideMost} wide triangles.)" : ""));
                 ImGui.PopTextWrapPos();
             }
-            // (1.202) stage 3 of the audit: three options. (1.203) Tried in game Dec 3 ("looks like it works great") and in the Default;
-            // small switches, so his build shows them and the public build follows the look (ShowRefinements)
             if (ShowRefinements)
             {
                 changed |= Ui.Checkbox("Feet tilt sideways on slopes##feet", ref c.FootIkRoll);
@@ -6574,7 +5895,7 @@ public sealed partial class Plugin : IDalamudPlugin
             changed |= Ui.Checkbox("Show the rays under your feet##feet", ref c.FootIkShow);
             if (ImGui.IsItemHovered()) Ui.Tip("Shows where the ground is found under your body and feet: green dots found, red circles not found, small cyan "
                 + "dots the screen's heights.");
-            changed |= DrawFeetInCutscenes(p, c);   // (1.63 F)
+            changed |= DrawFeetInCutscenes(p, c);
         }
 
         return changed;
@@ -6633,7 +5954,6 @@ public sealed partial class Plugin : IDalamudPlugin
             if (ImGui.IsItemHovered()) Ui.Tip("Skin and hair get only this light (four times brighter), black where none comes through, so you "
                 + "can see where it lands. Needs the sun behind the character.");
             if (ImGui.SmallButton("Reset##trans")) { c.SkinTransmissionStrength = Defaults.SkinTransmissionStrength; c.SkinTransmissionReach = Defaults.SkinTransmissionReach; changed = true; }
-            // (1.79 TL) the lamps' light through thin skin too
             changed |= Ui.Checkbox("Lamps shine through thin skin too##translamps", ref c.SkinTransmissionLamps);
             if (ImGui.IsItemHovered()) Ui.Tip("Lamps shine through ears and fingers like the sun does, from up to four lamps with character shadow maps.\nCost: about "
                 + "0.1-0.3 ms, only on skin.");
@@ -6650,7 +5970,6 @@ public sealed partial class Plugin : IDalamudPlugin
                 ImGui.Unindent();
             }
 
-            // (1.131) faces, stage 4: the game's own lights (placed lamps, GPose and Brio lights) through thin skin
             ImGui.BeginDisabled(p.AddonMinorNow < TransLightsAddonMinor);
             changed |= Ui.Checkbox("GPose lights and the game's lamps shine through thin skin too##translights", ref c.SkinTransmissionLights);
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("GPose lights, Brio's and the game's lamps shine through thin skin like the sun. Needs their character shadows through "
@@ -6692,7 +6011,6 @@ public sealed partial class Plugin : IDalamudPlugin
             if (ImGui.IsItemHovered()) Ui.Tip("0: only when you look straight into the light through the hair. 1: side light makes it glow too.");
             if (ImGui.SmallButton("Reset##hairt")) { c.HairTransmissionStrength = Defaults.HairTransmissionStrength; c.HairTransmissionReach = Defaults.HairTransmissionReach; c.HairTransmissionSpread = Defaults.HairTransmissionSpread; changed = true; }
 
-            // (plugin 1.18) hair in the sun as a volume
             Ui.Heading("Sunlight in hair as a volume");
             Help("The game lights each hair card like a flat sheet: a card facing away from the sun goes dark along a hard line, "
                 + "and hair under hair gets a hard-edged shadow. These options light hair as a volume: no dark card facets, light "
@@ -6725,7 +6043,6 @@ public sealed partial class Plugin : IDalamudPlugin
             changed |= Ui.SliderFloat("Light gets through (cm)##hairsun", ref c.HairSoftShadowReach, 0.3f, 4f, "%.1f");
             if (ImGui.IsItemHovered()) Ui.Tip("How far sunlight reaches into hair. Low: hair shades itself hard. High: light goes deep.\nCost: none.");
             ImGui.Unindent();
-            // (1.129, add-on 1.128) the sun's wider maps
             ImGui.BeginDisabled(p.AddonMinorNow < HairWideAddonMinor);
             changed |= Ui.Checkbox("Lighter hair-on-hair shadows (the sun's wider maps, cutscenes' close maps)##hairsun", ref c.HairWideSoft);
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("In the sun's wider shadow maps, hair's own cards shade hair only as dark as Darkness below. For everyone, cutscenes "
@@ -6755,12 +6072,11 @@ public sealed partial class Plugin : IDalamudPlugin
             if (ImGui.SmallButton("Reset##hairsun"))
             {
                 c.HairSoftLightShare = Defaults.HairSoftLightShare; c.HairSoftLightBrightness = Defaults.HairSoftLightBrightness; c.HairSoftLightShape = Defaults.HairSoftLightShape;
-                c.HairSoftShadowReach = Defaults.HairSoftShadowReach; c.HairDepthColourReach = Defaults.HairDepthColourReach; c.HairOpacityStrength = Defaults.HairOpacityStrength;   // (1.40)
+                c.HairSoftShadowReach = Defaults.HairSoftShadowReach; c.HairDepthColourReach = Defaults.HairDepthColourReach; c.HairOpacityStrength = Defaults.HairOpacityStrength;
                 changed = true;
             }
             if (ImGui.IsItemHovered()) Ui.Tip("The sliders back to their defaults (the checkboxes stay as they are).");
 
-            // (plugin 1.40) hair's see-through shadows
             Ui.Heading("Hair's shadow on the face and body");
             Help("The game cuts hair's shadow at half coverage: a few stray strands over the forehead cast as dark a shadow as the whole fringe, "
                 + "and thinner wisps cast none. With this on, Lightwarden makes hair's shadow from how much hair the sunlight crosses: thin hair "
@@ -6787,9 +6103,8 @@ public sealed partial class Plugin : IDalamudPlugin
             if (ImGui.IsItemHovered()) Ui.Tip("Each edge pixel takes Lightwarden's GI and AO from the nearest pixel of the same hair in the solid core. "
                 + "Needs Lightwarden's GI or AO on.");
             ImGui.TextDisabled(HairEdgeStatusText(p, c));
-            if (ShowRefinements)   // (1.197) the public build has no box for this: it follows the look (PublicBuild.cs)
+            if (ShowRefinements)
             {
-                // (1.75.1 HS) the tips take the solid hair's shadow
                 ImGui.BeginDisabled(!c.HairEdgesMatch);
                 changed |= Ui.Checkbox("The tips take the hair's shadow##htips", ref c.HairTipsShadow);
                 if (ImGui.IsItemHovered()) Ui.Tip("Holds the see-through tips of hair to the light on the hair they grow from, so shadowed hair doesn't get bright tips. " + "Needs \"Edges get the core's GI and AO\" and add-on 1.76.2.");
@@ -6817,10 +6132,9 @@ public sealed partial class Plugin : IDalamudPlugin
                 Ui.Tip("Hair's soft edges take the solid hair's motion and normals in ReShade, so motion blur moves them with the hair. Needs "
                     + "this zip's Crashpad.\nCost: well under 0.1 ms.");
             ImGui.TextDisabled(HairSourceStatusText(p, c));
-            // (1.128) faces, stage 1: the eyes (Faces.cs)
         }
         if (Ui.Pg("skin")) { Ui.Heading("Eyes (close-ups)##face"); changed |= DrawFaces(p, c); }
-        if (Ui.Pg("skin")) { Ui.Heading("Skin highlights (close-ups)##skinshine"); changed |= DrawSkinShine(p, c); }   // (1.130)
+        if (Ui.Pg("skin")) { Ui.Heading("Skin highlights (close-ups)##skinshine"); changed |= DrawSkinShine(p, c); }
         return changed;
     }
 
@@ -6848,7 +6162,6 @@ public sealed partial class Plugin : IDalamudPlugin
         };
     }
 
-    // (plugin 1.18) hair in the sun as a volume: what the add-on did last frame (AtmosBridge.TryReadHairSun)
     private static string HairSunStatusText(Plugin p, Configuration c)
     {
         var b = p.bridge;
@@ -6857,7 +6170,7 @@ public sealed partial class Plugin : IDalamudPlugin
         if (!p.atmos.TryReadHairSun(out var r)) return p.AddonMinorNow < 118 ? "Needs the ReShade add-on 1.18." : "Waiting for the add-on.";
         var st = r.Status;
         if ((st & 2u) == 0) return "Waiting for the add-on to take the settings.";
-        var ts = b.TransStatus;   // (review) the shader or its textures failing comes first (the copy isn't made then either)
+        var ts = b.TransStatus;
         if ((ts & 0x200u) != 0) return "The shader failed to compile: see ReShade.log and Lightwarden-Transmission-errors.txt.";
         if ((ts & 0x400u) != 0) return "The add-on couldn't make its textures (see ReShade.log).";
         if ((st & 128u) != 0)
@@ -6871,7 +6184,7 @@ public sealed partial class Plugin : IDalamudPlugin
             else if ((st & 1024u) != 0) parts.Add($"soft light not running (Lightwarden's pass after the sun's: reason {b.TransStatus & 0xFFu})");
             else parts.Add("soft light ready (no sun light pass last frame)");
         }
-        if (c.HairDepthColour && !c.HairSoftShadows && !c.HairSoftLight && !c.HairTransmission)   // (review) alone it tints nothing
+        if (c.HairDepthColour && !c.HairSoftShadows && !c.HairSoftLight && !c.HairTransmission)
             parts.Add("the deeper colour needs the soft light or \"Sunlight through hair\" (it colours their light)");
         if (c.HairSoftShadows || (c.HairDepthColour && (c.HairSoftLight || c.HairTransmission)))
         {
@@ -6890,7 +6203,6 @@ public sealed partial class Plugin : IDalamudPlugin
         return parts.Count == 0 ? "Ready." : "Active: " + string.Join("; ", parts) + ".";
     }
 
-    // (plugin 1.40) hair's see-through shadows: what the add-on did last frame (the hair region's status bits 13-24)
     private static string HairOpacityStatusText(Plugin p, Configuration c)
     {
         var b = p.bridge;
@@ -6909,7 +6221,6 @@ public sealed partial class Plugin : IDalamudPlugin
             return "Stopped: hair was kept out of the game's shadow map but nothing read Lightwarden's (three frames). Hair's shadow is the game's "
                 + "again. Untick and tick to try again; needs Lightwarden's soft sun shadows.";
         var n = (st >> 17) & 0xFFu;
-        // (1.162.1) add-on 1.152.1: the last 600 frames' reads with the last good frame's matrix (25), frames still without it (26)
         var win = (st & (1u << 26)) != 0 ? " Some frames in the last 600 still had no hair shadow (a flicker; ReShade.log says why)."
             : (st & (1u << 25)) != 0 ? " Some frames in the last 600 were read with the last good frame's matrix (the flicker's fix)." : "";
         if ((st & (1u << 13)) != 0) return $"Active: hair's shadow made from {n} hair draw{(n == 1 ? "" : "s")} last frame.{win}";
@@ -6975,7 +6286,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 + "sun goes behind something. The game's own flare (a row of flat coloured discs) can be hidden; its sun glow and bloom stay.");
             ImGui.TextDisabled(FlareStatusText(p, c));
             changed |= Ui.Checkbox("Lightwarden lens flare##lens", ref c.LensFlare);
-            changed |= DrawFlarePhysChoice(p, c);   // (plugin 1.118) Physical / Manual (FlarePhys.cs)
+            changed |= DrawFlarePhysChoice(p, c);
             changed |= Ui.Checkbox("Hide the game's lens flare##lens", ref c.LensHideGameFlare);
             if (ImGui.IsItemHovered()) Ui.Tip("The game's flare: flat coloured discs in a row from the sun. Works with Lightwarden's flare off too.");
             changed |= Ui.SliderFloat("The game's glare (bloom)##lens", ref c.GameGlare, 0f, 1f, "%.2f");
@@ -6985,15 +6296,12 @@ public sealed partial class Plugin : IDalamudPlugin
             if (ImGui.IsItemHovered())
                 Ui.Tip("The glow column the game draws at aetherytes and shards, which isn't dimmed at night or in fog. 1 as drawn, 0 "
                     + "none.\nCost: a fraction of a ms while one is in view.");
-            // (1.79.1 AP) the way: only the aetheryte's own draws (a fix, on), or 1.48's cylinder; shown once the add-on knows both (status bit 14)
             if (c.AetheryteGlow < 0.9995f && p.AeOwnKnown())
             {
                 changed |= Ui.Checkbox("Only the aetheryte's own glow##lens", ref c.AetheryteOwnOnly);
                 if (ImGui.IsItemHovered())
                     Ui.Tip("On: only the aetheryte's own glow is dimmed. Off: the old way, everything the effect pass adds round it.");
             }
-            // (plugin 1.124, his choice) the small ones only: the large aetherytes' glow can't be told apart from other effects (their
-            // effect draws carry no place)
             if (c.AetheryteGlow < 0.9995f)
             {
                 changed |= Ui.Checkbox("Only the small aetherytes (aethernet shards)##lens", ref c.AetheryteShardsOnly);
@@ -7003,6 +6311,26 @@ public sealed partial class Plugin : IDalamudPlugin
             if (c.AetheryteGlow < 0.9995f) ImGui.TextDisabled(AetheryteGlowStatusText(p));
             if (c.GameGlare < 0.9995f && p.AddonMinorNow < GlareAddonMinor)
                 ImGui.TextDisabled($"Needs the ReShade add-on 1.47 (this one is 1.{p.AddonMinorNow % 100:00}): the glare is the game's.");
+            {
+                if (p.AddonMinorNow < ReflSteadyAddon) ImGui.BeginDisabled();
+                changed |= Ui.Checkbox("Softer glows (lamps, flames, pets, mounts, spells)##fogglowshape", ref c.FogGlowShape);
+                if (p.AddonMinorNow < ReflSteadyAddon) ImGui.EndDisabled();
+                if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("The wide faint glow round lamps, flames, pets, mounts and "
+                    + "spells ends softly and sooner; bright cores and sparkles stay.\nIt works on every glowing effect, so faint spell "
+                    + "effects get fainter too. Works with Lightwarden's fog on or off.\nCost: each glowing effect drawn once more, 0.1-0.3 ms "
+                    + "(estimated), about 80-120 MB. Needs add-on 1.208.1.");
+                if (c.FogGlowShape)
+                {
+                    ImGui.Indent();
+                    changed |= Ui.SliderFloat("Tighter##fogglowshape", ref c.FogGlowShapeTight, 0f, 2f, "%.2f");
+                    if (ImGui.IsItemHovered()) Ui.Tip("How much of the faint outer glow goes. 0: none. Above 1 it reaches into the brighter glow near the core.");
+                    changed |= Ui.SliderFloat("Brightness##fogglowshape", ref c.FogGlowShapeBright, 0f, 1f, "%.2f");
+                    if (ImGui.IsItemHovered()) Ui.Tip("All glowing effects' light times this, cores too. 1: as they are.");
+                    var gsCmp = p.fogGlowShapeCompare;
+                    if (CompareBox("Compare (left half as before)##fogglowshape", ref gsCmp)) p.fogGlowShapeCompare = gsCmp;
+                    ImGui.Unindent();
+                }
+            }
             ImGui.TextUnformatted("Add it:");
             ImGui.SameLine();
             if (ImGui.RadioButton("in the game's picture##lens", !c.LensInReshade)) { c.LensInReshade = false; changed = true; }
@@ -7017,7 +6345,7 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.EndDisabled();
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
                 Ui.Tip("The game's picture replaced by the flare alone, to see what it does. Not saved for ReShade: the effect has its own.");
-            if (FlarePhysShown(p, c))   // (plugin 1.118) Physical: its own panel instead of the manual flare's sliders
+            if (FlarePhysShown(p, c))
             {
                 changed |= DrawFlarePhysPanel(p, c);
                 DrawFxLensSections(p);
@@ -7085,12 +6413,10 @@ public sealed partial class Plugin : IDalamudPlugin
                 changed = true;
             }
         }
-        DrawFxLensSections(p);   // (plugin 1.116) Lightwarden_Lens.fx, Lightwarden_LensFlare.fx, Lightwarden_Halation.fx (FxTabs.cs)
+        DrawFxLensSections(p);
         return changed;
     }
 
-    // (plugin 0.83.2) a long explanation as a "(?)" with a wrapped tooltip instead of a paragraph always on screen
-    // (1.63 F) Characters tab, Feet: "Feet on the ground in cutscenes" (FootIkCut.cs)
     private static bool DrawFeetInCutscenes(Plugin p, Configuration c)
     {
         var changed = false;
@@ -7109,7 +6435,7 @@ public sealed partial class Plugin : IDalamudPlugin
             + (f.CutFeet > 0 ? $"{f.CutFeet} feet on {f.CutChars} character(s) put on the ground last frame (the largest move {f.CutLargest * 100f:0.0} cm). "
                              : "no foot corrected last frame. ")
             + $"Feet: {f.CutPlanted} planted near the ground, {f.CutMoving} moving, {f.CutFar} too far off the ground or not flat, "
-            + $"{f.CutNoGround} with no ground found yet. {f.CutRays} rays" + (c.FootIkCutResetAtCuts ? $"; {f.CutResets} camera cuts reset them." : ".")   // (1.69.1)
+            + $"{f.CutNoGround} with no ground found yet. {f.CutRays} rays" + (c.FootIkCutResetAtCuts ? $"; {f.CutResets} camera cuts reset them." : ".")
             + (f.CutKeptOf > 0 ? (f.CutKeptOk == f.CutKeptOf ? " The legs reach the picture." : $" Only {f.CutKeptOk} of {f.CutKeptOf} reached the picture (something re-posed them).") : "");
         ImGui.PushTextWrapPos(0f);
         ImGui.TextDisabled(st);
@@ -7123,7 +6449,6 @@ public sealed partial class Plugin : IDalamudPlugin
             + "left as animated (6 cm to start). Larger catches deeper sinking, but also feet the animators lifted on purpose.");
         changed |= Ui.SliderInt("Characters##feetcut", ref c.FootIkCutChars, 1, CutFeetRules.MaxChars);
         if (ImGui.IsItemHovered()) Ui.Tip("How many of the characters in view are followed, the nearest to the camera first (6 to start).");
-        // (1.69.1) the feet's corrections carry over camera cuts unless this is ticked
         changed |= Ui.Checkbox("Start afresh at every camera cut##feetcut", ref c.FootIkCutResetAtCuts);
         if (ImGui.IsItemHovered()) Ui.Tip("On: feet's corrections are forgotten at every camera cut and ease back in. Off: they're kept, so feet don't pop.");
         if (ImGui.SmallButton("Reset feet in cutscenes"))
@@ -7131,7 +6456,6 @@ public sealed partial class Plugin : IDalamudPlugin
         return changed;
     }
 
-    // (1.134) a page of the second row: its tab, the part of its function to draw, and the experimental options' foot
     private static bool PageBegin(string label, string page, ImGuiTabItemFlags flags = ImGuiTabItemFlags.None)
     {
         if (!ImGui.BeginTabItem(label, flags)) return false;
@@ -7185,11 +6509,11 @@ public sealed partial class Plugin : IDalamudPlugin
         } + hidden;
     }
 
-    internal bool transLampsCompare;   // (1.79 TL) not saved
-    internal bool transLightsCompare;  // (1.131) not saved
-    internal const uint TransLightsAddonMinor = 230;   // (1.131) the add-on 1.130: the game's lamps' light through thin skin
+    internal bool transLampsCompare;
+    internal bool transLightsCompare;
+    internal const uint TransLightsAddonMinor = 230;
 
-    /// <summary>(1.79 TL) The lamps' light through skin, last frame, in words: what it used, or what it needs.</summary>
+    /// <summary>The lamps' light through skin, last frame, in words.</summary>
     private static string TransLampsStatusText(Plugin p, Configuration c)
     {
         var needs = new List<string>();
@@ -7207,7 +6531,7 @@ public sealed partial class Plugin : IDalamudPlugin
         return "Not asked for yet.";
     }
 
-    /// <summary>(1.131) The game's lamps' light through thin skin, last frame, in words (the add-on's trans_lamp_status, bits 12-28).</summary>
+    /// <summary>The game's lamps' light through thin skin, last frame, in words (the add-on's trans_lamp_status, bits 12-28).</summary>
     private static string TransLightsStatusText(Plugin p, Configuration c)
     {
         var b = p.bridge;
@@ -7274,23 +6598,21 @@ public sealed partial class Plugin : IDalamudPlugin
         changed |= Ui.SliderFloat("Intensity##refl", ref c.ReflIntensity, 0f, 3f, "%.2f");
         changed |= Ui.SliderFloat("Max roughness for screen-space##refl", ref c.ReflMaxRough, 0f, 1f, "%.2f");
         if (ImGui.IsItemHovered()) Ui.Tip("Rougher surfaces only use the blurred probe (cheaper, no grain).");
-        if (ShowRefinements)   // (1.197) the public build has no box for this: it follows the look (PublicBuild.cs)
+        if (ShowRefinements)
         {
             changed |= Ui.Checkbox("Rough reflections keep their brightness##refl", ref c.ReflBright);
             if (ImGui.IsItemHovered()) Ui.Tip("Rough reflections keep more of their brightness instead of coming out too dark; smooth surfaces are unchanged.\nCost: "
                 + "none.");
         }
-        if (ShowRefinements)   // (1.197) the public build has no box for this: it follows the look (PublicBuild.cs)
+        if (ShowRefinements)
         {
-            // (plugin 1.172, add-on 1.162; audit S3-E3)
             changed |= Ui.Checkbox("History kept inside edges##refl", ref c.ReflHistEdges);
             if (ImGui.IsItemHovered()) Ui.Tip("On rough surfaces, reflections along outlines stop picking up what's behind or in front.\nCost: about 6 more "
                 + "reads a pixel in one pass.");
             if (c.ReflHistEdges && c.Refl && c.Enabled && p.AddonMinorNow < 262) ImGui.TextDisabled("This needs the ReShade add-on 1.162 (it's older: nothing changes).");
         }
-        if (ShowRefinements)   // (1.196) the public build has no box for this: it follows the look (PublicBuild.cs)
+        if (ShowRefinements)
         {
-            // (1.195, add-on 1.186; the reflections' audit, item 5)
             if (c.ReflHistEdges)
             {
                 ImGui.Indent();
@@ -7306,17 +6628,32 @@ public sealed partial class Plugin : IDalamudPlugin
                 ImGui.Unindent();
             }
         }
-        if (Ui.Exp(c.ReflReuse))   // (1.134) experimental: hidden while off, unless shown
+        {
+            if (p.AddonMinorNow < ReflSteadyAddon) ImGui.BeginDisabled();
+            changed |= Ui.Checkbox("Steadier rough reflections##reflsteady", ref c.ReflSteady);
+            if (p.AddonMinorNow < ReflSteadyAddon) ImGui.EndDisabled();
+            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Fewer bright specks on rough floors and walls near lamps, most of all "
+                + "at a small render size.\nA small lamp's reflection on a rough surface gets softer and a little dimmer. Smooth surfaces are untouched.\n"
+                + "Cost: next to none. Needs add-on 1.208.1.");
+            if (c.ReflSteady)
+            {
+                ImGui.Indent();
+                changed |= Ui.SliderFloat("Strength##reflsteady", ref c.ReflSteadyStrength, 0f, 2f, "x %.2f");
+                if (ImGui.IsItemHovered()) Ui.Tip("1 is as tuned. Lower keeps more of small lamps' reflections and more specks. Above 1 only softens further.");
+                var rsCmp = p.reflSteadyCompare;
+                if (CompareBox("Compare (left half as before)##reflsteady", ref rsCmp)) p.reflSteadyCompare = rsCmp;
+                ImGui.Unindent();
+            }
+        }
+        if (Ui.Exp(c.ReflReuse))
         {
             changed |= Ui.Checkbox("Rough surfaces: half-resolution rays, re-used between pixels (experimental)##refl", ref c.ReflReuse);
             if (ImGui.IsItemHovered()) Ui.Tip("Rough surfaces trace one ray per 2x2 pixels and share them: a quarter of the rays, slightly more grain.");
         }
-        // (plugin 1.0, add-on 1.0) characters' gear
         changed |= Ui.Checkbox("Characters' gear reflects the screen##refl", ref c.ReflGear);
         if (ImGui.IsItemHovered()) Ui.Tip("Armour, weapons and jewellery reflect what's on screen, as strongly as their material says. Skin and hair are "
             + "untouched.\nCost: 0.2-1 ms of CPU; \"In the game's own draw\" cuts most of it.");
         if (c.ReflGear && c.Refl && c.Enabled) ImGui.TextDisabled(GearReflStatusText(p.atmos));
-        // (1.108) newer gear in the game's own draw
         if (c.ReflGear)
         {
             ImGui.Indent();
@@ -7326,7 +6663,6 @@ public sealed partial class Plugin : IDalamudPlugin
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Gear gets its reflection in the game's own draw instead of being drawn twice more. Same picture, much cheaper.");
             ImGui.Unindent();
         }
-        // (plugin 1.2, add-on 1.2) gear polish and shine
         changed |= Ui.SliderFloat("Gear polish##refl", ref c.GearPolish, 0f, 1f, "%.2f");
         if (ImGui.IsItemHovered()) Ui.Tip("Metal gear gets glossier: smaller, sharper highlights and sharper reflections. Cloth, leather and skin are untouched. "
             + "0 off.");
@@ -7335,14 +6671,12 @@ public sealed partial class Plugin : IDalamudPlugin
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Gear's reflections brighter than the game's shaders make them, never past a full mirror. 1 as the game's. Needs "
             + "\"Characters' gear reflects the screen\".");
-        // (plugin 1.4, add-on 1.4) older gear's metal like newer gear's
         ImGui.BeginDisabled(!c.ReflGear);
         changed |= Ui.Checkbox("Older gear's metal like newer gear's##refl", ref c.OlderMetalLikeNewer);
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Older gear's metal reflects like newer gear's, in the metal's own colour. Needs \"Characters' gear reflects the "
             + "screen\".");
         if (c.OlderMetalLikeNewer && c.ReflGear && c.Refl && c.Enabled) ImGui.TextDisabled(OlderMetalStatusText(p.atmos));
-        // (plugin 1.5, add-on 1.5) older gear's metal lit like newer gear's: its sun highlight, and its painted-on colour taken off
         ImGui.Indent();
         ImGui.BeginDisabled(!c.ReflGear || !c.OlderMetalLikeNewer);
         changed |= Ui.Checkbox("Sun highlight like newer gear's##refl", ref c.OlderMetalSun);
@@ -7363,13 +6697,11 @@ public sealed partial class Plugin : IDalamudPlugin
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("How much of older metal's painted-on colour comes off: "
                 + "1 all of it (as newer gear's metal), 0.5 half.");
         }
-        // (plugin 1.6, add-on 1.6) older gear's metal's reflections as sharp as newer gear's
         ImGui.BeginDisabled(!c.ReflGear || !c.OlderMetalLikeNewer);
         changed |= Ui.Checkbox("Sharp reflections like newer gear's##refl", ref c.OlderMetalSharp);
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Older gear's metal reflects as sharply as newer gear's, instead of an even blur. Needs \"Older gear's metal like newer "
             + "gear's\".");
-        // (plugin 1.18, add-on 1.18) older gear's metal's lamp and camera light highlights like newer gear's
         ImGui.BeginDisabled(!c.ReflGear || !c.OlderMetalLikeNewer);
         changed |= Ui.Checkbox("Lamp highlights like newer gear's##refl", ref c.OlderMetalLamps);
         ImGui.EndDisabled();
@@ -7383,18 +6715,14 @@ public sealed partial class Plugin : IDalamudPlugin
         if ((c.OlderMetalSun || c.OlderMetalBare || c.OlderMetalSharp || c.OlderMetalLamps || c.OlderMetalCamera) && c.OlderMetalLikeNewer && c.ReflGear && c.Refl && c.Enabled)
             ImGui.TextDisabled(OlderMetalLitStatusText(p.atmos, c));
         ImGui.Unindent();
-        // (plugin 1.3.1, add-on 1.3.1) the gear's metal, shown
         ImGui.BeginDisabled(!c.ReflGear);
         changed |= Ui.Checkbox("Show gear's metal (test)##refl", ref c.GearMetalView);
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Test view: magenta for older gear's metal, cyan for newer gear's. Turn it off for play.");
         if (c.GearMetalView && c.ReflGear && c.Refl && c.Enabled) ImGui.TextDisabled(GearMetalViewStatusText(p.atmos));
-        // (plugin 1.3, add-on 1.3) hair polish
         changed |= Ui.SliderFloat("Hair polish##refl", ref c.HairPolish, 0f, 1f, "%.2f");
         if (ImGui.IsItemHovered()) Ui.Tip("Hair's highlights get narrower and brighter (ears, tails and fur too). 0 off. \"Less shimmer\" calms any sparkle.");
         if (c.Enabled && (c.GearPolish > 0f || c.HairPolish > 0f || (c.ReflGear && c.Refl && c.GearShine > 1f))) ImGui.TextDisabled(GearPolishStatusText(p.atmos, c));
-        // ((1.22 prune) "Rough surfaces: half-resolution rays, not re-used (faster, speckles)" (plugin 0.68, add-on 0.73): parked)
-        // (plugin 1.9, add-on 1.9) the research plan's first reflection fixes
         changed |= Ui.Checkbox("Reflect as the game's materials do##refl", ref c.ReflFixes);
         if (ImGui.IsItemHovered()) Ui.Tip("Scenery reflects only as much as its material says (no shine on leaves or dirt), walls darken only the probe part, and "
             + "back-face hits are ignored.");
@@ -7404,7 +6732,6 @@ public sealed partial class Plugin : IDalamudPlugin
             changed |= CompareBox("Compare (left half: without)##reflfix", ref c.ReflFixesCompare);
         }
         if (c.ReflFixes && c.Refl && c.Enabled && p.AddonMinorNow < 109) ImGui.TextDisabled("This needs the ReShade add-on 1.9 (it's older: nothing changes).");
-        // (plugin 1.10, add-on 1.10) the research plan's item 4: the game's probe where the screen has nothing
         if (c.ReflFixes)
         {
             ImGui.Indent();
@@ -7423,15 +6750,11 @@ public sealed partial class Plugin : IDalamudPlugin
                 if (ImGui.Selectable(ReflQualities[i], i == q)) { c.ReflQuality = i; changed = true; }
             ImGui.EndCombo();
         }
-        if (ImGui.SmallButton("Reset reflections")) { c.ReflIntensity = Defaults.ReflIntensity; c.ReflQuality = Defaults.ReflQuality; c.ReflDebug = Defaults.ReflDebug; c.ReflThickness = Defaults.ReflThickness; c.ReflMaxRough = Defaults.ReflMaxRough; c.ReflReuse = Defaults.ReflReuse; c.ReflBright = Defaults.ReflBright; c.ReflGear = Defaults.ReflGear; c.ReflFixes = Defaults.ReflFixes; c.ReflFixesCompare = Defaults.ReflFixesCompare; c.ReflProbe = Defaults.ReflProbe; c.GearPolish = Defaults.GearPolish; c.GearShine = Defaults.GearShine; c.HairPolish = Defaults.HairPolish; c.GearMetalView = Defaults.GearMetalView; c.OlderMetalLikeNewer = Defaults.OlderMetalLikeNewer; c.OlderMetalSun = Defaults.OlderMetalSun; c.OlderMetalBare = Defaults.OlderMetalBare; c.OlderMetalBareAmount = Defaults.OlderMetalBareAmount; c.OlderMetalSharp = Defaults.OlderMetalSharp; c.OlderMetalLamps = Defaults.OlderMetalLamps; c.OlderMetalCamera = Defaults.OlderMetalCamera; changed = true; }
+        if (ImGui.SmallButton("Reset reflections")) { c.ReflSteady = Defaults.ReflSteady; c.ReflSteadyStrength = Defaults.ReflSteadyStrength; p.reflSteadyCompare = false; c.ReflIntensity = Defaults.ReflIntensity; c.ReflQuality = Defaults.ReflQuality; c.ReflDebug = Defaults.ReflDebug; c.ReflThickness = Defaults.ReflThickness; c.ReflMaxRough = Defaults.ReflMaxRough; c.ReflReuse = Defaults.ReflReuse; c.ReflBright = Defaults.ReflBright; c.ReflGear = Defaults.ReflGear; c.ReflFixes = Defaults.ReflFixes; c.ReflFixesCompare = Defaults.ReflFixesCompare; c.ReflProbe = Defaults.ReflProbe; c.GearPolish = Defaults.GearPolish; c.GearShine = Defaults.GearShine; c.HairPolish = Defaults.HairPolish; c.GearMetalView = Defaults.GearMetalView; c.OlderMetalLikeNewer = Defaults.OlderMetalLikeNewer; c.OlderMetalSun = Defaults.OlderMetalSun; c.OlderMetalBare = Defaults.OlderMetalBare; c.OlderMetalBareAmount = Defaults.OlderMetalBareAmount; c.OlderMetalSharp = Defaults.OlderMetalSharp; c.OlderMetalLamps = Defaults.OlderMetalLamps; c.OlderMetalCamera = Defaults.OlderMetalCamera; changed = true; }
 
-        // ((1.104.6) the water's reflections, our water shaders, the planar mirror and the ripples: the Water & Surfaces tab, DrawWaterTab)
         return changed;
     }
 
-    // (1.104.6) the Water & Surfaces tab after its reflections: wet streets (and steps in puddles), snow and sand, specular anti-aliasing, the
-    // relief and hex tiling (from Lighting); each a section that folds (open at first)
-    // (1.156) Sky & Weather, Rain: our falling rain, wet streets, and where the rest of the rain's options are
     private static bool DrawRainPage(Plugin p, Configuration c)
     {
         var changed = DrawRainFall(p, c);
@@ -7445,7 +6768,6 @@ public sealed partial class Plugin : IDalamudPlugin
         ImGui.PopTextWrapPos();
         return changed;
     }
-    // (1.156) Sky & Weather, Snow: the game's snowflakes, our falling snow, lying snow, and where the rest of the snow's options are
     private static bool DrawSnowPage(Plugin p, Configuration c)
     {
         var changed = DrawGameSnow(p, c);
@@ -7465,17 +6787,14 @@ public sealed partial class Plugin : IDalamudPlugin
     {
         var changed = false;
         var b = p.bridge;
-        // (1.156) wet streets and lying snow: the Rain and Snow pages (Sky & Weather); the sparkle on snow and sand: Materials
         if (Ui.Pg("rain")) { changed |= DrawWet(p, c, b); }
         if (Ui.Pg("snow")) { changed |= DrawSnow(p, c); }
-        if (Ui.Pg("materials")) { changed |= DrawSparkle(p, c); }   // ((1.82 SS) Sparkle.cs)
+        if (Ui.Pg("materials")) { changed |= DrawSparkle(p, c); }
         if (Ui.Pg("materials")) { changed |= DrawSpecAa(p, c); }
-        if (Ui.Pg("materials")) { changed |= DrawPom(p, c); }   // ((plugin 1.38; 1.104.6 from Lighting)
+        if (Ui.Pg("materials")) { changed |= DrawPom(p, c); }
         return changed;
     }
 
-    // (1.104.6) the Water & Surfaces tab: the water's reflections (from the Water & Surfaces tab, now Surfaces), our water shaders, the planar mirror, the
-    // ripples; each a section that folds (open at first)
     private static bool DrawWaterTab(Plugin p, Configuration c)
     {
         var changed = false;
@@ -7502,19 +6821,18 @@ public sealed partial class Plugin : IDalamudPlugin
                     : (fog & 16) != 0 ? " The sky is remembered past the screen's edges."
                     : (fog & 4) != 0 ? " Remembering the sky (not used in the water this frame)."
                     : " Remembered sky: waiting.";
-            if (c.WaterPpr && b.AddonMinor >= PprAddonMinor)   // (1.170: the add-on's water_fog bits 6-8)
+            if (c.WaterPpr && b.AddonMinor >= PprAddonMinor)
                 ws += (fog & 256) != 0 ? " Pixel-projected reflections: unavailable (see Lightwarden-Reflections-ppr-errors.txt or ReShade.log)."
                     : (fog & 64) != 0 ? " Pixel-projected reflections: on."
                     : (fog & 128) != 0 ? " Pixel-projected reflections: compiling (a few seconds, the first time only)."
                     : " Pixel-projected reflections: waiting.";
         }
-        else if ((b.PlanarStatus & (1u << 22)) != 0)   // (1.207.3: the add-on's planar status bit 22)
+        else if ((b.PlanarStatus & (1u << 22)) != 0)
             ws = "Off on this AMD Radeon RX 9000: its driver crashes building Lightwarden's water pass, so water keeps the game's own reflections for now.";
         else ws = "Waiting: no water on screen, or the game's Real-Time Reflections are off.";
         ImGui.TextDisabled(ws);
         changed |= Ui.Checkbox("Lightwarden water reflections", ref c.ReflWater);
-        // (plugin 1.48) the flicker under piers and decks fixed (the add-on's WaterCS; on by default, a fix)
-        if (ShowRefinements)   // (1.197) the public build has no box for this: it follows the look (PublicBuild.cs)
+        if (ShowRefinements)
         {
             if (p.AddonMinorNow >= SteadyAddonMinor)
             {
@@ -7523,13 +6841,11 @@ public sealed partial class Plugin : IDalamudPlugin
             }
             else ImGui.TextDisabled($"Steady under piers and decks: needs the ReShade add-on 1.48 (this one is 1.{p.AddonMinorNow % 100:00}).");
         }
-        if (ShowRefinements)   // (1.197) the public build has no box for this: it follows the look (PublicBuild.cs)
+        if (ShowRefinements)
         {
-            // (plugin 1.84.1) the blank patch round the sun and moon filled (the add-on's WaterCS, 1.84.2; on by default, a fix)
             changed |= Ui.Checkbox("The sky stays in the water round the sun and moon##water", ref c.WaterSunSky);
             if (ImGui.IsItemHovered()) Ui.Tip("Keeps the sky in the water round the sun and moon instead of leaving a dark patch.\nCost: none.");
         }
-        // (plugin 1.170, add-on 1.160) pixel-projected reflections on level water, and steady sloped water (both new: off by default)
         if (p.AddonMinorNow < PprAddonMinor) ImGui.BeginDisabled();
         changed |= Ui.Checkbox("Pixel-projected reflections on level water##water", ref c.WaterPpr);
         if (p.AddonMinorNow < PprAddonMinor) ImGui.EndDisabled();
@@ -7546,7 +6862,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 Ui.Tip("Where no pixel of the screen lands on a water pixel, the nearest one this many pixels away is used. 2 to start; "
                     + "higher fills more but can widen the edges of reflected things.\nCost: next to nothing.");
         }
-        if (ShowRefinements)   // (1.197) the public build has no box for this: it follows the look (PublicBuild.cs)
+        if (ShowRefinements)
         {
             if (p.AddonMinorNow < PprAddonMinor) ImGui.BeginDisabled();
             changed |= Ui.Checkbox("Steady sloped water##water", ref c.WaterSteadySlopes);
@@ -7560,7 +6876,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 if (p.AddonMinorNow < PprAddonMinor) ImGui.BeginDisabled();
                 if (Ui.SliderInt("Blend width (degrees)##waterslope", ref c.WaterSlopeBlend, 0, 21))
                 {
-                    c.WaterSlopeBlend = Math.Clamp((c.WaterSlopeBlend + 1) / 3 * 3, 0, 21);   // (the add-on takes steps of 3)
+                    c.WaterSlopeBlend = Math.Clamp((c.WaterSlopeBlend + 1) / 3 * 3, 0, 21);
                     changed = true;
                 }
                 if (p.AddonMinorNow < PprAddonMinor) ImGui.EndDisabled();
@@ -7576,8 +6892,6 @@ public sealed partial class Plugin : IDalamudPlugin
         if (ImGui.IsItemHovered()) Ui.Tip("Adds the fog of a reflection's own path, so distant reflections look as hazy as they should. 1 matches the game's fog.");
         changed |= Ui.SliderFloat("Effects up to (m)##water", ref c.WaterSharp, 5f, 200f, "%.0f m");
         if (ImGui.IsItemHovered()) Ui.Tip("Reflections of things nearer than this include particles, spells and flames from last frame.");
-        // ((1.22 prune) "Game's own reflections for distant water" with "Lightwarden up to (m)" (add-on 0.24): parked; Lightwarden's
-        // reflections everywhere and the game's own water reflection work skipped, as with it off)
         changed |= Ui.SliderFloat("Ripple smoothing (px)##water", ref c.WaterRipple, 0f, 16f, "%.1f");
         if (ImGui.IsItemHovered()) Ui.Tip("Blurs the water's reflection sideways so wave shifts don't break it into slats. 0 off.");
         changed |= Ui.Checkbox("Reflect the sky seen on screen##water", ref c.WaterSky);
@@ -7588,7 +6902,7 @@ public sealed partial class Plugin : IDalamudPlugin
             changed |= Ui.SliderFloat("Sky brightness##water", ref c.WaterSkyBrightness, 0.25f, 2f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("1 = the reflected sky as bright as the sky itself (the water's own reflectance still applies). "
                 + "Lower it if reflected sky looks brighter than the water around it.");
-            if (ShowRefinements)   // (1.197) the public build has no box for this: it follows the look (PublicBuild.cs)
+            if (ShowRefinements)
             {
                 changed |= Ui.Checkbox("Remember the sky##water", ref c.WaterSkyMemory);
                 if (ImGui.IsItemHovered()) Ui.Tip("Remembers the sky the screen has shown, so reflections whose sky is off screen still get it. Restarts in a new zone.");
@@ -7599,13 +6913,12 @@ public sealed partial class Plugin : IDalamudPlugin
             + "checkered green pixel-projected, dark none).");
         if (ImGui.SmallButton("Reset water")) { c.WaterPpr = Defaults.WaterPpr; c.WaterPprFill = Defaults.WaterPprFill; c.WaterSteadySlopes = Defaults.WaterSteadySlopes; c.WaterSlopeBlend = Defaults.WaterSlopeBlend; c.WaterSourceView = Defaults.WaterSourceView; c.WaterRough = Defaults.WaterRough; c.WaterSharp = Defaults.WaterSharp; c.WaterRipple = Defaults.WaterRipple; c.WaterHaze = Defaults.WaterHaze; c.WaterSky = Defaults.WaterSky; c.WaterSkyBrightness = Defaults.WaterSkyBrightness; c.WaterSkyMemory = Defaults.WaterSkyMemory; changed = true; }
         }
-        if ((Ui.Pg("water") || Ui.Pg("waves"))) { changed |= DrawWaterOwn(p, c, b); }   // (1.21 water)
-        if (Ui.Pg("mirror")) { changed |= DrawPlanar(p, c, b); }   // ((1.21 mirror) p: the cull's status)
+        if ((Ui.Pg("water") || Ui.Pg("waves"))) { changed |= DrawWaterOwn(p, c, b); }
+        if (Ui.Pg("mirror")) { changed |= DrawPlanar(p, c, b); }
         if (Ui.Pg("mirror")) { changed |= DrawRipples(p, c, b); }
         return changed;
     }
 
-    // (1.21 water) Lightwarden's own water shaders and their upgrades (Water & Surfaces tab, with the water's other options)
     private static bool DrawWaterOwn(Plugin p, Configuration c, SharedBridge? b)
     {
         var changed = false;
@@ -7614,7 +6927,7 @@ public sealed partial class Plugin : IDalamudPlugin
             + "same picture. On its own it changes nothing you can see: it is what the upgrades below need. A water shader "
             + "Lightwarden doesn't know keeps the game's (the status names it).\nThe first time each kind of water is drawn, "
             + "the game pauses briefly while its copy is compiled (kept on disk after that).\nSeen from under the water, the "
-            + "upgrades below don't apply.");   // (1.21.1 water)
+            + "upgrades below don't apply.");
         ImGui.TextDisabled(WaterOwnStatusText(p, c, b));
         changed |= Ui.Checkbox("Lightwarden's own water shaders##wown", ref c.WaterOwn);
         if (c.WaterOwn)
@@ -7630,7 +6943,7 @@ public sealed partial class Plugin : IDalamudPlugin
                     changed |= Ui.SliderFloat("Their strength##wown", ref c.WaterOwnRippleStrength, 0f, 2f, "%.2f");
                 }
                 changed |= Ui.Checkbox("Sun glint the size of the sun##wown", ref c.WaterOwnGlint);
-                if (ImGui.IsItemHovered()) Ui.Tip("The sun's glint becomes its real reflection on the waves: a small disc on calm water, a glitter path on rough.");   // (1.21.1 water)
+                if (ImGui.IsItemHovered()) Ui.Tip("The sun's glint becomes its real reflection on the waves: a small disc on calm water, a glitter path on rough.");
                 if (c.WaterOwnGlint)
                 {
                     ImGui.SetNextItemWidth(220);
@@ -7642,7 +6955,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 }
                 changed |= Ui.Checkbox("Refraction to the real depth##wown", ref c.WaterOwnRefract);
                 if (ImGui.IsItemHovered()) Ui.Tip("What you see through the water bends to the floor it really meets, so the floor seems shallower and wavers with the "
-                    + "waves.");   // (1.21.1 water)
+                    + "waves.");
                 if (c.WaterOwnRefract)
                 {
                     ImGui.SetNextItemWidth(220);
@@ -7654,9 +6967,8 @@ public sealed partial class Plugin : IDalamudPlugin
                 {
                     ImGui.SetNextItemWidth(220);
                     changed |= Ui.SliderFloat("Clarity##wown", ref c.WaterOwnClarity, 0.25f, 4f, "%.2f");
-                    if (ImGui.IsItemHovered()) Ui.Tip("1: matched to the zone's own water. Higher: clearer water, the floor shown further.");   // (1.21.1 water)
+                    if (ImGui.IsItemHovered()) Ui.Tip("1: matched to the zone's own water. Higher: clearer water, the floor shown further.");
                 }
-                // (1.44) caustics from the real waves
                 changed |= Ui.Checkbox("Caustics from the real waves##wown", ref c.WaterOwnCaustics);
                 if (ImGui.IsItemHovered()) Ui.Tip("The light pattern on the floor under water comes from the real waves, moving and blurring with depth.\nCost: about "
                     + "0.3-0.9 ms where water fills the screen.");
@@ -7671,7 +6983,6 @@ public sealed partial class Plugin : IDalamudPlugin
                         + "drawn as if the floor were that many times deeper: tighter, busier lines in the shallows. Below 1: broader and calmer. "
                         + "1 is the real depth.");
                 }
-                // (1.46) the same with the camera under water
                 changed |= Ui.Checkbox("Caustics from the real waves under water##wown", ref c.WaterOwnDiveCaustics);
                 if (ImGui.IsItemHovered()) Ui.Tip("Under water, the caustics come from the real waves, following the sun.\nCost: well under 0.1 ms, only under water.");
                 if (c.WaterOwnDiveCaustics)
@@ -7687,11 +6998,11 @@ public sealed partial class Plugin : IDalamudPlugin
                     }
                 }
             }
-            if (Ui.Pg("water")) changed |= DrawWaterCine(p, c);   // (1.48)
-            if (Ui.Pg("waves")) changed |= DrawWaterWaves(p, c);   // (1.83 W1)
+            if (Ui.Pg("water")) changed |= DrawWaterCine(p, c);
+            if (Ui.Pg("waves")) changed |= DrawWaterWaves(p, c);
             if (c.WaterOwnRipples || c.WaterOwnGlint || c.WaterOwnRefract || c.WaterOwnAbsorb || c.WaterOwnCaustics
                 || c.WaterCineSparkle || c.WaterCineDetail || c.WaterCineColour || c.WaterCineCrisp
-                || c.WaterWaves || c.WaterFineWaves || c.WaterGameWaves < 1f || c.WaterGameWavesWind)   // (1.83 W1)
+                || c.WaterWaves || c.WaterFineWaves || c.WaterGameWaves < 1f || c.WaterGameWavesWind)
             {
                 changed |= CompareBox("Compare (left half: the game's way)##wown", ref c.WaterOwnCompare);
                 if (ImGui.IsItemHovered()) Ui.Tip("The upgrades on the right half of the screen only.");
@@ -7701,12 +7012,11 @@ public sealed partial class Plugin : IDalamudPlugin
         return changed;
     }
 
-    // (1.48) cinematic water: beautiful over accurate, each part off by default with a slider that goes well past subtle
-    private static void ResetWaterCine(Configuration c)   // (1.48)
+    private static void ResetWaterCine(Configuration c)
     {
         var d = Defaults;
         c.WaterCineShafts = d.WaterCineShafts; c.WaterCineShaftStrength = d.WaterCineShaftStrength; c.WaterCineShaftWidth = d.WaterCineShaftWidth;
-        c.UnderwaterNoWarp = d.UnderwaterNoWarp; c.UnderwaterColour = d.UnderwaterColour; c.UnderwaterColourStrength = d.UnderwaterColourStrength;   // (1.97)
+        c.UnderwaterNoWarp = d.UnderwaterNoWarp; c.UnderwaterColour = d.UnderwaterColour; c.UnderwaterColourStrength = d.UnderwaterColourStrength;
         c.UnderwaterColourCompare = d.UnderwaterColourCompare;
         c.WaterCineShaftReach = d.WaterCineShaftReach; c.WaterCineShaftSteps = d.WaterCineShaftSteps; c.WaterCineSparkle = d.WaterCineSparkle;
         c.WaterCineSparkleStrength = d.WaterCineSparkleStrength; c.WaterCineSparkleSize = d.WaterCineSparkleSize; c.WaterCineDetail = d.WaterCineDetail;
@@ -7742,10 +7052,9 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.SetNextItemWidth(220); changed |= Ui.SliderFloat("Shafts quality (steps)##wcine", ref c.WaterCineShaftSteps, 8f, 96f, "%.0f");
             if (ImGui.IsItemHovered()) Ui.Tip("More steps: smoother beams, more cost (about in proportion).");
         }
-        // (1.97) under water: the game's warp left out, the colour by distance
         changed |= Ui.Checkbox("No wavy warp under water##wuw", ref c.UnderwaterNoWarp);
         if (ImGui.IsItemHovered()) Ui.Tip("Leaves out the game's wobbling screen warp under water. No measurable cost.");
-        if (ShowRetired)   // (1.133) hidden: retired, stays off
+        if (ShowRetired)
         {
             changed |= Ui.Checkbox("Water swallows colour with distance##wuw", ref c.UnderwaterColour);
             if (ImGui.IsItemHovered()) Ui.Tip("Under water, distant things lose red first, then green, as in real water.\nCost: about 0.1 ms under water. Needs "
@@ -7757,7 +7066,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 changed |= CompareBox("Compare: left half as the game draws it##wuw", ref c.UnderwaterColourCompare);
             }
         }
-        if (Ui.Exp(c.WaterCineSparkle))   // (1.134) experimental: hidden while off, unless shown
+        if (Ui.Exp(c.WaterCineSparkle))
         {
             changed |= Ui.Checkbox("Sparkle on the surface (experimental)##wcine", ref c.WaterCineSparkle);
             if (ImGui.IsItemHovered()) Ui.Tip("Glitter on sunlit water: tiny facets that flash and twinkle with the waves.\nCost: a few steps a water pixel. Needs "
@@ -7768,13 +7077,12 @@ public sealed partial class Plugin : IDalamudPlugin
                 ImGui.SetNextItemWidth(220); changed |= Ui.SliderFloat("Sparkle size##wcine", ref c.WaterCineSparkleSize, 0.25f, 4f, "%.2f");
             }
         }
-        if (Ui.Exp(c.WaterCineDetail))   // (1.134) experimental: hidden while off, unless shown
+        if (Ui.Exp(c.WaterCineDetail))
         {
             changed |= Ui.Checkbox("Fine detail on the waves (experimental)##wcine", ref c.WaterCineDetail);
             if (ImGui.IsItemHovered()) Ui.Tip("Small, fast ripples over the game's waves, for a livelier surface in reflections and glints. Shows nothing with "
                 + "the game's wave texture at 0.\nCost: two reads per water pixel.");
             if (c.WaterCineDetail) { ImGui.SetNextItemWidth(220); changed |= Ui.SliderFloat("Detail strength##wcine", ref c.WaterCineDetailStrength, 0f, 3f, "%.2f"); }
-            // ((1.190, the water's audit W-H) said where it can't show)
             if (c.WaterCineDetail && c.WaterWaves && c.WaterGameWaves <= 0f) ImGui.TextDisabled("(nothing to see now: \"The game's own wave texture\" is at 0)");
         }
         changed |= Ui.Checkbox("Clearer, richer colour##wcine", ref c.WaterCineColour);
@@ -7785,7 +7093,7 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.SetNextItemWidth(220); changed |= Ui.SliderFloat("Richness##wcine", ref c.WaterCineRichness, 0f, 2f, "%.2f");
             ImGui.SetNextItemWidth(220); changed |= Ui.SliderFloat("Clarity##wcine", ref c.WaterCineClarity, 0f, 1f, "%.2f");
         }
-        if (Ui.Exp(c.WaterCineCrisp))   // (1.134) experimental: hidden while off, unless shown
+        if (Ui.Exp(c.WaterCineCrisp))
         {
             changed |= Ui.Checkbox("Crisper caustics, colour fringes (experimental)##wcine", ref c.WaterCineCrisp);
             if (ImGui.IsItemHovered()) Ui.Tip("Sharper, brighter caustics with rainbow edges above water.\nCost: up to three times the caustics' cost (1-3 ms where "
@@ -7800,22 +7108,21 @@ public sealed partial class Plugin : IDalamudPlugin
         return changed;
     }
 
-    // (1.83 W1) the water, stage 1: waves by weather and wind, the game's own wave texture, our finer layer; each off by default
     private static void ResetWaterWaves(Configuration c)
     {
         var d = Defaults;
         c.WaterWaves = d.WaterWaves; c.WaterWavesHeight = d.WaterWavesHeight; c.WaterWavesChop = d.WaterWavesChop; c.WaterWavesOf.Clear();
         c.WaterGameWaves = d.WaterGameWaves; c.WaterFineWaves = d.WaterFineWaves; c.WaterFineStrength = d.WaterFineStrength;
         c.WaterGameWavesWind = d.WaterGameWavesWind;
-        c.WaterGameHeaveShare = d.WaterGameHeaveShare;   // (1.190)
-        c.WaterTess = d.WaterTess; c.WaterTessDensity = d.WaterTessDensity; c.WaterTessAll = d.WaterTessAll;   // (1.86 W2)
-        c.WaterOcean = d.WaterOcean;   // (1.87 OC)
-        c.WaterRiverOcean = d.WaterRiverOcean; c.WaterRiverSize = d.WaterRiverSize;   // (1.90)
-        c.WaterFoam = d.WaterFoam; c.WaterFoamStrength = d.WaterFoamStrength; c.WaterFoamAmount = d.WaterFoamAmount;   // (1.91 W3)
+        c.WaterGameHeaveShare = d.WaterGameHeaveShare;
+        c.WaterTess = d.WaterTess; c.WaterTessDensity = d.WaterTessDensity; c.WaterTessAll = d.WaterTessAll;
+        c.WaterOcean = d.WaterOcean;
+        c.WaterRiverOcean = d.WaterRiverOcean; c.WaterRiverSize = d.WaterRiverSize;
+        c.WaterFoam = d.WaterFoam; c.WaterFoamStrength = d.WaterFoamStrength; c.WaterFoamAmount = d.WaterFoamAmount;
         c.WaterCrestLight = d.WaterCrestLight; c.WaterCrestStrength = d.WaterCrestStrength; c.WaterCrestSun = d.WaterCrestSun;
-        c.WaterFlow = d.WaterFlow; c.WaterFlowStrength = d.WaterFlowStrength; c.WaterFlowCompare = d.WaterFlowCompare;   // (1.112 WS2)
+        c.WaterFlow = d.WaterFlow; c.WaterFlowStrength = d.WaterFlowStrength; c.WaterFlowCompare = d.WaterFlowCompare;
         c.WaterParallax = d.WaterParallax; c.WaterParallaxStrength = d.WaterParallaxStrength; c.WaterParallaxCompare = d.WaterParallaxCompare;
-        c.WaterFlowView = d.WaterFlowView; c.WaterParallaxView = d.WaterParallaxView; c.WaterFlowFoam = d.WaterFlowFoam; c.WaterFlowFoamStrength = d.WaterFlowFoamStrength;   // (1.112.1)
+        c.WaterFlowView = d.WaterFlowView; c.WaterParallaxView = d.WaterParallaxView; c.WaterFlowFoam = d.WaterFlowFoam; c.WaterFlowFoamStrength = d.WaterFlowFoamStrength;
     }
 
     private static bool DrawWaterWaves(Plugin p, Configuration c)
@@ -7837,11 +7144,9 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.SetNextItemWidth(220);
             changed |= Ui.SliderFloat("Choppiness##wwave", ref c.WaterWavesChop, 0f, 1f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("0: round, rolling swells. 1: sharp crests between wide troughs. Rises a little with the weather.");
-            // (1.87 OC) the simulated sea
             changed |= Ui.Checkbox("Simulated sea (seas and lakes)##wocean", ref c.WaterOcean);
             if (ImGui.IsItemHovered()) Ui.Tip("Seas and lakes worked out from thousands of wind waves, with no visible pattern.\nCost: about 0.3-0.5 ms more than the "
                 + "wave trains.");
-            // (1.90) the rivers on the simulated field
             if (c.WaterOcean)
             {
                 ImGui.Indent();
@@ -7851,7 +7156,6 @@ public sealed partial class Plugin : IDalamudPlugin
                 changed |= Ui.SliderFloat("Wave size on rivers##wriversize", ref c.WaterRiverSize, 0.25f, 2f, "%.2f");
                 if (ImGui.IsItemHovered()) Ui.Tip("The waves' size on rivers (each river's texture has its own scale). Lower: smaller, busier. Higher: longer, "
                     + "calmer.");
-                // (1.91 W3) foam, and light through the crests
                 changed |= Ui.Checkbox("Foam on breaking crests##wfoam", ref c.WaterFoam);
                 if (ImGui.IsItemHovered()) Ui.Tip("Foam forms on sharp crests and trails behind the wave, from about Rain's waves up.\nCost: one small pass and three "
                     + "reads a pixel (not measured).");
@@ -7870,7 +7174,6 @@ public sealed partial class Plugin : IDalamudPlugin
                 {
                     ImGui.SetNextItemWidth(220);
                     changed |= Ui.SliderFloat("Crest light's strength##wcrest", ref c.WaterCrestStrength, 0f, 2f, "%.2f");
-                    // (plugin 1.167, add-on 1.157) the crest light in the sun's colour
                     if (p.AddonMinorNow < Plugin.WaterReviewAddonMinor) ImGui.BeginDisabled();
                     changed |= Ui.Checkbox("In the sun's colour##wcrestsun", ref c.WaterCrestSun);
                     if (p.AddonMinorNow < Plugin.WaterReviewAddonMinor) ImGui.EndDisabled();
@@ -7880,7 +7183,6 @@ public sealed partial class Plugin : IDalamudPlugin
                 }
                 ImGui.Unindent();
             }
-            // (1.86 W2) the waves move the surface
             changed |= Ui.Checkbox("The waves move the surface (seas and lakes)##wtess", ref c.WaterTess);
             if (ImGui.IsItemHovered()) Ui.Tip("The water's surface really rises and falls with the longer waves, through the game's own tessellation.\nCost: small at "
                 + "4; 8 is about four times that.");
@@ -7889,18 +7191,16 @@ public sealed partial class Plugin : IDalamudPlugin
                 ImGui.SetNextItemWidth(220);
                 changed |= Ui.SliderFloat("Surface detail##wtess", ref c.WaterTessDensity, 1f, 8f, "%.1f");
                 if (ImGui.IsItemHovered()) Ui.Tip("How much finer than the game's the surface is split near you. 4 to start.");
-                if (true)   // (1.186) no longer marked experimental: part of the shipped look
+                if (true)
                 {
                     changed |= Ui.Checkbox("Also where the game marks the water as still##wtess", ref c.WaterTessAll);
                     if (ImGui.IsItemHovered()) Ui.Tip("Waves move all sea and lake water within 100 m, even where the game marks it still; it may rise through quays. Needs "
                         + "add-on 1.86.1.");
                 }
             }
-            // (1.112 WS2) the water's second stage: the rivers' flow, water parallax (add-on 1.111)
             ImGui.Spacing();
             Ui.Heading("Second stage");
             if (p.AddonMinorNow < Plugin.WaterStage2AddonMinor) { ImGui.TextDisabled("(needs the ReShade add-on 1.111)"); }
-            // (1.112.1 review) the add-on 1.111.1 says so in its water status (bit 15); its minor stays 211, so this is how the fix is told
             var stage2Fix = p.atmos.TryReadWaterOwn(out var s2r) && s2r.Stage2Fix;
             void NeedsFix() { if (!stage2Fix) { ImGui.SameLine(); ImGui.TextDisabled("(needs the ReShade add-on 1.111.1)"); } }
             changed |= Ui.Checkbox("Rivers flow round rocks and banks##wflow", ref c.WaterFlow);
@@ -7914,7 +7214,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 if (ImGui.IsItemHovered()) Ui.Tip("x how far the flow differs from the game's one speed. 1 as worked out. Higher: the "
                     + "turns round rocks and the speed changes stronger (it never runs upstream); very high values can stretch the waves.");
                 changed |= CompareBox("Compare: left half without it##wflow", ref c.WaterFlowCompare);
-                if (true)   // (1.186) no longer marked experimental: part of the shipped look
+                if (true)
                 {
                     changed |= Ui.Checkbox("Foam on the flow##wflowfoam", ref c.WaterFlowFoam);
                     var foamHovered = ImGui.IsItemHovered();
@@ -7939,7 +7239,7 @@ public sealed partial class Plugin : IDalamudPlugin
             }
             changed |= Ui.Checkbox("Water parallax##wparallax", ref c.WaterParallax);
             if (ImGui.IsItemHovered()) Ui.Tip("Gives the finer waves depth at low angles.\nCost: under 0.05 ms (estimated).\n"
-                + "Seas and lakes whose surface is moved for real (\"The waves move the surface\") don't use it: there the surface itself has the depth.");   // (1.190, W-H)
+                + "Seas and lakes whose surface is moved for real (\"The waves move the surface\") don't use it: there the surface itself has the depth.");
             if (c.WaterParallax)
             {
                 ImGui.Indent();
@@ -7987,9 +7287,8 @@ public sealed partial class Plugin : IDalamudPlugin
         ImGui.SetNextItemWidth(220);
         changed |= Ui.SliderFloat("The game's own wave texture##wwave", ref c.WaterGameWaves, 0f, 1f, "%.2f");
         if (ImGui.IsItemHovered()) Ui.Tip("The game's own tiling wave maps: 1 as now, 0 none. Needs add-on 1.83.");
-        if (ShowRefinements)   // (1.196) the public build has no box for this: it follows the look (PublicBuild.cs)
+        if (ShowRefinements)
         {
-            // (1.190, the water's audit W-G; add-on 1.182) the game's own heave of the moved surface follows the slider above
             if (c.WaterTess)
             {
                 changed |= Ui.Checkbox("... its heave and crest foam on moved seas too##wwave", ref c.WaterGameHeaveShare);
@@ -7999,11 +7298,11 @@ public sealed partial class Plugin : IDalamudPlugin
                     ImGui.TextDisabled($"(needs the ReShade add-on 1.182; this one is {AddonVer(p.AddonMinorNow)})");
             }
         }
-        if (true)   // (1.186) no longer marked experimental: part of the shipped look
+        if (true)
         {
             changed |= Ui.Checkbox("Our finer waves in its place##wwave", ref c.WaterFineWaves);
             if (ImGui.IsItemHovered()) Ui.Tip("Our own small waves replace the game's texture as you turn it down. With the simulated sea on, they only roughen "
-                + "rivers.\nCost: about as much as the waves above.");   // (1.190, W-H)
+                + "rivers.\nCost: about as much as the waves above.");
             if (c.WaterFineWaves)
             {
                 ImGui.SetNextItemWidth(220);
@@ -8014,11 +7313,10 @@ public sealed partial class Plugin : IDalamudPlugin
         changed |= Ui.Checkbox("The game's waves slide with the wind##wwave", ref c.WaterGameWavesWind);
         if (ImGui.IsItemHovered()) Ui.Tip("The game's wave maps slide with the wind instead of always west and north. Needs add-on 1.83.\n"
             + "Nothing to slide while the texture above is at 0.");
-        if (c.WaterGameWavesWind && c.WaterGameWaves <= 0f) { ImGui.SameLine(); ImGui.TextDisabled("(nothing to slide: the texture is at 0)"); }   // (1.190, W-H)
+        if (c.WaterGameWavesWind && c.WaterGameWaves <= 0f) { ImGui.SameLine(); ImGui.TextDisabled("(nothing to slide: the texture is at 0)"); }
         return changed;
     }
 
-    // (1.21 water) what the add-on did with the water draws last frame (AtmosBridge.TryReadWaterOwn)
     private static string WaterOwnStatusText(Plugin p, Configuration c, SharedBridge? b)
     {
         if (b == null || b.ShadowStatus == 0) return "Add-on not detected.";
@@ -8035,8 +7333,8 @@ public sealed partial class Plugin : IDalamudPlugin
             if ((st & 128u) != 0) parts.Add("The ripples aren't running: turn on \"Ripples on water\" (and the water reflections).");
         }
         if ((st & 16u) != 0) parts.Add("A shader failed to compile: see ReShade.log and Lightwarden-Water-errors.txt.");
-        if ((st & 256u) != 0) parts.Add("The upgrades' shader failed to compile: drawn without them (see ReShade.log and Lightwarden-Water-errors.txt).");   // (1.21 review)
-        if ((st & 512u) != 0) parts.Add("Some kinds of water are drawn exactly the game's way, without the upgrades: their upgraded copies aren't proven exact yet (the add-on 1.39 has none such).");   // (1.21.1 water; 1.39)
+        if ((st & 256u) != 0) parts.Add("The upgrades' shader failed to compile: drawn without them (see ReShade.log and Lightwarden-Water-errors.txt).");
+        if ((st & 512u) != 0) parts.Add("Some kinds of water are drawn exactly the game's way, without the upgrades: their upgraded copies aren't proven exact yet (the add-on 1.39 has none such).");
         for (var i = 0; i < 8; ++i)
         {
             if (r.Crc[i] == 0) continue;
@@ -8053,7 +7351,6 @@ public sealed partial class Plugin : IDalamudPlugin
             };
             parts.Add($"0x{r.Crc[i]:X8}: {kept} kept as the game's ({reason}).");
         }
-        // (1.46) the caustics under water
         if (c.WaterOwnDiveCaustics)
         {
             var ds = r.DiveStatus; var dn = r.DiveCounts;
@@ -8071,7 +7368,6 @@ public sealed partial class Plugin : IDalamudPlugin
                 parts.Add(line);
             }
         }
-        // (1.48) cinematic water's shafts
         if (c.WaterCineShafts && p.AddonMinorNow >= Plugin.WaterCineAddonMinor)
         {
             var cs = r.CineStatus;
@@ -8080,7 +7376,6 @@ public sealed partial class Plugin : IDalamudPlugin
             else if ((cs & 2u) != 0) parts.Add("Light shafts: waiting to be under water.");
             if ((cs & 16u) != 0) parts.Add("The light shafts' pass failed to build (see ReShade.log).");
         }
-        // (1.97) under water: no wavy warp, the colour by distance
         if ((c.UnderwaterNoWarp || c.UnderwaterColour) && c.WaterOwn)
         {
             var cs = r.CineStatus;
@@ -8095,7 +7390,6 @@ public sealed partial class Plugin : IDalamudPlugin
             }
         }
         if ((st & 1024u) != 0) parts.Add("The cinematic water's build failed: drawn without it (see Lightwarden-Water-errors.txt).");
-        // (1.83 W1) the waves
         if ((c.WaterWaves || c.WaterFineWaves || c.WaterGameWaves < 1f || c.WaterGameWavesWind) && p.AddonMinorNow >= Plugin.WaterWavesAddonMinor)
         {
             var ws = r.WaveStatus;
@@ -8111,9 +7405,9 @@ public sealed partial class Plugin : IDalamudPlugin
                 if ((ws & 32u) != 0) bits.Add("turning to a new wind");
                 parts.Add(((ws & 4u) != 0 ? "Waves drawn" : "Waves: no water drawn with them last frame") + (bits.Count > 0 ? " (" + string.Join(", ", bits) + ")." : "."));
                 if ((ws & 64u) != 0) parts.Add("The waves' build failed: drawn without them (see Lightwarden-Water-errors.txt).");
-                if (c.WaterOcean && c.WaterWaves)   // (1.87 OC)
+                if (c.WaterOcean && c.WaterWaves)
                 {
-                    if (p.AddonMinorNow >= Plugin.WaterOceanAddonMinor && p.AddonMinorNow < Plugin.WaterSeaKeptAddonMinor)   // (1.93)
+                    if (p.AddonMinorNow >= Plugin.WaterOceanAddonMinor && p.AddonMinorNow < Plugin.WaterSeaKeptAddonMinor)
                         parts.Add("With the add-on running now the simulated sea takes about 4 ms a frame of the game's own thread, its rivers have no waves "
                             + "and its foam and crest light do not show: all three are put right in the ReShade add-on 1.92.");
                     if (p.AddonMinorNow < Plugin.WaterOceanAddonMinor) parts.Add("The simulated sea: needs the ReShade add-on 1.87.");
@@ -8121,12 +7415,12 @@ public sealed partial class Plugin : IDalamudPlugin
                     else if (r.OceanFailed) parts.Add("The simulated sea could not run (see ReShade.log): the wave trains are drawn.");
                     else if ((ws & 1024u) == 0) parts.Add("The simulated sea: the add-on hasn't been told yet.");
                     else parts.Add("The simulated sea: no sea or lake drawn last frame.");
-                    if (c.WaterRiverOcean)   // (1.90)
+                    if (c.WaterRiverOcean)
                     {
                         if (p.AddonMinorNow < Plugin.WaterRiverOceanAddonMinor) parts.Add("Rivers on it: needs the ReShade add-on 1.90.");
                         else if (r.OceanRan) parts.Add(r.RiverOceanRan ? "Rivers read it too." : "Rivers: still on their wave trains (Height 0, or the add-on hasn't been told yet).");
                     }
-                    if (c.WaterFoam || c.WaterCrestLight)   // (1.91 W3)
+                    if (c.WaterFoam || c.WaterCrestLight)
                     {
                         if (p.AddonMinorNow < Plugin.WaterW3AddonMinor) parts.Add("Foam and the light through the crests: need the ReShade add-on 1.91.");
                         else if (r.OceanRan)
@@ -8136,7 +7430,7 @@ public sealed partial class Plugin : IDalamudPlugin
                         }
                     }
                 }
-                if (c.WaterWaves && (c.WaterFlow || c.WaterParallax))   // (1.112 WS2)
+                if (c.WaterWaves && (c.WaterFlow || c.WaterParallax))
                 {
                     if (p.AddonMinorNow < Plugin.WaterStage2AddonMinor) parts.Add("The water's second stage: needs the ReShade add-on 1.111.");
                     else
@@ -8145,15 +7439,14 @@ public sealed partial class Plugin : IDalamudPlugin
                         if (c.WaterParallax) parts.Add(r.ParallaxOn ? "Water parallax: on." : "Water parallax: not in use yet (no water drawn with the waves last frame).");
                     }
                 }
-                if (c.WaterTess && c.WaterWaves)   // (1.86 W2)
+                if (c.WaterTess && c.WaterWaves)
                 {
                     var ts = r.TessStatus;
                     if (p.AddonMinorNow < Plugin.WaterTessAddonMinor || (ts & 1u) == 0) parts.Add("The waves move the surface: needs the ReShade add-on 1.86.");
-                    else if ((ts & 2u) == 0) parts.Add("The waves move the surface: the add-on hasn't been told yet (if this stays, the plugin's switch isn't reaching it).");   // (1.86.1)
+                    else if ((ts & 2u) == 0) parts.Add("The waves move the surface: the add-on hasn't been told yet (if this stays, the plugin's switch isn't reaching it).");
                     else if ((ts & 8u) != 0) parts.Add("The waves move the surface: its shaders failed to build, the game's kept (see Lightwarden-Water-errors.txt).");
                     else if ((ts & 4u) != 0)
                     {
-                        // (1.86.2; add-on 1.86.1) the add-on's measure: the domain shader's runs a patch (3: not split), the most it moves (cm)
                         var measured = (ts & 64u) != 0;
                         var perPatch = 3.0 * Math.Pow(2.0, ((ts >> 16) & 0xFFu) / 8.0);
                         var cm = (ts >> 24) & 0xFFu;
@@ -8173,7 +7466,6 @@ public sealed partial class Plugin : IDalamudPlugin
         return string.Join(" ", parts);
     }
 
-    // plugin 0.94 + add-on 0.99: snow settling on surfaces
     private static bool DrawSnow(Plugin p, Configuration c)
     {
         var changed = false;
@@ -8191,7 +7483,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 + "greyer snow, or if it glares.");
             changed |= Ui.Checkbox("Not under roofs##snow", ref c.SnowRoofs);
             if (ImGui.IsItemHovered()) Ui.Tip("Keeps snow out from under roofs and awnings, using the game's roof map (about 30 m round the camera).");
-            if (ShowRefinements)   // (1.197) the public build has no box for this: it follows the look (PublicBuild.cs)
+            if (ShowRefinements)
             {
                 if (c.SnowRoofs)
                 {
@@ -8202,7 +7494,7 @@ public sealed partial class Plugin : IDalamudPlugin
                     ImGui.Unindent();
                 }
             }
-            if (ShowRetired)   // (1.105) hidden: stays off (the snow leaves ground that is white already)
+            if (ShowRetired)
             {
             changed |= Ui.Checkbox("On ground that is white already too (as before)##snow", ref c.SnowOnWhite);
             if (ImGui.IsItemHovered()) Ui.Tip("Off: snow leaves ground that is already white (like Coerthas). On: everywhere that faces up. No cost. " + (p.AddonMinorNow < Plugin.WaterSeaKeptAddonMinor ? "Needs add-on 1.92." : ""));
@@ -8232,7 +7524,6 @@ public sealed partial class Plugin : IDalamudPlugin
             : $"{level}, {weather}: none lying.";
     }
 
-    // (plugin 0.94.1) the roof part of the snow's status
     private string RoofStatusText(uint st)
     {
         if (!config.SnowRoofs) return " Under roofs too (that option is off).";
@@ -8253,7 +7544,6 @@ public sealed partial class Plugin : IDalamudPlugin
         return "";
     }
 
-    // plugin 0.94 + add-on 0.99: specular anti-aliasing
     private static bool DrawSpecAa(Plugin p, Configuration c)
     {
         var changed = false;
@@ -8287,7 +7577,6 @@ public sealed partial class Plugin : IDalamudPlugin
         return (atmos.SurfacesStatus & 1u) != 0 ? "Running." : "Not running this frame (no G-buffer pass seen, or the screen's resolution is dynamic).";
     }
 
-    // plugin 0.73 + add-on 0.79: wet surfaces in rain
     private static bool DrawWet(Plugin p, Configuration c, SharedBridge? b)
     {
         var changed = false;
@@ -8315,8 +7604,7 @@ public sealed partial class Plugin : IDalamudPlugin
             changed |= Ui.Checkbox("Rings where drops land##wet", ref c.WetRings);
             if (ImGui.IsItemHovered()) Ui.Tip("Rings where drops land in puddles while it rains. They stop soon after the rain; the puddles dry over a few "
                 + "minutes.");
-            changed |= DrawStepRipples(p, c);   // (1.82 SS) Sparkle.cs
-            // (plugin 1.31) the game's own wetness, and the first drops
+            changed |= DrawStepRipples(p, c);
             changed |= Ui.Checkbox("How wet follows the game's own wetness##wet", ref c.WetFollowGame);
             if (ImGui.IsItemHovered()) Ui.Tip("How wet the streets are follows the game's own wetness measure instead of Lightwarden's timing. Needs add-on 1.31.");
             if (c.WetFollowGame)
@@ -8349,7 +7637,6 @@ public sealed partial class Plugin : IDalamudPlugin
         return changed;
     }
 
-    // plugin 0.74: ripples on water (add-on 0.80)
     private static bool DrawRipples(Plugin p, Configuration c, SharedBridge? b)
     {
         var changed = false;
@@ -8363,7 +7650,6 @@ public sealed partial class Plugin : IDalamudPlugin
             changed |= Ui.SliderFloat("Strength##rip", ref c.RipplesStrength, 0f, 2f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("How hard bodies push the water, and how much the waves bend the reflections.");
             changed |= Ui.Checkbox("Rain makes rings##rip", ref c.RipplesRain);
-            // (1.175, add-on 1.165) the rain's rings past the near water
             if (c.RipplesRain)
             {
                 changed |= Ui.Checkbox("Rain rings past the near water##rip", ref c.RipplesFar);
@@ -8377,12 +7663,10 @@ public sealed partial class Plugin : IDalamudPlugin
                     if (ImGui.IsItemHovered()) Ui.Tip("How much the rings past the near water bend the reflections. 1: as the near ones.\nCost: none.");
                 }
             }
-            // (1.104) the wakes
             changed |= Ui.Checkbox("Wakes (deep water's waves)##rip", ref c.RipplesWakes);
             if (ImGui.IsItemHovered()) Ui.Tip("The feathered V of a real wake behind swimmers and waders, reaching about 32 m.\nCost: about 0.05 ms (estimated). "
                 + "Needs add-on 1.103.");
             if (c.RipplesWakes && p.AddonMinorNow < RipplesWakesAddonMinor) ImGui.TextDisabled($"(needs the ReShade add-on 1.103; this one is {AddonVer(p.AddonMinorNow)})");
-            // (1.104.4) bow waves
             changed |= Ui.Checkbox("Bow waves##rip", ref c.RipplesBow);
             if (ImGui.IsItemHovered()) Ui.Tip("Swimmers and waders push the water up in front and leave a dip behind, taller the faster they go.\nCost: well under "
                 + "0.1 ms (estimated). Needs add-on 1.103.6.");
@@ -8409,9 +7693,9 @@ public sealed partial class Plugin : IDalamudPlugin
         if ((st & 2u) != 0) return "Its shaders failed to compile: see Lightwarden-Ripples-errors.txt.";
         if ((st & 4u) != 0) return "Couldn't make its textures.";
         var chars = (st >> 16) & 0xFFu;
-        var wake = config.RipplesWakes ? ((st & 32u) != 0 ? "; the wakes couldn't be made (see ReShade.log)" : (st & 16u) != 0 ? "; wakes on" : "") : "";   // (1.104)
-        wake += config.RipplesBow ? ((st & 128u) != 0 ? "; the bow waves couldn't be made (see ReShade.log)" : (st & 64u) != 0 ? "; bow waves on" : "") : "";   // (1.104.4)
-        wake += config.RipplesFar && config.RipplesRain ? ((st & (1u << 13)) != 0 ? "; the rain past the near water couldn't be made (see ReShade.log)" : (st & (1u << 12)) != 0 ? "; rain past the near water on" : "") : "";   // (1.175)
+        var wake = config.RipplesWakes ? ((st & 32u) != 0 ? "; the wakes couldn't be made (see ReShade.log)" : (st & 16u) != 0 ? "; wakes on" : "") : "";
+        wake += config.RipplesBow ? ((st & 128u) != 0 ? "; the bow waves couldn't be made (see ReShade.log)" : (st & 64u) != 0 ? "; bow waves on" : "") : "";
+        wake += config.RipplesFar && config.RipplesRain ? ((st & (1u << 13)) != 0 ? "; the rain past the near water couldn't be made (see ReShade.log)" : (st & (1u << 12)) != 0 ? "; rain past the near water on" : "") : "";
         if ((st & 8u) != 0) return $"Running: {chars} character{(chars == 1 ? "" : "s")} looked at{rain}{wake}.";
         return ((st >> 8) & 0xFu) switch
         {
@@ -8422,10 +7706,6 @@ public sealed partial class Plugin : IDalamudPlugin
         };
     }
 
-
-
-    // (plugin 0.84 + add-on 0.89) ReShade's effects drawn before the game's UI (the effect toggler replaced), the game's motion
-    // for Lightwarden Motion Blur (Crashpad and ReBlur replaced)
     private static bool DrawReShade(Plugin p, Configuration c, SharedBridge? b)
     {
         var changed = false;
@@ -8438,9 +7718,6 @@ public sealed partial class Plugin : IDalamudPlugin
         ImGui.BeginDisabled(!c.PostBeforeUi);
         changed |= Ui.Checkbox("Keep the picture's alpha##post", ref c.PostKeepAlpha);
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Puts the picture's alpha back after the effects, as your toggler group did. Leave it on.");
-        // (1.28) the frame before the UI handed to OptiScaler (add-on handoff.hpp). ((1.207.3) The public build shows the box only once
-        // an OptiScaler that takes the frame was found (the add-on's codes 1 and 3-6), or with the box unticked, under a name of its
-        // own; and the line only in the first case)
         var handOff = b != null && b.AddonMinor >= 128 ? (b.PostStatus >> 16) & 0xFFu : 0u;
         var handOffTaker = handOff is 1u or 3u or 4u or 5u or 6u;
         if (handOffTaker || !c.PostHandOff)
@@ -8483,8 +7760,6 @@ public sealed partial class Plugin : IDalamudPlugin
         return changed;
     }
 
-
-
     private static string LutStatusText(Plugin p, Configuration c, SharedBridge? b)
     {
         var a = p.luts.Status[0];
@@ -8497,7 +7772,6 @@ public sealed partial class Plugin : IDalamudPlugin
         return mine + (inGame.Length > 0 ? $"; in ReShade: {inGame}." : "; not in ReShade yet (it binds them when its effects run).");
     }
 
-    // (0.86) Lightwarden Tonemap in place of the game's
     private static string ToneStatusText(Configuration c, SharedBridge? b)
     {
         if (!c.PostScene || b == null || b.AddonMinor < 91) return "Tonemap: the game's.";
@@ -8559,7 +7833,6 @@ public sealed partial class Plugin : IDalamudPlugin
         };
     }
 
-    // (1.28) the frame before the UI handed to OptiScaler (add-on handoff.hpp: the post status's bits 16-23, bit 24 told a producer is here)
     private static string HandOffStatusText(Configuration c, SharedBridge? b)
     {
         if (!c.PostBeforeUi || !c.PostHandOff) return "Hand-off to OptiScaler: off.";
@@ -8592,25 +7865,17 @@ public sealed partial class Plugin : IDalamudPlugin
         return "Waiting for ReShade to draw its effects in the game window.";
     }
 
-    // (1.22 prune) the Ray tracing (prototype) tab (plugin 0.75-0.80: DrawRayTracing and its status lines, RttShadowLines, RttStatusLines,
-    // RtsStatusLines, RtStatusLines, RtWhyText): parked/ray-tracing
-
-    // plugin 0.74: how hard it rains on the water now (0..1): up over 5 s of rain, down over 5 s after (the ripples' rain)
     private float rainLevel;
-    private float lensRain;                       // (plugin 0.94) rain reaching the lens, 0..1
-    private System.Numerics.Vector3 lensCamPos;   // ... the camera as last read, its speed (m/s, smoothed), whether it was read
+    private float lensRain;
+    private System.Numerics.Vector3 lensCamPos;
     private float lensCamSpeed, lensCamUp;
     private bool lensCamHave;
-    // (plugin 1.18) the camera under cover (the game's collision ray straight up hits something within 80 m): no new raindrops on the
-    // lens there, the ones on it dry; cast four times a second
     private bool lensCovered, lensRayBroken;
     private DateTime lensRayLast = DateTime.MinValue;
-    private nint lensCamPtr;                      // (0.94 review) the camera it was read from, and its index: another one is a cut
+    private nint lensCamPtr;
     private int lensCamIndex = -1;
     private DateTime lensCamLast = DateTime.MinValue;
     private bool surfacesBroken;
-    // (plugin 0.94) snow settling on surfaces: how much lies now (0..1), settling over about a minute of snow and melting over about
-    // five after; arriving in a zone (or logging in) it's as it would be there. The test lets it lie now.
     internal bool snowTest, snowView;
     private float snowLevel;
     private bool snowing;
@@ -8618,24 +7883,17 @@ public sealed partial class Plugin : IDalamudPlugin
     private float snowZoneAge;
     private bool snowWasTest;
 
-    // plugin 0.73: wet surfaces: how wet now (0..1), rising while it rains and drying after; the test makes it rain
     internal bool wetTest, wetView;
-    // ((1.22 prune) plugin 0.75-0.79: the ray-tracing prototype's tests (never saved): parked)
     private float wetLevel;
     private DateTime wetLast = DateTime.MinValue;
     private int wetWeather = -1;
     private bool wetRaining;
-    // (plugin 1.31) wet streets from the game's own wetness, and the first drops (WetCourse.cs). wetFilm: the even film the add-on gets
-    // (wetLevel itself unless the first drops are on); wetDrops: the first drops' share (0: none); wetGame: the add-on's reading as last
-    // read, whether it's in use now, and whether the game's wetness says it rains
     private float wetFilm, wetDrops;
     private AtmosBridge.WetnessReading wetGame;
     private bool wetGameHave, wetGameUsed, wetGameRaining;
     private readonly WetCourse.Trend wetTrend = new();
-    // ... and the first drops' test (never saved): half a minute of rain starting dry, played from the button, whatever the weather
     internal DateTime wetDropsTestStart = DateTime.MinValue;
     private bool wetDropsTest;
-    // (plugin 1.31) what the game's own wetness is doing, for the Wet section (shown while "How wet follows the game's own wetness" is on)
     internal string WetGameStatusText()
     {
         if (!config.Enabled || !config.Wet) return "Off (wet surfaces are off).";
@@ -8663,10 +7921,7 @@ public sealed partial class Plugin : IDalamudPlugin
         var raining = false;
         try { raining = IsRaining(); } catch { raining = false; }
         wetRaining = raining;
-        // (1.31) the game's own wetness, when asked for and the add-on has a sound reading of it: how wet, and whether it rains (it
-        // rises, or holds at full). Otherwise the plugin's own ramps, as before
         wetGameHave = config.Enabled && config.Wet && config.WetFollowGame && AddonMinorNow >= 131 && atmos.TryReadWetness(out wetGame);
-        // the first drops' test: 30 s from dry to soaked, held 15 s more, then back to what the weather says
         var testLevel = 0f;
         var wasTest = wetDropsTest;
         wetDropsTest = false;
@@ -8676,43 +7931,35 @@ public sealed partial class Plugin : IDalamudPlugin
             if (!(t >= 0f && t < 45f) || !config.Enabled || !config.Wet || wetTest) wetDropsTestStart = DateTime.MinValue;
             else { wetDropsTest = true; testLevel = Math.Min(1f, t / 30f); }
         }
-        if (wetDropsTest && !wasTest) { wetFilm = 0f; wetDrops = 0f; }   // (it starts dry)
-        if (wasTest && !wetDropsTest) wetLevel = 0f;                      // (and ends so: the weather's own wetness builds again)
+        if (wetDropsTest && !wasTest) { wetFilm = 0f; wetDrops = 0f; }
+        if (wasTest && !wetDropsTest) wetLevel = 0f;
         wetGameUsed = wetGameHave && wetGame.Sound && !wetTest && !wetDropsTest;
         if (wetGameUsed) wetGameRaining = wetTrend.Step(wetGame.Wet, dt);
         else wetTrend.Reset();
         var rainNow = wetDropsTest || (wetGameUsed ? wetGameRaining : raining);
         rainLevel = rainNow || wetTest ? Math.Min(1f, rainLevel + dt / 5f) : Math.Max(0f, rainLevel - dt / 5f);
-        // (plugin 0.94) rain on the lens (Lightwarden_Lens.fx's raindrops): in over 3 s, drying over 20 s; (plugin 1.18) none reaching it
-        // while the camera is under cover (the test still rains on it anywhere)
         lensRain = (raining && !lensCovered) || wetTest ? Math.Min(1f, lensRain + dt / 3f) : Math.Max(0f, lensRain - dt / 20f);
         UpdateSnow(dt);
         if (wetTest) { wetLevel = 1f; wetFilm = 1f; wetDrops = 0f; return; }
         if (!config.Enabled || !config.Wet) { wetLevel = 0f; wetFilm = 0f; wetDrops = 0f; return; }
         wetLevel = wetDropsTest ? testLevel : wetGameUsed ? wetGame.Wet : raining ? Math.Min(1f, wetLevel + dt / 20f) : Math.Max(0f, wetLevel - dt / 150f);
-        // (1.31) the first drops: while it's getting wetter, spots first and the even film after; drying, the film alone
         if (config.WetFirstDrops || wetDropsTest) WetCourse.Drops(wetLevel, rainNow, dt, ref wetFilm, ref wetDrops);
         else { wetFilm = wetLevel; wetDrops = 0f; }
     }
 
-    // (plugin 0.94) the snow's ramp
     private void UpdateSnow(float dt)
     {
-        if (state == "Not logged in" || state == "Loading") { snowing = false; return; }   // (as it was, through a loading screen)
+        if (state == "Not logged in" || state == "Loading") { snowing = false; return; }
         var now = false;
         try { now = IsSnowing(); } catch { now = false; }
         snowing = now;
         if (snowTest) { snowLevel = 1f; snowWasTest = true; return; }
-        if (snowWasTest) { snowWasTest = false; snowLevel = now ? 1f : 0f; }   // (the test over: as the weather has it, not a 5-minute melt)
+        if (snowWasTest) { snowWasTest = false; snowLevel = now ? 1f : 0f; }
         if (!config.Enabled || !config.Snow) { snowLevel = 0f; snowZone = uint.MaxValue; return; }
-        var zone = ZoneNow;   // (1.72.1)
+        var zone = ZoneNow;
         if (zone != snowZone) { snowZone = zone; snowZoneAge = 0f; }
         snowZoneAge += dt;
-        // arriving (the first few seconds, while the game settles its weather): as it is there, already lying if it's snowing
         if (snowZoneAge < 3f) { snowLevel = now ? 1f : 0f; return; }
-        // (plugin 0.94.1) melting where the add-on has no roof map for here (the game stopped drawing it and the one it holds doesn't
-        // reach where the camera looks) for a second in a row: over 15 s, not 5 minutes of snow on covered floors. Only where it had
-        // one in this zone (the feature working), not in GPose or cutscenes (the camera roams), not when it can't work at all
         var st = atmos.SurfacesStatus;
         var none = config.SnowRoofs && (st & 32u) != 0 && (st & 4u) != 0 && (st & 16u) != 0 && (st & 128u) == 0;
         roofNoneFor = none ? roofNoneFor + dt : 0f;
@@ -8720,12 +7967,10 @@ public sealed partial class Plugin : IDalamudPlugin
         snowLevel = now ? Math.Min(1f, snowLevel + dt / 60f) : Math.Max(0f, snowLevel - dt / (noRoof ? 15f : 300f));
     }
 
-    // (plugin 0.94.1, add-on 0.99.1) the game's roof camera (RoofCamera.cs), for the snow kept from under roofs: only when the self-test
-    // vouches for it (1.23; the verified game build before), with the scene camera read this frame
     private readonly float[] roofRows = new float[12];
     private bool roofOk, roofBroken;
     private uint roofZone = uint.MaxValue, roofEpoch, roofSeenEpoch = uint.MaxValue;
-    private float roofNoneFor;   // seconds the add-on has had no roof map for here, in a row
+    private float roofNoneFor;
     private unsafe bool ReadRoofCamera()
     {
         if (!Gm(GameFeature.Roof) || !haveSnapshot || !current.HasLens) return false;
@@ -8734,17 +7979,15 @@ public sealed partial class Plugin : IDalamudPlugin
         return RoofCamera.Rows(new ReadOnlySpan<float>((byte*)env + RoofCamera.EnvOffset, RoofCamera.Floats), current.CameraOrigin, roofRows);
     }
 
-    // (plugin 0.94) the game's weather (as IsRaining reads it): Snow 15, Blizzards 16
     private unsafe bool IsSnowing()
     {
-        if (!Gm(GameFeature.EnvTime)) return false;   // (1.23) EnvManager + 0x27 vouched for by the self-test (ungated before)
+        if (!Gm(GameFeature.EnvTime)) return false;
         var env = FFXIVClientStructs.FFXIV.Client.Graphics.Environment.EnvManager.Instance();
         if (env == null) return false;
-        var id = WeatherNow((byte*)env);   // (1.27) Weatherman's while it sets one
+        var id = WeatherNow((byte*)env);
         return id == 15 || id == 16;
     }
 
-    // (plugin 0.94) the scene camera's view up component and speed, for the lens's raindrops (only when the self-test allows it; 1.23)
     private unsafe void UpdateLensCamera()
     {
         var now = DateTime.UtcNow;
@@ -8755,31 +7998,26 @@ public sealed partial class Plugin : IDalamudPlugin
         if (mgr == null || mgr->CameraIndex < 0 || mgr->CameraIndex >= 14) { lensCamHave = false; return; }
         var sc = mgr->CurrentCamera;
         if (sc == null) { lensCamHave = false; return; }
-        // (0.94 review) another camera (a cutscene's, GPose's): a cut, no speed from the jump
         if ((nint)sc != lensCamPtr || mgr->CameraIndex != lensCamIndex) { lensCamHave = false; lensCamPtr = (nint)sc; lensCamIndex = mgr->CameraIndex; }
         var pos = (System.Numerics.Vector3)sc->Position;
         var look = (System.Numerics.Vector3)sc->LookAtVector;
         var fwd = look - pos;
         var len = fwd.Length();
-        if (!(len > 1e-4f) || !float.IsFinite(len)) { lensCamHave = false; return; }   // (review: the next frame's speed not over two frames)
+        if (!(len > 1e-4f) || !float.IsFinite(len)) { lensCamHave = false; return; }
         lensCamUp = Math.Clamp(fwd.Y / len, -1f, 1f);
         if (lensCamHave && dt > 0f)
         {
             var v = System.Numerics.Vector3.Distance(pos, lensCamPos) / dt;
-            // (a teleport or a cut, a cutscene's reframing of a metre or two in one frame too: not a speed. 0.94 review: 200 m/s
-            // let those through, and the drops' stretch saturates at 10 m/s; the fastest mounts fly at about 20)
             if (!float.IsFinite(v) || v > 40f) v = 0f;
             var a = 1f - MathF.Exp(-dt / 0.3f);
             lensCamSpeed += (v - lensCamSpeed) * a;
         }
         lensCamPos = pos;
         lensCamHave = true;
-        // (plugin 1.18) under cover? (only while it rains: the ray costs nothing otherwise)
         if (wetRaining && (now - lensRayLast).TotalSeconds >= 0.25) { lensRayLast = now; lensCovered = CoveredAbove(pos); }
         else if (!wetRaining) lensCovered = false;
     }
 
-    // (plugin 1.18) something overhead within 80 m along the game's collision (a roof, an awning, a ceiling, a bridge): the lens's rain
     private unsafe bool CoveredAbove(System.Numerics.Vector3 p)
     {
         if (lensRayBroken) return false;
@@ -8800,9 +8038,6 @@ public sealed partial class Plugin : IDalamudPlugin
         }
     }
 
-    // (plugin 0.94, add-on 0.99) fog stage 3: the weather's fog, the ground mist and the drift for this frame, eased (as the game
-    // fades from one weather to the next); the haze's share comes back as a factor on the haze setting. The weather groups and the
-    // game's weather ids (EnvManager + 0x27, its Weather sheet row) in them:
     internal static readonly string[] FogWeatherNames =
     {
         "Clear and fair", "Clouds", "Fog", "Wind and gales", "Rain and showers", "Thunder and storms", "Dust and sandstorms", "Heat",
@@ -8817,24 +8052,22 @@ public sealed partial class Plugin : IDalamudPlugin
     private float fogW3Dens = 1f, fogW3Haze = 1f, fogW3Mist;
     private bool fogW3Have;
     private float fogMistBase = float.NaN;
-    private float fogMistFade;                 // (plugin 0.97.1) 1 on the ground, easing to 0 while flying or diving
-    private uint fogMistZone = uint.MaxValue;  // (0.97.1) the zone the level was taken in (a new one: taken afresh)
+    private float fogMistFade;
+    private uint fogMistZone = uint.MaxValue;
     private bool fogMistWarned;
-    private float fogMistSpeed;               // (0.97.1 review) your feet's vertical speed (m/s), smoothed over 0.5 s (0.98: the mist's anchor's)
-    private float fogMistPrevFeet = float.NaN; // (the anchor's last height: your feet, or in flight the ground under you)
-    private float fogRayGround = float.NaN;    // (plugin 0.98) the ground's height under you from the last collision ray (NaN: none in reach)
+    private float fogMistSpeed;
+    private float fogMistPrevFeet = float.NaN;
+    private float fogRayGround = float.NaN;
     private DateTime fogRayLast = DateTime.MinValue;
-    private float fogRayMissT, fogRayFarT;    // (0.98) in flight: how long no ground was in reach, and how long it was far from the level (s)
-    private bool fogRayBroken;                 // the game's ray couldn't be used: the mist fades while flying, as without the option
+    private float fogRayMissT, fogRayFarT;
+    private bool fogRayBroken;
     private DateTime fogW3Last = DateTime.MinValue;
     private int fogW3Weather = -1;
     private float fogW3Dawn;
-    // (1.18) the unfogged smoke's shader lists (hex CRCs), parsed when their text changes; the fog's last history drop (its status line)
     private string? fogSmokeDenyText, fogSmokeAllowText;
     private uint[] fogSmokeDeny = Array.Empty<uint>(), fogSmokeAllow = Array.Empty<uint>();
     private static string fogLastDrop = "";
     private static long fogLastDropTick;
-    // (1.18) a list of shader CRCs typed as hex (0x optional; spaces, commas or semicolons between): up to 8, no zeros, no repeats
     internal static uint[] ParseCrcList(string? text)
     {
         var list = new List<uint>();
@@ -8849,8 +8082,6 @@ public sealed partial class Plugin : IDalamudPlugin
         }
         return list.ToArray();
     }
-    // (plugin 0.98) the ground's height under p: the game's own collision ray straight down (scenery only), up to 150 m; NaN with
-    // nothing in reach, outside the world, or if the game's ray can't be used (then once in the log, and never again this session)
     private unsafe float GroundUnder(Vector3 p)
     {
         if (fogRayBroken) return float.NaN;
@@ -8889,16 +8120,15 @@ public sealed partial class Plugin : IDalamudPlugin
             MistGround = float.NaN,
         };
         hazeMul = 1f;
-        var keepW = IndoorKeep(0);   // (1.132) in an inn room: how much of the weather's fog, mist and drift is kept (0: none, as off)
+        var keepW = IndoorKeep(0);
         if (!(c.Enabled && c.Fog && c.FogWeather) || keepW <= 0f) { fogW3Have = false; fogW3Dens = 1f; fogW3Haze = 1f; fogW3Mist = 0f; fogMistFade = 0f; return x; }
-        // the weather and the time of day (EnvManager + 0x27, + 0x10: only when the self-test vouches for them)
         var id = -1;
         var hour = -1f;
         var env = Gm(GameFeature.EnvTime) && state != "Not logged in" && state != "Loading"
             ? FFXIVClientStructs.FFXIV.Client.Graphics.Environment.EnvManager.Instance() : null;
         if (env != null)
         {
-            id = WeatherNow((byte*)env);   // (1.27) Weatherman's while it sets one
+            id = WeatherNow((byte*)env);
             var t = *(float*)((byte*)env + 0x10);
             if (float.IsFinite(t) && t >= 0f) hour = t / 3600f % 24f;
         }
@@ -8909,42 +8139,35 @@ public sealed partial class Plugin : IDalamudPlugin
         var tMist = Math.Clamp(FogPick(c.FogWeatherMist, g, 0f), 0f, 400f);
         fogW3Dawn = hour >= 0f ? FogSmooth(4f, 5.5f, hour) * (1f - FogSmooth(7f, 9f, hour)) : 0f;
         tMist = Math.Clamp(tMist + Math.Max(float.IsFinite(c.FogMorningMist) ? c.FogMorningMist : 0f, 0f) * fogW3Dawn, 0f, 400f);
-        var k = fogW3Have ? 1f - MathF.Exp(-dt / 6f) : 1f;   // (about 6 s to most of the way: the game's weather fades over seconds too)
+        var k = fogW3Have ? 1f - MathF.Exp(-dt / 6f) : 1f;
         if (fogW3Have && WeatherRampOn && weatherRamp.To == id)
         {
-            // (1.80.1 WX) on a weather change's ramp, with the clouds and the overcast light: from where they were, by its progress (the
-            // morning mist's dawn shape, which moves meanwhile, followed)
             fogW3Dens = rampFogDens.Step(fogW3Dens, tDens, weatherRamp);
             fogW3Haze = rampFogHaze.Step(fogW3Haze, tHaze, weatherRamp);
             fogW3Mist = rampFogMist.Step(fogW3Mist, tMist, weatherRamp);
         }
         else
         {
-            rampFogDens.Reset(); rampFogHaze.Reset(); rampFogMist.Reset();   // (1.80.1 WX)
+            rampFogDens.Reset(); rampFogHaze.Reset(); rampFogMist.Reset();
             fogW3Dens += (tDens - fogW3Dens) * k;
             fogW3Haze += (tHaze - fogW3Haze) * k;
             fogW3Mist += (tMist - fogW3Mist) * k;
         }
         fogW3Have = true;
-        // the mist's level: where your feet are (eased). (plugin 0.97.1) While flying or diving the mist fades out (about a second)
-        // instead of staying at the height you took off from: over the void under The Sea of Clouds' islands that held level put
-        // everything below it in mist. Back on the ground it fades in over about 3 s, its level taken afresh where you are. The
-        // same when your feet leave the mist's reach (a drop from a ledge, a lift; review), and on loading screens and in a new
-        // zone (no mist until you stand in it, rather than easing from the last zone's height)
         var aloft = false;
         var retake = false;
         var feet = float.NaN;
-        var outTau = 0.5f;   // (how fast the mist fades out: 0.5 s; 1 s in flight with the ray, 0.98)
+        var outTau = 0.5f;
         try
         {
             var flying = Conditions[ConditionFlag.InFlight];
             var diving = Conditions[ConditionFlag.Diving];
             aloft = flying || diving;
-            var zone = ZoneNow;   // (1.72.1)
+            var zone = ZoneNow;
             if (zone != fogMistZone || state == "Loading" || state == "Not logged in")
             {
                 fogMistZone = zone; fogMistBase = float.NaN; fogMistFade = 0f; fogMistSpeed = 0f; fogMistPrevFeet = float.NaN; fogRayGround = float.NaN;
-                fogRayMissT = 0f; fogRayFarT = 0f; fogRayLast = DateTime.MinValue;   // (review: a zone changed in flight starts its timers afresh)
+                fogRayMissT = 0f; fogRayFarT = 0f; fogRayLast = DateTime.MinValue;
             }
             else
             {
@@ -8954,50 +8177,35 @@ public sealed partial class Plugin : IDalamudPlugin
                 var follow = 3f;
                 if (flying && !diving && c.FogMistFlight && player != null && float.IsFinite(feet))
                 {
-                    // (plugin 0.98) "Keep the mist under you while flying": the level stays where it was (a slab that moved with the land
-                    // under you would sweep its misty band across the whole view), and the game's own collision ray (10 a second, up to
-                    // 150 m down) says whether there is ground under you. With none in reach for 2 s (the void under The Sea of
-                    // Clouds' islands) the mist fades out (about 2 s); with the ground more than max(3 heights, 8 m) from the level for
-                    // 15 s (another part of the land, higher or lower: hills and valleys pass sooner) it fades out, is taken again on
-                    // that ground and fades in. Modelled in mist-flight-model.py
                     if ((now - fogRayLast).TotalSeconds >= 0.1) { fogRayLast = now; fogRayGround = GroundUnder(player.Position); }
                     var gr = fogRayGround;
                     var reachF = Math.Max(3f * (float.IsFinite(c.FogMistHeight) ? Math.Clamp(c.FogMistHeight, 0.2f, 100f) : 3f), 8f);
                     fogRayMissT = float.IsFinite(gr) ? 0f : fogRayMissT + dt;
                     var far = float.IsFinite(gr) && float.IsFinite(fogMistBase) && Math.Abs(gr - fogMistBase) > reachF;
-                    // (MD) with "Mist gathers in low ground" the add-on's map lays the mist on the ground it knows: flying over hills, the
-                    // level is taken again on the ground under you without fading the whole mist out and in (it did after 15 s more than
-                    // max(3 heights, 8 m) from the ground: all the mist went and came back). The void (no ground for 2 s) still fades it
                     if (far && c.Fog && c.FogWeather && c.FogPools) { fogMistBase = gr; far = false; }
                     fogRayFarT = far ? fogRayFarT + dt : 0f;
                     var outNow = fogRayMissT > 2f || fogRayFarT > 15f;
-                    // (review) taken again on this ground whenever the mist is faded out and the ground is out of its reach, not only once
-                    // the 15 s are up: after a void it would fade back in at the old height first
                     if (float.IsFinite(gr) && (!float.IsFinite(fogMistBase) || ((outNow || far) && fogMistFade <= 0.02f))) { fogMistBase = gr; fogRayFarT = 0f; outNow = fogRayMissT > 2f; }
                     outTau = 1f;
                     aloft = outNow || !float.IsFinite(fogMistBase);
-                    if (float.IsFinite(gr)) { fogMistSpeed = 0f; fogMistPrevFeet = float.NaN; }   // (the on-foot speed starts afresh on landing)
-                    anchor = float.NaN;   // (the level is held: nothing below follows it)
+                    if (float.IsFinite(gr)) { fogMistSpeed = 0f; fogMistPrevFeet = float.NaN; }
+                    anchor = float.NaN;
                 }
                 else { fogRayGround = float.NaN; fogRayMissT = 0f; fogRayFarT = 0f; }
                 if (float.IsFinite(anchor))
                 {
-                    // (review) how fast the anchor goes up or down, each frame's step capped at 15 m/s (a teleport still retakes at once)
                     if (dt > 0f && float.IsFinite(fogMistPrevFeet))
                         fogMistSpeed += (Math.Min(Math.Abs(anchor - fogMistPrevFeet) / dt, 15f) - fogMistSpeed) * (1f - MathF.Exp(-dt / 0.5f));
                     fogMistPrevFeet = anchor;
                 }
                 if (float.IsFinite(anchor) && !aloft)
                 {
-                    // past the mist's reach below (3 heights) or well above it: fade out and take the level again (at least 8 m, so
-                    // a jump doesn't; plus how far the level lags at this speed, so a long slope or a ride downhill doesn't either:
-                    // review)
                     var reach = Math.Max(3f * (float.IsFinite(c.FogMistHeight) ? Math.Clamp(c.FogMistHeight, 0.2f, 100f) : 3f), 8f) + follow * fogMistSpeed;
                     retake = float.IsFinite(fogMistBase) && Math.Abs(anchor - fogMistBase) > reach;
                     if (!float.IsFinite(fogMistBase) || fogMistFade <= 0.02f) fogMistBase = anchor;
                     else if (!retake) fogMistBase += (anchor - fogMistBase) * (1f - MathF.Exp(-dt / follow));
                 }
-                feet = anchor;   // (the floor below: the anchor)
+                feet = anchor;
             }
         }
         catch (Exception e)
@@ -9007,12 +8215,10 @@ public sealed partial class Plugin : IDalamudPlugin
         var mistOut = aloft || retake || !float.IsFinite(fogMistBase);
         fogMistFade += ((mistOut ? 0f : 1f) - fogMistFade) * (1f - MathF.Exp(-dt / (mistOut ? outTau : 1.5f)));
         x.Stage3 = true;
-        x.DensMul = 1f + (fogW3Dens - 1f) * keepW;   // ((1.132) keepW: eased toward the game's own in an inn room)
+        x.DensMul = 1f + (fogW3Dens - 1f) * keepW;
         hazeMul = 1f + (fogW3Haze - 1f) * keepW;
-        x.Mist = float.IsFinite(fogMistBase) ? fogW3Mist * Math.Clamp(fogMistFade, 0f, 1f) * keepW : 0f;   // (no mist until we know where the ground is)
+        x.Mist = float.IsFinite(fogMistBase) ? fogW3Mist * Math.Clamp(fogMistFade, 0f, 1f) * keepW : 0f;
         x.MistLevel = (float.IsFinite(fogMistBase) ? fogMistBase : 0f) + (float.IsFinite(c.FogMistLevel) ? Math.Clamp(c.FogMistLevel, -50f, 50f) : 0f);
-        // (0.97.1) the mist reaches below the lower of this and its level: your feet now (review: the level, eased, lags above you on
-        // the way down, and a thin mist's reach would end above your feet)
         x.MistGround = float.IsFinite(fogMistBase) ? (float.IsFinite(feet) ? Math.Min(fogMistBase, feet) : fogMistBase) : float.NaN;
         x.MistHeight = float.IsFinite(c.FogMistHeight) ? Math.Clamp(c.FogMistHeight, 0.2f, 100f) : 3f;
         x.Noise = (float.IsFinite(c.FogDrift) ? Math.Clamp(c.FogDrift, 0f, 1f) : 0f) * keepW;
@@ -9021,16 +8227,16 @@ public sealed partial class Plugin : IDalamudPlugin
         x.Wind = c.FogOwnWind ? 1 : 2;
         var a = (float.IsFinite(c.FogWindDir) ? c.FogWindDir : 0f) * MathF.PI / 180f;
         var sp = float.IsFinite(c.FogWindSpeed) ? Math.Clamp(c.FogWindSpeed, 0f, 50f) : 0f;
-        x.WindX = MathF.Sin(a) * sp;          // (the game's world: x east, z south)
+        x.WindX = MathF.Sin(a) * sp;
         x.WindZ = -MathF.Cos(a) * sp;
-        // (1.195, add-on 1.186) the sun's colour in sun-lit haze and mist
         x.HazeSun = c.FogHazeSunColour && AddonMinorNow >= LookStackAddonMinor && float.IsFinite(c.FogHazeSunColourStrength)
             ? Math.Clamp(c.FogHazeSunColourStrength, 0f, 1f) : 0f;
         x.HazeSunCompare = hazeSunCompare;
+        x.SkyHue = c.FogSkyColour && AddonMinorNow >= ReflSteadyAddon && float.IsFinite(c.FogSkyColourStrength) ? Math.Clamp(c.FogSkyColourStrength, 0f, 1f) : 0f;
+        x.SkyHueCompare = fogSkyColourCompare;
         return x;
     }
 
-    // (plugin 0.94) stages 3 and 4's status line (add-on 0.99, fog_status3 at 152 of Local\Lightwarden.Atmos.v1)
     private string FogWeatherStatusText(Configuration c, AtmosBridge a)
     {
         if (!c.Enabled || !c.Fog) return "";
@@ -9061,24 +8267,13 @@ public sealed partial class Plugin : IDalamudPlugin
         return string.Join(" ", parts);
     }
 
-    // (plugin 1.27, the overnight queue's item e) Weatherman 2.0 changes only what's drawn: it patches the game's rendering to use its
-    // weather, and EnvManager's weather byte (+ 0x27) keeps the zone's real one (captures-2026-11-10.md, step 6: under its Rain, wet
-    // streets said "dry"; at Wachunpelo the fog kept Snow's settings under every weather drawn). While Weatherman's weather is on, the
-    // weather-driven parts (the fog's stage 3, wet streets with their rings and ripples, the lens's rain, snow on surfaces) take the
-    // weather it draws, through its own IPC (Weatherman.IsWeatherCustom, Weatherman.GetDisplayedWeather: its IPCProvider.cs). Without
-    // Weatherman, or with its weather off, the byte as before. Asked 4 times a second; if Weatherman isn't there, every 5 s.
     private Dalamud.Plugin.Ipc.ICallGateSubscriber<bool>? wmIsCustom;
     private Dalamud.Plugin.Ipc.ICallGateSubscriber<byte>? wmDisplayed;
     private WeathermanBridge? weatherman;
-    // (1.27.1) first the instruction Weatherman patches (the self-test's env.weather_draw: what the game draws, whatever Weatherman's
-    // version), its IPC only when the self-test can't vouch for that instruction (1.27.0 used the IPC alone: an older Weatherman has
-    // no GetDisplayedWeather, and it never followed)
     private WeathermanBridge Wm => weatherman ??= new WeathermanBridge(
         () => (wmIsCustom ??= PluginInterface.GetIpcSubscriber<bool>(WeathermanBridge.IsCustomIpc)).InvokeFunc(),
         () => (wmDisplayed ??= PluginInterface.GetIpcSubscriber<byte>(WeathermanBridge.DisplayedIpc)).InvokeFunc(),
         readPatch: Gm(GameFeature.WeatherDrawn) ? ReadWeatherPatch : null);
-    // (1.27.1) the 4 bytes at the game's load of the weather it draws, as they are now in the running game (the game's own, or
-    // Weatherman's patch). One aligned-enough read inside a cache line; a read torn by Weatherman's write decodes as unknown, once.
     private unsafe int ReadWeatherPatch()
     {
         var at = selfTest.Live("env.weather_draw");
@@ -9087,14 +8282,13 @@ public sealed partial class Plugin : IDalamudPlugin
     private unsafe int WeatherNow(byte* env) => WeathermanBridge.Pick(env[0x27], Wm.Poll());
     private string WeathermanNote(int id) => weatherman != null && weatherman.Weather >= 0 && id == weatherman.Weather ? ", Weatherman's" : "";
 
-    // the game's weather (EnvManager + 0x27, its Weather sheet row): Rain 7, Showers 8, Thunderstorms 10; (1.27) Weatherman's while it sets one
     private unsafe bool IsRaining()
     {
         if (state == "Not logged in" || state == "Loading") return false;
-        if (!Gm(GameFeature.EnvTime)) return false;   // (1.23) EnvManager + 0x27 vouched for by the self-test (ungated before)
+        if (!Gm(GameFeature.EnvTime)) return false;
         var env = FFXIVClientStructs.FFXIV.Client.Graphics.Environment.EnvManager.Instance();
         if (env == null) return false;
-        var id = WeatherNow((byte*)env);   // (1.27) Weatherman's while it sets one
+        var id = WeatherNow((byte*)env);
         wetWeather = id;
         return id == 7 || id == 8 || id == 10;
     }
@@ -9102,13 +8296,12 @@ public sealed partial class Plugin : IDalamudPlugin
     internal string WetStatusText(SharedBridge? b)
     {
         var weather = wetWeather >= 0 ? $"weather {wetWeather}{WeathermanNote(wetWeather)} ({(wetRaining ? "rain" : "dry")})" : "weather unknown";
-        var level = $"wet {wetLevel * 100f:0} %" + (config.WetRings && (wetLevel > 0f || rainLevel > 0f) ? $", rings {rainLevel * 100f:0} %" : "");   // (1.20.1)
+        var level = $"wet {wetLevel * 100f:0} %" + (config.WetRings && (wetLevel > 0f || rainLevel > 0f) ? $", rings {rainLevel * 100f:0} %" : "");
         if (b == null || b.ShadowStatus == 0) return $"{level}, {weather}. Add-on not detected.";
         if (b.AddonMinor < 79) return $"{level}, {weather}. Needs add-on 0.79.";
         var st = b.WetStatus;
         if ((st & 2u) != 0) return "Its shaders failed to compile: see Lightwarden-Wet-errors.txt.";
         if ((st & 4u) != 0) return "Couldn't make its states or its copies of the G-buffer (video memory?).";
-        // ((1.190) add-on 1.179: bit 4, a dry frame's pass (the roughness alone: one G-buffer target copied and written, not three))
         if ((st & 8u) != 0) return $"{level}, {weather}: drawn last frame" + ((st & 16u) != 0 ? " (dry: the roughness alone, one target)." : ".");
         return ((st >> 8) & 0xFu) switch
         {
@@ -9123,10 +8316,9 @@ public sealed partial class Plugin : IDalamudPlugin
         };
     }
 
-    // plugin 0.62 + add-on 0.61: planar water reflections, prototype (the add-on's planar.hpp)
     private static readonly string[] PlanarDebugViews = { "Off", "The mirror", "Half over the scene", "Its normals" };
 
-    private static bool DrawPlanar(Plugin p, Configuration c, SharedBridge? b)   // ((1.21 mirror) p)
+    private static bool DrawPlanar(Plugin p, Configuration c, SharedBridge? b)
     {
         var changed = false;
         Ui.Heading("Planar reflections (prototype)");
@@ -9143,11 +8335,10 @@ public sealed partial class Plugin : IDalamudPlugin
             changed |= Ui.Checkbox("Use in the water##planar", ref c.PlanarWater);
             if (ImGui.IsItemHovered()) Ui.Tip("Where the screen's water reflections find nothing, use what the mirror shows, lit to match the scene. Off: the mirror "
                 + "is only made for the debug view.");
-            // (plugin 1.125) the mirror's gaps: the order screen space, mirror, (stage 2) remembered scenery, sky; the hand-overs softened
             if (c.PlanarWater)
             {
                 ImGui.BeginDisabled(p.AddonMinorNow < PlanarFillAddonMinor);
-                if (ShowRefinements)   // (1.197) the public build has no box for this: it follows the look (PublicBuild.cs)
+                if (ShowRefinements)
                 {
                     changed |= Ui.Checkbox("Fill the mirror's gaps##planar", ref c.PlanarFillGaps);
                     if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
@@ -9159,9 +8350,8 @@ public sealed partial class Plugin : IDalamudPlugin
                     Ui.Tip("Debug view: the water's reflection tinted by its source (none mirror, green remembered, cyan far, blue screen, red "
                         + "sky, yellow the game's).");
                 ImGui.EndDisabled();
-                if (ShowRefinements)   // (1.197) the public build has no box for this: it follows the look (PublicBuild.cs)
+                if (ShowRefinements)
                 {
-                    // (plugin 1.166, add-on 1.156) the mirror read 2 x 2 by depth
                     if (p.AddonMinorNow < ReflReviewAddonMinor) ImGui.BeginDisabled();
                     changed |= Ui.Checkbox("Smoother mirror on calm water##planarsmooth", ref c.PlanarSmooth);
                     if (p.AddonMinorNow < ReflReviewAddonMinor) ImGui.EndDisabled();
@@ -9169,9 +8359,8 @@ public sealed partial class Plugin : IDalamudPlugin
                         Ui.Tip("Smooths the half-size mirror's steps on calm water, keeping edges sharp.\nCost: a few more reads per water "
                             + "pixel.");
                 }
-                if (ShowRefinements)   // (1.196) the public build has no box for this: it follows the look (PublicBuild.cs)
+                if (ShowRefinements)
                 {
-                    // (1.195, add-on 1.186; the reflections' audit, items 4 and 6) the mirror's own light on more of it
                     changed |= Ui.Checkbox("Sun and lamp light on more of the mirror##planarlightmore", ref c.PlanarLightMore);
                     if (ImGui.IsItemHovered())
                         Ui.Tip("Reflected scenery behind you and along the shore gets its sun shadows and lamp light.\nCost: under 0.05 ms, a "
@@ -9185,7 +8374,6 @@ public sealed partial class Plugin : IDalamudPlugin
                         ImGui.Unindent();
                     }
                 }
-                // (plugin 1.126) the remembered mirror
                 if (c.PlanarFillGaps)
                 {
                     ImGui.Indent();
@@ -9199,16 +8387,14 @@ public sealed partial class Plugin : IDalamudPlugin
                         var maxS = p.AddonMinorNow >= FarMemAddonMinor ? 60 : 15;
                         if (Ui.SliderInt("For how long (s)##planarmem", ref c.PlanarMemorySeconds, 1, maxS))
                         {
-                            // (1.127) past 10 s in steps of 10
                             if (c.PlanarMemorySeconds > 10 && maxS == 60) c.PlanarMemorySeconds = (int)Math.Round(c.PlanarMemorySeconds / 10.0) * 10;
                             changed = true;
                         }
                         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
                             Ui.Tip("How long a point is kept after the game last drew it. Longer covers slower turns but shows changes late. Same cost at "
                                 + "any length.");
-                        if (ShowRefinements)   // (1.196) the public build has no box for this: it follows the look (PublicBuild.cs)
+                        if (ShowRefinements)
                         {
-                            // (1.195, add-on 1.186; the reflections' audit, item 3)
                             changed |= Ui.Checkbox("Remember more##planarmemmore", ref c.PlanarMemoryMore);
                             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
                                 Ui.Tip("Keeps more of the scenery in the water as you tilt down. Something that moved away may linger in the "
@@ -9224,7 +8410,6 @@ public sealed partial class Plugin : IDalamudPlugin
                         }
                     }
                     ImGui.EndDisabled();
-                    // (plugin 1.127) the far scenery remembered (beside the remembered sky; also without the mirror)
                     ImGui.BeginDisabled(p.AddonMinorNow < FarMemAddonMinor || !(c.WaterSky && c.WaterSkyMemory));
                     changed |= Ui.Checkbox("Remember far scenery##farmem", ref c.FarMemory);
                     if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
@@ -9236,7 +8421,7 @@ public sealed partial class Plugin : IDalamudPlugin
             if (c.PlanarWater)
             {
                 ImGui.SameLine();
-                if (Ui.Exp(c.PlanarFirst))   // (1.134) experimental: hidden while off, unless shown
+                if (Ui.Exp(c.PlanarFirst))
                 {
                     changed |= Ui.Checkbox("Mirror first (experimental)##planar", ref c.PlanarFirst);
                     if (ImGui.IsItemHovered()) Ui.Tip("The water takes the mirror first and the screen search only where the mirror shows nothing. Compare on calm water.");
@@ -9250,25 +8435,23 @@ public sealed partial class Plugin : IDalamudPlugin
             }
             if (c.PlanarWater)
             {
-                if (Ui.Exp(c.PlanarGlows))   // (1.134) experimental: hidden while off, unless shown
+                if (Ui.Exp(c.PlanarGlows))
                 {
                     changed |= Ui.Checkbox("Glows in the mirror (experimental)##planar", ref c.PlanarGlows);
                     if (ImGui.IsItemHovered()) Ui.Tip("Glows seen on screen (lanterns, fires) are remembered and drawn into the mirror, so their reflections stay when they "
                         + "leave the screen.");
                 }
             }
-            changed |= DrawPlanarMirror(p, c);   // (1.21 mirror) the cull, the remembered world
-            // (1.79.1 AP) the mirror on one water: the plane held (a fix, on); shown once the add-on says it knows it (its status bit 8)
+            changed |= DrawPlanarMirror(p, c);
             if (p.atmos.TryReadMirror(out var mh) && (mh.Status & 256u) != 0)
             {
-                if (ShowRefinements)   // (1.197) the public build has no box for this: it follows the look (PublicBuild.cs)
+                if (ShowRefinements)
                 {
                     changed |= Ui.Checkbox("Keep the mirror on one water##planar", ref c.PlanarHoldPlane);
                     if (ImGui.IsItemHovered()) Ui.Tip("With two waters at different heights in view, the mirror stays on one until another covers clearly more, so neither "
                         + "flickers. No cost.");
                 }
             }
-            // (1.96, add-on 1.95) the mirror only for large water: smaller water keeps the screen-space reflections (a fix he asked for, on)
             changed |= Ui.SliderFloat("Only for water this wide (m)##planar", ref c.PlanarMinSize, 0f, 60f, "%.0f");
             if (ImGui.IsItemHovered()) Ui.Tip("The mirror only for water at least this wide on screen; fountains and puddles keep screen reflections and save the "
                 + "mirror's cost. 0 any size. Needs add-on 1.95.");
@@ -9279,7 +8462,7 @@ public sealed partial class Plugin : IDalamudPlugin
                     : (ms2.Status & 32768u) != 0 ? $"The water in view: {size} m across: screen-space reflections (the mirror needs {c.PlanarMinSize:0} m)."
                     : $"The water in view: {size}{(size >= 31u ? "+" : "")} m across.");
             }
-            if (true)   // (1.186) no longer marked experimental: part of the shipped look
+            if (true)
             {
                 changed |= Ui.Checkbox("Full resolution##planar", ref c.PlanarFull);
                 if (ImGui.IsItemHovered()) Ui.Tip("The mirror at full resolution: sharper edges, four times the pixels and about 180 MB of video memory.");
@@ -9297,8 +8480,6 @@ public sealed partial class Plugin : IDalamudPlugin
         return changed;
     }
 
-
-    // (plugin 1.21 mirror, add-on 1.21) the mirror's cull and the remembered world: options and status lines
     private static bool DrawPlanarMirror(Plugin p, Configuration c)
     {
         var changed = false;
@@ -9311,13 +8492,12 @@ public sealed partial class Plugin : IDalamudPlugin
             changed |= Ui.Checkbox("Also outside the water's part of the screen##planar", ref c.PlanarCullRect);
             if (ImGui.IsItemHovered()) Ui.Tip("Also skips what would show only where the screen has no water, while the camera stands still. Saves more; lighting may "
                 + "shift slightly.");
-            changed |= Ui.Checkbox("Also what is tiny in the mirror##planar", ref c.PlanarCullTiny);   // (1.98)
+            changed |= Ui.Checkbox("Also what is tiny in the mirror##planar", ref c.PlanarCullTiny);
             if (ImGui.IsItemHovered()) Ui.Tip("Also skips scenery under about 1.5 pixels across in the mirror. Needs add-on 1.98.");
             ImGui.Unindent();
         }
-        if (ShowRetired)   // (1.105) hidden: a prototype that stayed off
+        if (ShowRetired)
         {
-        // the remembered world (step 1: what the sun's cascades place that the pass didn't draw, counted)
         changed |= Ui.Checkbox("Reflect what the camera doesn't see (prototype)##planar", ref c.PlanarRemember);
         if (ImGui.IsItemHovered()) Ui.Tip("Places scenery from the sun's shadow pass into the mirror, so things behind or above you can reflect too. A prototype.");
         if (c.PlanarRemember)
@@ -9327,7 +8507,7 @@ public sealed partial class Plugin : IDalamudPlugin
             changed |= Ui.Checkbox("Only count it (don't draw)##planar", ref c.PlanarRememberCount);
             if (ImGui.IsItemHovered()) Ui.Tip("Places and counts what the sun's shadows draw that the camera didn't (the numbers above), "
                 + "without drawing anything into the mirror: to see what it would find, and its cost alone.");
-            changed |= Ui.Checkbox("Also what the game left out in front of the camera##planar", ref c.PlanarRememberFront);   // (1.21 review)
+            changed |= Ui.Checkbox("Also what the game left out in front of the camera##planar", ref c.PlanarRememberFront);
             if (ImGui.IsItemHovered()) Ui.Tip("Also draws scenery the game left out in front of the camera (far or hidden).");
             changed |= Ui.Checkbox("Tint it in the planar debug view##planar", ref c.PlanarRememberTint);
             if (ImGui.IsItemHovered()) Ui.Tip("In the planar debug view, the scenery drawn this way is tinted magenta, to check where it sits.");
@@ -9337,7 +8517,6 @@ public sealed partial class Plugin : IDalamudPlugin
         return changed;
     }
 
-    // (plugin 1.21 mirror) the remembered world's status line
     private static string MirrorRememberStatusText(Configuration c, AtmosBridge a)
     {
         if (!c.PlanarWater) return "Needs \"Use in the water\".";
@@ -9346,7 +8525,6 @@ public sealed partial class Plugin : IDalamudPlugin
         if ((r.RStatus & 2u) == 0) return "Not this frame (the mirror isn't drawn).";
         var same = r.Check48 & 0xFFFFu; var diff = r.Check48 >> 16;
         var s = $"Last frame: the sun's shadows placed {r.Placed} pieces of scenery; the camera drew {r.Matched} of them, {r.Missing} it didn't";
-        // (1.21 review) in the mirror's view: those wholly outside the camera's view (drawn) and those in front of it
         var inAll = r.InView & 0xFFFFu; var inOut = r.InView >> 16; var kAll = r.InViewKind & 0xFFFFu; var kOut = r.InViewKind >> 16;
         s += (r.RStatus & 4u) != 0 ? $" ({inAll} in the mirror's view: {inOut} outside the camera's view, {inAll - inOut} in front of it; with a look "
             + $"drawn this frame {kOut} and {kAll - kOut})" : "";
@@ -9365,13 +8543,13 @@ public sealed partial class Plugin : IDalamudPlugin
     private static string MirrorCullStatusText(Configuration c, AtmosBridge a)
     {
         if (!a.TryReadMirror(out var r)) return "Needs add-on 1.21 (restart the game after installing it).";
-        if (!(c.Enabled && c.ReflWater && c.Planar)) return "Needs Lightwarden's water reflections and the planar mirror on.";   // (1.21 review)
+        if (!(c.Enabled && c.ReflWater && c.Planar)) return "Needs Lightwarden's water reflections and the planar mirror on.";
         if ((r.Status & 2u) == 0) return "Starting... (the add-on takes the option at its next frame)";
         var miss = r.PlaneMisses > 0 ? $" The water's height moved past the margin {r.PlaneMisses} times (see ReShade.log)." : "";
         if ((r.Status & 4u) != 0)
             return $"Last frame: {r.Culled} of the game's draws left out ({r.Under} under the water, {r.Outside} outside the mirror"
                 + (c.PlanarCullRect ? $", {r.Rect} outside the water{((r.Status & 64u) != 0 ? "" : " (not narrowed: the camera moved)")}" : "")
-                + (c.PlanarCullTiny ? $", {Math.Max((long)r.Culled - r.Under - r.Outside - r.Rect, 0)} tiny" : "")   // (1.98: the rest of the total)
+                + (c.PlanarCullTiny ? $", {Math.Max((long)r.Culled - r.Under - r.Outside - r.Rect, 0)} tiny" : "")
                 + $"), {r.Redrawn} redrawn, {r.CpuUs / 1000f:0.00} ms of CPU; {r.Tested} tested, {r.Untested} not yet. Meshes measured: {r.MeshesReady}"
                 + (r.MeshesPending > 0 ? $" ({r.MeshesPending} being read)" : "") + "." + miss;
         if ((r.Status & 8u) != 0) return "Waiting for the camera (it is read from the next frame on)." + miss;
@@ -9406,18 +8584,15 @@ public sealed partial class Plugin : IDalamudPlugin
             var s = $"Active: {b.PlanarItems} of the game's draws redrawn into the mirror";
             if (b.PlanarSkipped > 0) s += $", {b.PlanarSkipped} left out ({Skip((st >> 12) & 0xFu)})";
             s += $"; {b.PlanarUs / 1000f:0.00} ms of CPU. Water at {b.PlanarHeight:0.0} m, {b.PlanarShare * 100f:0} % of the screen";
-            // plugin 0.64: the game's lamps (bit 19) reported whatever the sun shadows' state (0.63 review: only with them before)
             var lamps = (st & 524288u) != 0 ? " and the game's lamps" : "";
             s += (st & 128u) != 0
                 ? ((st & 131072u) != 0 ? $"; used in the water, its light with the sun's shadows{lamps}."
                     : (st & 262144u) != 0 ? "; used in the water (its sun shadows and lamps unavailable: see Lightwarden-Planar-errors.txt)."
                     : $"; used in the water, its light with no sun shadows this frame{lamps} (no sun, or Lightwarden's soft-shadow shader didn't replace the game's shadow mask; see the soft shadows' status).")
-                : (st & (1u << 22)) != 0 ? "; not used in the water: an AMD Radeon RX 9000 has no water pass for now (its driver crashes building it)."   // (1.207.3)
+                : (st & (1u << 22)) != 0 ? "; not used in the water: an AMD Radeon RX 9000 has no water pass for now (its driver crashes building it)."
                 : (st & 65536u) != 0 ? "; not used in the water: its part of the reflection shaders failed to compile (the rest works); see Lightwarden-Reflections-errors.txt."
                 : (c.PlanarWater ? "; not used in the water this frame." : ".");
-            // plugin 0.65: the sky drawn into the mirror and read by the water this frame (add-on 0.68, status bit 20)
             if ((st & 1048576u) != 0) s += " The sky is drawn into it.";
-            // plugin 0.72: glows remembered and drawn into it this frame (add-on 0.78, status bit 21)
             if (c.PlanarGlows) s += (st & 2097152u) != 0 ? " Glows are drawn into it." : (PublicBuild ? " No glows drawn into it this frame (none seen yet)." : " No glows drawn into it this frame (none seen yet, or see planar.txt in a capture).");
             return s;
         }
@@ -9433,8 +8608,6 @@ public sealed partial class Plugin : IDalamudPlugin
         };
     }
 
-    // (plugin 0.88) "Rays towards the sun" and micro-shadowing, from the add-on's status (v63)
-    // (plugin 0.90) the fog's status line (add-on 0.95, from Local\Lightwarden.Atmos.v1)
     private static string FogStatusText(Configuration c, AtmosBridge a)
     {
         if (!c.Enabled) return "Lightwarden is off.";
@@ -9451,7 +8624,7 @@ public sealed partial class Plugin : IDalamudPlugin
             return (cas == 0
                 ? $"In use: a {w} x {h} x {d} volume, the lamps only (no sun shadows this frame){((st & 32u) != 0 ? "; the game's own volume passes skipped" : "")}."
                 : $"In use: a {w} x {h} x {d} volume, {cas} sun cascade(s){((st & 32u) != 0 ? "; the game's own volume passes skipped" : "")}.")
-                + FogMemoryText(a);   // (1.18)
+                + FogMemoryText(a);
         if (((st >> 24) & 0xFFu) == 0) return "Waiting for the game's fog pass (indoors there may be none).";
         return ((st >> 8) & 0xFFu) switch
         {
@@ -9468,7 +8641,6 @@ public sealed partial class Plugin : IDalamudPlugin
         };
     }
 
-    // (1.18) the fog's memory (its history): its drops so far and the last one's cause (add-on 1.18: 2848 and 2852 of Local\Lightwarden.Atmos.v1)
     private static string FogMemoryText(AtmosBridge a)
     {
         var fs = a.FogFixStatus;
@@ -9485,7 +8657,6 @@ public sealed partial class Plugin : IDalamudPlugin
         return text;
     }
 
-    // (plugin 0.92) the lamps in the fog (add-on 0.97, lamp_status at 144 of Local\Lightwarden.Atmos.v1)
     private static string LampFogStatusText(Configuration c, AtmosBridge a)
     {
         if (!c.Enabled || !c.Fog || !c.FogLamps) return "";
@@ -9496,11 +8667,10 @@ public sealed partial class Plugin : IDalamudPlugin
         var atlases = (st >> 18) & 7u;
         var fx = (st >> 24) & 0x7Fu;
         var more = (st & (1u << 21)) != 0 ? " (more than 256: the rest left out)" : "";
-        if ((fx & 1u) != 0 && n == 0)   // (plugin 0.95) the pass ran for the glows alone
+        if ((fx & 1u) != 0 && n == 0)
             return "Lamps: none lit this frame; the lamps' pass runs for the glows.";
         if ((fx & 1u) != 0)
         {
-            // (1.18) with the lamp bake: how many shadowed by the game's maps, by the bake, and not at all
             var fs = a.FogFixStatus;
             var lampsOnly = (fx & 32u) != 0 ? "; no sun shadows this frame, lamps only" : "";
             if ((fs & 1u) != 0 && c.FogLampShadows && c.FogLampBake)
@@ -9527,9 +8697,6 @@ public sealed partial class Plugin : IDalamudPlugin
         return $"Lamps: {n} this frame, waiting for the fog pass.";
     }
 
-    // (plugin 0.95) the glows in the fog (add-on 0.99.3: the glow status at 160)
-
-    // (1.114.1) spells light the mist: the add-on's fix status (2848) bits 12-15
     private static string FogSpellStatusText(Plugin p, Configuration c, AtmosBridge a)
     {
         if (!c.Enabled || !c.Fog || !c.FogSpellLight) return "";
@@ -9539,7 +8706,6 @@ public sealed partial class Plugin : IDalamudPlugin
         if ((st & (1u << 14)) != 0) return "Spells' light: its shaders, buffers or targets couldn't be made (see ReShade.log): off.";
         var text = (st & (1u << 13)) != 0 ? "Spells' light: on, caught from last frame's glowing effects."
             : "Spells' light: on, nothing caught last frame (no glowing effect drawn, or the fog's lamps' light not drawn).";
-        // (1.114.3) the numbers: the emitters of a frame a few back and the brightest one's light at 1 m (the glows' status 160 bits 19-31)
         if (p.AddonSpells3)
         {
             var gs = a.GlowStatus;
@@ -9548,7 +8714,6 @@ public sealed partial class Plugin : IDalamudPlugin
             var top = q == 0 ? 0f : MathF.Pow(2f, (q - 128f) / 16f);
             text += n == 31 ? " Lights from them: not read lately." : $" Lights from them: {n} (of 16 at most), the brightest {top:0.###} at 1 m"
                 + (p.spellTestUntilMs > Environment.TickCount64 ? " (the test light among them: about 5)." : " (a large spell: 0.06-0.09).");
-            // (1.114.4) what was caught and what each rule left out (the add-on 1.113.4: em_counts at 12)
             var ec = a.EmCounts;
             if ((ec & (1u << 30)) != 0)
                 text += $" Caught: {ec & 1023u} glowing effect draw(s) a frame; of their lit pixels {(ec >> 10) & 127u}% left out as the map's placed "
@@ -9561,7 +8726,6 @@ public sealed partial class Plugin : IDalamudPlugin
         if (p.sceneryFx.Broken || spheres == 0) text += " No placed effects of the map known here: their glows (braziers, fountains) count as spells too.";
         return text;
     }
-
 
     private static string GlowFogStatusText(Configuration c, AtmosBridge a)
     {
@@ -9576,8 +8740,6 @@ public sealed partial class Plugin : IDalamudPlugin
         return "Glows: waiting for the fog pass with the lamps' light (see the lamps' line).";
     }
 
-    // (plugin 0.98, fog transparents) hair edges, feathers, sheer cloth and the cloud sea in our fog (add-on 0.99.8: fog_status3 bits
-    // 16-31 at 152 of Local\Lightwarden.Atmos.v1)
     private static string FogTransparentsStatusText(Configuration c, AtmosBridge a)
     {
         if (!c.Enabled || !c.Fog || !c.FogTransparents) return "";
@@ -9598,8 +8760,6 @@ public sealed partial class Plugin : IDalamudPlugin
         return text;
     }
 
-    // (plugin 1.0) characters' gear in the reflections (add-on 1.0: 272 and 276 of Local\Lightwarden.Atmos.v1)
-    // (plugin 1.2, add-on 1.2) gear polish and shine (bits 5-7 of the gear status); (plugin 1.3, add-on 1.3) hair polish, older gear (8-12)
     private static string GearPolishStatusText(AtmosBridge a, Configuration c)
     {
         var st = a.GearReflStatus;
@@ -9610,7 +8770,6 @@ public sealed partial class Plugin : IDalamudPlugin
             text = (st & 32u) != 0 ? "Polish: on." : (st & 64u) != 0
                 ? "Polish: waiting for the game's material table (it's read at the material pass, after the first frame)."
                 : "Polish: not drawn this frame (no G-buffer pass, or the wet surfaces' pass couldn't run; see Diagnostics).";
-            // (plugin 1.3, add-on 1.3) older gear
             if ((st & 2048u) == 0) text += " Older gear: needs add-on 1.3.";
             else if ((st & 512u) != 0) text += " Older gear too.";
             else if ((st & 1024u) != 0) text += " Older gear: needs \"Characters' gear reflects the screen\" (that measures its metal).";
@@ -9624,7 +8783,6 @@ public sealed partial class Plugin : IDalamudPlugin
         return text;
     }
 
-    // (plugin 1.4, add-on 1.4) older gear's metal like newer gear's: gear status bits 15 (traced last frame) and 16 (the add-on has it)
     private static string OlderMetalStatusText(AtmosBridge a)
     {
         var st = a.GearReflStatus;
@@ -9633,9 +8791,6 @@ public sealed partial class Plugin : IDalamudPlugin
             : "Older gear's metal: not traced last frame (no gear drawn again: no character on screen, or the reflections didn't run; see Diagnostics).";
     }
 
-    // (plugin 1.5, add-on 1.5) older gear's metal's sun highlight and bare metal: gear status bits 17 (the highlight given last frame), 18
-    // (the diffuse taken off), 19 (the add-on has them), 20 (the sun pass's shadow wanted but not drawn), 21 (the third draw's target failed);
-    // (plugin 1.6, add-on 1.6) 22 (older gear drawn with its sharp cube), 23 (the add-on has sharp reflections), 24 (its view couldn't be made)
     private static string OlderMetalLitStatusText(AtmosBridge a, Configuration c)
     {
         var st = a.GearReflStatus;
@@ -9654,9 +8809,6 @@ public sealed partial class Plugin : IDalamudPlugin
                 : (st & 4194304u) != 0 ? "Sharp reflections: on."
                 : (st & 16777216u) != 0 ? "Sharp reflections: the game's reflection couldn't be sharpened (ReShade.log says more); Lightwarden's are sharp."
                 : "Sharp reflections: the game's reflection not sharpened last frame (no older gear on screen, or its blur is already sharp).");
-        // (plugin 1.18, add-on 1.18) bits 25 (the lamps' highlights given last frame), 26 (the camera light's), 27 (the add-on has them), 28 (the
-        // lamps' wanted but not complete: ReShade.log says why), 29 (a target or shader for the lamps' couldn't be made), 30 (one for the
-        // camera light's)
         if (c.OlderMetalLamps)
             text += (text.Length > 0 ? " " : "") + ((st & 134217728u) == 0 ? "Lamp highlights: need add-on 1.18 (restart the game after installing it)."
                 : (st & 33554432u) != 0 ? "Lamp highlights: on."
@@ -9671,7 +8823,6 @@ public sealed partial class Plugin : IDalamudPlugin
         return text;
     }
 
-    // (plugin 1.3.1, add-on 1.3.1) the gear's metal test view: gear status bits 13 (drawn last frame) and 14 (the add-on has it)
     private static string GearMetalViewStatusText(AtmosBridge a)
     {
         var st = a.GearReflStatus;
@@ -9696,7 +8847,6 @@ public sealed partial class Plugin : IDalamudPlugin
         return text;
     }
 
-    // (plugin 0.99.5) the effects that fog themselves in our fog (add-on 0.99.9.6: 168 and 172 of Local\Lightwarden.Atmos.v1)
     private static string FogEffectsStatusText(Configuration c, AtmosBridge a)
     {
         if (!c.Enabled || !c.Fog || !c.FogEffects) return "";
@@ -9716,7 +8866,7 @@ public sealed partial class Plugin : IDalamudPlugin
         text += ".";
         if ((st & 32u) != 0) text += " Some couldn't be read (their fog constants): they keep the game's fog.";
         if ((st & 64u) != 0) text += " Some are drawn in a way Lightwarden leaves alone (they keep the game's fog).";
-        if (c.FogEffectsLit)   // (plugin 0.99.6, add-on 0.99.9.7)
+        if (c.FogEffectsLit)
         {
             if ((st & 1024u) == 0) text += " Lit by the fog's light: needs add-on 0.99.9.7 (restart the game after installing it).";
             else if ((st & 512u) != 0) text += c.FogLamps ? " Lit by the fog's light." : " Lit by the fog's light: shade only (\"Lamps light the fog\" is off).";
@@ -9724,9 +8874,7 @@ public sealed partial class Plugin : IDalamudPlugin
         return text;
     }
 
-    // (1.56 X) glowing effects fade in the fog, dust takes the fog (add-on 1.56: 228-255 of Local\Lightwarden.Atmos.v1)
     internal const uint FogAfterAddonMinor = 156;
-    // (1.57 R) the fog's 1.57 options (add-on 1.57: 2600-2623 of Local\Lightwarden.Atmos.v1)
     internal const uint FogRollAddonMinor = 157;
     private static string FogThinStatusText(Plugin p, Configuration c, AtmosBridge a)
     {
@@ -9761,7 +8909,6 @@ public sealed partial class Plugin : IDalamudPlugin
         var work = (m >> 16) != 0 ? $" The march: {m >> 16} steps a column, each {m & 0xFFu} more noise lookups and {(m >> 8) & 0xFFu} more texture reads." : "";
         return "Mist: " + string.Join("; ", parts) + "." + work;
     }
-    // (1.76 WF) the line under "Waterfalls and fountains take the light": the map's list and what the add-on did last frame
     private static string SceneryFxStatusText(Plugin p, Configuration c)
     {
         if (!c.Enabled) return "";
@@ -9808,7 +8955,6 @@ public sealed partial class Plugin : IDalamudPlugin
         var cn = a.FogDustCounts;
         return $"Dust in the fog: {cn & 0xFFFu} draw(s) given the fog, {(cn >> 12) & 0xFFFu} of them also lit.";
     }
-    // (1.168) the smoke shades itself (add-on 1.158: 228 bits 8-10)
     private static string FogSelfStatusText(Plugin p, Configuration c, AtmosBridge a)
     {
         if (!c.Enabled || !c.Fog || !c.FogEffects || !c.FogEffectsLit || !c.FogSmokeSelf) return "";
@@ -9820,7 +8966,6 @@ public sealed partial class Plugin : IDalamudPlugin
         return "Smoke shading itself: drawn this frame.";
     }
 
-    // (1.18) smoke and steam that don't fog themselves, lit by the fog's light (add-on 1.18: 2848, 2856 and 2860-2875 of Local\Lightwarden.Atmos.v1)
     private static string FogSmokeStatusText(Configuration c, AtmosBridge a)
     {
         if (!c.Enabled || !c.Fog || !c.FogEffects || !c.FogEffectsLit || !c.FogSmokeLit) return "";
@@ -9838,7 +8983,6 @@ public sealed partial class Plugin : IDalamudPlugin
             + $"{((fs & 1024u) != 0 ? " (tinted magenta: the test view)" : "")}.";
     }
 
-    // (1.1) rain and snow lit by the fog's light (add-on 1.1: 192 and 196 of Local\Lightwarden.Atmos.v1)
     private static string PrecipStatusText(Configuration c, AtmosBridge a)
     {
         if (!c.Enabled || !c.Fog || !c.FogPrecip) return "";
@@ -9863,7 +9007,6 @@ public sealed partial class Plugin : IDalamudPlugin
         return text;
     }
 
-    // (plugin 0.91) the camera's status line (add-on 0.96, the camera region of Local\Lightwarden.Atmos.v1)
     private static string CameraStatusText(Plugin p, Configuration c)
     {
         if (!c.Enabled) return "Lightwarden is off.";
@@ -9877,7 +9020,6 @@ public sealed partial class Plugin : IDalamudPlugin
         if (r.Mode == 0u) return text;
         var have = p.atmos.TryReadCamera(out var rd);
         var toneDrawn = p.bridge != null && (p.bridge.ToneStatus & 0xFFu) == 1u;
-        // Lightwarden Light on in ReShade, and the effects on the game's light drawing (else it does nothing)
         var lightOn = have && (rd.Status & 8u) != 0 && p.bridge != null && (p.bridge.SceneStatus & 0xFFu) == 1u;
         if (!toneDrawn && lightOn)
             text += " Exposure: through Lightwarden Light, on the game's tonemap (its eye adaptation keeps metering, so Manual can't hold the "
@@ -9891,7 +9033,6 @@ public sealed partial class Plugin : IDalamudPlugin
         return text;
     }
 
-    // (plugin 1.19) better noise's word for the add-on (SharedBridge.NoiseFlags)
     private static uint NoiseFlags(Configuration c)
     {
         if (!c.Enabled || !c.BetterNoise) return 0u;
@@ -9904,19 +9045,16 @@ public sealed partial class Plugin : IDalamudPlugin
         if (!c.Enabled) return "Lightwarden is off.";
         if (!c.BetterNoise) return "Off.";
         var st = b.NoiseStatus;
-        if ((st & (1u << 18)) == 0)   // ((review) the add-on's word lags a frame or two after turning it on, and stops in a pause)
+        if ((st & (1u << 18)) == 0)
             return b.AddonMinor < 119 ? "Needs add-on 1.19 (restart the game after installing it)." : "Waiting for the add-on.";
         if ((st & (1u << 17)) != 0) return "The noise textures couldn't be made (see ReShade.log): every pass keeps today's noise.";
         var used = "";
         for (var i = 0; i < NoiseShortNames.Length; i++) if ((st & (1u << i)) != 0) used += (used.Length > 0 ? ", " : "") + NoiseShortNames[i];
         if (used.Length == 0) return "On, but none of its passes ran last frame (they're off, or not drawn here).";
-        // ((review) 2 MB a texture, made for the passes that use it: the fog's, the glow light's, and one for the reflections, AO and GI)
         var packs = ((st & 1u) != 0 ? 1 : 0) + ((st & 16u) != 0 ? 1 : 0) + ((st & 14u) != 0 ? 1 : 0);
         return "In use last frame: " + used + ((st & (1u << 16)) != 0 && packs > 0 ? $" ({2 * packs} MB of video memory)." : ".");
     }
     private static readonly string[] NoiseShortNames = { "fog", "reflections", "AO", "GI", "glow light", "sun rays" };
-
-    // ((1.22 prune) BentStatusText, bent normals' status line (plugin 0.89, the block's 3816): parked)
 
     private static string SoftShadowRaysStatusText(Configuration c, SharedBridge? b)
     {
@@ -9925,7 +9063,6 @@ public sealed partial class Plugin : IDalamudPlugin
         var parts = new List<string>();
         if (c.SoftShadowRays)
         {
-            // bits 3 / 4: the cascades' (the world's) / the close-up character map's ray shader isn't available (add-on 0.93)
             var charaNote = (st & 16u) != 0 && (st & 8u) == 0 ? " (Not on the close-up character map: its ray shader failed; see ReShade.log.)" : "";
             parts.Add((st & 8u) != 0 ? ((st & 16u) != 0 ? "Rays: the ray shaders failed (the filter is used; see ReShade.log)."
                                                          : "Rays: the world's ray shader failed (the filter is used there; see ReShade.log).")
@@ -9979,12 +9116,11 @@ public sealed partial class Plugin : IDalamudPlugin
             var p = owner;
             if (!p.loaded) { ImGui.TextUnformatted("Lightwarden is loading."); return; }
             var c = p.config;
-            // (1.51) while a cost sweep runs: its banner and Stop above, and every control below greyed out (a change would stop it)
             var sweeping = p.SweepRunning;
             if (sweeping) { DrawSweepBanner(p); ImGui.BeginDisabled(); }
             var changed = Ui.Checkbox("Enable Lightwarden", ref c.Enabled);
             ImGui.SameLine();
-            changed |= Ui.Checkbox("Keep effects on through fades##hold", ref c.HoldThroughFade);   // (1.103)
+            changed |= Ui.Checkbox("Keep effects on through fades##hold", ref c.HoldThroughFade);
             if (ImGui.IsItemHovered()) Ui.Tip($"Keeps Lightwarden's effects on through a loading fade (up to {HoldFadeSeconds:0.0} s), so the plain picture doesn't flash. No cost. Frames kept so far: {p.betweenHeldFrames}.");
             ImGui.SameLine();
             var addon = p.bridge?.AddonStatus ?? 0;
@@ -10011,15 +9147,12 @@ public sealed partial class Plugin : IDalamudPlugin
                         + "GPU's and threads' load and each handler's share are in Diagnostics).");
                 }
             }
-            changed |= DrawGameOwn(p, c);   // (1.152) "The game's own picture": its tick, key and status (Showcase.cs)
-            // the one place that says the add-on is too old (an older add-on ignores this plugin's settings block entirely, so
-            // the tabs don't repeat it); add-ons before 0.38 don't report their version at all
+            changed |= DrawGameOwn(p, c);
             var minor = p.bridge?.AddonMinor ?? 0;
             if (addon != 0 && minor < RequiredAddonMinor)
                 WarnText((minor > 0 ? $"The ReShade add-on is {AddonVer(minor)}" : "The ReShade add-on is older than 0.38")
                     + $"; this plugin needs {AddonVer(RequiredAddonMinor)}. "
                     + "Until you copy the new Lightwarden.addon64 next to the game (and restart it), the add-on ignores these settings.");
-            // (1.207.2) an add-on older than the one this plugin was made for: it works, but without the fixes and features since
             else if (addon != 0 && minor < MadeForAddon)
             {
                 WarnText($"This plugin was made for the ReShade add-on {AddonVer(MadeForAddon)}"
@@ -10032,9 +9165,8 @@ public sealed partial class Plugin : IDalamudPlugin
                     catch (Exception ex) { Plugin.Log.Warning(ex, "Lightwarden: the releases page couldn't be opened."); }
                 }
             }
-            p.DrawInstallWarnings();     // (1.207.3) what stands in Lightwarden's way, each with its fix: REST, the add-on's install,
-                                         // ReShade's files, conflicts, the game's settings (Problems.cs)
-            DrawPresetWriteWarning(p);   // (1.207.2) a ReShade preset or ReShade.ini Windows won't let the game write (FxTabs.cs)
+            p.DrawInstallWarnings();
+            DrawPresetWriteWarning(p);
             var tests = p.TestsOnText();
             if (tests.Length > 0)
             {
@@ -10047,21 +9179,15 @@ public sealed partial class Plugin : IDalamudPlugin
                 ImGui.PopTextWrapPos();
             }
 
-            DrawPresetBar(p, c);   // (plugin 1.135) the preset bar, above the tabs on every page (PresetPlugin.cs)
-            ShowCompares = c.ShowCompareSwitches;   // (1.105)
-            // ((plugin 1.134) two rows of tabs: seven groups, each with its own short pages. A page is one of the old tabs' functions
-            // drawn with Ui.Page set: its parts are gated by Ui.Pg("..."), so no control moved in the code. Experimental options are
-            // hidden while off (Ui.Exp) unless "Show experimental options" at a page's foot is ticked.)
+            DrawPresetBar(p, c);
+            ShowCompares = c.ShowCompareSwitches;
             Ui.ShowExp = c.ShowExperimental;
             Ui.Page = "";
-            // ((1.183) "Show all settings" off: the one simple page (SimplePage.cs). On: the tabs as before, with that page as their last
-            // tab; (1.205.4) in the public build as their first, so the window opens on it, and on by default there too)
             Ui.SeekTick();
-            changed |= DrawSearch(p, c);   // (1.207.4) the settings search, above the tabs
+            changed |= DrawSearch(p, c);
             if (!c.ShowAllSettings) { Ui.At("Simple", ""); changed |= DrawSimplePage(p, c); }
             else if (ImGui.BeginTabBar("LightwardenTabs"))
             {
-                // ((1.207.4) the tabs from one table (Pages), which the search's index pass draws too)
                 foreach (var top in TopTabs)
                 {
                     if (!ImGui.BeginTabItem(top, Ui.TabFlags(top, ""))) continue;
@@ -10092,16 +9218,14 @@ public sealed partial class Plugin : IDalamudPlugin
                 ImGui.EndTabBar();
             }
             Ui.At("", "");
-            DrawSearchIndex(p, c);   // (1.207.4) a page a frame into the search's index, while the search is in use
+            DrawSearchIndex(p, c);
             if (sweeping) ImGui.EndDisabled();
-            if (changed && p.SweepRunning) p.StopSweep("you changed a setting");   // (1.51) his change is kept, the rest put back
-            // saved by the frame update once the change has settled (not on every frame of a slider drag)
+            if (changed && p.SweepRunning) p.StopSweep("you changed a setting");
             if (changed) p.MarkConfigChanged();
             p.windowItemActive = ImGui.IsAnyItemActive();
             p.windowDrawTick = Environment.TickCount64;
         }
 
-        // a change made just before closing is saved now rather than after the wait
         public override void OnClose()
         {
             if (owner.configDirty) owner.SaveConfigNow();
@@ -10132,7 +9256,6 @@ public sealed partial class Plugin : IDalamudPlugin
                 ImGui.TextDisabled(c.GposeFocus != 0
                     ? "Camera page, \"Focus in GPose\": Lightwarden is choosing the focus in GPose (a point or a distance), in place of both."
                     : "Or choose the focus yourself on the Camera page (\"Focus in GPose\": click a point on the picture, or set a distance).");
-                // (0.99.8, effects DoF) plugin 0.98, Lightwarden_DoF.fx 3.2
                 Ui.Heading("Effects (Lightwarden_DoF.fx)");
                 changed |= Ui.Checkbox("Effects keep their own depth##fxdepth", ref c.DofEffectsDepth);
                 if (ImGui.IsItemHovered())
@@ -10144,7 +9267,7 @@ public sealed partial class Plugin : IDalamudPlugin
                     ImGui.TextDisabled(fxNote);
                     ImGui.PopTextWrapPos();
                 }
-                DrawFxDofSection(p);   // (plugin 1.116) the effect's own controls (FxTabs.cs)
+                DrawFxDofSection(p);
                 ImGui.Separator();
                 ImGui.TextUnformatted($"State: {p.state}   Sending: {(p.publishedMode == ModeCutscene ? "cutscene" : p.publishedMode == ModeGpose ? "GPose" : "nothing (autofocus)")}");
                 if (p.haveSnapshot)
@@ -10204,7 +9327,6 @@ public sealed partial class Plugin : IDalamudPlugin
                 if (ImGui.IsItemHovered())
                     Ui.Tip("A face that comes into a shot after 0.6 s or more without one (or after the autofocus had nothing to choose) is\n"
                         + "focused at once, with its shot's f-stop, as at a cut, instead of racked in from wherever focus was.");
-                // (plugin 0.99)
                 changed |= Ui.Checkbox("Close-ups: keep the eye sharp", ref c.AfCloseUps);
                 if (ImGui.IsItemHovered())
                     Ui.Tip("In extreme close-ups, focus goes on the nearer eye and the f-stop rises until it is sharp (up to f/22).");
@@ -10239,17 +9361,14 @@ public sealed partial class Plugin : IDalamudPlugin
                     var pct = c.AfRowChance * 100f;
                     if (Ui.SliderFloat("How often", ref pct, 5f, 100f, "%.0f %% of the shots that allow it")) { c.AfRowChance = pct / 100f; changed = true; }
                 }
-                if (ShowRetired)   // (1.105) hidden: the three stay on
+                if (ShowRetired)
                 {
-                // (plugin 0.99.1) four fixes from the clips saved with Ctrl+Shift+F9
                 changed |= Ui.Checkbox("Fixes from your saved clips (0.99.1)", ref c.AfClipFixes);
                 if (ImGui.IsItemHovered())
                     Ui.Tip("Four fixes from your saved clips (0.99.1). Off: exactly as 0.99.");
-                // (plugin 1.27.2) two fixes to the target-distance hint, from the Nov 7-9 clips
                 changed |= Ui.Checkbox("Fixes from your Nov 7-9 clips (1.27.2)", ref c.AfHintFixes);
                 if (ImGui.IsItemHovered())
                     Ui.Tip("Two fixes for speaking faces left blurred in older cutscenes (1.27.2). Off: exactly as 1.27.1.");
-                // (1.72 AF) the calmer focus: the main switch and its fixes
                 changed |= Ui.Checkbox("Calmer focus, from all your clips (1.72)", ref c.AfCalm);
                 if (ImGui.IsItemHovered())
                     Ui.Tip("Calmer focus from a study of all your clips: a third fewer switches and a steadier aperture. Untick to compare with "
@@ -10289,7 +9408,6 @@ public sealed partial class Plugin : IDalamudPlugin
                             + "the scene's depth\".");
                     ImGui.Unindent();
                 }
-                // (plugin 0.99.1) the scene's depth, from the add-on
                 changed |= Ui.Checkbox("See the scene's depth: objects, what characters hold, faces behind things", ref c.AfDepth);
                 if (ImGui.IsItemHovered())
                     Ui.Tip("Reads a coarse depth map back for the autofocus in cutscenes, so it knows what's in front of what. Needs add-on "
@@ -10330,17 +9448,13 @@ public sealed partial class Plugin : IDalamudPlugin
                         if (d.SubjectName >= 0 && nm.Length == 0) nm = "(unnamed: an extra, or your character)";
                         ImGui.TextUnformatted($"  Now: {FocusDirector.Describe(d.Why)}{(nm.Length > 0 ? $": {nm}" : "")}");
                         ImGui.TextUnformatted($"  focus {d.Focus:0.00} m (target {d.TargetFocus:0.00}), f/{d.FNumber:0.0}, shot: {(d.Shot switch { 1 => "close-up", 2 => "medium", 3 => "full", 4 => "wide", _ => "-" })}");
-                        // (plugin 0.99) what set the f-stop, when it isn't simply the shot's
                         if (d.EyeBinds || c.AfFreedom > 0f)
                             ImGui.TextUnformatted($"  the shot's f/{d.FShot:0.0}"
                                 + (c.AfFreedom > 0f ? $"; freedom {d.Stops:+0.00;-0.00} stops (this scene {d.SceneStopsNow:+0.00;-0.00})" : "")
                                 + (d.EyeBinds ? $"; the eye needs f/{d.EyeF:0.0}" : ""));
                     }
-                    // (plugin 0.97) how often the new rules have decided, this session
                     ImGui.TextUnformatted($"  This session: the cutscene's racks followed {d.RuleFollowFrames} frames, its focus with no face {d.RuleNoFaceFrames} frames, snapped to a face {d.RuleSnaps} times");
-                    // (plugin 0.99)
                     ImGui.TextUnformatted($"  the eye set the f-stop {d.RuleEyeFrames} frames, whoever acts took the focus {d.RuleActorTakeovers} times, racks along a row {d.RuleRowRacks}");
-                    // (plugin 0.99.1)
                     if (c.AfDepth)
                         ImGui.TextUnformatted($"  the depth: faces hidden {d.RuleHiddenFrames} frames, objects {d.RuleObjectFrames}, what's held {d.RuleHeldFrames}, held up {d.RuleShownFrames}");
                 }
@@ -10349,7 +9463,6 @@ public sealed partial class Plugin : IDalamudPlugin
             return changed;
         }
 
-        // (plugin 0.99.1) the depth map: what the add-on said last
         private static string DepthStatusText(Plugin p)
         {
             if (p.depthBroken) return "The depth map stopped after an error (see the Dalamud log); it comes back when Lightwarden reloads.";
@@ -10369,13 +9482,11 @@ public sealed partial class Plugin : IDalamudPlugin
                 + (p.director.Valid && !p.director.DepthOk ? "; the last one isn't from this camera yet (just after a cut)." : ".");
         }
 
-        // (plugin 0.99) a number of third stops as words
         private static string StopsText(int thirds) => thirds switch
         {
             1 => "1/3 stop", 2 => "2/3 stop", 3 => "1 stop", 4 => "1 1/3 stops", 5 => "1 2/3 stops", _ => "2 stops",
         };
 
-        // (0.99.8, effects DoF) effects keep their own depth: what the add-on did last frame
         private static string FxDepthStatusText(Plugin p, Configuration c)
         {
             if (!c.DofEffectsDepth) return "";
@@ -10406,8 +9517,6 @@ public sealed partial class Plugin : IDalamudPlugin
             return text;
         }
 
-        // (plugin 0.90) the Sky & Fog tab: froxel fog, stage 1
-        // (plugin 0.91) the camera (Camera.cs)
         private static bool CamModeCombo(string label, ref int mode, string tip)
         {
             var changed = false;
@@ -10423,7 +9532,6 @@ public sealed partial class Plugin : IDalamudPlugin
             return changed;
         }
 
-        // a third-stop setting as a slider over its labels
         private static bool StopSlider(string label, ref int k, string[] labels, string tip)
         {
             k = Math.Clamp(k, 0, labels.Length - 1);
@@ -10434,7 +9542,6 @@ public sealed partial class Plugin : IDalamudPlugin
             return changed;
         }
 
-        // the meter: -3 to +3 stops in thirds, the reading marked (green within a sixth of a stop, amber within one, red past it)
         private static void DrawCameraMeter(float m, bool live)
         {
             var dl = ImGui.GetWindowDrawList();
@@ -10465,7 +9572,6 @@ public sealed partial class Plugin : IDalamudPlugin
                 : $"{m:+0.0;-0.0;0.0} EV{(a <= 0.17f ? "" : m > 0f ? " over" : " under")}{(live ? "" : " (no reading: the settings alone)")}");
         }
 
-        // (1.60 HDR) HDR output through OptiScaler, stage 1: the picture
         private static bool DrawHdr(Plugin p, Configuration c)
         {
             var changed = false;
@@ -10478,7 +9584,7 @@ public sealed partial class Plugin : IDalamudPlugin
             changed |= Ui.Checkbox("HDR output##hdr", ref c.HdrOutput);
             if (ImGui.IsItemHovered()) Ui.Tip("Lightwarden's own HDR picture, up to your screen's peak. Needs Windows HDR, Lightwarden Tonemap and "
                 + "\"Lightwarden shows HDR itself\" below (from the next game start); RTX HDR and Auto HDR off.");
-            changed |= DrawHdrOwn(p, c);         // (1.174, add-on 1.164)
+            changed |= DrawHdrOwn(p, c);
             ImGui.SetNextItemWidth(220);
             changed |= Ui.SliderFloat("Peak (nits)##hdr", ref c.HdrPeakNits, 400f, 2000f, "%.0f");
             if (ImGui.IsItemHovered()) Ui.Tip("The brightest your screen shows (the Windows HDR Calibration tool's number: 510 on the "
@@ -10489,13 +9595,13 @@ public sealed partial class Plugin : IDalamudPlugin
                 + "Lower: a dimmer picture with more room for highlights above it (peak / paper white: 510 / 203 is 1.3 stops).");
             c.HdrPeakNits = float.IsFinite(c.HdrPeakNits) ? Math.Clamp(c.HdrPeakNits, 400f, 4000f) : 510f;
             c.HdrPaperNits = float.IsFinite(c.HdrPaperNits) ? Math.Clamp(c.HdrPaperNits, 80f, MathF.Min(400f, c.HdrPeakNits)) : 203f;
-            changed |= DrawHdrUi(p, c);   // (1.62 P)
+            changed |= DrawHdrUi(p, c);
             if (c.HdrOutput)
             {
                 var st = p.atmos.TryReadCamera(out var rd) ? rd.HdrStatus : 0u;
                 string line;
                 if ((st & 1u) == 0) line = "Waiting for the add-on.";
-                else if ((st & 512u) != 0)   // (1.174) Lightwarden's own output
+                else if ((st & 512u) != 0)
                     line = (st & 32u) != 0 ? "On (Lightwarden's own output), but Lightwarden Tonemap drew nothing last frame (is it ticked in ReShade?): the frame went out as an SDR one at paper white."
                         : string.Format(System.Globalization.CultureInfo.InvariantCulture,
                             "On: Lightwarden's HDR picture, written as HDR10 by Lightwarden (paper white {0:0}, peak {1:0} nits; {2:0.0} stops over white).",
@@ -10510,16 +9616,13 @@ public sealed partial class Plugin : IDalamudPlugin
                 else if ((st & 16u) != 0) line = "OptiScaler refused the frame (its HDR10 output went off?): restart the game.";
                 else if ((st & 32u) != 0) line = "On, but Lightwarden Tonemap drew nothing last frame (is it ticked in ReShade?): the frame went out as an SDR one.";
                 else line = "On: starting.";
-                if ((st & 8u) != 0 && (st & 512u) == 0) line += HdrSignalText(p, c, st);   // (1.67 H) which signal
-                ImGui.TextDisabled(line + HdrUiStatusText(p, c, rd.HdrUiStatus));   // (1.62 P)
+                if ((st & 8u) != 0 && (st & 512u) == 0) line += HdrSignalText(p, c, st);
+                ImGui.TextDisabled(line + HdrUiStatusText(p, c, rd.HdrUiStatus));
             }
             ImGui.Separator();
             return changed;
         }
 
-        // (1.174, add-on 1.164; H1 of the DLSS and HDR report) HDR without OptiScaler: at a start without OptiScaler's bridge the add-on
-        // makes the game's swap chain 10-bit and flip-model (bb10.hpp, start-guarded) and writes the finished frame as HDR10 itself
-        // (hdr_out.hpp). The box counts from the next game start
         private static bool DrawHdrOwn(Plugin p, Configuration c)
         {
             if (p.AddonMinorNow < HdrOwnAddonMinor)
@@ -10531,12 +9634,11 @@ public sealed partial class Plugin : IDalamudPlugin
             if (ImGui.IsItemHovered()) Ui.Tip("Lightwarden writes the picture as HDR10 itself, from the next game start. A start that doesn't get going turns "
                 + "it off again.\nCost: one full-screen pass and about 20 MB.");
             var own = p.atmos.TryReadCamera(out var rd) ? rd.HdrOwnStatus : 0u;
-            if (c.HdrOwn && p.GameFullScreen()) WarnText(HdrFullScreenText);   // (1.207.4)
+            if (c.HdrOwn && p.GameFullScreen()) WarnText(HdrFullScreenText);
             else ImGui.TextDisabled(HdrOwnStatusText(c, own, rd.HdrBbStatus, rd.HdrOwnNits));
             return changed;
         }
 
-        // why Lightwarden's own output isn't showing HDR right now (hdr_out.hpp's status word)
         private static string HdrOwnWhyNot(uint s)
         {
             if ((s & (1u << 12)) != 0) return "its HDR10 pass couldn't be made or a frame failed, so the picture is SDR until the next start " + (PublicBuild ? "(see ReShade.log)" : "(send ReShade.log)");
@@ -10547,10 +9649,6 @@ public sealed partial class Plugin : IDalamudPlugin
             return "ready";
         }
 
-        // the own output's status line (hdr_out.hpp's word: 0 the file wants it, 1 this start made the swap chain its own, 2 stood down
-        // for OptiScaler, 3 for RenoDX, 4 10-bit and flip-model, 5 display found, 6 Windows HDR on, 7 HDR10 colour space now, 8 the frame
-        // from the signal, 9 from an SDR frame, 10 written at the present event, 11 colour space refused, 12 failed) with bb10.hpp's
-        // guard bits (10 tripped, 13 the file can't be written, 16-23 the start's decision)
         private static string HdrOwnStatusText(Configuration c, uint s, uint bb, float nits)
         {
             if ((bb & (1u << 13)) != 0) return "Lightwarden-backbuffer.txt can't be written (in " + LwData.Shown + ", or next to the game), so this can't be switched (it needs its start guard).";
@@ -10575,19 +9673,16 @@ public sealed partial class Plugin : IDalamudPlugin
             return (s & 1u) != 0 ? "Off from the next game start." : "Off.";
         }
 
-
-        // (1.67 H) which signal the frame went through, for the HDR status line (hdr.hpp's bits: 64 PQ-shaped, 128 OptiScaler speaks V2)
         private static string HdrSignalText(Plugin p, Configuration c, uint st)
         {
             if (p.AddonMinorNow < HdrPqAddonMinor) return "";
-            if ((st & 256u) != 0) return " Signal: gamma 2.2 through the 10-bit picture (finer steps without the PQ shape).";   // (1.68 T)
+            if ((st & 256u) != 0) return " Signal: gamma 2.2 through the 10-bit picture (finer steps without the PQ shape).";
             if ((st & 64u) != 0) return " Signal: PQ-shaped (finer steps in the dark).";
             if (!c.HdrFinerDark) return " Signal: gamma 2.2 (\"Finer steps in the dark\" is off).";
             if ((st & 128u) == 0) return " Signal: gamma 2.2: this OptiScaler is the older build (Nov 13); build it from the source of Nov 14 for finer steps.";
             return " Signal: gamma 2.2 (switching).";
         }
 
-        // (1.62 P) HDR, stage 2: the game's UI at paper white (the add-on's ui_hdr.hpp)
         private static bool DrawHdrUi(Plugin p, Configuration c)
         {
             var changed = false;
@@ -10610,7 +9705,6 @@ public sealed partial class Plugin : IDalamudPlugin
             return changed;
         }
 
-        // (1.62 P) the UI's part of the HDR status line
         private static string HdrUiStatusText(Plugin p, Configuration c, uint st)
         {
             if (p.AddonMinorNow < HdrUiAddonMinor) return "";
@@ -10624,11 +9718,10 @@ public sealed partial class Plugin : IDalamudPlugin
                 4u => " UI: at the peak: its copy of the screen couldn't be made (video memory?).",
                 5u => " UI: at the peak: the screen's format isn't 8-bit.",
                 6u => " UI: part at the peak: the game copied the frame during its UI.",
-                12u => " UI: part at the peak: the game ran a recorded command list during its UI.",   // (1.62 P)
+                12u => " UI: part at the peak: the game ran a recorded command list during its UI.",
                 9u => " UI: at the peak: the device was lost.",
                 10u => " UI: at the peak for a frame: the screen was resized.",
                 11u => " UI: at the peak: needs \"Effects before the UI\" on (ReShade page).",
-                // (1.176, add-on 1.166)
                 13u => " UI: its white is the screen's peak already (UI brightness), so there is nothing to scale and the pass is skipped.",
                 14u => string.Format(System.Globalization.CultureInfo.InvariantCulture, " UI: at paper white ({0:0} nits), done in place: Dalamud's windows "
                     + "and ReShade's overlay are at that white too.", nits),
@@ -10640,7 +9733,7 @@ public sealed partial class Plugin : IDalamudPlugin
         {
             var changed = false;
             var r = p.cameraRig;
-            changed |= DrawHdr(p, c);   // (1.60 HDR)
+            changed |= DrawHdr(p, c);
             ImGui.TextWrapped("One camera for the whole game, set like a real one, switching mode by what you're doing: gameplay, cutscenes, GPose. "
                 + "It sets Lightwarden Tonemap's exposure, Lightwarden DoF's aperture, Lightwarden Motion Blur's shutter and Lightwarden Finish's "
                 + "sensor noise; with it off each effect uses its own settings again. Lightwarden Light's exposure stays a trim on top.");
@@ -10704,7 +9797,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 }
                 ImGui.Unindent();
             }
-            if (Ui.CollapsingHeader("Manual##camman", ImGuiTreeNodeFlags.DefaultOpen))   // (kept a fold-out, as Auto and Cinema beside it)
+            if (Ui.CollapsingHeader("Manual##camman", ImGuiTreeNodeFlags.DefaultOpen))
             {
                 ImGui.Indent();
                 changed |= StopSlider("Aperture##camman", ref c.CamAperture, CameraRig.ApertureLabels,
@@ -10774,7 +9867,6 @@ public sealed partial class Plugin : IDalamudPlugin
             return changed;
         }
 
-        // (plugin 1.29) the focus in GPose: Lightwarden DoF's focus chosen here (a point on the picture, or a distance)
         private static readonly string[] GposeFocusItems =
         {
             "As before (GPose's own focus, or Lightwarden DoF's settings)", "A point on the picture", "A fixed distance",
@@ -10855,7 +9947,7 @@ public sealed partial class Plugin : IDalamudPlugin
         private static string GposeFocusStatusText(Plugin p, Configuration c)
         {
             if (!c.Enabled) return "Lightwarden is off.";
-            var minor = p.AddonMinorNow;   // (1.60.1) was the fog block's number, 120 whatever the add-on: this line said "needs 1.29" always
+            var minor = p.AddonMinorNow;
             if (minor == 0) return "Waiting for the ReShade add-on.";
             if (minor < 129) return $"Needs the ReShade add-on 1.29 (installed: {AddonVer(minor)}): until then Lightwarden DoF focuses as before.";
             var have = p.atmos.TryReadCamera(out var cr);
@@ -10871,7 +9963,6 @@ public sealed partial class Plugin : IDalamudPlugin
             var what = c.GposeFocus == 1
                 ? $"on the point ({Math.Clamp(c.GposeFocusX, 0f, 1f) * 100f:0.0} % across, {Math.Clamp(c.GposeFocusY, 0f, 1f) * 100f:0.0} % down)"
                 : $"at {c.GposeFocusDistance:0.00} m";
-            // (the add-on reports Lightwarden DoF's technique, and reads its focus back while the stacked depth of field is on)
             var haveStack = p.atmos.TryReadStack(out var sr);
             if (haveStack && (sr.Status & 4u) != 0 && (sr.Status & 64u) == 0)
                 return $"Set {what}, but Lightwarden DoF is off in ReShade: turn it on to see it.";
@@ -10880,7 +9971,6 @@ public sealed partial class Plugin : IDalamudPlugin
             return (cr.Status & 128u) != 0 ? $"Lightwarden DoF is focusing {what}.{now}" : "Sending the focus to Lightwarden DoF...";
         }
 
-        // (plugin 0.93) the stacked depth of field for GPose stills
         private static bool DrawStack(Plugin p, Configuration c)
         {
             var changed = false;
@@ -10970,7 +10060,7 @@ public sealed partial class Plugin : IDalamudPlugin
                     + "through the fog and haze, and (stage 2) the game's lamps light the fog around them. The fog's amount and colour are still the "
                     + "game's, set by the zone, the time and the weather.");
                 ImGui.Separator();
-                if (Ui.CollapsingHeader("Indoors##indoor")) { changed |= DrawIndoors(p, c); ImGui.Separator(); }   // (1.132) Indoors.cs
+                if (Ui.CollapsingHeader("Indoors##indoor")) { changed |= DrawIndoors(p, c); ImGui.Separator(); }
                 changed |= Ui.Checkbox("Light shafts in the fog##fog", ref c.Fog);
                 if (ImGui.IsItemHovered()) Ui.Tip("Lightwarden's fog dims where the sun is blocked along your view, and lights a haze where it reaches: shafts of "
                     + "light.\nCost: about 0.5 ms (estimated). Needs add-on 0.95.");
@@ -10989,9 +10079,8 @@ public sealed partial class Plugin : IDalamudPlugin
                         + "weather. 0 = none, 3 a light morning haze, 10 and up a misty forest. It goes as far as the volume's reach.");
                     changed |= Ui.SliderFloat("Haze brightness##fog", ref c.FogHazeBright, 0f, 4f, "%.2f");
                     if (ImGui.IsItemHovered()) Ui.Tip("The haze takes the fog's own colour (the zone's, for the time of day); this scales it.");
-                    if (ShowRefinements)   // (1.196) the public build has no box for this: it follows the look (PublicBuild.cs)
+                    if (ShowRefinements)
                     {
-                        // (1.195, add-on 1.186; the fog's audit F-H) the sun's colour in the sun-lit share
                         changed |= Ui.Checkbox("The sun's colour where the sun lights it##foghazesun", ref c.FogHazeSunColour);
                         if (ImGui.IsItemHovered()) Ui.Tip("The sunlit part of haze and mist takes the game's fog colour toward the sun (warm at dawn and dusk). Brightness "
                             + "doesn't change.\nCost: none.");
@@ -11003,6 +10092,23 @@ public sealed partial class Plugin : IDalamudPlugin
                             var hsCmp = p.hazeSunCompare;
                             if (CompareBox("Compare (left half as before)##foghazesun", ref hsCmp)) p.hazeSunCompare = hsCmp;
                             if (p.AddonMinorNow < LookStackAddonMinor) ImGui.TextDisabled($"(needs the ReShade add-on 1.186; this one is {AddonVer(p.AddonMinorNow)})");
+                            ImGui.Unindent();
+                        }
+                    }
+                    {
+                        if (p.AddonMinorNow < ReflSteadyAddon) ImGui.BeginDisabled();
+                        changed |= Ui.Checkbox("The fog takes the sky's colour##fogskyhue", ref c.FogSkyColour);
+                        if (p.AddonMinorNow < ReflSteadyAddon) ImGui.EndDisabled();
+                        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("The game's fog colour, and the haze and mist made of it, "
+                            + "move toward the colour of the sky behind them, so far ground fades into the sky instead of standing out in a "
+                            + "tint of its own (teal at night in Coerthas).\nCost: about 0.1 ms (estimated). Needs add-on 1.208.1.");
+                        if (c.FogSkyColour)
+                        {
+                            ImGui.Indent();
+                            changed |= Ui.SliderFloat("How much##fogskyhue", ref c.FogSkyColourStrength, 0f, 1f, "%.2f");
+                            if (ImGui.IsItemHovered()) Ui.Tip("0: the game's fog colour, as before. 1: the sky's colour.\nCost: none.");
+                            var shCmp = p.fogSkyColourCompare;
+                            if (CompareBox("Compare (left half as before)##fogskyhue", ref shCmp)) p.fogSkyColourCompare = shCmp;
                             ImGui.Unindent();
                         }
                     }
@@ -11019,24 +10125,22 @@ public sealed partial class Plugin : IDalamudPlugin
                         for (var i = 0; i < q.Length; ++i) if (ImGui.Selectable(q[i], i == qi)) { c.FogQuality = i; changed = true; }
                         ImGui.EndCombo();
                     }
-                    if (ShowRefinements)   // (1.197) the public build has no box for this: it follows the look (PublicBuild.cs)
+                    if (ShowRefinements)
                     {
-                        // (1.18) smooth lookups
                         changed |= Ui.Checkbox("Smooth edges (bicubic)##fog", ref c.FogSmooth);
                         if (ImGui.IsItemHovered()) Ui.Tip("Reads the fog with a smooth curve instead of a straight blend, so shaft and lamp-cone edges don't show blocks.\nCost: "
                             + "about 0.1-0.2 ms (estimated). Needs add-on 1.18.");
                     }
                     changed |= Ui.SliderFloat("Steadiness##fog", ref c.FogHistory, 0f, 0.95f, "%.2f");
                     if (ImGui.IsItemHovered()) Ui.Tip("How much of the last frames each frame keeps: smoother shafts, but a moving shadow trails a little.");
-                    if (ShowRefinements)   // (1.197) the public build has no box for this: it follows the look (PublicBuild.cs)
+                    if (ShowRefinements)
                     {
-                        // (1.18) the steadier history
                         changed |= Ui.Checkbox("Steady at cuts and moving shadows##fog", ref c.FogHistoryClamp);
                         if (ImGui.IsItemHovered()) Ui.Tip("Keeps the fog's memory close to this frame, so moving shadows and lamps turning off leave shorter trails.\nCost: about "
                             + "0.05-0.15 ms (estimated). Needs add-on 1.18.");
                     }
                     ImGui.Indent();
-                    if (ShowRefinements)   // (1.197) the public build has no box for this: it follows the look (PublicBuild.cs)
+                    if (ShowRefinements)
                     {
                         if (c.FogHistoryClamp)
                         {
@@ -11057,20 +10161,16 @@ public sealed partial class Plugin : IDalamudPlugin
                         for (var i = 0; i < dv.Length; ++i) if (ImGui.Selectable(dv[i], i == di)) { c.FogDebug = i; changed = true; }
                         ImGui.EndCombo();
                     }
-                    // ((1.22 prune) "Keep the game's own volume passes" (plugin 0.90, a test switch): parked; the game's unused sunlight volume is
-                    // always skipped while our fog draws, as with it off)
-                    // (0.98, fog transparents)
                 }
                 if (Ui.Pg("fogfx"))
                 {
                     changed |= Ui.Checkbox("Hair edges, feathers and sheer cloth in our fog##fog", ref c.FogTransparents);
                     if (ImGui.IsItemHovered()) Ui.Tip("Hair edges, feathers, sheer cloth and the sea of clouds get Lightwarden's fog instead of the game's, so they don't "
                         + "look clear in mist.\nCost: about 0.3-0.8 ms per group (estimated).");
-                    // (0.99.5, effects in our fog)
                     changed |= Ui.Checkbox("Smoke, mist and spray in our fog##fog", ref c.FogEffects);
                     if (ImGui.IsItemHovered()) Ui.Tip("The game's smoke, mist and spray get Lightwarden's fog at their own distance, so they don't show through thick "
                         + "fog.\nCost: about 0.3-0.5 ms GPU and 0.3-0.9 ms CPU in busy towns (estimated).");
-                    if (c.FogEffects)   // (0.99.6, lit by the fog's light)
+                    if (c.FogEffects)
                     {
                         ImGui.Indent();
                         changed |= Ui.Checkbox("Lit by the fog's light##fogfx", ref c.FogEffectsLit);
@@ -11084,7 +10184,6 @@ public sealed partial class Plugin : IDalamudPlugin
                             changed |= Ui.SliderFloat("Shade on them##fogfx", ref c.FogEffectsShade, 0f, 1f, "%.2f");
                             if (ImGui.IsItemHovered()) Ui.Tip("1 = they dim in shade as much as the fog's colour does (\"Shadow in the fog\"); 0 = not "
                                 + "at all. Only where the sun's (or the moon's) shadows are drawn.");
-                            // (1.168, add-on 1.158) the smoke shades itself
                             if (p.AddonMinorNow >= SmokeSelfAddonMinor)
                             {
                                 changed |= Ui.Checkbox("The smoke shades itself##fogself", ref c.FogSmokeSelf);
@@ -11099,7 +10198,6 @@ public sealed partial class Plugin : IDalamudPlugin
                                     ImGui.Unindent();
                                 }
                             }
-                            // (1.18) smoke and steam that don't fog themselves
                             changed |= Ui.Checkbox("Smoke and steam that don't fog themselves too##fogsmoke", ref c.FogSmokeLit);
                             if (ImGui.IsItemHovered()) Ui.Tip("Campfire smoke and pot steam, drawn unlit by the game, get lit by lamps and dimmed by shade.\nCost: 0.1-0.3 ms GPU, "
                                 + "some CPU by many fires, and about 50 MB (estimated).");
@@ -11131,7 +10229,6 @@ public sealed partial class Plugin : IDalamudPlugin
                                 ImGui.Unindent();
                             }
                         }
-                        // (1.76 WF) waterfalls and fountains take the light: the map's placed see-through effects that read no light
                         if (p.AddonMinorNow >= SceneryFxAddonMinor)
                         {
                             changed |= Ui.Checkbox("Waterfalls and fountains take the light##scenefx", ref c.SceneryFxLit);
@@ -11151,7 +10248,6 @@ public sealed partial class Plugin : IDalamudPlugin
                                 ImGui.Unindent();
                             }
                         }
-                        // (1.56 X) what else the game draws after the fog pass, in ours
                         if (p.AddonMinorNow >= FogAfterAddonMinor)
                         {
                             changed |= Ui.Checkbox("Glowing effects fade in the fog##fogglow", ref c.FogGlowFade);
@@ -11173,8 +10269,7 @@ public sealed partial class Plugin : IDalamudPlugin
                             changed |= Ui.Checkbox("Dust and other effects that don't fog themselves take the fog##fogdust", ref c.FogDustFog);
                             if (ImGui.IsItemHovered()) Ui.Tip("Walk dust, dark smoke and feathers get Lightwarden's fog over them, so they don't stand out dark in thick fog.\nCost: "
                                 + "each draw once more and about 79 MB. Needs add-on 1.56.");
-                            // (1.57 R) the glows' and dust's extra draws skipped while the fog is too thin to change them
-                            if (ShowRetired && p.AddonMinorNow >= FogRollAddonMinor && (c.FogGlowFade || c.FogDustFog))   // (1.133) hidden: retired, stays off
+                            if (ShowRetired && p.AddonMinorNow >= FogRollAddonMinor && (c.FogGlowFade || c.FogDustFog))
                             {
                                 changed |= Ui.Checkbox("Skip the effects' fix-ups in thin fog##fogthin", ref c.FogThinSkip);
                                 if (ImGui.IsItemHovered()) Ui.Tip("Skips those effect fix-ups while the fog is too thin to change them, saving draws in busy towns. Needs add-on 1.57.");
@@ -11190,7 +10285,6 @@ public sealed partial class Plugin : IDalamudPlugin
                         }
                         ImGui.Unindent();
                     }
-                    // (1.1) rain and snow lit by the fog's light
                     changed |= Ui.Checkbox("Rain and snow lit by the fog's light##fog", ref c.FogPrecip);
                     if (ImGui.IsItemHovered()) Ui.Tip("Each raindrop and snowflake takes the fog's light where it is: rain lights up past a street lamp, snow glows by a "
                         + "fire.\nCost: well under 0.1 ms. Needs \"Lamps light the fog\".");
@@ -11206,15 +10300,15 @@ public sealed partial class Plugin : IDalamudPlugin
                         ImGui.Unindent();
                     }
                     ImGui.TextDisabled(FogStatusText(c, p.atmos));
-                    if (c.FogTransparents) ImGui.TextDisabled(FogTransparentsStatusText(c, p.atmos));   // (0.98, fog transparents)
-                    if (c.FogEffects) ImGui.TextDisabled(FogEffectsStatusText(c, p.atmos));             // (0.99.5, effects in our fog)
-                    if (c.FogEffects && c.FogEffectsLit && c.FogSmokeLit) ImGui.TextDisabled(FogSmokeStatusText(c, p.atmos));   // (1.18)
-                    if (c.SceneryFxLit) ImGui.TextDisabled(SceneryFxStatusText(p, c));   // (1.76 WF)
-                    if (c.FogEffects && c.FogGlowFade) ImGui.TextDisabled(FogGlowStatusText(p, c, p.atmos));   // (1.56 X)
-                    if (c.FogEffects && c.FogDustFog) ImGui.TextDisabled(FogDustStatusText(p, c, p.atmos));    // (1.56 X)
-                    if (c.FogEffects && c.FogEffectsLit && c.FogSmokeSelf) ImGui.TextDisabled(FogSelfStatusText(p, c, p.atmos));   // (1.168)
-                    if (c.FogEffects && c.FogThinSkip && (c.FogGlowFade || c.FogDustFog)) ImGui.TextDisabled(FogThinStatusText(p, c, p.atmos));   // (1.57 R)
-                    if (c.FogPrecip) ImGui.TextDisabled(PrecipStatusText(c, p.atmos));                  // (1.1, rain and snow)
+                    if (c.FogTransparents) ImGui.TextDisabled(FogTransparentsStatusText(c, p.atmos));
+                    if (c.FogEffects) ImGui.TextDisabled(FogEffectsStatusText(c, p.atmos));
+                    if (c.FogEffects && c.FogEffectsLit && c.FogSmokeLit) ImGui.TextDisabled(FogSmokeStatusText(c, p.atmos));
+                    if (c.SceneryFxLit) ImGui.TextDisabled(SceneryFxStatusText(p, c));
+                    if (c.FogEffects && c.FogGlowFade) ImGui.TextDisabled(FogGlowStatusText(p, c, p.atmos));
+                    if (c.FogEffects && c.FogDustFog) ImGui.TextDisabled(FogDustStatusText(p, c, p.atmos));
+                    if (c.FogEffects && c.FogEffectsLit && c.FogSmokeSelf) ImGui.TextDisabled(FogSelfStatusText(p, c, p.atmos));
+                    if (c.FogEffects && c.FogThinSkip && (c.FogGlowFade || c.FogDustFog)) ImGui.TextDisabled(FogThinStatusText(p, c, p.atmos));
+                    if (c.FogPrecip) ImGui.TextDisabled(PrecipStatusText(c, p.atmos));
                     ImGui.Separator();
                 }
                 if (Ui.Pg("foglights"))
@@ -11236,7 +10330,7 @@ public sealed partial class Plugin : IDalamudPlugin
                         changed |= Ui.Checkbox("Lamps' shadows in the fog##fog", ref c.FogLampShadows);
                         if (ImGui.IsItemHovered()) Ui.Tip("Shadow the lamps' light in the air with the game's own shadow maps of the scenery (the lamps "
                             + "that have one). Characters' shadows from lamps aren't included (each lamp has its own map for them).");
-                        if (c.FogLampShadows)   // (1.18)
+                        if (c.FogLampShadows)
                         {
                             ImGui.Indent();
                             changed |= Ui.Checkbox("With the lamp bake (every lamp near you)##fog", ref c.FogLampBake);
@@ -11255,7 +10349,6 @@ public sealed partial class Plugin : IDalamudPlugin
                                 + "strengths, falling off with its \"Glow and effect falloff\"), times \"Lamp light in the fog\".");
                             ImGui.TextDisabled(GlowFogStatusText(c, p.atmos));
                         }
-                        // (1.114.1) the shade itself as a view; the spells' own light in the mist; the mist pushed by spells
                         if (c.FogSpellLight)
                         {
                             changed |= Ui.Checkbox("Show the shade itself##fogshade", ref c.FogShadeView);
@@ -11273,7 +10366,6 @@ public sealed partial class Plugin : IDalamudPlugin
                             changed |= Ui.SliderFloat("Their light in the mist##fogspell", ref c.FogSpellLightStrength, 0f, p.AddonSpells3 ? 15.5f : 3.875f, "x%.2f");
                             if (ImGui.IsItemHovered()) Ui.Tip("How bright the spells' light in the mist is (1 as the GI takes it); try 4-8 in thin mist.");
                             if (!p.AddonSpells3 && c.FogSpellLightStrength > 3.875f) { ImGui.SameLine(); ImGui.TextDisabled("(3.9 with this add-on)"); }
-                            // (1.114.3) the test light: does the path light the mist at all?
                             var testing = p.spellTestUntilMs > Environment.TickCount64;
                             if (ImGui.Button(testing ? "Test light on (10 s)##fogspelltest" : "Test: a bright light 3 m ahead (10 s)##fogspelltest") && p.AddonSpells3)
                                 p.spellTestUntilMs = testing ? 0 : Environment.TickCount64 + 10000;
@@ -11294,7 +10386,6 @@ public sealed partial class Plugin : IDalamudPlugin
                                 ImGui.SetNextItemWidth(220);
                                 if (p.AddonPush40)
                                 {
-                                    // (1.114.5) to x40 on a log scale, in the add-on's 32 steps (about 18 % each)
                                     if (Ui.SliderFloat("Push strength##fogpush", ref c.FogSpellPushStrength, 0f, 40f, "x%.2f", ImGuiSliderFlags.Logarithmic))
                                     { c.FogSpellPushStrength = AtmosBridge.PushLogValue(AtmosBridge.PushLogCode(c.FogSpellPushStrength)); changed = true; }
                                 }
@@ -11317,12 +10408,12 @@ public sealed partial class Plugin : IDalamudPlugin
                         }
                         if (ImGui.SmallButton("Reset lamps##fog"))
                         {
-                            c.FogShadeView = false;   // (1.114.1)
+                            c.FogShadeView = false;
                             c.FogSpellLight = Defaults.FogSpellLight; c.FogSpellLightStrength = Defaults.FogSpellLightStrength; c.FogSpellLightCompare = false;
                             c.FogSpellLightView = false; c.FogSpellPush = Defaults.FogSpellPush; c.FogSpellPushStrength = Defaults.FogSpellPushStrength;
                             c.FogSpellPushHeat = Defaults.FogSpellPushHeat; c.FogSpellPushView = false;
                             c.FogLampBright = Defaults.FogLampBright; c.FogLampG = Defaults.FogLampG; c.FogLampNear = Defaults.FogLampNear; c.FogLampShadows = Defaults.FogLampShadows; c.FogGlowBright = Defaults.FogGlowBright; changed = true;
-                            c.FogLampBake = Defaults.FogLampBake;   // (1.18)
+                            c.FogLampBake = Defaults.FogLampBake;
                         }
                         ImGui.Unindent();
                     }
@@ -11334,65 +10425,57 @@ public sealed partial class Plugin : IDalamudPlugin
                     {
                         c.FogShadow = Defaults.FogShadow; c.FogHaze = Defaults.FogHaze; c.FogHazeBright = Defaults.FogHazeBright; c.FogHazeG = Defaults.FogHazeG; c.FogHazeAmbient = Defaults.FogHazeAmbient; c.FogReach = Defaults.FogReach;
                         c.FogHistory = Defaults.FogHistory; c.FogQuality = Defaults.FogQuality; c.FogCompare = Defaults.FogCompare; c.FogDebug = Defaults.FogDebug; changed = true;
-                        c.FogHazeSunColour = Defaults.FogHazeSunColour; c.FogHazeSunColourStrength = Defaults.FogHazeSunColourStrength;   // (1.195)
+                        c.FogHazeSunColour = Defaults.FogHazeSunColour; c.FogHazeSunColourStrength = Defaults.FogHazeSunColourStrength;
+                        c.FogSkyColour = Defaults.FogSkyColour; c.FogSkyColourStrength = Defaults.FogSkyColourStrength;
                         c.FogLampBright = Defaults.FogLampBright; c.FogLampG = Defaults.FogLampG; c.FogLampNear = Defaults.FogLampNear; c.FogLampShadows = Defaults.FogLampShadows; c.FogGlowBright = Defaults.FogGlowBright;
-                        c.FogShadeView = false;   // (1.114.1)
+                        c.FogShadeView = false;
                         c.FogSpellLight = Defaults.FogSpellLight; c.FogSpellLightStrength = Defaults.FogSpellLightStrength; c.FogSpellLightCompare = false;
                         c.FogSpellLightView = false; c.FogSpellPush = Defaults.FogSpellPush; c.FogSpellPushStrength = Defaults.FogSpellPushStrength;
                         c.FogSpellPushHeat = Defaults.FogSpellPushHeat; c.FogSpellPushView = false;
-                        // (1.18) every new setting to its default: the fixes on; the unfogged smoke off, its amounts, test view and lists cleared
                         c.FogHistoryClamp = Defaults.FogHistoryClamp; c.FogClampWidth = Defaults.FogClampWidth; c.FogMissSamples = Defaults.FogMissSamples; c.FogJumpTest = Defaults.FogJumpTest; c.FogJumpMetres = Defaults.FogJumpMetres; c.FogJumpDegrees = Defaults.FogJumpDegrees;
                         c.FogSmooth = Defaults.FogSmooth; c.FogLampBake = Defaults.FogLampBake;
                         c.FogSmokeLit = Defaults.FogSmokeLit; c.FogSmokeLamps = Defaults.FogSmokeLamps; c.FogSmokeShade = Defaults.FogSmokeShade; c.FogSmokeOwnNight = Defaults.FogSmokeOwnNight; c.FogSmokeView = Defaults.FogSmokeView;
-                        c.SceneryFxLit = Defaults.SceneryFxLit; c.SceneryFxStrength = Defaults.SceneryFxStrength; c.SceneryFxView = Defaults.SceneryFxView; c.SceneryFxCompare = Defaults.SceneryFxCompare;   // (1.76 WF)
+                        c.SceneryFxLit = Defaults.SceneryFxLit; c.SceneryFxStrength = Defaults.SceneryFxStrength; c.SceneryFxView = Defaults.SceneryFxView; c.SceneryFxCompare = Defaults.SceneryFxCompare;
                         c.FogSmokeDeny = ""; c.FogSmokeAllow = "";
-                        c.FogGlowFade = Defaults.FogGlowFade; c.FogGlowStrength = Defaults.FogGlowStrength; c.FogGlowNever = ""; c.FogDustFog = Defaults.FogDustFog;   // (1.56 X)
-                        c.FogSmokeSelf = Defaults.FogSmokeSelf; c.FogSmokeSelfStrength = Defaults.FogSmokeSelfStrength;   // (1.168)
-                        c.FogThinSkip = Defaults.FogThinSkip; c.FogThinBelow = Defaults.FogThinBelow;   // (1.57 R)
+                        c.FogGlowFade = Defaults.FogGlowFade; c.FogGlowStrength = Defaults.FogGlowStrength; c.FogGlowNever = ""; c.FogDustFog = Defaults.FogDustFog;
+                        c.FogSmokeSelf = Defaults.FogSmokeSelf; c.FogSmokeSelfStrength = Defaults.FogSmokeSelfStrength;
+                        c.FogThinSkip = Defaults.FogThinSkip; c.FogThinBelow = Defaults.FogThinBelow;
                         ResetFogWeather(c);
                     }
                     if (ImGui.IsItemHovered()) Ui.Tip("Puts the fog's settings back to their defaults, including smoke lit by the fog (off) and its \"Never light\" and "
-                        + "\"Also light\" lists (emptied: copy them first).");   // (1.18)
+                        + "\"Also light\" lists (emptied: copy them first).");
                 }
                 ImGui.Unindent();
             }
-            // ((1.145) the game's snowflakes, (1.141) our falling snow, (1.149) our falling rain: the Rain and Snow pages since 1.156)
-            // ((1.104.6) the weather's changes, overcast light, clouds, weather layers and wind: the Sky & Fog tab, DrawSkyWeather)
             return changed;
         }
 
-        // (1.104.6) the Sky & Fog tab: what was at the Sky & Fog tab's end, and the air (trees, grass, gusts, motes) from its fog
-        // section; each a section that folds (open at first)
         private static bool DrawSkyWeather(Plugin p, Configuration c)
         {
             var changed = false;
-            if (Ui.Pg("weather")) { Ui.Heading("Weather changes##sky"); changed |= DrawWeatherRamp(p, c); }   // (1.80.1 WX)
-            if (Ui.Pg("weather")) { changed |= DrawOvercast(p, c); }   // (plugin 1.32)
-            if (Ui.Pg("sky")) { Ui.Heading("Clouds##sky"); changed |= DrawSunMoonGaps(p, c) | DrawClouds(p, c); }   // (plugin 1.48; (1.111) the sun and moon through gaps first)
-            if (Ui.Pg("weather")) { changed |= DrawWeatherLayers(p, c); }   // (plugin 1.50)
-            if (Ui.Pg("air")) { changed |= DrawWind(p, c); }   // (1.62 W)
-            if (Ui.Pg("air")) { changed |= DrawAir(p, c); }   // (1.95)
+            if (Ui.Pg("weather")) { Ui.Heading("Weather changes##sky"); changed |= DrawWeatherRamp(p, c); }
+            if (Ui.Pg("weather")) { changed |= DrawOvercast(p, c); }
+            if (Ui.Pg("sky")) { Ui.Heading("Clouds##sky"); changed |= DrawSunMoonGaps(p, c) | DrawClouds(p, c); }
+            if (Ui.Pg("weather")) { changed |= DrawWeatherLayers(p, c); }
+            if (Ui.Pg("air")) { changed |= DrawWind(p, c); }
+            if (Ui.Pg("air")) { changed |= DrawAir(p, c); }
             return changed;
         }
 
-        // (plugin 0.94, add-on 0.99) fog stages 3 and 4 (the defaults; the stage switches themselves stay as they are)
         private static void ResetFogWeather(Configuration c)
         {
-            // (1.24) from the defaults (the arrays copied: the sliders write into them)
             c.FogWeatherFog = (float[])Defaults.FogWeatherFog.Clone();
             c.FogWeatherHaze = (float[])Defaults.FogWeatherHaze.Clone();
             c.FogWeatherMist = (float[])Defaults.FogWeatherMist.Clone();
             c.FogMorningMist = Defaults.FogMorningMist; c.FogMistHeight = Defaults.FogMistHeight; c.FogMistLevel = Defaults.FogMistLevel; c.FogMistFlight = Defaults.FogMistFlight;
-            // (1.57 R) rolling mist, low ground
             c.FogRolling = Defaults.FogRolling; c.FogRollStrength = Defaults.FogRollStrength; c.FogRollSize = Defaults.FogRollSize; c.FogRollSpeed = Defaults.FogRollSpeed;
             c.FogPools = Defaults.FogPools; c.FogPoolStrength = Defaults.FogPoolStrength; c.FogPoolFill = Defaults.FogPoolFill; c.FogPoolWater = Defaults.FogPoolWater; c.FogPoolReach = Defaults.FogPoolReach;
-            c.FogPoolsTerrain = Defaults.FogPoolsTerrain;   // (1.85.0 MT)
-            c.FogPoolsFloors = Defaults.FogPoolsFloors; c.FogPoolsFloorsSecond = Defaults.FogPoolsFloorsSecond;   // (1.94 CF)
-            // (1.80 FM) the mist's fluid
+            c.FogPoolsTerrain = Defaults.FogPoolsTerrain;
+            c.FogPoolsFloors = Defaults.FogPoolsFloors; c.FogPoolsFloorsSecond = Defaults.FogPoolsFloorsSecond;
             c.FogFluid = Defaults.FogFluid; c.FogFluidStrength = Defaults.FogFluidStrength; c.FogFluidClose = Defaults.FogFluidClose; c.FogFluidCurl = Defaults.FogFluidCurl;
-            c.FogFluidSize = Defaults.FogFluidSize; c.FogFluidEdgeSoft = Defaults.FogFluidEdgeSoft;   // (plugin 1.121)
+            c.FogFluidSize = Defaults.FogFluidSize; c.FogFluidEdgeSoft = Defaults.FogFluidEdgeSoft;
             c.FogFluidView = Defaults.FogFluidView;
-            c.FogFluidScenery = Defaults.FogFluidScenery; c.FogFluidBanks = Defaults.FogFluidBanks; c.FogFine = Defaults.FogFine;   // (1.81 FM)
+            c.FogFluidScenery = Defaults.FogFluidScenery; c.FogFluidBanks = Defaults.FogFluidBanks; c.FogFine = Defaults.FogFine;
             c.FogFineDensity = Defaults.FogFineDensity; c.FogFineHeight = Defaults.FogFineHeight; c.FogFineWisps = Defaults.FogFineWisps;
             c.FogFineBright = Defaults.FogFineBright; c.FogFineCompare = Defaults.FogFineCompare;
             c.FogDrift = Defaults.FogDrift; c.FogDriftSize = Defaults.FogDriftSize; c.FogDriftSpeed = Defaults.FogDriftSpeed; c.FogOwnWind = Defaults.FogOwnWind; c.FogWindDir = Defaults.FogWindDir; c.FogWindSpeed = Defaults.FogWindSpeed;
@@ -11408,9 +10491,6 @@ public sealed partial class Plugin : IDalamudPlugin
             return r;
         }
 
-        // ((1.207.4, the window's clean-up: the sample page) one heading per part, in place of everything nested under the first box:
-        // the parts after it are greyed out while it's off, and each part's own settings show while its box is ticked. Tooltips cut
-        // to what each does and its cost)
         private static bool DrawFogWeather(Plugin p, Configuration c)
         {
             var changed = false;
@@ -11418,7 +10498,6 @@ public sealed partial class Plugin : IDalamudPlugin
             c.FogWeatherHaze = FogArray(c.FogWeatherHaze, 1f);
             c.FogWeatherMist = FogArray(c.FogWeatherMist, 0f);
 
-            // ---------------------------------------------------------------------------------------- the weather's fog
             Ui.Heading("Weather fog and mist##mistpage");
             changed |= Ui.Checkbox("The weather's fog, ground mist and drifting fog##fog", ref c.FogWeather);
             if (ImGui.IsItemHovered()) Ui.Tip("The weather sets how thick the haze and ground mist are, and they drift with the wind.\n"
@@ -11455,7 +10534,6 @@ public sealed partial class Plugin : IDalamudPlugin
                 Ui.TreePop();
             }
 
-            // ---------------------------------------------------------------------------------------- the ground mist
             Ui.Heading("Ground mist##mistpage");
             changed |= Ui.SliderFloat("Morning mist (per km)##fog", ref c.FogMorningMist, 0f, 200f, "%.0f");
             if (ImGui.IsItemHovered()) Ui.Tip("Extra ground mist at dawn, in every weather (Eorzea time 4:00 to 9:00, thickest around 6:00).");
@@ -11466,7 +10544,6 @@ public sealed partial class Plugin : IDalamudPlugin
             changed |= Ui.Checkbox("Keep the mist under you while flying##fog", ref c.FogMistFlight);
             if (ImGui.IsItemHovered()) Ui.Tip("While flying, the mist stays on the ground instead of fading out.");
 
-            // ---------------------------------------------------------------------------------------- drifting
             Ui.Heading("Drifting##mistpage");
             changed |= Ui.SliderFloat("Drifting##fog", ref c.FogDrift, 0f, 1f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("How much the haze and mist break into drifting patches. 0 is even; 1 leaves clear gaps between "
@@ -11474,7 +10551,7 @@ public sealed partial class Plugin : IDalamudPlugin
             changed |= Ui.SliderFloat("Patch size (m)##fog", ref c.FogDriftSize, 5f, 150f, "%.0f");
             changed |= Ui.SliderFloat("Drift speed (x the wind)##fog", ref c.FogDriftSpeed, 0f, 5f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("1 moves with the game's wind.");
-            if (ShowRetired)   // (1.133) hidden: retired, stays off
+            if (ShowRetired)
             {
                 changed |= Ui.Checkbox("Your own wind##fog", ref c.FogOwnWind);
                 if (c.FogOwnWind)
@@ -11486,10 +10563,8 @@ public sealed partial class Plugin : IDalamudPlugin
                 }
             }
 
-            // (1.57 R) rolling mist; mist that gathers in low ground and over water (need add-on 1.57)
             if (p.AddonMinorNow >= FogRollAddonMinor)
             {
-                // ------------------------------------------------------------------------------------ rolling mist
                 Ui.Heading("Rolling mist##mistpage");
                 changed |= Ui.Checkbox("Rolling mist##fogroll", ref c.FogRolling);
                 if (ImGui.IsItemHovered()) Ui.Tip("The mist lies in large, slow banks that heave and drift.\nCost: small.");
@@ -11504,7 +10579,6 @@ public sealed partial class Plugin : IDalamudPlugin
                     ImGui.Unindent();
                 }
 
-                // ------------------------------------------------------------------------------------ low ground and water
                 Ui.Heading("Mist in low ground and over water##mistpage");
                 changed |= Ui.Checkbox("Mist gathers in low ground and over water##fogpool", ref c.FogPools);
                 if (ImGui.IsItemHovered()) Ui.Tip("Mist also fills hollows, valley floors and the water's surface.\nCost: three small passes, 1.3 MB.");
@@ -11520,21 +10594,18 @@ public sealed partial class Plugin : IDalamudPlugin
                     if (ImGui.IsItemHovered()) Ui.Tip("Larger finds wide valleys; smaller finds small dips.");
                     if ((p.atmos.Fog157Status & 1u) != 0)
                         ImGui.TextDisabled((p.atmos.Fog157Status & 4096u) != 0 ? "Water: square by square (the add-on is marking it)." : "Water: one height for now (no water marked on this map yet, or the add-on is before 1.85.2).");
-                    // (1.85.0 MT) the ground from the zone's terrain
                     if (p.AddonMinorNow >= MistTerrain.AddonMinor)
                     {
                         changed |= Ui.Checkbox("Its ground from the zone's terrain##fogpool", ref c.FogPoolsTerrain);
                         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Far mist stays put as slopes come into view.\nCost: 0.5 MB.");
                         if (c.FogPoolsTerrain && p.mistTerrain.Line() is { Length: > 0 } mtl)
                         {
-                            // (the add-on's word: the 1.57 status bit 11, the terrain bound for this frame's map)
                             ImGui.PushTextWrapPos(0f);
                             ImGui.TextDisabled(mtl + ((p.atmos.Fog157Status & 2048u) != 0 ? " The add-on is using it." : p.mistTerrain.Sent ? " The add-on isn't using it (yet)." : ""));
                             ImGui.PopTextWrapPos();
                         }
                     }
                     else ImGui.TextDisabled($"Its ground from the zone's terrain: needs the ReShade add-on 1.85 (this one is 1.{p.AddonMinorNow % 100:00}).");
-                    // (1.94 CF) the floors from the game's collision
                     changed |= Ui.Checkbox("Its ground from the game's collision##fogpool", ref c.FogPoolsFloors);
                     if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("The mist sits on the same floors from every view.\nCost: up "
                         + "to 0.25 ms while it gathers, then nothing.");
@@ -11554,10 +10625,8 @@ public sealed partial class Plugin : IDalamudPlugin
                 if (rl.Length > 0) ImGui.TextDisabled(rl);
             }
 
-            // (1.80 FM) the mist moves round you (needs add-on 1.80)
             if (p.AddonMinorNow >= FogFluidAddonMinor)
             {
-                // ------------------------------------------------------------------------------------ the mist moves round you
                 Ui.Heading("Mist that moves round you##mistpage");
                 changed |= Ui.Checkbox("The mist moves round you (fluid)##fogfm", ref c.FogFluid);
                 if (ImGui.IsItemHovered()) Ui.Tip("Walking through the mist opens a trail that curls closed behind you. Paused in GPose.\n"
@@ -11570,12 +10639,10 @@ public sealed partial class Plugin : IDalamudPlugin
                     changed |= Ui.SliderFloat("Closes again after (s)##fogfm", ref c.FogFluidClose, 3f, 60f, "%.0f");
                     changed |= Ui.SliderFloat("Curl##fogfm", ref c.FogFluidCurl, 0f, 1f, "%.2f");
                     if (ImGui.IsItemHovered()) Ui.Tip("How much the trail's edges roll into swirls. 0 is smooth.\nCost: tiny.");
-                    // (plugin 1.121, his ask) the window's size and its edge
                     changed |= Ui.SliderFloat("Size##fogfm", ref c.FogFluidSize, 1f, 2f, "%.2f x", ImGuiSliderFlags.None);
                     if (ImGui.IsItemHovered()) Ui.Tip("How far round you the mist moves (1 is 48 m across).\nCost: none; larger is a little softer.");
                     changed |= Ui.SliderFloat("Edge softness##fogfm", ref c.FogFluidEdgeSoft, 0f, 1f, "%.2f");
                     if (ImGui.IsItemHovered()) Ui.Tip("How gently the moving mist blends into the still mist at its edge.");
-                    // (1.81 FM) stage 2 (needs add-on 1.81)
                     if (p.AddonMinorNow >= FogFluid2AddonMinor)
                     {
                         changed |= Ui.Checkbox("The scenery blocks the air##fogfm2", ref c.FogFluidScenery);
@@ -11592,7 +10659,6 @@ public sealed partial class Plugin : IDalamudPlugin
                 var fl2 = FogFluid2StatusText(p, c, p.atmos);
                 if (fl2.Length > 0) ImGui.TextDisabled(fl2);
 
-                // ------------------------------------------------------------------------------------ fine ground fog
                 if (p.AddonMinorNow >= FogFluid2AddonMinor)
                 {
                     Ui.Heading("Fine ground fog##mistpage");
@@ -11610,7 +10676,6 @@ public sealed partial class Plugin : IDalamudPlugin
                         changed |= Ui.SliderFloat("Wisps##fogfine", ref c.FogFineWisps, 0f, 1f, "%.2f");
                         if (ImGui.IsItemHovered()) Ui.Tip("0 is smooth; 1 is strong wisps with clear gaps.\nCost: tiny.");
                         changed |= Ui.SliderFloat("Brightness##fogfine", ref c.FogFineBright, 0.25f, 3f, "x%.2f");
-                        // (1.107) its march at half size
                         ImGui.BeginDisabled(p.AddonMinorNow < FogFineHalfAddonMinor);
                         changed |= Ui.Checkbox("At half size (faster)##fogfine", ref c.FogFineHalf);
                         ImGui.EndDisabled();
@@ -11624,10 +10689,8 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.EndDisabled();
             if (ImGui.SmallButton("Reset the weather's fog##fog")) { var keep = c.FogGameShafts; ResetFogWeather(c); c.FogGameShafts = keep; changed = true; }
 
-            // ---------------------------------------------------------------------------------------- sand and snow, the game's shafts
-            changed |= DrawDust(p, c);   // (1.89) sand and snow on the wind
+            changed |= DrawDust(p, c);
             Ui.Heading("The game's own fog##mistpage");
-            // ((1.104.6) the air (trees sway more, the game's wind for the dust, motes): the Sky & Fog tab)
             changed |= Ui.SliderFloat("The game's own sun shafts##fog", ref c.FogGameShafts, 0f, 1f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("Turns down the game's flat sun shafts, which double up with Lightwarden's. 1 as they are, 0 off.");
             var line = p.FogWeatherStatusText(c, p.atmos);
@@ -11663,7 +10726,6 @@ public sealed partial class Plugin : IDalamudPlugin
                 else ImGui.TextDisabled($"{a.Status}: game light {a.GameElevation:0} deg, visible sun {a.SkyElevation:0} deg, using {a.UsedElevation:0} deg"
                     + (p.beforeSceneBroken[0] ? " (its step right before the scene render stopped after an error; see the Dalamud log)" : ""));
             }
-            // (1.21.1 sun) the light glides between the game's steps of the sun (the tooltip as the review asked: no promise of a fix)
             changed |= Ui.Checkbox("Smooth the sun's movement", ref c.SmoothSun);
             if (ImGui.IsItemHovered())
                 Ui.Tip("Glides the sun's light between the game's steps instead of jumping, and jumps on big changes.");
@@ -11704,15 +10766,15 @@ public sealed partial class Plugin : IDalamudPlugin
                 if (c.DayNight)
                 {
                     changed |= DayNightRow("World ambient (fill light on everything)", "wamb", ref c.WorldAmbient, ref c.WorldAmbientNight, Defaults.WorldAmbient, Defaults.WorldAmbientNight, wambTip);
-                    NowBeside(c, p.worldAmbientNow);   // (1.73 LX)
+                    NowBeside(c, p.worldAmbientNow);
                     ImGui.TextDisabled(WorldAmbientStatusText(p.bridge, c, p.worldAmbientNow));
                     changed |= DayNightRow("Character fill (extra light on characters only)", "amb", ref c.AmbientStrength, ref c.AmbientStrengthNight, Defaults.AmbientStrength, Defaults.AmbientStrengthNight, fillTip);
-                    NowBeside(c, p.lighting.AmbientStrengthScale);   // (1.73 LX)
+                    NowBeside(c, p.lighting.AmbientStrengthScale);
                     changed |= DayNightRow("Camera light (from your view, on characters only)", "camlight", ref c.CameraLight, ref c.CameraLightNight, Defaults.CameraLight, Defaults.CameraLightNight, camTip);
-                    NowBeside(c, p.camLightNow);   // (1.73 LX)
+                    NowBeside(c, p.camLightNow);
                     ImGui.TextDisabled(CameraLightStatusText(p, c));
-                    changed |= DrawEyes(p, c);     // (1.73 LX)
-                    changed |= DrawFollow(p, c);   // (1.73 LX)
+                    changed |= DrawEyes(p, c);
+                    changed |= DrawFollow(p, c);
                 }
                 else
                 {
@@ -11733,7 +10795,7 @@ public sealed partial class Plugin : IDalamudPlugin
                     ImGui.SameLine();
                     if (ImGui.SmallButton("Reset##camlight")) { c.CameraLight = Defaults.CameraLight; changed = true; }
                     ImGui.TextDisabled(CameraLightStatusText(p, c));
-                    changed |= DrawEyes(p, c);     // (1.73 LX)
+                    changed |= DrawEyes(p, c);
                 }
                 ImGui.SetNextItemWidth(220);
                 changed |= Ui.SliderFloat("Moonlight (the light at night)", ref c.Moonlight, 0f, 2f, "%.2f");
@@ -11741,14 +10803,12 @@ public sealed partial class Plugin : IDalamudPlugin
                     + "(and in dark weather). Lower = darker nights; lamps keep their brightness. 1.00 = the game's.");
                 ImGui.SameLine();
                 if (ImGui.SmallButton("Reset##moon")) { c.Moonlight = Defaults.Moonlight; changed = true; }
-                // (1.8.0) the fake lights at night
                 ImGui.SetNextItemWidth(220);
                 changed |= Ui.SliderFloat("Lights without a lamp, at night##nightlampless", ref c.NightLampLess, 0f, 1f, "%.2f");
                 if (ImGui.IsItemHovered()) Ui.Tip("Placed lights with no lamp at them (street fills, floating glows) at this strength at night. 1 the game's.");
                 ImGui.SameLine();
                 if (ImGui.SmallButton("Reset##nightlampless")) { c.NightLampLess = Defaults.NightLampLess; changed = true; }
                 if (c.NightLampLess < 0.995f) ImGui.TextDisabled(NightDimStatusText(p, c));
-                // (1.34) a light by a glowing piece is that piece's light: left on
                 changed |= Ui.Checkbox("A light by a glowing part keeps its light at night##nightbyglow", ref c.NightKeepByGlow);
                 if (ImGui.IsItemHovered()) Ui.Tip("A light by a lit window keeps its light at night, since it stands in for the window's glow. Needs \"Lamps light the "
                     + "room from their glow\".");
@@ -11759,7 +10819,6 @@ public sealed partial class Plugin : IDalamudPlugin
                         : c.NightLampLess >= 0.995f ? "The night dimming above is at 1.00: nothing is dimmed, so nothing to keep."
                         : $"{p.lampBake.KeptByGlow} light(s) near you kept by a glowing part.");
                 }
-                // (plugin 1.12, add-on 1.12) a light at 0 truly off
                 changed |= Ui.Checkbox("Lights at 0 are truly off##trulyoff", ref c.LightsTrulyOff);
                 if (ImGui.IsItemHovered()) Ui.Tip("A light turned down to 0 also loses its shadow maps and isn't drawn, so it costs nothing. Needs add-on 1.12.");
                 if (c.LightsTrulyOff && p.atmos.TryReadGiLamps(out var tro) && (tro.Status & 32u) != 0)
@@ -11775,7 +10834,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 {
                     var a = p.sunAngle;
                     var sun = float.IsFinite(a.SkyElevation) ? $"sun {a.SkyElevation:0} deg" : "sun position unknown, using the clock";
-                    ImGui.TextDisabled(c.FollowLight && float.IsFinite(p.followRaw) && !p.followCompare   // (1.73 LX)
+                    ImGui.TextDisabled(c.FollowLight && float.IsFinite(p.followRaw) && !p.followCompare
                         ? $"Now {p.nightNow * 100f:0}% night ({sun}); following the light, {p.threeNight * 100f:0}% of the way to your night values: world ambient {p.worldAmbientNow * p.areaAmbientNow:0.00}, character fill {p.lighting.AmbientStrengthScale:0.00}, camera light {p.camLightNow:0.00}"
                         : $"Now {p.nightNow * 100f:0}% night ({sun}): world ambient {p.worldAmbientNow * p.areaAmbientNow:0.00}, character fill {p.lighting.AmbientStrengthScale:0.00}, camera light {p.camLightNow:0.00}");
                 }
@@ -11793,10 +10852,8 @@ public sealed partial class Plugin : IDalamudPlugin
                 }
                 var l = p.lighting;
                 ImGui.TextDisabled($"Game: ambient {l.GameAmbient:0.00}, tint {l.GameTint:0.00}");
-                // the lighting fix's counters (plugins 0.9.2 and 0.28), collapsed (plugin 0.62.x)
             }
-            changed |= DrawBetterNoise(p, c);   // (plugin 1.19)
-            // ((plugin 1.38) the relief and hex tiling: the Water & Surfaces tab since 1.104.6)
+            changed |= DrawBetterNoise(p, c);
             changed |= DrawSceneLights(p, c);
             return changed;
         }
@@ -11808,20 +10865,15 @@ public sealed partial class Plugin : IDalamudPlugin
             "Glowing parts only",
             "Only what's added after the opaque pass",
             "No light buffers (sun, moon and lamps removed)",
-            "Ambient occlusion only (Lightwarden's AO, grey)",   // (1.151, add-on 1.146)
+            "Ambient occlusion only (Lightwarden's AO, grey)",
         };
 
-
-
-
-
-        // the game's placed lights around the camera, a strength per light saved per zone
         private static bool DrawSceneLights(Plugin p, Configuration c)
         {
             var changed = false;
             ImGui.Separator();
             if (!Ui.CollapsingHeader("What lights this place: tests, and the game's placed lights")) return false;
-            if (!Ui.Indexing) p.sceneLightsShown = true;   // ((1.207.4) not from the search's index pass: it starts a scan)
+            if (!Ui.Indexing) p.sceneLightsShown = true;
             var sl = p.sceneLights;
             ImGui.TextWrapped("Tests switch one kind of light off until you untick them (never saved). Tick them one at a time: "
                 + "the one that takes a light away is where that light comes from.");
@@ -11881,7 +10933,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 + "reaches you or the camera, brightest here first. Strength per light, saved for this zone; 1.00 = the game's. "
                 + "A copy of a zone's map (the game plays many quest cutscenes and solo duties in one) uses the zone's.");
             var list = sl.NearList;
-            var zone = p.SettingsZoneNow();   // (1.20.1) the zone whose edits apply here
+            var zone = p.SettingsZoneNow();
             if (zone != p.lightZone)
                 ImGui.TextDisabled($"Here (zone {p.lightZone}) is a copy of {p.ZoneName(zone)}'s map: its light edits apply here, and edits made here are saved for it.");
             ImGui.TextDisabled($"{list.Count} light(s) reach you, {sl.Total} in the scene (scene objects walked: {sl.NodesVisited:N0}, in {sl.LastScanMs:0.00} ms at the last scan).");
@@ -11913,7 +10965,6 @@ public sealed partial class Plugin : IDalamudPlugin
                     if (Ui.Checkbox("shadow##lsh" + e.Key, ref sh)) e.ShadowTest = sh;
                     if (ImGui.IsItemHovered()) Ui.Tip("Test: gives this light the game's character and object shadow flags. Try one lamp first; each renders a shadow map.");
                 }
-                // (1.8.0) dimmed at night (no lamp at it): Keep stores 1.00 for it, so the dimming leaves it; a kept one can go back
                 var zk0 = SceneLights.ZoneKey(zone, e.Key);
                 bool own; float ownV;
                 lock (p.settingsLock) own = c.LightStrength.TryGetValue(zk0, out ownV);
@@ -11968,7 +11019,6 @@ public sealed partial class Plugin : IDalamudPlugin
             return changed;
         }
 
-        // sun and moon light for the part of the zone the camera is in
         private static bool DrawArea(Plugin p, Configuration c)
         {
             var changed = false;
@@ -11979,7 +11029,7 @@ public sealed partial class Plugin : IDalamudPlugin
             if (p.areaKey.Length == 0) { ImGui.TextDisabled("Area lighting: not in the world right now."); return false; }
             ImGui.TextDisabled($"This area: {Area.Label(p.areaSet)}");
             if (ImGui.IsItemHovered()) Ui.Tip(p.areaSet.Length > 0 ? p.areaSet : "No environment set of its own: the zone's outdoor lighting.");
-            changed |= DrawOutdoorAirChoice(p, c, "area");   // (1.132) the zone's own choice for the indoor rule (Indoors.cs)
+            changed |= DrawOutdoorAirChoice(p, c, "area");
             AreaLightSetting? a;
             lock (p.settingsLock) c.AreaLights.TryGetValue(p.areaKey, out a);
             var sun = a?.Sun ?? 1f;
@@ -12010,7 +11060,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 {
                     if (MathF.Abs(sun - 1f) < 0.005f && MathF.Abs(moon - 1f) < 0.005f && MathF.Abs(amb - 1f) < 0.005f && MathF.Abs(fake - 1f) < 0.005f) c.AreaLights.Remove(p.areaKey);
                     else c.AreaLights[p.areaKey] = new AreaLightSetting { Sun = sun, Moon = moon, Ambient = amb, FakeSpec = fake };
-                    p.zoneEditsDirty = true;   // (1.20.1)
+                    p.zoneEditsDirty = true;
                     changed = true;
                 }
                 others = c.AreaLights.Count - (c.AreaLights.ContainsKey(p.areaKey) ? 1 : 0);
@@ -12019,7 +11069,6 @@ public sealed partial class Plugin : IDalamudPlugin
             return changed;
         }
 
-        // (plugin 1.17) the game's shadow maps at Lightwarden's sizes, instead of BetterShadows'
         private static readonly int[] SunMapSizes = { 2048, 4096, 8192, 16384 };
         private static readonly int[] LampMapSizes = { 2048, 4096, 8192, 16384 };
         private static readonly int[] SceneryMapSizes = { 4096, 8192, 16384 };
@@ -12120,7 +11169,7 @@ public sealed partial class Plugin : IDalamudPlugin
             var changed = false;
             if (Ui.Pg("sun"))
             {
-                changed |= DrawShadowMaps(p, c);   // (plugin 1.17)
+                changed |= DrawShadowMaps(p, c);
                 Ui.Heading("Soft sun shadows");
                 Help("Replaces the game's sun shadows on the Weak and Strong Shadow Softening settings: sharp where an object "
                     + "touches the surface, softer the farther it is from what it shadows. Use Weak or Strong in the game's settings; "
@@ -12150,7 +11199,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 changed |= Ui.Checkbox("Denoise soft edges##softshadow", ref c.SoftShadowDenoise);
                 if (ImGui.IsItemHovered()) Ui.Tip("Smooths each soft shadow edge over part of its own width, halving the grain. Needs add-on 0.74.");
                 changed |= Ui.Checkbox("Change the noise every frame (best with DLAA/DLSS/TAA)", ref c.SoftShadowTemporal);
-                if (ShowRefinements)   // (1.197) the public build has no box for this: it follows the look (PublicBuild.cs)
+                if (ShowRefinements)
                 {
                     changed |= Ui.Checkbox("Exact placement##softshadow", ref c.SoftShadowExact);
                     if (ImGui.IsItemHovered()) Ui.Tip("Puts shadows where they really fall on surfaces the sun hits at a shallow angle, without the game's nudge.");
@@ -12175,9 +11224,8 @@ public sealed partial class Plugin : IDalamudPlugin
                         + "self-shadowing.");
                     if (ImGui.SmallButton("Reset bias")) { c.SoftShadowSlopeBias = Defaults.SoftShadowSlopeBias; c.SoftShadowBiasMm = Defaults.SoftShadowBiasMm; c.SoftShadowCasterBias = Defaults.SoftShadowCasterBias; c.SoftShadowCasterBiasWorld = Defaults.SoftShadowCasterBiasWorld; c.SoftShadowCharaLift = Defaults.SoftShadowCharaLift; changed = true; }
                 }
-                if (ShowRefinements)   // (1.197) the public build has no box for this: it follows the look (PublicBuild.cs)
+                if (ShowRefinements)
                 {
-                    // (1.178, add-on 1.167) even soft edges
                     changed |= Ui.Checkbox("Even soft edges##softshadow", ref c.SunEvenEdges);
                     if (ImGui.IsItemHovered()) Ui.Tip("Makes a soft shadow edge one even ramp from shadow to sun, instead of a dark core with a band round it. Soft "
                         + "edges look a little lighter.\nCost: none.");
@@ -12195,9 +11243,8 @@ public sealed partial class Plugin : IDalamudPlugin
                 ImGui.SameLine();
                 ImGui.SetNextItemWidth(160);
                 changed |= Ui.SliderFloat("Strength##microshadow", ref c.MicroShadowStrength, 0f, 1f, "%.2f");
-                if (ShowRefinements)   // (1.196) the public build has no box for this: it follows the look (PublicBuild.cs)
+                if (ShowRefinements)
                 {
-                    // (1.194, add-on 1.185; the sun shadows' audit S-J) micro-shadowing after the denoiser's filter
                     if (c.MicroShadows)
                     {
                         ImGui.Indent();
@@ -12221,7 +11268,6 @@ public sealed partial class Plugin : IDalamudPlugin
                     }
                 }
 
-                // right after Soft sun shadows, which they're part of (plugin 0.62.x: they came after Lamp shadows)
                 Ui.Heading("Contact shadows (part of the sun shadow)");
                 Help("Small shadows where things touch (fingers, straps, hair against skin), computed from the game's depth "
                     + "inside the sun shadow, so they only block sunlight and not the fill light. Replaces the FFXIV Contact Shadows "
@@ -12234,11 +11280,10 @@ public sealed partial class Plugin : IDalamudPlugin
                 changed |= Ui.SliderFloat("Object thickness (m)##contact", ref c.SunContactThickness, 0.02f, 0.5f, "%.2f");
                 if (ImGui.IsItemHovered()) Ui.Tip("How thick things in front of the ray are assumed to be. Lower if thin objects cast shadows that are too long.");
                 changed |= DrawContactByDistance(p, "contact", ref c.SunContactByDistance, ref c.SunContactShare);
-                changed |= DrawRealThickness(p, c);   // (1.46)
+                changed |= DrawRealThickness(p, c);
                 changed |= Ui.SliderFloat("Max distance (m)##contact", ref c.SunContactMaxDistance, 5f, 150f, "%.0f");
-                if (ShowRefinements)   // (1.197) the public build has no box for this: it follows the look (PublicBuild.cs)
+                if (ShowRefinements)
                 {
-                    // (plugin 1.165, add-on 1.155) the steps closer together near the start
                     if (p.AddonMinorNow < ShadowReviewAddonMinor) ImGui.BeginDisabled();
                     changed |= Ui.Checkbox("Finer near the contact##contactfine", ref c.SunContactFine);
                     if (p.AddonMinorNow < ShadowReviewAddonMinor) ImGui.EndDisabled();
@@ -12264,7 +11309,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 ImGui.TextDisabled(AoStatusText(p.bridge, c.Ao && c.Enabled));
                 changed |= Ui.Checkbox("Lightwarden ambient occlusion", ref c.Ao);
                 changed |= Ui.SliderFloat("Radius (m)##ao", ref c.AoRadius, 0.1f, 5f, "%.2f");
-                changed |= Ui.SliderFloat("Amount##ao", ref c.AoAmount, 0f, 4f, "%.2f");   // ((1.207.3) to 4, was 2)
+                changed |= Ui.SliderFloat("Amount##ao", ref c.AoAmount, 0f, 4f, "%.2f");
                 if (ImGui.IsItemHovered()) Ui.Tip("Above 1 it gets darker along a curve (2: the AO squared, 4: to the fourth power). "
                     + "0 = only the game's AO, scaled by the slider below.\nCost: none at any setting.");
                 changed |= Ui.SliderFloat("Keep game AO##ao", ref c.AoGame, 0f, 1f, "%.2f");
@@ -12275,9 +11320,8 @@ public sealed partial class Plugin : IDalamudPlugin
                 changed |= Ui.SliderFloat("Ignore shallow creases (degrees)##ao", ref c.AoCrease, 0f, 15f, "%.1f");
                 if (ImGui.IsItemHovered()) Ui.Tip("Anything rising less than this angle over a surface hides nothing of it, so the AO doesn't draw seams along shallow "
                     + "creases. 6 to start; 0 off.\nCost: none.");
-                if (ShowRefinements)   // (1.197) the public build has no box for this: it follows the look (PublicBuild.cs)
+                if (ShowRefinements)
                 {
-                    // (1.151, add-on 1.146) smoother AO on characters
                     changed |= Ui.Checkbox("Smoother AO on characters##ao", ref c.AoSmoothChara);
                     if (ImGui.IsItemHovered()) Ui.Tip("On characters, the AO follows the smooth surface the game shades with, so the model's triangles don't show on faces "
                         + "and arms. Contact shade is kept.\nCost: next to nothing. Needs add-on 1.146.");
@@ -12289,7 +11333,6 @@ public sealed partial class Plugin : IDalamudPlugin
                             + "the smoother way. Costs nothing.");
                         ImGui.Unindent();
                     }
-                    // (1.207.3) smoother AO on the ground
                     changed |= Ui.Checkbox("Smoother AO on the ground##ao", ref c.AoSmoothGround);
                     if (ImGui.IsItemHovered()) Ui.Tip("AO on the ground leans to the smooth surface the game shades it with, so big terrain triangles don't show as "
                         + "patches.\nCost: small.");
@@ -12303,7 +11346,6 @@ public sealed partial class Plugin : IDalamudPlugin
                             + "the smoother way. Costs nothing.");
                         ImGui.Unindent();
                     }
-                    // (1.208.0, his ask) the AO's strength on grass and on leaves (held back: AoFoliageShown)
                     if (AoFoliageShown)
                     {
                     ImGui.BeginDisabled(p.AddonMinorNow < AoFoliageAddon);
@@ -12334,25 +11376,19 @@ public sealed partial class Plugin : IDalamudPlugin
                     ImGui.EndCombo();
                 }
                 changed |= Ui.Checkbox("Smooth (edge-aware filter)##ao", ref c.AoFilter);
-                if (ShowRetired)   // (1.133) hidden: retired, stays off
+                if (ShowRetired)
                 {
                     changed |= Ui.Checkbox("Steadier over time##ao", ref c.AoTemporal);
                     if (ImGui.IsItemHovered()) Ui.Tip("Blends each frame's AO with the last ones: steadier, with more detail. Contact shadows under fast movers can lag a "
                         + "frame. Needs add-on 0.92.");
                 }
-                // ((1.22 prune) "Bent normals (fill light from the open side)" with Bend, Reflections, Compare and its status (plugin 0.89): parked)
                 if (ImGui.SmallButton("Reset AO")) { c.AoRadius = Defaults.AoRadius; c.AoAmount = Defaults.AoAmount; c.AoThickness = Defaults.AoThickness; c.AoCrease = Defaults.AoCrease; c.AoFade = Defaults.AoFade; c.AoQuality = Defaults.AoQuality; c.AoMode = Defaults.AoMode; c.AoFilter = Defaults.AoFilter; c.AoGame = Defaults.AoGame; c.AoTemporal = Defaults.AoTemporal; changed = true; }
-                // ((1.104.6) capsule shadows' options hidden: the feature stays (its settings as they were; off by default), and the
-                // characters' capsules are still sent for the ripples, wakes and bow waves. DrawCapsules is kept, uncalled)
             }
             return changed;
         }
 
-
-
         private static readonly string[] LampShadowKinds = { "Scenery and characters", "Characters only" };
 
-        // the game's own lamp shadows, switched on for the lamps that light the spot around you most
         private static bool DrawLampShadows(Plugin p, Configuration c)
         {
             var changed = false;
@@ -12412,7 +11448,6 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.SameLine();
             if (ImGui.SmallButton("Reset##lampsh")) { c.LampShadowCount = Defaults.LampShadowCount; c.LampShadowKind = Defaults.LampShadowKind; c.LampShadowMaxRange = Defaults.LampShadowMaxRange; c.LampShadowClearance = Defaults.LampShadowClearance; c.LampFixtureAuto = Defaults.LampFixtureAuto; c.LampFixtureClear = Defaults.LampFixtureClear; changed = true; }
             ImGui.TextDisabled(LampShadowStatusText(p, c));
-            // (1.8.0) baked lamp shadows
             ImGui.Spacing();
             changed |= Ui.Checkbox("Baked shadows for every lamp##lampbake", ref c.LampBake);
             if (ImGui.IsItemHovered()) Ui.Tip("Every lamp near you gets scenery shadows baked once from the zone's shapes, so they never switch on and off.\nCost: a "
@@ -12429,13 +11464,11 @@ public sealed partial class Plugin : IDalamudPlugin
                 changed |= Ui.Checkbox("Lights without a lamp too##lampbake", ref c.LampBakeNoLamp);
                 if (ImGui.IsItemHovered()) Ui.Tip("Lights with no lamp near them (art-directed light, or a lamp built into a wall) get baked "
                     + "shadows from where the light is. Off: they light as the game does.");
-                // (plugin 1.11, add-on 1.11) cut-outs
                 changed |= Ui.Checkbox("Leaves, fences and lattices: their shapes##lampbakecut", ref c.LampBakeCutOuts);
                 if (ImGui.IsItemHovered()) Ui.Tip("Leaves, fences and lattices cast the shadow of what you see, with light through the gaps. Lamps are baked again when "
                     + "this changes.");
                 if (c.LampBakeCutOuts && p.atmos.AddonMinor < LampBake.CutAddonMinor)
                     ImGui.TextDisabled("This needs the ReShade add-on 1.11 (it's older: they cast nothing).");
-                // (plugin 1.37) the ground
                 changed |= Ui.Checkbox("The ground casts too (terrain)##lampbaketerrain", ref c.LampBakeTerrain);
                 if (ImGui.IsItemHovered()) Ui.Tip("Outdoors, the terrain casts in the baked lamp shadows too, so light doesn't pass through hills. More to bake on "
                     + "entering a zone; nothing per frame.");
@@ -12460,9 +11493,8 @@ public sealed partial class Plugin : IDalamudPlugin
                 }
                 if (ImGui.IsItemHovered()) Ui.Tip("Each baked lamp's shadow map, texels per side of its cube: 512 is about 2 cm at 5 m. 1024 takes four "
                     + "times the memory (12 MB a lamp), so only the nearest 26 or so fit. Lamps are baked again when this changes.");
-                if (ShowRefinements)   // (1.196) the public build has no box for this: it follows the look (PublicBuild.cs)
+                if (ShowRefinements)
                 {
-                    // (1.195, add-on 1.186; the lamps' audit L-K)
                     changed |= Ui.Checkbox("Shadows closer to what casts them##lampbakecloser", ref c.LampBakeCloser);
                     if (ImGui.IsItemHovered()) Ui.Tip("Baked lamp shadows start closer to the foot of what casts them. Watch for speckles on floors far from a "
                         + "lamp.\nCost: none to speak of.");
@@ -12485,7 +11517,6 @@ public sealed partial class Plugin : IDalamudPlugin
                 ImGui.SameLine();
                 changed |= Ui.Checkbox("Baked only (grey)##lampbake", ref c.LampBakeView);
                 ImGui.TextDisabled(LampBakeStatusText(p, c));
-                // the light nearest where the camera looks: its kind and an override (per zone)
                 p.lampBake.CopyOverlay(p.lampBakeOverlay);
                 var look = p.haveSnapshot ? p.current.CameraLookAt : Vector3.Zero;
                 var best = -1;
@@ -12500,7 +11531,7 @@ public sealed partial class Plugin : IDalamudPlugin
                     var o = p.lampBakeOverlay[best];
                     ImGui.TextUnformatted($"Light nearest where you look ({bestD:0.0} m): {LampBake.KindName(o.Kind)}, " +
                         (p.lampBake.IsClosedIn(o.Key) ? "closed in by the shapes around it: left to the game (Always bakes it anyway)." : o.Baked ? "baked." : "not baked."));
-                    var zk = SceneLights.ZoneKey(p.SettingsZoneNow(), o.Key);   // (1.20.1: a copy's go to the zone it copies)
+                    var zk = SceneLights.ZoneKey(p.SettingsZoneNow(), o.Key);
                     int ov;
                     lock (p.settingsLock) ov = c.LampBakeOverride.TryGetValue(zk, out var v) ? v : 0;
                     if (ImGui.RadioButton("Auto##lampbakeov", ov == 0)) { lock (p.settingsLock) c.LampBakeOverride.Remove(zk); p.zoneEditsDirty = true; changed = true; }
@@ -12512,7 +11543,6 @@ public sealed partial class Plugin : IDalamudPlugin
                 }
                 ImGui.Unindent();
             }
-            // (1.8.0) the cost limit for lamp-heavy places
             ImGui.SetNextItemWidth(220);
             changed |= Ui.SliderInt("Soft lookups for the nearest##lampcost", ref c.LampSoftNearest, 0, 32, c.LampSoftNearest == 0 ? "every lamp" : "%d lamps");
             if (ImGui.IsItemHovered()) Ui.Tip("Only the nearest lamps get soft lookups; the rest get the game's cheaper one. 0 every lamp. Needs add-on 1.8.");
@@ -12561,7 +11591,6 @@ public sealed partial class Plugin : IDalamudPlugin
                 changed |= Ui.SliderFloat("Object thickness (m)##lampcontact", ref c.LampContactThickness, 0.02f, 0.5f, "%.2f");
                 if (ImGui.IsItemHovered()) Ui.Tip("How thick things in front of the ray are taken to be. Lower if thin objects cast shadows that are too long.");
                 changed |= DrawContactByDistance(p, "lampcontact", ref c.LampContactByDistance, ref c.LampContactShare);
-                // (1.46) the same box as the sun's (one setting for the three marches)
                 ImGui.TextDisabled("Real thickness for characters: " + (c.ContactRealThickness ? "on" : "off") + " (set under the sun's contact shadows); in these shadows: "
                     + (c.ContactRealThickness && c.GiLampsCharaRealThickness ? "on" : "off") + ".");
                 ImGui.SetNextItemWidth(220);
@@ -12585,14 +11614,12 @@ public sealed partial class Plugin : IDalamudPlugin
                 if (ImGui.IsItemHovered()) Ui.Tip("Multiplies the game's own map size. x16 puts nearly every lamp at the maximum.");
                 ImGui.SameLine();
                 if (ImGui.SmallButton("Reset##lampgamesize")) { c.LampGameMapScale = Defaults.LampGameMapScale; changed = true; }
-                // (1.13.1) the budget
                 ImGui.SetNextItemWidth(220);
                 changed |= Ui.SliderFloat("Budget##lampgamebudget", ref c.LampGameMapBudget, LampMapBudgetMin, LampMapBudgetMax, "%.0f million pixels", ImGuiSliderFlags.Logarithmic);
                 if (ImGui.IsItemHovered()) Ui.Tip("The most extra map area added each frame, nearest lamp first. Too much in a crowd can crash the GPU; 512 is about two "
                     + "lamps.");
                 ImGui.SameLine();
                 if (ImGui.SmallButton("Reset##lampgamebudget")) { c.LampGameMapBudget = Defaults.LampGameMapBudget; changed = true; }
-                // (1.37) by size on screen
                 changed |= Ui.Checkbox("Share it out by each lamp's size on screen##lampbyshare", ref c.LampMapByShare);
                 if (ImGui.IsItemHovered()) Ui.Tip("The budget serves the lamp taking the most screen first, not simply the nearest. No cost.");
                 changed |= Ui.Checkbox("Also in GPose and cutscenes (lift the game's 512-pixel limit)##lampcap", ref c.LampLiftGposeCap);
@@ -12613,7 +11640,7 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.SameLine();
             if (ImGui.SmallButton("Reset##lampmirror")) { c.LampSharperMaps = Defaults.LampSharperMaps; changed = true; }
             ImGui.TextDisabled(LampSharperStatusText(p, c));
-            if (ShowRefinements)   // (1.197) the public build has no box for this: it follows the look (PublicBuild.cs)
+            if (ShowRefinements)
             {
                 changed |= Ui.Checkbox("Characters' own caster offset in lamp shadows##lampchara", ref c.LampCharaOwn);
                 if (ImGui.IsItemHovered()) Ui.Tip("Characters get a smaller push-away in lamp shadow maps, so straps and necklaces keep their shadow.\nCost: none "
@@ -12658,7 +11685,6 @@ public sealed partial class Plugin : IDalamudPlugin
                   + (d10 > 0 ? $", the nearest {d10 / 10f:0.0} m away" : ", lamp distances unknown (picked in the game's order)") + $" ({mb} MB).";
         }
 
-        // (plugin 0.96) characters in lamp shadows: what the add-on did last frame, and the shadowed lights' near planes
         private static string LampCharaStatusText(Plugin p, Configuration c)
         {
             if (!c.LampCharaOwn) return "";
@@ -12679,7 +11705,7 @@ public sealed partial class Plugin : IDalamudPlugin
             var near = p.lampSize.MinCharNear;
             if (near > 0f && near < 0.05f)
             {
-                var stepMm = 4f / (near * 65535f) * 1000f;   // one 16-bit depth step at 2 m
+                var stepMm = 4f / (near * 65535f) * 1000f;
                 text += $" A shadowed light's map starts {near * 100f:0.#} cm from it ({p.lampSize.ShallowNear} such light(s); Brio starts its lights at 1 cm): "
                     + $"its depth steps are about {stepMm:0} mm at 2 m, too coarse for these shadows. In Brio, raise it in the light's "
                     + "Advanced Shadows Settings: Shadow Plane Near 0.2 to 0.5 (nothing nearer the light than that casts its shadow).";
@@ -12722,7 +11748,6 @@ public sealed partial class Plugin : IDalamudPlugin
                     ? $"; point and line lamps' maps {T(ls.GameMin)}-{T(ls.GameMax)} pixels per face, now {T(ls.NowMin)}-{T(ls.NowMax)}"
                     : $"; point and line lamps' maps {T(ls.GameMin)}-{T(ls.GameMax)} pixels per face";
             if (ls.Skipped > 0) text += $"; {ls.Skipped} left as they were (their atlas is smaller)";
-            // (1.13.1)
             if (ls.BudgetMpx > 0f)
                 text += $"; budget {ls.BudgetUsedMpx:0} of {ls.BudgetMpx:0} million pixels used"
                         + (ls.Budgeted > 0 ? $", {ls.Budgeted} lamp(s) given less than Map size" : "");
@@ -12773,7 +11798,6 @@ public sealed partial class Plugin : IDalamudPlugin
             return s + drawn;
         }
 
-
         private static bool DrawGpuMeter(Plugin p, Configuration c)
         {
             var changed = false;
@@ -12781,7 +11805,6 @@ public sealed partial class Plugin : IDalamudPlugin
             changed |= Ui.Checkbox("Measure##gpumeter", ref c.GpuMeter);
             if (ImGui.IsItemHovered()) Ui.Tip("GPU timestamps round each feature's work every frame, read a few frames later (they never "
                 + "make the GPU wait). Costs next to nothing; off removes even that.");
-            // (plugin 1.26, add-on 1.26: gameplan step 5) the depth pass in one dispatch, and the switch to compare it with the eight
             changed |= Ui.Checkbox("The depth pass in one dispatch##gpumeter", ref c.GiDepthOnePass);
             if (ImGui.IsItemHovered()) Ui.Tip("Makes the shared depth and its pyramid in one dispatch instead of eight; same picture, less GPU time. Needs add-on "
                 + "1.26.");
@@ -12804,7 +11827,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 {
                     for (var i = 0; i < GpuMeterNames.Length; i++)
                     {
-                        if (GpuMeterNames[i].Length == 0) continue;   // ((1.22 prune) a free id: sky occlusion's)
+                        if (GpuMeterNames[i].Length == 0) continue;
                         var ms = b.ProfMs(i);
                         ImGui.TableNextRow();
                         ImGui.TableNextColumn();
@@ -12824,9 +11847,6 @@ public sealed partial class Plugin : IDalamudPlugin
             return changed;
         }
 
-
-
-        // plugin 0.66 + add-on 0.70: CPU time and the frame (the add-on's cpu_time.hpp)
         private static bool DrawCpuMeter(Plugin p, Configuration c)
         {
             var changed = false;
@@ -12834,7 +11854,7 @@ public sealed partial class Plugin : IDalamudPlugin
             changed |= Ui.Checkbox("Measure##cpumeter", ref c.CpuMeter);
             if (ImGui.IsItemHovered()) Ui.Tip("Times Lightwarden's handlers and writes Lightwarden-perf.txt entries for slow seconds (in " + LwData.ShownOrGame + "). Untick it once the frame drops "
                 + "are found.\nThe timing has a cost of its own on the game's drawing thread: two clock reads at each of some 34,000 handler calls a frame, "
-                + "about half a millisecond to a millisecond (estimated). With add-on 1.181 and this off, the handlers keep no notes at all.");   // (1.190)
+                + "about half a millisecond to a millisecond (estimated). With add-on 1.181 and this off, the handlers keep no notes at all.");
             var b = p.bridge;
             if (!c.CpuMeter) { ImGui.Separator(); return changed; }
             if (b == null || b.AddonStatus == 0 || b.AddonMinor < 70)
@@ -12924,7 +11944,6 @@ public sealed partial class Plugin : IDalamudPlugin
             return changed;
         }
 
-        // (plugin 1.19) better noise: one switch for every pass that uses it, in the Lighting page (the passes by hand: Diagnostics)
         private static bool DrawBetterNoise(Plugin p, Configuration c)
         {
             var changed = false;
@@ -12943,7 +11962,6 @@ public sealed partial class Plugin : IDalamudPlugin
             return changed;
         }
 
-        // the passes in the add-on's order (lw_noise::Pass); the last two measured no better with it: off in the add-on's own set
         internal static readonly string[] NoisePassNames =
         {
             "Fog: where in each froxel the sun and the lamps are looked at",
@@ -12953,9 +11971,6 @@ public sealed partial class Plugin : IDalamudPlugin
             "GI glow light's shadows (shared between pixels): the glows picked and the rays' aim",
             "Sun shadows' rays: their steps no longer tied to their turn (measured no better)",
         };
-
-
-
 
     }
 }

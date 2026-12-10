@@ -3,23 +3,16 @@ using Dalamud.Bindings.ImGui;
 
 namespace Lightwarden;
 
-// (plugin 1.51, the optimisation round's step 1) "Measure what each option costs here" (Diagnostics): the plugin's side of the
-// cost sweep (CostSweep.cs: the logic; CostSweepOptions.cs: the list). He stands somewhere steady and presses the button; each
-// frame update feeds the sweep the frame time (the plugin's own clock between two frame updates), the camera and the zone; the
-// sweep changes the settings object directly (the frame update publishes it to the add-on as for any change) and puts every
-// field back. While it runs, SaveConfigNow writes nothing (the change is saved after it ends, with his settings back), the
-// window's controls are greyed out (a banner above them has Stop), and a command, a change of a setting, the zone, a cutscene,
-// GPose, a loading screen or unloading stops it. No add-on change: nothing is gated on the add-on's version.
 public sealed partial class Plugin
 {
     private CostSweep? sweep;
-    private long sweepLastTs;              // Stopwatch ticks at the last frame update
-    private bool sweepAsked;               // the button was pressed: started at the next frame update
-    internal bool SweepParts;              // the window's "every part too" box (not a saved setting)
-    internal string SweepStatus = "";      // the last start's or end's words
-    internal string SweepFile = "";        // the file the last sweep wrote
-    internal SweepResult? SweepLast;       // the last result, for the window's table
-    private string sweepHisJson = "";      // his settings as text when it started (the file's last section; the end's check)
+    private long sweepLastTs;
+    private bool sweepAsked;
+    internal bool SweepParts;
+    internal string SweepStatus = "";
+    internal string SweepFile = "";
+    internal SweepResult? SweepLast;
+    private string sweepHisJson = "";
     private DateTime sweepStarted;
     private uint sweepZone;
     private float sweepGpuLoad = float.NaN;
@@ -42,7 +35,6 @@ public sealed partial class Plugin
         SweepEnded();
     }
 
-    // the rows to try: the main switches, or every part too (the window's box)
     private List<SweepRow> SweepRowsNow()
     {
         var rows = SweepOptions.Rows(config);
@@ -51,7 +43,6 @@ public sealed partial class Plugin
 
     internal int SweepPlanCount() => CostSweep.PlanOf(SweepRowsNow()).Count + (config.Enabled ? 1 : 0);
 
-    // the frame update, right after the camera is read
     private void SweepFrame()
     {
         var now = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -76,12 +67,8 @@ public sealed partial class Plugin
     private SweepView SweepViewNow() => new(haveSnapshot && current.HasLens, current.CameraOrigin, current.CameraLookAt, current.FoV,
         (uint)Client.TerritoryType, state == "Gameplay", state, SweepStopper());
 
-    // ---- (1.51.1) the game's own frame-rate limits (his report of Nov 12, 15:14: "limit frame rate when afk" was on, and a sweep
-    // runs longer than the away timer). Read only: the two game settings through Dalamud's IGameConfig, the away mark from the
-    // player's online status, the focus from Windows. Any of them unreadable: no stop from it (the baseline check in CostSweep
-    // still catches a frame time that jumped).
     [Dalamud.IoC.PluginService] internal static Dalamud.Plugin.Services.IGameConfig GameSettings { get; private set; } = null!;
-    private const uint OnlineStatusAway = 17;   // the OnlineStatus sheet's "Away from Keyboard"
+    private const uint OnlineStatusAway = 17;
 
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern nint GetForegroundWindow();
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint hWnd, out uint processId);
@@ -111,7 +98,7 @@ public sealed partial class Plugin
         try
         {
             var w = GetForegroundWindow();
-            if (w == 0) return true;   // (no foreground window just now: not counted as lost)
+            if (w == 0) return true;
             GetWindowThreadProcessId(w, out var pid);
             return pid == (uint)Environment.ProcessId;
         }
@@ -129,7 +116,6 @@ public sealed partial class Plugin
         return null;
     }
 
-    // the add-on's own numbers (Diagnostics' GPU time per feature, CPU time and the frame), when they are on and fresh
     private SweepReading? SweepRead()
     {
         var b = bridge;
@@ -184,7 +170,6 @@ public sealed partial class Plugin
         }
     }
 
-    // after it finished or stopped: the check that his settings are back, the file, the window's words
     private void SweepEnded()
     {
         var res = sweep?.Result;
@@ -192,16 +177,13 @@ public sealed partial class Plugin
         SweepLast = res;
         var after = SweepSettingsJson();
         var same = after == sweepHisJson;
-        if (res.Kept.Count > 0) MarkConfigChanged();   // someone else's change, kept: saved as usual (it was held back)
+        if (res.Kept.Count > 0) MarkConfigChanged();
         SweepStatus = (res.Complete ? "Finished." : "Stopped: " + res.Reason + ".")
             + (same ? " Every setting is as before." : res.Kept.Count > 0 ? " Every setting is as before but " + string.Join(", ", res.Kept) + " (changed during it)."
                 : " Your settings differ from before: see the file.");
         if (!same && res.Kept.Count == 0) Log.Error("Lightwarden: after the cost sweep the settings differ from before: " + string.Join(", ", sweep!.DifferencesFromHis()));
-        // (1.207.2) in Lightwarden's data folder's reports (LwData.Reports: %LOCALAPPDATA%\Lightwarden\reports), no longer the game
-        // folder's Lightwarden-captures (a game folder in Program Files can refuse new files without admin); there when that fails
         var name = string.Format(CultureInfo.InvariantCulture, "Lightwarden-sweep-{0:yyyyMMdd-HHmmss}-zone{1}.txt", sweepStarted, sweepZone);
         var text = SweepFileText(res, same, after);
-        // ((review) both refused: the data folder's reason first, the game folder's after it)
         Exception? failed = null, failedToo = null;
         string? written = null;
         foreach (var root in new[] { LwData.Reports, Path.Combine(GameDir.Folder, "Lightwarden-captures") }.Distinct())
@@ -236,7 +218,6 @@ public sealed partial class Plugin
             + "vertical FoV {6:0.#} deg", current.CameraOrigin.X, current.CameraOrigin.Y, current.CameraOrigin.Z, current.CameraLookAt.X, current.CameraLookAt.Y,
             current.CameraLookAt.Z, current.FoV * 180f / MathF.PI) : "not read"));
         sb.AppendLine("GPU load at the start: " + (float.IsNaN(sweepGpuLoad) ? "not read (CPU time and the frame: Measure off, or no add-on)" : sweepGpuLoad.ToString("0", inv) + " % (3D engine)"));
-        // (1.51.1) what can make the frame time something other than the options' cost
         if (!float.IsNaN(sweepGpuLoad) && sweepGpuLoad < 85f)
             sb.AppendLine("NOTE: the card wasn't the limit here at the start (under 85 %): a frame-rate limit or the processor sets the frame time, "
                 + "so an option's GPU cost shows up smaller than it is, or not at all.");
@@ -265,7 +246,6 @@ public sealed partial class Plugin
 
     private sealed partial class BridgeWindow
     {
-        // above the tabs while a sweep runs: what it is doing, and Stop (the tabs below are greyed out)
         private static void DrawSweepBanner(Plugin p)
         {
             ImGui.PushTextWrapPos(0f);
@@ -278,7 +258,6 @@ public sealed partial class Plugin
             ImGui.Separator();
         }
 
-        // Diagnostics: the button, what it does, the result
         private static void DrawCostSweep(Plugin p)
         {
             Ui.Heading("What each option costs");
@@ -292,7 +271,6 @@ public sealed partial class Plugin
                 Ui.Tip("Off: each feature's main switch and its largest parts. On: every part of every feature too.");
             if (!running && (SweepGameLimitsAway() || SweepGameLimitsInactive()))
             {
-                // (1.51.1) the game's own frame-rate limits would be measured as costs: said before he starts
                 ImGui.PushTextWrapPos(0f);
                 if (SweepGameLimitsAway())
                     ImGui.TextColored(new System.Numerics.Vector4(1f, 0.75f, 0.3f, 1f), "The game limits the frame rate while you're marked away from "

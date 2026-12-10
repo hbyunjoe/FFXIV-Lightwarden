@@ -6,12 +6,6 @@ using SceneObjectType = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.ObjectTyp
 
 namespace Lightwarden;
 
-// (plugin 0.82) What the autofocus sees each frame in a cutscene, read once for the director: the 16 nearest
-// drawn characters (name, kind, head, eyes, facing from EyeFinder) and the dialogue line (AddonTalk's text, a new entry only
-// when it changes). Names and lines are kept in tables (indexes in FocusChar.Name and Text); the speaker's name goes into the
-// same table so an index comparison tells who's speaking.
-// (plugin 0.99) Also each character's object index (the director's tracks follow it through a cutscene) and, from EyeFinder, the
-// hands and head in the body's own frame and the pelvis (for "focus on whoever acts"; FocusChar.Flags bit 2 when read).
 internal sealed unsafe class FocusScene
 {
     public const int MaxChars = 16;
@@ -19,19 +13,18 @@ internal sealed unsafe class FocusScene
 
     public readonly FocusChar[] Chars = new FocusChar[MaxChars];
     public int Count { get; private set; }
-    public int Text { get; private set; } = -1;   // the dialogue line now (texts index), -1 none
-    public int Speaker { get; private set; } = -1; // the dialogue box's name (names index), -1 none
+    public int Text { get; private set; } = -1;
+    public int Speaker { get; private set; } = -1;
     public readonly List<string> Names = new(), Texts = new();
 
     private readonly Dictionary<ulong, int> nameIndex = new(), textIndex = new();
     private readonly EyeFinder eyes = new();
-    /// <summary>(plugin 1.23) The game-memory self-test vouches for the characters' raw offsets (the race byte, the skeleton the eyes
-    /// come from); without it the scene has names, places and heights only.</summary>
+    /// <summary>(plugin 1.23) The game-memory self-test vouches for the characters' raw offsets (the race byte, the skeleton the eyes come from); without it the scene has names, places and heights only.</summary>
     public bool Raw = true;
     private readonly List<(nint Go, float D)> near = new();
     private ulong lastTextHash;
 
-    public FocusScene() => Intern("");   // index 0: unnamed (FocusDirector.EmptyName)
+    public FocusScene() => Intern("");
 
     public void Clear() { Count = 0; Text = -1; Speaker = -1; lastTextHash = 0; }
 
@@ -99,16 +92,15 @@ internal sealed unsafe class FocusScene
             }
             c.Kind = (byte)go->ObjectKind;
             c.Race = Raw && chara->GetModelType() == CharacterBase.ModelType.Human ? *(byte*)((nint)chara + 0xA20) : (byte)0;
-            if ((go->DrawObject->Flags & 0x09) == 0x09) c.Flags |= 1;   // the draw object's visible flags (ClientStructs' IsVisible)
+            if ((go->DrawObject->Flags & 0x09) == 0x09) c.Flags |= 1;
             var height = go->GetHeight();
             if (!float.IsFinite(height) || height <= 0.05f) height = go->Height;
             c.Height = float.IsFinite(height) ? height : 0f;
             c.Root = chara->DrawObject.Object.Position;
-            c.Id = go->ObjectIndex + 1;   // (0.99) stable through a cutscene: the director's tracks follow it
+            c.Id = go->ObjectIndex + 1;
             if (Raw && eyes.TryFind(chara, cam, out var r))
             {
                 c.Source = (byte)r.Source; c.Head = r.Head; c.EyeL = r.EyeL; c.EyeR = r.EyeR; c.Fwd = r.Forward;
-                // (0.99) the hands and head in the body's frame, the pelvis
                 if (r.Body) { c.Flags |= 2; c.HandL = r.HandL; c.HandR = r.HandR; c.HeadB = r.HeadB; c.Pelvis = r.Pelvis; c.HandWL = r.HandWL; c.HandWR = r.HandWR; }
             }
             n++;
@@ -140,7 +132,7 @@ internal sealed unsafe class FocusScene
 
     private static ulong Hash(ReadOnlySpan<byte> b)
     {
-        var h = 14695981039346656037ul;   // FNV-1a
+        var h = 14695981039346656037ul;
         foreach (var x in b) { h ^= x; h *= 1099511628211ul; }
         return h ^ (ulong)b.Length;
     }

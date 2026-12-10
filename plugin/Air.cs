@@ -1,12 +1,3 @@
-// (plugin 1.95, add-on 1.94) The air: trees sway more, sand and snow go by the game's own wind, dust motes in the light.
-// Three options of their own on the Sky & Fog tab, under "Sand and snow on the wind". Their settings ride with the dust's
-// (AtmosBridge.PublishDust: Local\Lightwarden.Atmos.v1 3236-3263, the same sequence), their status in the dust's word (bits 12-19).
-//   Trees sway more   the add-on scales the wind the game hands its waving scenery (trees, bushes, banners, hanging things; not the
-//                     grass) where the game writes it, this frame's and last frame's, so shadows and the motion for DLAA follow. No
-//                     fog needed.
-//   The game's wind   the dust and the motes take their direction from that same wind (the fog's copy of it), at this plugin's speed.
-//   Motes             fine dust seen only where light falls on it, drawn at the fog's pass with the sand and snow (the dust's box
-//                     can be off). Needs Lightwarden's fog.
 using System;
 using Dalamud.Bindings.ImGui;
 
@@ -16,10 +7,10 @@ public sealed partial class Plugin
 {
     internal const uint AirAddonMinor = 194;
     internal bool TreeSwayAsked => LwOn && config.TreeSway && AddonMinorNow >= AirAddonMinor;
-    internal const uint LeanAddonMinor = 199;   // (1.99) the snow's and rain's lean, the grass's sway
+    internal const uint LeanAddonMinor = 199;
     internal bool FallLeanAsked => LwOn && config.FallLean && AddonMinorNow >= LeanAddonMinor;
     internal bool GrassSwayAsked => LwOn && config.GrassSway && AddonMinorNow >= LeanAddonMinor;
-    internal const uint GustAddonMinor = 203;   // (1.104.5) gusts through the grass: the add-on 1.103.7
+    internal const uint GustAddonMinor = 203;
     internal bool GrassGustsAsked => LwOn && config.GrassGusts && AddonMinorNow >= GustAddonMinor;
     private static string LeanStatusText(Plugin p, Configuration c, bool grass)
     {
@@ -85,7 +76,6 @@ public sealed partial class Plugin
             if (ImGui.SmallButton("Reset##sway")) { c.TreeSwayAmount = Defaults.TreeSwayAmount; c.TreeSwayGusts = Defaults.TreeSwayGusts; changed = true; }
             ImGui.Unindent();
         }
-        // (1.99) the game's falling snow and rain lean more; the grass sways more
         changed |= Ui.Checkbox("Falling snow and rain lean more with the wind##air", ref c.FallLean);
         if (ImGui.IsItemHovered()) Ui.Tip("Leans the game's own snow and rain further with the wind (at 3: snow about 10 degrees, rain about 35).\nCost: none to "
             + "measure. Needs add-on 1.99.");
@@ -108,7 +98,6 @@ public sealed partial class Plugin
             if (ImGui.IsItemHovered()) Ui.Tip("Times the game's own grass sway. 1: the game's.");
             ImGui.Unindent();
         }
-        // (1.104.5) gusts through the grass
         changed |= Ui.Checkbox("Gusts through the grass##air", ref c.GrassGusts);
         if (ImGui.IsItemHovered()) Ui.Tip("Fronts of wind sweep across the grass within 40 m, bending it as they pass, as on a windy meadow.\nCost: about 0.02 ms "
             + "(estimated). Needs add-on 1.103.7.");

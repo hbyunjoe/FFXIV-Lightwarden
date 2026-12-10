@@ -9,26 +9,17 @@ using System.Text.RegularExpressions;
 
 namespace Lightwarden;
 
-// (plugin 1.116) What ReShade's API doesn't give: each of our effects' default values (for "Reset to default"), its techniques (to
-// switch on an effect ReShade skipped: "Load only enabled effects" leaves it without techniques or uniforms) and its compile-time
-// options with their defaults. Read from the .fx file itself: found through ReShade.ini's EffectSearchPaths (relative to the game
-// folder) or reshade-shaders\Shaders, parsed once per change of the file. Only our own effects' plain style is understood:
-// "uniform <type> <name> < annotations > = <value>;", function-like macros that declare uniforms (Grade's LWG_MIX, LWG_WHEEL) expanded
-// once, "#ifndef X / #define X v" options. A value that can't be read leaves that control out of the reset (said in the section).
 internal static class FxDefaults
 {
     public sealed class Info
     {
         public string Path = "";
         public DateTime Stamp;
-        public readonly Dictionary<string, float[]> Defaults = new(StringComparer.Ordinal);   // name -> values (bools as 0/1)
+        public readonly Dictionary<string, float[]> Defaults = new(StringComparer.Ordinal);
         public readonly List<string> Techniques = new();
         public readonly List<(string name, string value)> Options = new();
     }
 
-    // (review) everything that touches the disk runs on a worker, never on the draw thread: Get() returns what is cached and asks
-    // for a refresh at most every 10 s per file (ReShade.ini read, the folders searched, the file's time checked and parsed again
-    // only when it changed). Files are opened with every kind of sharing, so ReShade's own saves never fail because of a read here.
     private sealed class Entry { public Info? Info; public bool Searched; public long Checked = long.MinValue; public bool Running; }
     private static readonly object sync = new();
     private static readonly Dictionary<string, Entry> entries = new(StringComparer.OrdinalIgnoreCase);
@@ -39,7 +30,7 @@ internal static class FxDefaults
         get
         {
             try { var exe = Process.GetCurrentProcess().MainModule?.FileName; if (exe != null) return Path.GetDirectoryName(exe) ?? ""; }
-            catch { /* below */ }
+            catch {   }
             return AppContext.BaseDirectory;
         }
     }
@@ -51,7 +42,6 @@ internal static class FxDefaults
         return r.ReadToEnd();
     }
 
-    // the folders ReShade searches for effects (its ini's EffectSearchPaths, "\**" meaning with subfolders)
     public static List<(string dir, bool deep)> SearchPaths()
     {
         var game = GameDir;
@@ -75,12 +65,11 @@ internal static class FxDefaults
                     }
                 }
         }
-        catch { /* the default below */ }
+        catch {   }
         list.Add((Path.Combine(game, "reshade-shaders", "Shaders"), true));
         return list;
     }
 
-    // the effect's file (null: not found); on the worker only
     private static string? FindNow(string file)
     {
         foreach (var (dir, deep) in SearchPaths())
@@ -96,7 +85,7 @@ internal static class FxDefaults
                     if (hit != null) return hit;
                 }
             }
-            catch { /* next folder */ }
+            catch {   }
         }
         return null;
     }
@@ -126,7 +115,6 @@ internal static class FxDefaults
         }
     }
 
-    // what is known of the effect's file (null: not found, or not looked for yet); never waits for the disk
     public static Info? Get(string file)
     {
         lock (sync)
@@ -142,8 +130,6 @@ internal static class FxDefaults
             return e.Info;
         }
     }
-    // ---- ReShade's own Auto Save (ReShade.ini [OVERLAY] AutoSavePreset; ReShade's default is on): read on the worker, again when the
-    // file's time changes (checked at most every 2 s, also on the worker). null until read once.
     private static bool? autoSave;
     private static DateTime iniStamp = DateTime.MinValue;
     private static long iniChecked = long.MinValue;
@@ -180,7 +166,7 @@ internal static class FxDefaults
                 lock (sync) changed = stamp != iniStamp || autoSave == null;
                 if (changed) v = ParseAutoSave(ReadShared(ini));
             }
-            else { changed = true; v = true; }   // (no ReShade.ini: ReShade's default)
+            else { changed = true; v = true; }
         }
         catch { changed = false; }
         lock (sync)
@@ -191,7 +177,6 @@ internal static class FxDefaults
         }
     }
 
-    // [OVERLAY] AutoSavePreset=0/1 (missing: on, ReShade's default)
     public static bool ParseAutoSave(string text)
     {
         var section = "";
@@ -205,15 +190,12 @@ internal static class FxDefaults
         return true;
     }
 
-    // whether the effect's file has been looked for at least once
     public static bool Searched(string file) { lock (sync) return entries.TryGetValue(file, out var e) && e.Searched; }
 
-    // ------------------------------------------------------------------ the parse (public for the tests)
     public static Info Parse(string src)
     {
         var info = new Info();
         var text = StripComments(src).Replace("\\\r\n", " ").Replace("\\\n", " ");
-        // macros: function-like (for uniforms they declare) and object-like (for values and the options' defaults)
         var funcs = new Dictionary<string, (string[] args, string body)>(StringComparer.Ordinal);
         var objs = new Dictionary<string, string>(StringComparer.Ordinal);
         var lines = text.Split('\n');
@@ -246,7 +228,6 @@ internal static class FxDefaults
         var body = Expand(outText.ToString(), funcs);
         foreach (Match m in Regex.Matches(body, @"\btechnique\s+(\w+)"))
             if (!info.Techniques.Contains(m.Groups[1].Value)) info.Techniques.Add(m.Groups[1].Value);
-        // uniform declarations
         var i = 0;
         while ((i = IndexOfWord(body, "uniform", i)) >= 0)
         {
@@ -300,7 +281,6 @@ internal static class FxDefaults
         return sb.ToString();
     }
 
-    // function-like macros at the top level expanded (twice: one may call another)
     private static string Expand(string s, Dictionary<string, (string[] args, string body)> funcs)
     {
         for (var pass = 0; pass < 2 && funcs.Count > 0; pass++)
@@ -373,7 +353,6 @@ internal static class FxDefaults
         while (p < s.Length && (char.IsLetterOrDigit(s[p]) || s[p] == '_')) p++;
         return s[a..p];
     }
-    // past the annotation block's '>' (strings may hold '<' or '>')
     private static int SkipAnnotations(string s, int p)
     {
         var inStr = false;
@@ -387,7 +366,6 @@ internal static class FxDefaults
         return s.Length;
     }
 
-    // "0.5", "-4.0", "true", "float3(1.0, 0.12, 0.03)", "LWMB_TILE", "1.0 / 3.0"
     public static float[]? Values(string init, Dictionary<string, string> objs)
     {
         var s = init.Trim();
@@ -416,7 +394,6 @@ internal static class FxDefaults
         list.Add(s[start..].Trim());
         return list;
     }
-    // a small evaluator: numbers, true/false, object macros, + - * / and brackets
     private static float? Eval(string e, Dictionary<string, string> objs, int depth)
     {
         if (depth > 8) return null;

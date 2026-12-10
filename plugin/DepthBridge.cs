@@ -2,24 +2,10 @@ using System.IO.MemoryMappedFiles;
 
 namespace Lightwarden;
 
-// (plugin 0.99.1, add-on 0.99.9) The director's depth map: the plugin asks for it and the add-on reads the frame's depth back into
-// this shared memory (dmap.hpp, must match): Local\Lightwarden.Depth.v1, 16384 bytes, made here (the add-on opens it).
-//   written by the plugin: 0 magic 'LWDM', 4 version 1, 8 its sequence (odd while it writes), 12 flags (bit 0 a map wanted),
-//     16 its tick (Environment.TickCount64 at its last write; 0 when it goes);
-//   written by the add-on, its own sequence at 64: 68 status (bit 0 the request seen, 1 the shader ready, 2 it failed to compile,
-//     3 its textures couldn't be made, 4 a map read back this second, 5 no velocity pass with the depth and the camera this second,
-//     6 the game's camera bound at an offset, 7 always, 8 (review) dynamic resolution this second (the map from the part drawn),
-//     9 the scene's viewport not at its depth's corner (no map)), 72 maps written, 76 the add-on's frame of the map, 80 tiles across,
-//     84 tiles down, 88 / 92 the depth's size (px; the part drawn), 96-143 the camera's rows 3-5 (view -> world), 144-151 the half
-//     field of view's tangents, 152 frames from the map's making to its reading, 156 (review) the add-on's frame now; 256 the map
-//     (tiles across x down, two floats each: the nearest and the farthest surface in metres along the view, 0 0 nothing drawn).
-// (review) A map more than 30 of the add-on's frames older than its frame now isn't new: one left in the memory from before a pause
-// or a reload (the last ones in flight when the plugin stopped asking were still written).
-// Made only once a map is first wanted, so the add-on doesn't open it for nothing.
 internal sealed unsafe class DepthBridge : IDisposable
 {
     public const string MappingName = @"Local\Lightwarden.Depth.v1";
-    private const uint Magic = 0x4D44574C;   // 'LWDM'
+    private const uint Magic = 0x4D44574C;
     private const int Size = 16384;
     private const int MaxTiles = (Size - 256) / 8;
     private const uint MaxFramesOld = 30;
@@ -29,7 +15,7 @@ internal sealed unsafe class DepthBridge : IDisposable
     private byte* ptr;
     private bool failed;
     private uint lastNumber;
-    private readonly DepthMap scratch = new();   // read into first, so a torn read never reaches the director
+    private readonly DepthMap scratch = new();
 
     /// <summary>The add-on's status word (0: nothing from an add-on 0.99.9 yet).</summary>
     public uint Status { get; private set; }
@@ -105,10 +91,9 @@ internal sealed unsafe class DepthBridge : IDisposable
                 for (var t = 0; t < w * h; t++) { scratch.Min[t] = src[2 * t]; scratch.Max[t] = src[2 * t + 1]; }
             }
             Thread.MemoryBarrier();
-            if (Volatile.Read(ref *seqPtr) != s1) continue;   // torn: again
+            if (Volatile.Read(ref *seqPtr) != s1) continue;
             Status = status; FramesOld = old;
             if (!fresh) return false;
-            // a map with a bad number in it (it shouldn't happen) is no map
             for (var t = 0; t < w * h; t++)
                 if (!float.IsFinite(scratch.Min[t]) || !float.IsFinite(scratch.Max[t])) return false;
             scratch.Number = number; scratch.ScreenW = sw; scratch.ScreenH = sh; scratch.Age = age;
@@ -124,7 +109,6 @@ internal sealed unsafe class DepthBridge : IDisposable
     {
         if (ptr != null)
         {
-            // gone: the add-on stops at its next frame
             var seqPtr = (uint*)(ptr + 8);
             var seq = Volatile.Read(ref *seqPtr);
             if ((seq & 1u) != 0) seq++;

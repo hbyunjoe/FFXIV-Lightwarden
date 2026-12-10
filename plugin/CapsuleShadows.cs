@@ -7,63 +7,41 @@ using SceneCameraManager = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Camera
 
 namespace Lightwarden;
 
-// Capsule shadows (plugin 0.50, add-on 0.47): every visible character near the camera as 17 capsules (pelvis, torso,
-// shoulders, neck, head, and three per limb) placed on its skeleton's bones, right before each world-scene render. They
-// go to the add-on through their own shared memory (the settings block is too small); its AO pass darkens the ambient
-// light around and under them with each capsule's analytic occlusion (Lightwarden-AO.hlsl).
-//
-// Which characters (plugin 0.51): every game object with a character model that isn't hidden (RenderFlags' model bit,
-// as the speaker finder checks) within 80 m of the camera or the player, nearest first, whose body skeleton has the
-// human bones below (any model type: 0.50 asked for ModelType Human and the draw object's visible flags, and found no
-// one in the user's first test). Last frame's search is kept stage by stage (Last) for the status line and the report.
-//
-// Bones come from partial skeleton 0 (the body), pose 0, model space, as Brio reads them, made world-space with the draw
-// object's transform and its scale factors (CharacterBase 0x2A0 x 0x2A4, Brio's ScaleFactor). Only reads: the model pose
-// when Havok has it in sync, else built from the local pose along the parents (never the game's own sync functions).
-// Shapes are sized from the skeleton's own bind pose (leg length) with a few per-race factors, and offsets such as the
-// head's centre are given in the bind pose's upright frame and carried by the bone, so they follow the pose.
-//
-// Shared memory (Local\Lightwarden.Capsules.v1, 64 KB; must match capsules.hpp): header 64 bytes (0 magic 'LWCP',
-// 4 version, 8 sequence (odd while writing), 12 characters, 16 capsules, 20 frame, 24 flags), then at 64 the characters
-// (32 bytes each, floats: bounding sphere centre xyz and radius, first capsule, capsule count, 0, 0) and at 1600 the
-// capsules (32 bytes each: end a xyz, radius, end b xyz, 0).
 internal sealed unsafe class CapsuleShadows : IDisposable
 {
     public const string MappingName = @"Local\Lightwarden.Capsules.v1";
     public const int MappingSize = 65536;
-    private const uint Magic = 0x5043574C;   // 'LWCP'
+    private const uint Magic = 0x5043574C;
     private const uint Version = 1;
     public const int MaxCharacters = 48, MaxCapsules = 1024;
     private const int HeaderSize = 64, Entry = 32;
-    private const int CapsOffset = HeaderSize + MaxCharacters * Entry;   // 1600
-    private const float ReferenceLeg = 0.82f;   // hip to ankle of a Hyur-sized body (m): the shapes' radii are for that
-    private const float MaxDistance = 80f;      // characters farther from the camera are left out
+    private const int CapsOffset = HeaderSize + MaxCharacters * Entry;
+    private const float ReferenceLeg = 0.82f;
+    private const float MaxDistance = 80f;
 
     private readonly MemoryMappedFile file;
     private readonly MemoryMappedViewAccessor view;
     private readonly byte* basePtr;
     private uint sequence, frame;
-    private bool empty;   // the last write had no characters
+    private bool empty;
 
-    // last frame (for the status line and the overlay)
     public int Characters { get; private set; }
     public int Capsules { get; private set; }
-    public int Unusable { get; private set; }   // characters with a model but no usable human skeleton
+    public int Unusable { get; private set; }
     public long Frames { get; private set; }
 
     /// <summary>What a frame's search found, stage by stage.</summary>
     public sealed class Stats
     {
         public long Frame;
-        public bool FromScene;              // published right before the scene render (else from the frame update)
+        public bool FromScene;
         public bool HaveCamera, HavePlayer;
         public int Objects, WithModel, Hidden, NotCharacter, TooFar, Candidates;
-        public int ModelHuman, ModelOther, DrawFlagsOff;   // for the record (not filters any more)
+        public int ModelHuman, ModelOther, DrawFlagsOff;
         public int Sent, NoSkeleton, NoPose, NotHumanoid, PoseUnreadable, BadTransform, Unposed, OutOfRange, NoRoom;
         public string MissingBone = "";
-        public float Nearest = float.NaN;   // the nearest candidate's distance (m)
+        public float Nearest = float.NaN;
 
-        // every field back to a new object's value, for a frame's search (the two objects are reused, plugin 0.62.x)
         public void Reset(long frame, bool fromScene)
         {
             Frame = frame; FromScene = fromScene; HaveCamera = HavePlayer = false;
@@ -91,12 +69,11 @@ internal sealed unsafe class CapsuleShadows : IDisposable
         }
     }
     public Stats Last { get; private set; } = new();
-    private Stats statsNext = new();   // filled by the next search, then swapped with Last (so Last is always a whole frame's)
+    private Stats statsNext = new();
     private enum Fail { None, NoSkeleton, NoPose, NotHumanoid, PoseUnreadable, BadTransform, Unposed, OutOfRange }
     private readonly object overlayLock = new();
     private readonly List<(Vector3 A, Vector3 B, float R)> overlay = new();
 
-    // ---- bones (partial skeleton 0) and shapes
     private enum Bn { Kosi, SeboC, Kubi, Kao, UdeAL, UdeBL, TeL, NakaAL, NakaBL, UdeAR, UdeBR, TeR, NakaAR, NakaBR, AsiAL, AsiBL, AsiDL, AsiEL, AsiAR, AsiBR, AsiDR, AsiER, Count }
     private static readonly string[] BoneNames =
     {
@@ -109,17 +86,15 @@ internal sealed unsafe class CapsuleShadows : IDisposable
     private static bool Optional(Bn b) => b is Bn.NakaAL or Bn.NakaBL or Bn.NakaAR or Bn.NakaBR;
 
     private enum Part { Torso, Head, Arm, Leg }
-    // an end: bone P (or P to Q at T), plus an offset (forward, up; x the body size, in the bind pose's upright frame)
-    // carried by bone Frame
     private readonly record struct End(Bn P, Bn Q = Bn.Count, float T = 0f, Bn Frame = Bn.Count, float Fwd = 0f, float Up = 0f);
     private readonly record struct Shape(End A, End B, float Radius, Part Part);
     private static readonly Shape[] Shapes =
     {
-        new(new(Bn.AsiAL, Frame: Bn.Kosi, Up: 0.03f), new(Bn.AsiAR, Frame: Bn.Kosi, Up: 0.03f), 0.095f, Part.Torso),                  // pelvis
-        new(new(Bn.Kosi, Frame: Bn.Kosi, Fwd: 0.02f, Up: 0.04f), new(Bn.SeboC, Frame: Bn.SeboC, Fwd: 0.03f), 0.12f, Part.Torso),        // belly and chest
-        new(new(Bn.UdeAL, Bn.Kubi, 0.25f, Bn.SeboC, Up: -0.05f), new(Bn.UdeAR, Bn.Kubi, 0.25f, Bn.SeboC, Up: -0.05f), 0.075f, Part.Torso), // shoulders
-        new(new(Bn.Kubi), new(Bn.Kao), 0.05f, Part.Torso),                                                                            // neck
-        new(new(Bn.Kao, Frame: Bn.Kao, Fwd: 0.02f, Up: 0.09f), new(Bn.Kao, Frame: Bn.Kao, Fwd: 0.02f, Up: 0.09f), 0.105f, Part.Head), // head
+        new(new(Bn.AsiAL, Frame: Bn.Kosi, Up: 0.03f), new(Bn.AsiAR, Frame: Bn.Kosi, Up: 0.03f), 0.095f, Part.Torso),
+        new(new(Bn.Kosi, Frame: Bn.Kosi, Fwd: 0.02f, Up: 0.04f), new(Bn.SeboC, Frame: Bn.SeboC, Fwd: 0.03f), 0.12f, Part.Torso),
+        new(new(Bn.UdeAL, Bn.Kubi, 0.25f, Bn.SeboC, Up: -0.05f), new(Bn.UdeAR, Bn.Kubi, 0.25f, Bn.SeboC, Up: -0.05f), 0.075f, Part.Torso),
+        new(new(Bn.Kubi), new(Bn.Kao), 0.05f, Part.Torso),
+        new(new(Bn.Kao, Frame: Bn.Kao, Fwd: 0.02f, Up: 0.09f), new(Bn.Kao, Frame: Bn.Kao, Fwd: 0.02f, Up: 0.09f), 0.105f, Part.Head),
         new(new(Bn.UdeAL), new(Bn.UdeBL), 0.048f, Part.Arm),
         new(new(Bn.UdeBL), new(Bn.TeL), 0.04f, Part.Arm),
         new(new(Bn.TeL), new(Bn.NakaBL), 0.035f, Part.Arm),
@@ -128,7 +103,7 @@ internal sealed unsafe class CapsuleShadows : IDisposable
         new(new(Bn.TeR), new(Bn.NakaBR), 0.035f, Part.Arm),
         new(new(Bn.AsiAL), new(Bn.AsiBL), 0.075f, Part.Leg),
         new(new(Bn.AsiBL), new(Bn.AsiDL), 0.055f, Part.Leg),
-        new(new(Bn.AsiDL, Frame: Bn.AsiDL, Fwd: -0.01f, Up: -0.035f), new(Bn.AsiEL, Frame: Bn.AsiEL, Fwd: 0.03f), 0.04f, Part.Leg),   // foot
+        new(new(Bn.AsiDL, Frame: Bn.AsiDL, Fwd: -0.01f, Up: -0.035f), new(Bn.AsiEL, Frame: Bn.AsiEL, Fwd: 0.03f), 0.04f, Part.Leg),
         new(new(Bn.AsiAR), new(Bn.AsiBR), 0.075f, Part.Leg),
         new(new(Bn.AsiBR), new(Bn.AsiDR), 0.055f, Part.Leg),
         new(new(Bn.AsiDR, Frame: Bn.AsiDR, Fwd: -0.01f, Up: -0.035f), new(Bn.AsiER, Frame: Bn.AsiER, Fwd: 0.03f), 0.04f, Part.Leg),
@@ -136,15 +111,14 @@ internal sealed unsafe class CapsuleShadows : IDisposable
 
     internal struct Qs { public Vector3 T; public Quaternion R; public Vector3 S; }
 
-    // per skeleton (hkaSkeleton*): bone indices, the body size and the offsets in each frame bone's own space
     private sealed class SkelInfo
     {
         public int BoneCount;
         public readonly int[] Index = new int[(int)Bn.Count];
         public readonly nint[] NamePtr = new nint[(int)Bn.Count];
         public bool Valid;
-        public string Missing = "";   // the first required bone it lacks (not humanoid), or why its bind pose failed
-        public float Size;   // body size, x the reference
+        public string Missing = "";
+        public float Size;
         public readonly Vector3[] Offset = new Vector3[Shapes.Length * 2];
         public long LastUsed;
     }
@@ -173,8 +147,7 @@ internal sealed unsafe class CapsuleShadows : IDisposable
         WriteEmpty();
     }
 
-    /// <summary>Right before the world-scene render (main thread; or from the frame update when that isn't running):
-    /// this frame's capsules, or none when off. The overlay's copy of them is kept only while it's shown (plugin 0.62.x).</summary>
+    /// <summary>Right before the world-scene render (main thread; or from the frame update when that isn't running).</summary>
     public void Publish(bool on, bool fromScene, float sizeScale, bool keepOverlay)
     {
         Frames++;
@@ -196,7 +169,6 @@ internal sealed unsafe class CapsuleShadows : IDisposable
         if (mgr != null)
         {
             var objects = mgr->Objects.IndexSorted;
-            // near the camera or the player (object 0), whichever is nearer
             var camera = Vector3.Zero;
             var sceneCameras = SceneCameraManager.Instance();
             if (sceneCameras != null && sceneCameras->CurrentCamera != null)
@@ -210,7 +182,7 @@ internal sealed unsafe class CapsuleShadows : IDisposable
                 player = objects[0].Value->Position;
                 st.HavePlayer = float.IsFinite(player.X) && float.IsFinite(player.Y) && float.IsFinite(player.Z);
             }
-            playerAt = player;   // (plugin 0.74: into the header for the add-on's ripples)
+            playerAt = player;
             for (var i = 0; i < objects.Length; i++)
             {
                 var go = objects[i].Value;
@@ -275,7 +247,6 @@ internal sealed unsafe class CapsuleShadows : IDisposable
         Unusable = st.NoSkeleton + st.NoPose + st.NotHumanoid + st.PoseUnreadable + st.BadTransform + st.Unposed + st.OutOfRange;
         statsNext = Last;
         Last = st;
-        // forget skeletons not seen for a while (zone changes)
         if ((Frames & 255) == 0)
         {
             List<nint>? gone = null;
@@ -291,7 +262,6 @@ internal sealed unsafe class CapsuleShadows : IDisposable
         lock (overlayLock) into.AddRange(overlay);
     }
 
-    // one character's capsules into capData at first, or why its skeleton can't be used
     private Fail Build(CharacterBase* chara, float sizeScale, int first, out Vector3 centre, out float radius, out string missing)
     {
         centre = default; radius = 0f; missing = "";
@@ -299,7 +269,7 @@ internal sealed unsafe class CapsuleShadows : IDisposable
         if (sk == null || sk->PartialSkeletonCount < 1 || sk->PartialSkeletons == null) return Fail.NoSkeleton;
         var pose = (nint)sk->PartialSkeletons[0].GetHavokPose(0);
         if (pose == 0) return Fail.NoPose;
-        var hk = *(nint*)pose;   // hkaPose.Skeleton (hkaSkeleton*)
+        var hk = *(nint*)pose;
         if (hk == 0) return Fail.NoPose;
         var info = Info(hk);
         info.LastUsed = Frames;
@@ -314,7 +284,6 @@ internal sealed unsafe class CapsuleShadows : IDisposable
             if (!ModelOf(pose, parents, parentCount, idx, 0, out cur[b])) return Fail.PoseUnreadable;
         }
 
-        // world transform (Brio's: the draw object's, scale x CharacterBase 0x2A0 x 0x2A4)
         var obj = &chara->DrawObject.Object;
         Vector3 pos = obj->Position;
         Quaternion rot = obj->Rotation;
@@ -328,25 +297,23 @@ internal sealed unsafe class CapsuleShadows : IDisposable
         if (!(lenRot > 0.5f && lenRot < 2f)) return Fail.BadTransform;
         rot = Quaternion.Normalize(rot);
 
-        // per-race factors (Human.Customize at 0xA20: race, sex, body type)
         var race = *(byte*)((nint)chara + 0xA20);
         var sex = *(byte*)((nint)chara + 0xA21);
         var bodyType = *(byte*)((nint)chara + 0xA22);
         float torsoK = 1f, headK = 1f, armK = 1f, legK = 1f;
         switch (race)
         {
-            case 3: torsoK = 1.8f; headK = 2.2f; armK = 1.5f; legK = 1.5f; break;   // Lalafell: round, big heads, short limbs
-            case 5: case 7: torsoK = 1.15f; armK = 1.15f; legK = 1.1f; break;    // Roegadyn, Hrothgar: bulkier
+            case 3: torsoK = 1.8f; headK = 2.2f; armK = 1.5f; legK = 1.5f; break;
+            case 5: case 7: torsoK = 1.15f; armK = 1.15f; legK = 1.1f; break;
         }
         if (sex == 1) { torsoK *= 0.92f; armK *= 0.85f; }
-        if (bodyType == 4) headK *= 1.25f;   // children
+        if (bodyType == 4) headK *= 1.25f;
         var size = info.Size * scaleAvg * sizeScale;
 
         var min = new Vector3(float.MaxValue);
         var max = new Vector3(float.MinValue);
         Span<Vector3> ends = stackalloc Vector3[Shapes.Length * 2];
         Span<float> radii = stackalloc float[Shapes.Length];
-        // a pose not filled in yet (a model still loading): every bone in one place
         if (Vector3.DistanceSquared(cur[(int)Bn.Kubi].T, cur[(int)Bn.AsiDL].T) < 0.01f * info.Size * info.Size) return Fail.Unposed;
         for (var s = 0; s < Shapes.Length; s++)
         {
@@ -354,7 +321,6 @@ internal sealed unsafe class CapsuleShadows : IDisposable
             var k = sh.Part switch { Part.Torso => torsoK, Part.Head => headK, Part.Arm => armK, _ => legK };
             for (var e = 0; e < 2; e++)
             {
-                // offsets grow with the part (a Lalafell's head centre sits as far above its neck as a Hyur's)
                 var m = EndPoint(info, e == 0 ? sh.A : sh.B, info.Offset[s * 2 + e] * k);
                 var w = pos + Vector3.Transform(scl * m, rot);
                 if (!float.IsFinite(w.X) || !float.IsFinite(w.Y) || !float.IsFinite(w.Z) || Vector3.DistanceSquared(w, pos) > 100f * scaleAvg * scaleAvg) return Fail.OutOfRange;
@@ -376,7 +342,6 @@ internal sealed unsafe class CapsuleShadows : IDisposable
         return radius > 0f && radius < 20f ? Fail.None : Fail.OutOfRange;
     }
 
-    // an end in model space: the bone (or between two), plus its offset carried by the frame bone
     private Vector3 EndPoint(SkelInfo info, End e, Vector3 offset)
     {
         var p = Pos(info, e.P);
@@ -389,7 +354,6 @@ internal sealed unsafe class CapsuleShadows : IDisposable
         return p;
     }
 
-    // a bone's position; the hand's far end falls back to the knuckle, else past the wrist along the forearm
     private Vector3 Pos(SkelInfo info, Bn b)
     {
         if (info.Index[(int)b] >= 0) return cur[(int)b].T;
@@ -401,7 +365,6 @@ internal sealed unsafe class CapsuleShadows : IDisposable
         }
     }
 
-    // ---- skeleton info (once per skeleton; checked against the bone names every frame)
     private SkelInfo Info(nint hk)
     {
         var bones = *(nint*)(hk + 0x28);
@@ -428,13 +391,13 @@ internal sealed unsafe class CapsuleShadows : IDisposable
                 if (info.Index[b] < 0 && NameIs((byte*)name, BoneNames[b])) { info.Index[b] = i; info.NamePtr[b] = name; break; }
         }
         for (var b = 0; b < (int)Bn.Count; b++)
-            if (info.Index[b] < 0 && !Optional((Bn)b)) { info.Missing = BoneNames[b]; return info; }   // Valid stays false
+            if (info.Index[b] < 0 && !Optional((Bn)b)) { info.Missing = BoneNames[b]; return info; }
         info.Valid = Bind(hk, info);
         if (!info.Valid) info.Missing = "bind pose";
         return info;
     }
 
-    internal static nint NamePtr(nint bones, int i) => *(nint*)(bones + i * 16) & ~(nint)1;   // hkaBone.Name (hkStringPtr, low bit a flag)
+    internal static nint NamePtr(nint bones, int i) => *(nint*)(bones + i * 16) & ~(nint)1;
 
     internal static bool NameIs(byte* s, string name)
     {
@@ -442,7 +405,6 @@ internal sealed unsafe class CapsuleShadows : IDisposable
         return s[name.Length] == 0;
     }
 
-    // from the reference (bind) pose: the body size, its upright frame, and each shape end's offset in its frame bone
     private static bool Bind(nint hk, SkelInfo info)
     {
         var parents = *(nint*)(hk + 0x18);
@@ -487,7 +449,6 @@ internal sealed unsafe class CapsuleShadows : IDisposable
 
     internal static Qs Read(nint p) => new() { T = *(Vector3*)p, R = *(Quaternion*)(p + 16), S = *(Vector3*)(p + 32) };
 
-    // Havok's hkQsTransform multiply: parent * child
     internal static Qs Mul(in Qs a, in Qs b) => new()
     {
         T = a.T + Vector3.Transform(a.S * b.T, a.R),
@@ -509,8 +470,6 @@ internal sealed unsafe class CapsuleShadows : IDisposable
         return Finite(m);
     }
 
-    // a bone's model-space transform from the live pose: hkaPose 0x08 local pose, 0x18 model pose, 0x28 bone flags
-    // (bit 0 local dirty, bit 1 model dirty), 0x38 model in sync
     internal static bool ModelOf(nint pose, nint parents, int parentCount, int i, int depth, out Qs m)
     {
         m = default;
@@ -538,22 +497,20 @@ internal sealed unsafe class CapsuleShadows : IDisposable
         return Finite(m);
     }
 
-    // ---- shared memory
     private void WriteEmpty() => Write(0, 0);
 
-    private Vector3 playerAt;   // (plugin 0.74) this frame's player position (feet), when known
+    private Vector3 playerAt;
 
     private void Write(int nChars, int nCaps, bool havePlayer = false, Vector3 player = default)
     {
         sequence += 1;
-        Volatile.Write(ref *(uint*)(basePtr + 8), sequence);   // odd: writing
+        Volatile.Write(ref *(uint*)(basePtr + 8), sequence);
         Thread.MemoryBarrier();
         *(uint*)(basePtr + 0) = Magic;
         *(uint*)(basePtr + 4) = Version;
         *(uint*)(basePtr + 12) = (uint)nChars;
         *(uint*)(basePtr + 16) = (uint)nCaps;
         *(uint*)(basePtr + 20) = ++frame;
-        // (plugin 0.74) bit 0: the player's position (at its feet) at 28-39, for the add-on's ripples (ripples.hpp)
         *(uint*)(basePtr + 24) = havePlayer ? 1u : 0u;
         *(float*)(basePtr + 28) = havePlayer ? player.X : 0f;
         *(float*)(basePtr + 32) = havePlayer ? player.Y : 0f;
@@ -568,7 +525,7 @@ internal sealed unsafe class CapsuleShadows : IDisposable
 
     public void Dispose()
     {
-        try { WriteEmpty(); } catch { /* closing anyway */ }
+        try { WriteEmpty(); } catch {   }
         view.SafeMemoryMappedViewHandle.ReleasePointer();
         view.Dispose();
         file.Dispose();

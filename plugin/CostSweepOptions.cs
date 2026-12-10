@@ -2,12 +2,6 @@ using System.Globalization;
 
 namespace Lightwarden;
 
-// (plugin 1.51) the cost sweep's list (Diagnostics, "Measure what each option costs here"; CostSweep.cs): one row per thing to
-// try, in the UI's words. A row: its label, its tab, whether to try it (on now; a part only while its feature is on), and how
-// to turn it off. Putting it back is not per row: the sweep writes every setting back as it was (FieldState), which can't
-// miss a field a row's change touched. The second table, Cheaper, is one step down for the options with a size or a count;
-// add a row with Cheap(...) to extend it. Only Configuration is read here, so tests/sweep151 runs these rows on the real class.
-// What is left out on purpose, and why, is in LeftOut below (and in the round's HANDBACK).
 internal static class SweepOptions
 {
     private static string I(int v) => v.ToString(CultureInfo.InvariantCulture);
@@ -15,8 +9,6 @@ internal static class SweepOptions
     private static SweepRow Off(string name, string tab, Configuration c, Func<Configuration, bool> on, Action<Configuration> off)
         => new(name, tab, () => c.Enabled && on(c), () => off(c));
 
-    // a part of a feature: its Applies names the feature too. The parts today's round documents found large (the lamps'
-    // character maps, older gear's metal, the bounce, the world cache, ...) are written with Off, so "main switches only" keeps them
     private static SweepRow Part(string name, string tab, Configuration c, Func<Configuration, bool> on, Action<Configuration> off)
         => new(name, tab, () => c.Enabled && on(c), () => off(c), part: true);
 
@@ -24,15 +16,12 @@ internal static class SweepOptions
         Action<Configuration> change)
         => new(name, tab, () => c.Enabled && on(c), () => change(c), () => how(c), cheaper: true);
 
-    // the sizes the Light & Shadow tab offers (BridgeWindow's SunMapSizes, LampMapSizes, SceneryMapSizes)
     private static readonly int[] SunSizes = { 2048, 4096, 8192, 16384 };
     private static readonly int[] LampSizes = { 2048, 4096, 8192, 16384 };
     private static readonly int[] ScenerySizes = { 4096, 8192, 16384 };
-    // Soft sun shadows' quality as listed, lightest first (Plugin.SoftShadowQualityOrder: 4 = Light)
     private static readonly int[] SoftOrder = { 4, 0, 1, 2, 3 };
 
-    /// <summary>The size below <paramref name="v"/> in <paramref name="sizes"/> (0: none; the size used is the power of two
-    /// at or above the setting, as Plugin.MapSize).</summary>
+    /// <summary>The size below in (0: none; the size used is the power of two at or above the setting, as Plugin.MapSize).</summary>
     internal static int SizeBelow(int v, int[] sizes)
     {
         var used = ShadowSize(v, sizes[0]);
@@ -53,13 +42,11 @@ internal static class SweepOptions
         return i > 0 ? SoftOrder[i - 1] : -1;
     }
 
-    /// <summary>Every row, in the order tried: the options by tab, then the cheaper settings. CostSweep adds "every listed
-    /// option off at once" after them; Master is the last.</summary>
+    /// <summary>Every row, in the order tried.</summary>
     internal static List<SweepRow> Rows(Configuration c)
     {
         var r = new List<SweepRow>
         {
-            // Lighting
             Off("Lighting controls (world ambient, moonlight, camera light, night lamps)", "Lighting", c, x => x.LightingTweaks, x => x.LightingTweaks = false),
             Off("World ambient (at 1, the game's: the add-on's ambient rewrite off)", "Lighting", c,
                 x => x.LightingTweaks && (Math.Abs(x.WorldAmbient - 1f) > 0.001f || (x.DayNight && Math.Abs(x.WorldAmbientNight - 1f) > 0.001f)),
@@ -70,49 +57,48 @@ internal static class SweepOptions
             Off("Full step count at low angles (parallax)", "Lighting", c, x => x.PomFullSteps, x => x.PomFullSteps = false),
             Off("Hex tiling on the textures I pick", "Lighting", c, x => x.HexTiling, x => x.HexTiling = false),
 
-            // Atmosphere
             Off("Light shafts in the fog (the fog)", "Atmosphere", c, x => x.Fog, x => x.Fog = false),
             Part("Fog: lamps light the fog", "Atmosphere", c, x => x.Fog && x.FogLamps, x => x.FogLamps = false),
             Part("Fog: lamps' shadows in the fog", "Atmosphere", c, x => x.Fog && x.FogLamps && x.FogLampShadows, x => x.FogLampShadows = false),
             Part("Fog: glows light the fog too", "Atmosphere", c, x => x.Fog && x.FogGlows, x => x.FogGlows = false),
-            Part("Fog: spells light the mist (their draws caught, summed, lit)", "Atmosphere", c, x => x.Fog && x.FogLamps && x.FogSpellLight, x => x.FogSpellLight = false),   // (1.114.1)
+            Part("Fog: spells light the mist (their draws caught, summed, lit)", "Atmosphere", c, x => x.Fog && x.FogLamps && x.FogSpellLight, x => x.FogSpellLight = false),
             Part("Fog: the mist reacts to spells", "Atmosphere", c, x => x.Fog && x.FogLamps && x.FogSpellLight && x.FogSpellPush && x.FogFluid, x => x.FogSpellPush = false),
             Part("Fog: hair edges, feathers and sheer cloth in our fog", "Atmosphere", c, x => x.Fog && x.FogTransparents, x => x.FogTransparents = false),
             Part("Fog: smoke, mist and spray in our fog", "Atmosphere", c, x => x.Fog && x.FogEffects, x => x.FogEffects = false),
-            // (1.57) 1.56's two switches (each effect drawn once more while on) and 1.57's fog and cloud options
             Part("Fog: glowing effects fade in the fog", "Atmosphere", c, x => x.Fog && x.FogEffects && x.FogGlowFade, x => x.FogGlowFade = false),
+            Part("Lens: softer glows", "Lens", c, x => x.FogGlowShape, x => x.FogGlowShape = false),
+            Part("Fog: the sky's colour", "Atmosphere", c, x => x.Fog && x.FogSkyColour, x => x.FogSkyColour = false),
             Part("Fog: dust and other effects that don't fog themselves take the fog", "Atmosphere", c, x => x.Fog && x.FogEffects && x.FogDustFog, x => x.FogDustFog = false),
-            Part("Fog: the smoke shades itself", "Atmosphere", c, x => x.Fog && x.FogEffects && x.FogEffectsLit && x.FogSmokeSelf, x => x.FogSmokeSelf = false),   // (1.168)
+            Part("Fog: the smoke shades itself", "Atmosphere", c, x => x.Fog && x.FogEffects && x.FogEffectsLit && x.FogSmokeSelf, x => x.FogSmokeSelf = false),
             Part("Fog: rain and snow lit by the fog's light", "Atmosphere", c, x => x.Fog && x.FogPrecip, x => x.FogPrecip = false),
-            Part("The game's snowflakes: my size and amount", "Atmosphere", c, x => x.GameSnow, x => x.GameSnow = false),   // (1.145)
-            Part("Falling snow (our own, in the place of the game's)", "Atmosphere", c, x => x.Fog && x.SnowFall, x => x.SnowFall = false),   // (1.146)
-            Part("Falling rain (our own, in the place of the game's)", "Atmosphere", c, x => x.Fog && x.RainFall, x => x.RainFall = false),   // (1.149)
-            Part("Falling rain: drips from roof edges", "Atmosphere", c, x => x.Fog && x.RainFall && x.RainFallDrips, x => x.RainFallDrips = false),   // (1.157)
+            Part("The game's snowflakes: my size and amount", "Atmosphere", c, x => x.GameSnow, x => x.GameSnow = false),
+            Part("Falling snow (our own, in the place of the game's)", "Atmosphere", c, x => x.Fog && x.SnowFall, x => x.SnowFall = false),
+            Part("Falling rain (our own, in the place of the game's)", "Atmosphere", c, x => x.Fog && x.RainFall, x => x.RainFall = false),
+            Part("Falling rain: drips from roof edges", "Atmosphere", c, x => x.Fog && x.RainFall && x.RainFallDrips, x => x.RainFallDrips = false),
             Part("Fog: the weather's fog, ground mist and drifting fog", "Atmosphere", c, x => x.Fog && x.FogWeather, x => x.FogWeather = false),
             Off("Indoors: outdoor air effects left out in inn rooms (ticks cleared = kept)", "Atmosphere", c,
                 x => x.IndoorOutWeather || x.IndoorOutGround || x.IndoorOutDust || x.IndoorOutMotes || x.IndoorOutShafts,
-                x => { x.IndoorOutWeather = x.IndoorOutGround = x.IndoorOutDust = x.IndoorOutMotes = x.IndoorOutShafts = false; }),   // (1.132)
+                x => { x.IndoorOutWeather = x.IndoorOutGround = x.IndoorOutDust = x.IndoorOutMotes = x.IndoorOutShafts = false; }),
             Part("Fog: rolling mist", "Atmosphere", c, x => x.Fog && x.FogWeather && x.FogRolling, x => x.FogRolling = false),
             Part("Fog: mist gathers in low ground and over water", "Atmosphere", c, x => x.Fog && x.FogWeather && x.FogPools, x => x.FogPools = false),
-            Part("Fog: the mist moves round you (fluid)", "Atmosphere", c, x => x.Fog && x.FogWeather && x.FogFluid, x => x.FogFluid = false),   // (1.80 FM)
-            Part("Fog: the fine ground fog", "Atmosphere", c, x => x.Fog && x.FogWeather && x.FogFluid && x.FogFine, x => x.FogFine = false),   // (1.81 FM)
+            Part("Fog: the mist moves round you (fluid)", "Atmosphere", c, x => x.Fog && x.FogWeather && x.FogFluid, x => x.FogFluid = false),
+            Part("Fog: the fine ground fog", "Atmosphere", c, x => x.Fog && x.FogWeather && x.FogFluid && x.FogFine, x => x.FogFine = false),
             Off("Volumetric clouds", "Atmosphere", c, x => x.Clouds, x => x.Clouds = false),
             Part("Clouds: cloud types per weather", "Atmosphere", c, x => x.Clouds && x.CloudsTypes, x => x.CloudsTypes = false),
             Part("Clouds: high thin clouds", "Atmosphere", c, x => x.Clouds && x.CloudsCirrus, x => x.CloudsCirrus = false),
             Part("Clouds: banks and gaps", "Atmosphere", c, x => x.Clouds && x.CloudsBanks, x => x.CloudsBanks = false),
-            Part("Clouds: moonlight on the clouds", "Atmosphere", c, x => x.Clouds && x.CloudsMoon, x => x.CloudsMoon = false),   // (1.58)
+            Part("Clouds: moonlight on the clouds", "Atmosphere", c, x => x.Clouds && x.CloudsMoon, x => x.CloudsMoon = false),
             Part("Clouds: our clouds' shadows on the ground", "Atmosphere", c, x => x.Clouds && x.CloudsShadows, x => x.CloudsShadows = false),
-            Part("Clouds: the sun on the ground follows the breaks", "Atmosphere", c, x => x.Clouds && x.CloudsShadows && x.SunBreaks, x => x.SunBreaks = false),   // (1.153)
-            Part("Clouds: god rays out of the breaks", "Atmosphere", c, x => x.Clouds && x.CloudsShadows && x.GodRays && x.Fog, x => x.GodRays = false),   // (1.158)
-            Part("Clouds: light inside the clouds", "Atmosphere", c, x => x.Clouds && x.CloudsLightInside, x => x.CloudsLightInside = false),   // (1.163)
-            Part("Clouds: cloud shapes", "Atmosphere", c, x => x.Clouds && x.CloudsShapesNubis, x => x.CloudsShapesNubis = false),   // (1.163)
-            Part("Clouds: shadows follow the clouds", "Shadows", c, x => x.Clouds && x.CloudsShadows && x.CloudShadowsFollow && x.SoftShadows, x => x.CloudShadowsFollow = false),   // (1.155)
+            Part("Clouds: the sun on the ground follows the breaks", "Atmosphere", c, x => x.Clouds && x.CloudsShadows && x.SunBreaks, x => x.SunBreaks = false),
+            Part("Clouds: god rays out of the breaks", "Atmosphere", c, x => x.Clouds && x.CloudsShadows && x.GodRays && x.Fog, x => x.GodRays = false),
+            Part("Clouds: light inside the clouds", "Atmosphere", c, x => x.Clouds && x.CloudsLightInside, x => x.CloudsLightInside = false),
+            Part("Clouds: cloud shapes", "Atmosphere", c, x => x.Clouds && x.CloudsShapesNubis, x => x.CloudsShapesNubis = false),
+            Part("Clouds: shadows follow the clouds", "Shadows", c, x => x.Clouds && x.CloudsShadows && x.CloudShadowsFollow && x.SoftShadows, x => x.CloudShadowsFollow = false),
             Off("The weather's layers round you (listed and hidden)", "Atmosphere", c, x => x.WeatherLayers, x => x.WeatherLayers = false),
             Off("Overcast: broad sky occlusion", "Atmosphere", c, x => x.OvercastAo, x => x.OvercastAo = false),
             Off("Overcast: darker under roofs under cloud", "Atmosphere", c, x => x.OvercastRoofs, x => x.OvercastRoofs = false),
             Off("Overcast: no sky light in the haze under roofs", "Atmosphere", c, x => x.OvercastHazeRoofs, x => x.OvercastHazeRoofs = false),
 
-            // Shadows
             Off("Soft sun shadows", "Shadows", c, x => x.SoftShadows, x => x.SoftShadows = false),
             Part("Soft sun shadows: denoise soft edges", "Shadows", c, x => x.SoftShadows && x.SoftShadowDenoise, x => x.SoftShadowDenoise = false),
             Part("Soft sun shadows: rays towards the sun", "Shadows", c, x => x.SoftShadows && x.SoftShadowRays, x => x.SoftShadowRays = false),
@@ -121,8 +107,8 @@ internal static class SweepOptions
             Off("Real thickness for characters", "Shadows", c, x => x.ContactRealThickness, x => x.ContactRealThickness = false),
             Off("Lightwarden ambient occlusion", "Shadows", c, x => x.Ao, x => x.Ao = false),
             Part("AO: smooth (edge-aware filter)", "Shadows", c, x => x.Ao && x.AoFilter, x => x.AoFilter = false),
-            Part("AO: smoother on characters", "Shadows", c, x => x.Ao && x.AoSmoothChara, x => x.AoSmoothChara = false),   // (1.151)
-            Part("AO: smoother on the ground", "Shadows", c, x => x.Ao && x.AoSmoothGround, x => x.AoSmoothGround = false),   // (1.207.3)
+            Part("AO: smoother on characters", "Shadows", c, x => x.Ao && x.AoSmoothChara, x => x.AoSmoothChara = false),
+            Part("AO: smoother on the ground", "Shadows", c, x => x.Ao && x.AoSmoothGround, x => x.AoSmoothGround = false),
             Off("Capsule shadows", "Shadows", c, x => x.CapsuleShadows, x => x.CapsuleShadows = false),
             Off("Shadows on the nearest lamps", "Shadows", c, x => x.LampShadows, x => x.LampShadows = false),
             Part("Soft lamp shadows", "Shadows", c, x => x.LampShadows && x.SoftLampShadows, x => x.SoftLampShadows = false),
@@ -133,15 +119,15 @@ internal static class SweepOptions
             Part("Lamps' bake: the ground casts too", "Shadows", c, x => x.LampBake && x.LampBakeTerrain, x => x.LampBakeTerrain = false),
             Off("Lightwarden sizes the shadow maps (off: the game's sizes)", "Shadows", c, x => x.ShadowMaps, x => x.ShadowMaps = false),
 
-            // GI
             Off("Lightwarden GI", "GI", c, x => x.Gi, x => x.Gi = false),
             Part("GI: light from effects and glowing surfaces (both at 0)", "GI", c, x => x.Gi && (x.GiEffects > 0f || x.GiGlow > 0f),
                 x => { x.GiEffects = 0f; x.GiGlow = 0f; }),
             Part("GI: replaces the fill light where it sees surfaces", "GI", c, x => x.Gi && x.GiFill, x => x.GiFill = false),
             Part("GI: bounce this frame's light", "GI", c, x => x.Gi && x.GiThisFrame, x => x.GiThisFrame = false),
             Off("GI: sees off screen (the world cache)", "GI", c, x => x.Gi && x.WorldGi, x => x.WorldGi = false),
-            Part("GI: the world cache: lamps light it", "GI", c, x => x.Gi && x.WorldGi && x.WorldGiLamps, x => x.WorldGiLamps = false),   // (1.164)
-            Part("GI: moving characters keep their GI", "GI", c, x => x.Gi && x.GiMovingHistory, x => x.GiMovingHistory = false),        // (1.164)
+            Part("GI: the world cache: lamps light it", "GI", c, x => x.Gi && x.WorldGi && x.WorldGiLamps, x => x.WorldGiLamps = false),
+            Part("GI: moving characters keep their GI", "GI", c, x => x.Gi && x.GiMovingHistory, x => x.GiMovingHistory = false),
+            Part("GI: cleaner, quicker filter", "GI", c, x => x.Gi && x.GiFilter2 && !Plugin.PublicBuild, x => x.GiFilter2 = false),
             Off("Lamps light the room from their glow (the lamps' own light)", "GI", c, x => x.GiLamps, x => x.GiLamps = false),
             Off("Lamps' own light: characters cast shadows in it", "GI", c, x => x.GiLamps && x.GiLampsChara, x => x.GiLampsChara = false),
             Off("Lamps' own light: shadow maps of characters (character maps)", "GI", c, x => x.GiLamps && x.GiLampsChara && x.GiLampsCharaMaps,
@@ -149,36 +135,36 @@ internal static class SweepOptions
             Off("Lamps' own light: real thickness for characters' shadows", "GI", c, x => x.GiLamps && x.GiLampsChara && x.GiLampsCharaRealThickness,
                 x => x.GiLampsCharaRealThickness = false),
             Part("Lamps' own light: their highlights", "GI", c, x => x.GiLamps && x.GiLampsHighlights, x => x.GiLampsHighlights = false),
-            Part("Contact shadows: finer near the contact", "Shadows", c, x => x.SunContactShadows && x.SunContactFine, x => x.SunContactFine = false),   // (1.165)
+            Part("Contact shadows: finer near the contact", "Shadows", c, x => x.SunContactShadows && x.SunContactFine, x => x.SunContactFine = false),
             Part("Lamps' own light: crisper highlights", "GI", c, x => x.GiLamps && x.GiLampsHighlights && x.GiLampsCrisp,
-                x => x.GiLampsCrisp = false),   // (1.164)
+                x => x.GiLampsCrisp = false),
             Part("Lamps' own light: on hair's soft edges, water and sheer cloth", "GI", c, x => x.GiLamps && x.GiLampsSemi, x => x.GiLampsSemi = false),
             Off("Lamps' own light: their light bounces (the bounce)", "GI", c, x => x.GiLamps && x.GiLampsBounce, x => x.GiLampsBounce = false),
             Part("Lamps' own light: the bounce's probes against light leaks", "GI", c, x => x.GiLamps && x.GiLampsBounce && x.GiLampsBounceSqrt,
-                x => x.GiLampsBounceSqrt = false),   // (1.164)
+                x => x.GiLampsBounceSqrt = false),
 
-            // Reflections
             Off("Lightwarden reflections", "Reflections", c, x => x.Refl, x => x.Refl = false),
             Off("Reflections: characters' gear reflects the screen", "Reflections", c, x => x.Refl && x.ReflGear, x => x.ReflGear = false),
             Off("Older gear's metal like newer gear's", "Reflections", c, x => x.Refl && x.ReflGear && x.OlderMetalLikeNewer,
                 x => x.OlderMetalLikeNewer = false),
+            Part("Reflections: steadier rough reflections", "Reflections", c, x => x.Refl && x.ReflSteady, x => x.ReflSteady = false),
             Part("Reflections: reflect as the game's materials do (the fixes)", "Reflections", c, x => x.Refl && x.ReflFixes, x => x.ReflFixes = false),
             Part("Reflections: where the screen has nothing, the game's probe", "Reflections", c, x => x.Refl && x.ReflFixes && x.ReflProbe,
                 x => x.ReflProbe = false),
             Off("Lightwarden water reflections", "Reflections", c, x => x.ReflWater, x => x.ReflWater = false),
             Part("Water reflections: steady under piers and decks", "Reflections", c, x => x.ReflWater && x.WaterSteady, x => x.WaterSteady = false),
-            Part("Water: pixel-projected reflections on level water", "Reflections", c, x => x.ReflWater && x.WaterPpr, x => x.WaterPpr = false),   // (1.170)
-            Part("Water: steady sloped water", "Reflections", c, x => x.ReflWater && x.WaterSteadySlopes, x => x.WaterSteadySlopes = false),   // (1.170)
+            Part("Water: pixel-projected reflections on level water", "Reflections", c, x => x.ReflWater && x.WaterPpr, x => x.WaterPpr = false),
+            Part("Water: steady sloped water", "Reflections", c, x => x.ReflWater && x.WaterSteadySlopes, x => x.WaterSteadySlopes = false),
             Off("Planar reflections (the mirror)", "Reflections", c, x => x.Planar, x => x.Planar = false),
             Part("Mirror: sky in the mirror", "Reflections", c, x => x.Planar && x.PlanarSky, x => x.PlanarSky = false),
             Part("Mirror: glows in the mirror", "Reflections", c, x => x.Planar && x.PlanarGlows, x => x.PlanarGlows = false),
-            Part("Mirror: remember scenery that's out of view", "Reflections", c, x => x.Planar && x.PlanarWater && x.PlanarFillGaps && x.PlanarMemory, x => x.PlanarMemory = false),   // (1.126)
-            Part("Mirror: smoother on calm water", "Reflections", c, x => x.Planar && x.PlanarWater && x.PlanarSmooth, x => x.PlanarSmooth = false),   // (1.166)
-            Part("Water: remember far scenery", "Reflections", c, x => x.ReflWater && x.WaterSky && x.WaterSkyMemory && x.FarMemory, x => x.FarMemory = false),   // (1.127)
-            Part("Steady small lights in the distance", "Upscaling", c, x => x.SteadyLights, x => x.SteadyLights = false),   // (1.141)
-            Part("Longer history at a smaller render size", "Upscaling", c, x => x.LongerHistory, x => x.LongerHistory = false),   // (1.143)
-            Part("Depth without the camera's jitter", "Upscaling", c, x => x.DepthNoJitter, x => x.DepthNoJitter = false),   // (1.184)
-            Part("Depth edges follow the picture", "Upscaling", c, x => x.DepthNoJitter && x.DepthFollowPicture, x => x.DepthFollowPicture = false),   // (1.185)
+            Part("Mirror: remember scenery that's out of view", "Reflections", c, x => x.Planar && x.PlanarWater && x.PlanarFillGaps && x.PlanarMemory, x => x.PlanarMemory = false),
+            Part("Mirror: smoother on calm water", "Reflections", c, x => x.Planar && x.PlanarWater && x.PlanarSmooth, x => x.PlanarSmooth = false),
+            Part("Water: remember far scenery", "Reflections", c, x => x.ReflWater && x.WaterSky && x.WaterSkyMemory && x.FarMemory, x => x.FarMemory = false),
+            Part("Steady small lights in the distance", "Upscaling", c, x => x.SteadyLights, x => x.SteadyLights = false),
+            Part("Longer history at a smaller render size", "Upscaling", c, x => x.LongerHistory, x => x.LongerHistory = false),
+            Part("Depth without the camera's jitter", "Upscaling", c, x => x.DepthNoJitter, x => x.DepthNoJitter = false),
+            Part("Depth edges follow the picture", "Upscaling", c, x => x.DepthNoJitter && x.DepthFollowPicture, x => x.DepthFollowPicture = false),
             Part("Mirror: reflect what the camera doesn't see", "Reflections", c, x => x.Planar && x.PlanarRemember, x => x.PlanarRemember = false),
             Off("Lightwarden's own water shaders", "Reflections", c, x => x.WaterOwn, x => x.WaterOwn = false),
             Part("Water: ripples and rain rings in the full normal", "Reflections", c, x => x.WaterOwn && x.WaterOwnRipples, x => x.WaterOwnRipples = false),
@@ -193,62 +179,56 @@ internal static class SweepOptions
             Part("Cinematic water: fine detail on the waves", "Reflections", c, x => x.WaterOwn && x.WaterCineDetail, x => x.WaterCineDetail = false),
             Part("Cinematic water: clearer, richer colour", "Reflections", c, x => x.WaterOwn && x.WaterCineColour, x => x.WaterCineColour = false),
             Part("Cinematic water: crisper caustics, colour fringes", "Reflections", c, x => x.WaterOwn && x.WaterCineCrisp, x => x.WaterCineCrisp = false),
-            Part("Water: rivers flow round rocks and banks", "Reflections", c, x => x.WaterOwn && x.WaterWaves && x.WaterFlow, x => x.WaterFlow = false),   // (1.112 WS2)
-            Part("Water: foam on the rivers' flow", "Reflections", c, x => x.WaterOwn && x.WaterWaves && x.WaterFlow && x.WaterFlowFoam, x => x.WaterFlowFoam = false),   // (1.112.1)
+            Part("Water: rivers flow round rocks and banks", "Reflections", c, x => x.WaterOwn && x.WaterWaves && x.WaterFlow, x => x.WaterFlow = false),
+            Part("Water: foam on the rivers' flow", "Reflections", c, x => x.WaterOwn && x.WaterWaves && x.WaterFlow && x.WaterFlowFoam, x => x.WaterFlowFoam = false),
             Part("Water: water parallax", "Reflections", c, x => x.WaterOwn && x.WaterWaves && x.WaterParallax, x => x.WaterParallax = false),
             Part("Water: crest light in the sun's colour", "Reflections", c, x => x.WaterOwn && x.WaterWaves && x.WaterOcean && x.WaterCrestLight
-                && x.WaterCrestSun, x => x.WaterCrestSun = false),   // (1.167)
+                && x.WaterCrestSun, x => x.WaterCrestSun = false),
             Off("Wet streets (wet surfaces)", "Reflections", c, x => x.Wet, x => x.Wet = false),
             Part("Wet streets: rings where drops land", "Reflections", c, x => x.Wet && x.WetRings, x => x.WetRings = false),
             Off("Ripples from characters and rain", "Reflections", c, x => x.Ripples, x => x.Ripples = false),
             Off("Snow settles", "Reflections", c, x => x.Snow, x => x.Snow = false),
-            Off("Sparkle on snow and sand", "Reflections", c, x => x.Sparkle, x => x.Sparkle = false),   // (1.82 SS)
-            Part("Steps ripple the puddles", "Reflections", c, x => x.Wet && x.StepRipples, x => x.StepRipples = false),   // (1.82 SS)
+            Off("Sparkle on snow and sand", "Reflections", c, x => x.Sparkle, x => x.Sparkle = false),
+            Part("Steps ripple the puddles", "Reflections", c, x => x.Wet && x.StepRipples, x => x.StepRipples = false),
             Off("Specular anti-aliasing", "Reflections", c, x => x.SpecAa, x => x.SpecAa = false),
 
-            // Skin
             Off("Lightwarden skin", "Skin", c, x => x.Skin, x => x.Skin = false),
             Off("Light through thin skin", "Skin", c, x => x.SkinTransmission, x => x.SkinTransmission = false),
-            Off("Light through thin skin: GPose lights and the game's lamps", "Skin", c, x => x.SkinTransmissionLights, x => x.SkinTransmissionLights = false),   // (1.131)
+            Off("Light through thin skin: GPose lights and the game's lamps", "Skin", c, x => x.SkinTransmissionLights, x => x.SkinTransmissionLights = false),
             Off("Light through hair", "Skin", c, x => x.HairTransmission, x => x.HairTransmission = false),
             Part("Light through hair: soft light in hair", "Skin", c, x => x.HairTransmission && x.HairSoftLight, x => x.HairSoftLight = false),
             Part("Light through hair: soft shadows inside hair", "Skin", c, x => x.HairTransmission && x.HairSoftShadows, x => x.HairSoftShadows = false),
             Off("Hair's see-through shadows", "Skin", c, x => x.HairOpacity, x => x.HairOpacity = false),
-            Off("Hair: lighter hair-on-hair shadows (wider maps)", "Skin", c, x => x.HairWideSoft, x => x.HairWideSoft = false),   // (1.129)
-            Off("Eyes: lid shadow", "Skin", c, x => x.EyeLidShadow, x => x.EyeLidShadow = false),   // (1.128)
+            Off("Hair: lighter hair-on-hair shadows (wider maps)", "Skin", c, x => x.HairWideSoft, x => x.HairWideSoft = false),
+            Off("Eyes: lid shadow", "Skin", c, x => x.EyeLidShadow, x => x.EyeLidShadow = false),
             Off("Eyes: wet highlight", "Skin", c, x => x.EyeWet, x => x.EyeWet = false),
             Off("Eyes: the white of the eye", "Skin", c, x => x.EyeWhite, x => x.EyeWhite = false),
-            Off("Eyes: living pupils", "Skin", c, x => x.EyePupils, x => x.EyePupils = false),   // (1.171)
+            Off("Eyes: living pupils", "Skin", c, x => x.EyePupils, x => x.EyePupils = false),
             Off("Eyes: light through the cornea", "Skin", c, x => x.EyeCornea, x => x.EyeCornea = false),
             Off("Eyes: depth in the iris", "Skin", c, x => x.EyeDepth, x => x.EyeDepth = false),
             Off("Eyes: glow in the pupils", "Skin", c, x => x.EyeGlow, x => x.EyeGlow = false),
-            Off("Skin: sharper highlights", "Skin", c, x => x.SkinSharp, x => x.SkinSharp = false),   // (1.130)
+            Off("Skin: sharper highlights", "Skin", c, x => x.SkinSharp, x => x.SkinSharp = false),
             Off("Skin: no shine in creases", "Skin", c, x => x.SkinCrease, x => x.SkinCrease = false),
             Off("Hair edges get the core's GI and AO", "Skin", c, x => x.HairEdgesMatch, x => x.HairEdgesMatch = false),
             Off("Hair edges in ReShade's depth", "Skin", c, x => x.HairEdgesInDepth, x => x.HairEdgesInDepth = false),
             Off("Hair edges' motion and normals (Crashpad)", "Skin", c, x => x.HairEdgesSource, x => x.HairEdgesSource = false),
 
-            // Characters
             Off("Foot IK", "Characters", c, x => x.FootIk, x => x.FootIk = false),
-            Off("Foot IK in cutscenes", "Characters", c, x => x.FootIkCut, x => x.FootIkCut = false),   // (1.63 F)
+            Off("Foot IK in cutscenes", "Characters", c, x => x.FootIkCut, x => x.FootIkCut = false),
             Off("Smooth steps", "Characters", c, x => x.StepSmoothing, x => x.StepSmoothing = false),
 
-            // Lens
             Off("Lightwarden lens flare", "Lens", c, x => x.LensFlare, x => x.LensFlare = false),
-            Part("Lens flare: Physical (Manual instead)", "Lens", c, x => x.LensFlare && x.LensFlareMode == 1, x => x.LensFlareMode = 0),   // (plugin 1.118)
-            Part("Physical flare: the brightest lamps", "Lens", c, x => x.LensFlare && x.LensFlareMode == 1 && x.FlarePhysSources == 1, x => x.FlarePhysSources = 0),   // (plugin 1.119)
+            Part("Lens flare: Physical (Manual instead)", "Lens", c, x => x.LensFlare && x.LensFlareMode == 1, x => x.LensFlareMode = 0),
+            Part("Physical flare: the brightest lamps", "Lens", c, x => x.LensFlare && x.LensFlareMode == 1 && x.FlarePhysSources == 1, x => x.FlarePhysSources = 0),
             Part("Physical flare: the sun just off screen (ray)", "Lens", c, x => x.LensFlare && x.LensFlareMode == 1 && x.FlarePhysOffscreen, x => x.FlarePhysOffscreen = false),
             Part("Physical flare: veiling glare", "Lens", c, x => x.LensFlare && x.LensFlareMode == 1 && x.FlarePhysVeil, x => x.FlarePhysVeil = false),
             Part("Physical flare: our clouds dim the sun", "Lens", c, x => x.LensFlare && x.LensFlareMode == 1 && x.FlarePhysClouds, x => x.FlarePhysClouds = false),
-            Part("Physical flare: lens dirt (Dirtiness)", "Lens", c, x => x.LensFlare && x.LensFlareMode == 1 && x.FlarePhysDirt > 0f, x => x.FlarePhysDirt = 0f),   // (plugin 1.120)
-            Part("Physical flare: the moon", "Lens", c, x => x.LensFlare && x.LensFlareMode == 1 && x.FlarePhysMoon, x => x.FlarePhysMoon = false),   // (plugin 1.122)
-            Part("Physical flare: the physical sun", "Lens", c, x => x.LensFlare && x.LensFlareMode == 1 && x.FlarePhysSunDisc, x => x.FlarePhysSunDisc = false),   // (plugin 1.123)
+            Part("Physical flare: lens dirt (Dirtiness)", "Lens", c, x => x.LensFlare && x.LensFlareMode == 1 && x.FlarePhysDirt > 0f, x => x.FlarePhysDirt = 0f),
+            Part("Physical flare: the moon", "Lens", c, x => x.LensFlare && x.LensFlareMode == 1 && x.FlarePhysMoon, x => x.FlarePhysMoon = false),
+            Part("Physical flare: the physical sun", "Lens", c, x => x.LensFlare && x.LensFlareMode == 1 && x.FlarePhysSunDisc, x => x.FlarePhysSunDisc = false),
 
-            // ReShade
-            // ((1.51, the build chat) "Hand the game's motion to ReShade" and "Hand this frame to OptiScaler" are left out: see LeftOut)
             Off("Draw light effects before the game's tonemap", "ReShade", c, x => x.PostScene, x => x.PostScene = false),
 
-            // the cheaper settings: one step down (today's round documents: the shadow map sizes, the character maps, the clouds)
             Cheap("Sun shadow map one size down", "Shadows", c, x => x.ShadowMaps && SizeBelow(x.ShadowMapSun, SunSizes) > 0,
                 x => $"{I(ShadowSize(x.ShadowMapSun, 2048))} -> {I(SizeBelow(x.ShadowMapSun, SunSizes))}",
                 x => x.ShadowMapSun = SizeBelow(x.ShadowMapSun, SunSizes)),

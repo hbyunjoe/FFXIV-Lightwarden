@@ -4,15 +4,8 @@ using Dalamud.Plugin.Services;
 
 namespace Lightwarden;
 
-// Hides the game's own DoF blur for the duration of one scene render by clearing the
-// DoF bit, then restores it. Same hook point and checks as SirenBrink/FFXIV-NativeDoF
-// 0.1.8 (MIT), verified for the October 16, 2026 game build. Game state is unchanged
-// outside the render call, so cutscenes and GPose keep authoring their focus values.
 internal sealed unsafe class NativeHider : IDisposable
 {
-    // (plugin 1.23) Render::Manager::Render is found by the game-memory self-test (probe scene.render: its first 25 bytes as they were
-    // checked here before, then where it is); 7.58: 0x2BA070 (Oct 16 build: 0x2BA3B0). The hook needs only the scene feature now:
-    // without the DoF reader the blur isn't hidden (DofReader.Manager is 0), but the steps right before the scene still run.
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate void SceneDelegate(nint renderer);
@@ -53,7 +46,7 @@ internal sealed unsafe class NativeHider : IDisposable
         }
     }
 
-    /// <summary>Set every frame by the plugin: hide the game's blur on the next scene renders.</summary>
+    /// <summary>Set every frame by the plugin.</summary>
     public bool HideRequested
     {
         get => hideRequested;
@@ -62,8 +55,7 @@ internal sealed unsafe class NativeHider : IDisposable
 
     /// <summary>Runs right before each normal world-scene render (used by True sun angle).</summary>
     public Action? BeforeScene { get; set; }
-    /// <summary>An exception escaped the before-scene callback, which was then dropped for this session; logged once (plugin
-    /// 0.62.x: silently before), shown in the Lighting page and in Diagnostics.</summary>
+    /// <summary>An exception escaped the before-scene callback, which was then dropped for this session; logged once (plugin 0.62.x: silently before), shown in the Lighting page and in Diagnostics.</summary>
     public bool BeforeSceneFailed { get; private set; }
 
     private void SceneDetour(nint renderer)
@@ -74,7 +66,6 @@ internal sealed unsafe class NativeHider : IDisposable
             try { BeforeScene(); }
             catch (Exception ex)
             {
-                // never let a failure here break rendering
                 BeforeScene = null;
                 if (!BeforeSceneFailed)
                     Plugin.Log.Error(ex, "Lightwarden: the step right before the scene render failed and is off for this session "
@@ -83,7 +74,6 @@ internal sealed unsafe class NativeHider : IDisposable
             }
         }
 
-        // Only the normal world-scene branch, same guards as the original plugin.
         if (!hideRequested || !worldScene)
         {
             sceneHook!.Original(renderer);

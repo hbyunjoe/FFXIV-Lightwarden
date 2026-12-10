@@ -6,17 +6,12 @@ using System.Threading;
 
 namespace Lightwarden;
 
-// (plugin 1.117, add-on 1.116) What a game patch broke, the shader side: the reader of the add-on's patch_watch.hpp report. Its own named
-// shared memory, Local\Lightwarden.PatchWatch.v1 (must match patch_watch.hpp), made by whichever side opens it first. The add-on watches
-// every shader the game makes from the game's start and, once every 2 s, writes for each feature whether the game shaders it needs
-// were made, are still to come (their package hasn't loaded yet), or were never made though their package loaded (probably changed by
-// a patch). The plugin's only write: its word at 16 (bit 0: the watch is off).
 internal sealed unsafe class PatchWatch : IDisposable
 {
     public const string MappingName = @"Local\Lightwarden.PatchWatch.v1";
-    public const uint Magic = 0x5750574C;   // 'LWPW'
+    public const uint Magic = 0x5750574C;
     public const uint Version = 1;
-    public const uint AddonMinor = 216;     // the add-on that writes it (1.116)
+    public const uint AddonMinor = 216;
     private const int Size = 65536;
     private const int HMagic = 0, HVersion = 4, HAddonMinor = 8, HSeq = 12, HPluginFlags = 16, HStatus = 20, HNFeatures = 24, HNGroups = 28,
         HNIds = 32, HUptime = 36, HMade = 40, HKnown = 44, HShaped = 48, HSettle = 52, HFeat = 56, HId = 72, HGroupsLoaded = 92, HUpdates = 96, HIdMissing = 100,
@@ -24,8 +19,7 @@ internal sealed unsafe class PatchWatch : IDisposable
         OIds = 4608, IdBytes = 16, OStrings = 32768;
     public const uint StWritten = 1, StOff = 2, StStrings = 4;
 
-    // a named shader's state (patch_watch_core.hpp IdState) and a feature's (FeatState)
-    public const byte IdSeen = 0, IdWaiting = 1, IdLoading = 2, IdChanged = 3, IdMoved = 4, IdMissing = 5;   // 5: the table says so (after a patch)
+    public const byte IdSeen = 0, IdWaiting = 1, IdLoading = 2, IdChanged = 3, IdMoved = 4, IdMissing = 5;
     public const byte FReady = 0, FWaiting = 1, FPart = 2, FBroken = 3;
 
     public sealed class Feature { public string Name = "", Files = ""; public byte State; public int Total, Seen, Waiting, Loading, Changed, Moved, Missing, FirstGroup; public uint FirstProblem; }
@@ -40,7 +34,7 @@ internal sealed unsafe class PatchWatch : IDisposable
         public readonly List<Group> Groups = new();
         public readonly List<Shader> Shaders = new();
         public long ReadAt;
-        public double AgeS;    // since the add-on's report last changed (as the plugin saw it: from its first read, at least this)
+        public double AgeS;
         public bool Stale => AgeS > StaleS;
         public bool Off => (Status & StOff) != 0;
     }
@@ -52,7 +46,7 @@ internal sealed unsafe class PatchWatch : IDisposable
     private Snapshot? last;
     private uint lastUpdates = 0xFFFFFFFF;
     private long updatesSeenAt;
-    public const double StaleS = 8.0;   // the add-on writes every 2 s: four missed writes (ReShade's effects not running, the add-on gone)
+    public const double StaleS = 8.0;
 
     public bool Ensure()
     {
@@ -86,7 +80,7 @@ internal sealed unsafe class PatchWatch : IDisposable
         Volatile.Write(ref *(uint*)(ptr + HPluginFlags), off ? 1u : 0u);
     }
 
-    /// <summary>The add-on's report as it is now (null: no add-on 1.116 has written it yet). Read at most twice a second.</summary>
+    /// <summary>The add-on's report as it is now (null: no add-on 1.116 has written it yet).</summary>
     public Snapshot? Read()
     {
         if (last != null && Environment.TickCount64 - last.ReadAt < 500) return last;
@@ -125,7 +119,6 @@ internal sealed unsafe class PatchWatch : IDisposable
             }
             Thread.MemoryBarrier();
             if (R(HSeq) != s0) continue;
-            // (review 4) the report's age: when its write count last changed
             if (s.Updates != lastUpdates) { lastUpdates = s.Updates; updatesSeenAt = s.ReadAt; }
             s.AgeS = (s.ReadAt - updatesSeenAt) / 1000.0;
             last = s;

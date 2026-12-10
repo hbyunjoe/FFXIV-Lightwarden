@@ -4,18 +4,12 @@ using System.Runtime.InteropServices;
 
 namespace Lightwarden;
 
-// (plugin 1.23) A ClientStructs check: the plugin reads or writes a game structure at a fixed offset that ClientStructs names too.
-// Dalamud ships ClientStructs updated for each patch (it doesn't load on a new game version until it is), so if ClientStructs now
-// puts that field somewhere else, the game moved it: the features using the plugin's offset turn off. A field ClientStructs no
-// longer has (renamed) can't be checked and doesn't turn anything off; the witnesses still guard it. A type ClientStructs no longer
-// has fails its checks (the plugin's own code using it would fail too): the type comes through a lambda, so only that check sees
-// the TypeLoadException (review must-fix 2). No Dalamud types here: the offline harness compiles this file too.
 internal sealed class CsCheck
 {
     public required string Id;
     public required string TypeName;
     public required Func<Type> TypeOf;
-    public required string Field;   // "" = the struct's size
+    public required string Field;
     public required int Offset;
     public required ulong Features;
     public bool Ok = true;
@@ -62,9 +56,7 @@ internal sealed class CsCheck
     public string Name => Field.Length == 0 ? $"size of {ShortType}" : $"{ShortType}.{Field}";
 }
 
-/// <summary>(plugin 1.23) ClientStructs' own resolved address for what a code probe finds (Dalamud resolves ClientStructs' signatures at
-/// its start): if it's resolved and differs from the probe's, one of the two matched the wrong code and the probe counts as
-/// missing.</summary>
+/// <summary>(plugin 1.23) ClientStructs' own resolved address for what a code probe finds (Dalamud resolves ClientStructs' signatures at its start).</summary>
 internal sealed class AddressCheck
 {
     public required string Probe;

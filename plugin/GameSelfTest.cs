@@ -5,15 +5,6 @@ using Dalamud.Plugin.Services;
 
 namespace Lightwarden;
 
-// (plugin 1.23) The game-memory self-test. Until 1.22 one check gated everything: the game exe's SHA-256 had to be the verified
-// build's, so every patch turned every game-memory feature off until the addresses were found again by hand (7.58: ten addresses
-// moved, no structure the plugin uses did). Now each feature needs only its own probes (GameProbeTable.g.cs, made by
-// Base\analysis\round-1230\gen): the code it hooks, patches or calls and the globals it reads, found by patterns of the game's code;
-// witnesses for the structure offsets it reads or writes (game instructions using them, the offset written out: a patch that moves
-// the field changes them all); and ClientStructs checks where ClientStructs names the same field. On the verified build each
-// pattern is checked where it was when the table was made; on any other build each is searched for and must match exactly once.
-// A feature whose probes are all found and whose checks agree turns on; the rest stay off, each with its reason in Diagnostics.
-// Setting "SelfTestUnverified" off restores the old rule (nothing on an unverified build). Run once, at load.
 internal sealed unsafe class GameSelfTest
 {
     public readonly ProbeTable Table = GameProbeTable.Create();
@@ -28,8 +19,7 @@ internal sealed unsafe class GameSelfTest
     private readonly nint moduleBase, searchBase;
     private readonly ulong okMask;
 
-    /// <summary>The self-test of the running game: its exe's hash and version, and its code as Dalamud's scanner keeps it (the module's
-    /// unhooked copy).</summary>
+    /// <summary>The self-test of the running game.</summary>
     public static GameSelfTest FromGame(ISigScanner scanner, bool allowUnverified)
     {
         var sw = Stopwatch.StartNew();
@@ -40,7 +30,7 @@ internal sealed unsafe class GameSelfTest
             var module = process.MainModule ?? throw new InvalidOperationException("no game module");
             using (var file = File.OpenRead(module.FileName)) hash = Convert.ToHexString(SHA256.HashData(file));
             try { version = File.ReadAllText(Path.Combine(Path.GetDirectoryName(module.FileName)!, "ffxivgame.ver")).Trim(); }
-            catch { /* shown as unknown */ }
+            catch {   }
             if (!scanner.IsCopy || scanner.Module.BaseAddress != module.BaseAddress)
                 throw new InvalidOperationException("the game module's unhooked copy isn't available");
             var text = new ReadOnlySpan<byte>((void*)(scanner.SearchBase + (nint)scanner.TextSectionOffset), checked((int)scanner.TextSectionSize));
@@ -53,12 +43,11 @@ internal sealed unsafe class GameSelfTest
         }
     }
 
-    /// <summary>A self-test that couldn't run: every feature off, with the reason (nothing here touches ClientStructs).</summary>
+    /// <summary>A self-test that couldn't run.</summary>
     public static GameSelfTest Failed(bool allowUnverified, string error, string hash = "", string version = "") =>
         new(allowUnverified, hash, version, 0, 0, ReadOnlySpan<byte>.Empty, 0, error.Length > 0 ? error : "unknown error");
 
-    /// <summary>text: the game's .text (unhooked), textRva its RVA; moduleBase the running module's base, searchBase the copy's
-    /// (Live and Pristine add them to an RVA). The offline harness builds it from the exe file.</summary>
+    /// <summary>Text: the game's .text (unhooked), textRva its RVA; moduleBase the running module's base, searchBase the copy's (Live and Pristine add them to an RVA).</summary>
     internal GameSelfTest(bool allowUnverified, string hash, string gameVersion, nint moduleBase, nint searchBase, ReadOnlySpan<byte> text,
         int textRva, string error, Stopwatch? sw = null, List<AddressCheck>? addressChecks = null)
     {
@@ -107,8 +96,7 @@ internal sealed unsafe class GameSelfTest
         p.Status = $"missing: found at 0x{p.Rva:X}, but ClientStructs' {a.Name} is at 0x{(long)(cs - moduleBase):X}";
     }
 
-    /// <summary>Every probe the feature needs is found and every ClientStructs check agrees, on the verified build or (with the
-    /// setting on) on another one. Decided once, at load.</summary>
+    /// <summary>Every probe the feature needs is found and every ClientStructs check agrees, on the verified build or (with the setting on) on another one.</summary>
     public bool Ok(GameFeature f) => (okMask & (ulong)f) == (ulong)f && f != 0;
 
     /// <summary>A probe's address in the running game (0 if it isn't found).</summary>
@@ -129,7 +117,7 @@ internal sealed unsafe class GameSelfTest
         return missing.Count == 0 ? "off" : "the game changed what it needs (" + string.Join(", ", missing) + ")";
     }
 
-    /// <summary>The off text for a status line: "Off: ..." with the reason.</summary>
+    /// <summary>The off text for a status line.</summary>
     public string Off(GameFeature f) => "Off: " + WhyOff(f) + ".";
 
     public string Build => VerifiedBuild

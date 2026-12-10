@@ -2,20 +2,16 @@ using System.Numerics;
 
 namespace Lightwarden;
 
-/// <summary>
-/// (plugin 0.99.1, add-on 0.99.9) The add-on's depth map of a frame (dmap.hpp, read through DepthBridge): W x H tiles across the
-/// screen, each one's nearest and farthest surface in metres along the view (0 0: nothing drawn, the sky), with the camera the
-/// depth was made from (a few frames before it's read). No game types: the autofocus director uses it.
-/// </summary>
+/// <summary>(plugin 0.99.1, add-on 0.99.9) The add-on's depth map of a frame (dmap.hpp, read through DepthBridge).</summary>
 internal sealed class DepthMap
 {
-    public int W, H;                 // tiles
-    public uint Number;              // the add-on's count of maps (a new map when it changes)
-    public int ScreenW, ScreenH;     // the depth's size (px)
-    public int Age;                  // frames from its making to its reading (the add-on's count)
-    public Vector3 CamPos, Right, Up, Fwd;   // the camera it was made from (world; unit axes)
-    public float TanX, TanY;         // the half field of view's tangents
-    public float[] Min = Array.Empty<float>(), Max = Array.Empty<float>();   // row by row from the top
+    public int W, H;
+    public uint Number;
+    public int ScreenW, ScreenH;
+    public int Age;
+    public Vector3 CamPos, Right, Up, Fwd;
+    public float TanX, TanY;
+    public float[] Min = Array.Empty<float>(), Max = Array.Empty<float>();
 
     public void Resize(int w, int h)
     {
@@ -35,7 +31,7 @@ internal sealed class DepthMap
 
     private static Vector3 Unit(Vector3 v) => v.LengthSquared() > 1e-12f ? Vector3.Normalize(v) : Vector3.Zero;
 
-    /// <summary>Made from (about) this camera: within 0.5 m, 5 degrees and 5 % of its field of view.</summary>
+    /// <summary>Made from (about) this camera.</summary>
     public bool Matches(Vector3 camPos, Vector3 fwd, float tanY)
         => W > 0 && H > 0 && Min.Length == W * H && TanX > 0f && TanY > 0f && Vector3.Distance(camPos, CamPos) < 0.5f
            && Vector3.Dot(fwd, Fwd) > 0.9962f && MathF.Abs(TanY - tanY) <= 0.05f * tanY;
@@ -67,13 +63,6 @@ internal sealed class DepthMap
         Array.Copy(o.Min, Min, Min.Length); Array.Copy(o.Max, Max, Max.Length);
     }
 
-    // ---- the packed form (v4): each tile's depth as 16 bits, 0 for nothing drawn, else 1 + log2(z / 5 cm) x 256 (a 256th of
-    // a stop: within 0.14 %); a map is its tiles' nearest surfaces, then their farthest, each less the clip's map before it (none: as
-    // they are), the differences' high bytes, then their low ones, deflated, in base 64
     public const float QBase = 0.05f, QSteps = 256f;
-
-
-
-
 
 }

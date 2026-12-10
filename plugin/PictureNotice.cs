@@ -5,34 +5,20 @@ using Dalamud.Game.ClientState.Conditions;
 
 namespace Lightwarden;
 
-// (plugin 1.205.5) The notice after updating from 1.205.0-1.205.4, in the public build, once (Configuration.PictureNoticeOwed, set by
-// UpdateSaved 4 -> 5). Those versions' first start often never got the Default look's picture into ReShade (FirstLook.cs says why),
-// and players were left on the effect files' old built-in values: the "weird look" many wrote about. A few seconds after logging in
-// (out of combat, duties and cutscenes) the window opens with this notice in it (the window, so ReShade's values are read and the
-// picture can be checked): what happened, whether this player's picture is still on those old values (PictureOnOldDefaults), and
-// three answers:
-//   - "Load the Default look": every setting back to how Lightwarden ships, through the usual load and its summary (Undo in the
-//     preset bar brings the player's own back);
-//   - "Fix only the picture": the Default look's technique switches and moved values alone, seen through and saved (PictureRepair),
-//     with an undo;
-//   - "Keep my settings": nothing changes (and the preset bar's line about the old values stays hidden).
-// Any answer, or the notice's close box, ends it for good. Closing the window without an answer asks again at the next start.
-// A first start (FirstLook) sees to its own picture: it never gets the notice.
 public sealed partial class Plugin
 {
-    private bool noticeAsked;        // (this start) the window opened for it
-    private bool noticeOpenPopup;    // open the popup at the window's next draw
-    private bool noticeShowing;      // the popup is open (ImGui says "closed" for one that was never opened)
+    private bool noticeAsked;
+    private bool noticeOpenPopup;
+    private bool noticeShowing;
     private long noticeLoginAt;
 
-    /// <summary>Each frame update: once logged in for a few seconds, the window opens with the notice.</summary>
+    /// <summary>Each frame update.</summary>
     private void PictureNoticeTick()
     {
         var c = config;
         if (!c.PictureNoticeOwed || noticeAsked) return;
         if (c.FirstLook != 0) { c.PictureNoticeOwed = false; MarkConfigChanged(); return; }
         if (!Client.IsLoggedIn) { noticeLoginAt = 0; return; }
-        // (not in combat, a duty or a cutscene: the notice takes the mouse)
         if (state != "Gameplay" || Conditions[ConditionFlag.InCombat] || Conditions[ConditionFlag.BoundByDuty]) { noticeLoginAt = 0; return; }
         var now = Environment.TickCount64;
         if (noticeLoginAt == 0) { noticeLoginAt = now; return; }
@@ -54,14 +40,14 @@ public sealed partial class Plugin
     {
         if (!c.PictureNoticeOwed) return;
         if (p.noticeOpenPopup) { ImGui.OpenPopup("Lightwarden 1.205.5: a fix for the look###lwpicnotice"); p.noticeOpenPopup = false; p.noticeShowing = true; }
-        if (!p.noticeShowing) return;   // (opened by its own tick only: the window opened by hand before it shows nothing of it)
+        if (!p.noticeShowing) return;
         var open = true;
         ImGui.SetNextWindowSize(new Vector2(600f, 0f), ImGuiCond.Appearing);
         var shown = ImGui.BeginPopupModal("Lightwarden 1.205.5: a fix for the look###lwpicnotice", ref open, ImGuiWindowFlags.AlwaysAutoResize);
         if (!shown)
         {
             p.noticeShowing = false;
-            if (!open) p.PictureNoticeDone("closed without an answer (nothing changed)");   // (its close box)
+            if (!open) p.PictureNoticeDone("closed without an answer (nothing changed)");
             return;
         }
         ImGui.PushTextWrapPos(580f);
@@ -96,7 +82,7 @@ public sealed partial class Plugin
         if (ImGui.IsItemHovered()) Ui.Tip("Every setting back to how Lightwarden ships, the picture included. A summary shows first; "
             + "Undo at the top of this window brings your own settings back.");
         ImGui.SameLine();
-        ImGui.BeginDisabled(!p.PresetFxReady);   // (its undo needs ReShade's values)
+        ImGui.BeginDisabled(!p.PresetFxReady);
         var fixOnly = ImGui.Button("Fix only the picture##lwpicnotice");
         ImGui.EndDisabled();
         if (fixOnly)
@@ -110,7 +96,7 @@ public sealed partial class Plugin
         ImGui.SameLine();
         if (ImGui.Button("Keep my settings##lwpicnotice"))
         {
-            c.PictureRepairHidden = true;   // (and the preset bar's line about the old values stays away too)
+            c.PictureRepairHidden = true;
             p.PictureNoticeDone("keep my settings");
             ImGui.CloseCurrentPopup();
         }

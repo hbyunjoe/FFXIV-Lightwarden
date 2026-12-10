@@ -7,22 +7,11 @@ using Newtonsoft.Json.Linq;
 
 namespace Lightwarden;
 
-// (plugin 1.176) Picture styles: a small preset that holds only how the finished picture is graded, to put on top of any look (his
-// "like Lightroom presets", Dec 2). A style is a .lwpreset with "pictureOnly": true:
-//   - the values and on/off switches of Lightwarden Grade, Finish, Bloom, Diffusion and Halation (the preset's "reshade" part, with
-//     "only" naming those five files, so applying it touches no other effect), and the LUT browsed for Grade;
-//   - the two .cube slots (LutA, LutB), and the LUT pictures themselves.
-// Not in a style: the tonemap, exposure (Lightwarden Light), the lens, depth of field, motion blur and every HDR number. They stay
-// with the look and the screen.
-//
-// Picking a style changes those five effects only. The first time, the picture as it was is kept (PictureStyleOwn, Lightwarden's own
-// state), and "The look's own" puts exactly that back. Loading a look makes the picture the look's own again. A style is never
-// loaded as a look (PresetBeginLoad hands it here): as a look it would put every other setting back to its default.
 public sealed partial class Plugin
 {
     internal static readonly HashSet<string> StyleFiles = new(StringComparer.Ordinal) { FxGrade, FxFinish, FxBloom, FxDiffusion, FxHalation };
 
-    /// <summary>The picture as it is now, as a style. Null (with a note) while ReShade isn't answering.</summary>
+    /// <summary>The picture as it is now, as a style.</summary>
     private Preset? StyleCaptureNow(string name, string description, List<string> notes)
     {
         var part = PresetFxCapture(true, StyleFiles);
@@ -35,7 +24,7 @@ public sealed partial class Plugin
         return p;
     }
 
-    /// <summary>The styles there are: the picture-only presets in the list (shipped ones first).</summary>
+    /// <summary>The styles there are.</summary>
     internal List<PresetEntry> StyleList()
     {
         if (!presetScanned) PresetScan();
@@ -48,7 +37,7 @@ public sealed partial class Plugin
         catch (Exception ex) { Log.Warning($"Lightwarden: a picture style's LUTs couldn't be loaded: {ex.Message}"); }
     }
 
-    /// <summary>Puts a style on the picture. Nothing else is touched.</summary>
+    /// <summary>Puts a style on the picture.</summary>
     internal void StyleApply(Preset p)
     {
         if (SweepRunning) { PresetSay("Not while the cost sweep is running.", true); return; }
@@ -56,7 +45,6 @@ public sealed partial class Plugin
         if (!PresetFxReady) { PresetSay("ReShade isn't answering right now, so the picture style wasn't set. Try again in a moment.", true); return; }
         try
         {
-            // the look's own picture, kept the first time a style goes on (and not replaced while one is on)
             if (config.PictureStyle.Length == 0 || config.PictureStyleOwn.Length == 0)
             {
                 var own = PresetFxCapture(false, StyleFiles);
@@ -73,12 +61,11 @@ public sealed partial class Plugin
                 catch (Exception ex) { notes.Add("The picture \"" + pic.Name + "\" couldn't be copied in (" + ex.GetType().Name + ")."); }
             }
             presetPlanPics.Clear();
-            // whatever the file says, a style reaches its five effects only, and never the screen's values
             var part = (JObject)p.Reshade.DeepClone();
             part["only"] = new JArray(PresetFxFiles.Where(StyleFiles.Contains).Cast<object>().ToArray());
             part.Remove("machine");
             presetFxPending = null; presetFxPendingTicks = null; presetFxAgain = null;
-            PictureDrop();   // (1.205.5) a picture being set for the Default look stops: the style stands
+            PictureDrop();
             var n = PresetFxApply(part, false, false, notes);
             if (p.Settings["LutA"] is JValue { Type: JTokenType.String } a) config.LutA = a.Value<string>() ?? "";
             if (p.Settings["LutB"] is JValue { Type: JTokenType.String } b) config.LutB = b.Value<string>() ?? "";
@@ -113,7 +100,7 @@ public sealed partial class Plugin
             {
                 part["only"] = new JArray(PresetFxFiles.Where(StyleFiles.Contains).Cast<object>().ToArray());
                 presetFxPending = null; presetFxPendingTicks = null; presetFxAgain = null;
-                PictureDrop();   // (1.205.5)
+                PictureDrop();
                 n = PresetFxApply(part, true, false, notes);
             }
             if (o["LutA"] is JValue { Type: JTokenType.String } a) config.LutA = a.Value<string>() ?? "";

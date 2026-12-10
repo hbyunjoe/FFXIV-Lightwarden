@@ -3,22 +3,6 @@ using System.Numerics;
 
 namespace Lightwarden;
 
-// (plugin 0.91, add-on 0.96) one camera for the whole game (Camera page), its mode picked by what you're doing:
-//   gameplay (Auto by default): the exposure metered smoothly, a steady shutter angle, little or no depth of field;
-//   cutscenes (Cinema): the autofocus director's focus and f-stop shot by shot, a fixed shutter angle, the exposure settled
-//     quickly after each camera cut and then held steady (an f-stop change never changes the brightness: the exposure is
-//     metered, as with a cinema camera's ND filters);
-//   GPose (Manual): aperture, shutter and ISO set like a photo camera's and coupled the way a real one's are, opening up
-//     brightens and shallows, a slower shutter brightens and blurs (a long exposure past two frames adds frames up), a higher
-//     ISO brightens and adds sensor noise; the meter shows how far over or under its own exposure that is; optionally aperture
-//     priority (the shutter follows the meter).
-// Each context can use any mode, or none (the effects' own settings). Manual's exposure is relative: when it begins (and on
-// "Meter again") the tonemap takes its metered exposure as the base, and the settings move it from there, in stops:
-//   EV = log2(t / t0) + log2(ISO / ISO0) - 2 log2(N / N0)
-// with t0, ISO0, N0 the settings at the base. The settings are third stops (indices into the tables below; the exposure uses
-// the exact steps, N = 2^(k/6), t = 2^((15 - k)/3) s, ISO = 100 x 2^((k - 3)/3), so a step is exactly a third of a stop).
-// The meter: the base's key against the key metered now (read back from Lightwarden Tonemap by the add-on), plus the
-// settings' EV: 0 when the settings are what the meter would choose, + over, - under.
 internal sealed class CameraRig
 {
     public const int ModeOff = 0, ModeAuto = 1, ModeCinema = 2, ModeManual = 3;
@@ -44,39 +28,36 @@ internal sealed class CameraRig
         "ISO 51200", "ISO 64000", "ISO 80000", "ISO 102400",
     };
     public static float Aperture(int k) => MathF.Pow(2f, Math.Clamp(k, 0, ApertureLabels.Length - 1) / 6f);
-    public static float Shutter(float k) => MathF.Pow(2f, (15f - Math.Clamp(k, 0f, ShutterLabels.Length - 1)) / 3f);   // seconds
+    public static float Shutter(float k) => MathF.Pow(2f, (15f - Math.Clamp(k, 0f, ShutterLabels.Length - 1)) / 3f);
     public static float Iso(int k) => 100f * MathF.Pow(2f, (Math.Clamp(k, 0, IsoLabels.Length - 1) - 3) / 3f);
     public static int ClampAperture(int k) => Math.Clamp(k, 0, ApertureLabels.Length - 1);
     public static int ClampShutter(int k) => Math.Clamp(k, 0, ShutterLabels.Length - 1);
     public static int ClampIso(int k) => Math.Clamp(k, 0, IsoLabels.Length - 1);
 
-    // ---- sent to the add-on this frame
     public uint Mode, Flags, Epoch;
     public float Ev, Adapt, Centre, FNumber, Angle, ShutterSeconds, IsoValue, Noise;
 
-    // ---- for the window
-    public int Context;              // 0 gameplay, 1 cutscene, 2 GPose
-    public float Meter;              // Manual: the meter's reading (stops; + over, - under)
-    public float ManualEv;           // Manual: the settings' EV from the base (worked out in every mode, for the window)
-    public bool MeterLive;           // ... from a reading of this base (else the settings alone)
-    public float AutoShutter;        // aperture priority: the shutter chosen (a fractional third-stop index)
-    public bool AutoShutterLimit;    // ... at the end of the shutter's range (the meter can't be met)
-    public bool Moving;              // the camera moved this frame (a long exposure starts again)
-    public int BaseRetaken;          // times the tonemap took its base again on its own
+    public int Context;
+    public float Meter;
+    public float ManualEv;
+    public bool MeterLive;
+    public float AutoShutter;
+    public bool AutoShutterLimit;
+    public bool Moving;
+    public int BaseRetaken;
 
-    private uint epoch = (uint)(Environment.TickCount64 & 0xFFFF) + 1;   // (not 1: the tonemap may keep a base from a session before)
+    private uint epoch = (uint)(Environment.TickCount64 & 0xFFFF) + 1;
     private bool haveBase;
-    private int baseN, baseT, baseS;   // the settings at the base (third-stop indices)
+    private int baseN, baseT, baseS;
     private int lastMode = -1;
     private Vector3 lastPos, lastLook;
     private float lastFov;
     private bool havePose;
-    private float drift;               // the key metered now minus the base's (stops), from the last reading of this base
-    private float baseCount = -1f;     // the tonemap's count of bases taken, at the first reading of this epoch (-1: none yet)
+    private float drift;
+    private float baseCount = -1f;
 
     public uint CurrentEpoch => epoch;
 
-    // "Meter again": the exposure the meter would choose now becomes the settings' exposure
     public void Remeter(Configuration c)
     {
         unchecked { epoch = (epoch + 1) & 0xFFFFFFu; }
@@ -87,7 +68,6 @@ internal sealed class CameraRig
         baseCount = -1f;
     }
 
-    // full Manual: the shutter that brings the meter to 0 (the nearest third stop)
     public void MatchMeter(Configuration c)
     {
         c.CamShutter = ClampShutter((int)MathF.Round(ClampShutter(c.CamShutter) + 3f * Meter));
@@ -104,11 +84,9 @@ internal sealed class CameraRig
     {
         Context = state == "GPose" ? 2 : state == "Cutscene" ? 1 : 0;
         var mode = ModeFor(c, Context);
-        // Manual's base: taken the first time it begins, and each time after with "Meter again when GPose begins"
         if (mode == ModeManual && lastMode != ModeManual && (!haveBase || c.CamRemeter)) Remeter(c);
         lastMode = mode;
 
-        // the camera moved: its position, its aim or its zoom (a long exposure starts again)
         Moving = false;
         if (havePoseNow)
         {
@@ -119,13 +97,10 @@ internal sealed class CameraRig
         }
         havePose = havePoseNow;
 
-        // the meter: a reading taken against this base, with Lightwarden Tonemap drawing
         MeterLive = haveReading && toneDrawn && (reading.Status & 4u) != 0 && reading.BaseEpoch == (float)(epoch & 0xFFFFFFu)
                     && float.IsFinite(reading.Key) && float.IsFinite(reading.Base);
         if (MeterLive)
         {
-            // (review) the tonemap took its base again on its own (its state rebuilt: an effect reload, a reset): it now holds the
-            // meter's exposure, so these settings become the base too (else they'd move the picture from a base it no longer has)
             if (baseCount < 0f) baseCount = reading.BaseCount;
             else if (reading.BaseCount != baseCount)
             {
@@ -136,8 +111,6 @@ internal sealed class CameraRig
             drift = Math.Clamp(reading.Key - reading.Base, -20f, 20f);
         }
 
-        // Manual's exposure, worked out whatever the mode (the window shows it): EV against the base, in thirds (a slower shutter is
-        // a smaller index, a wider aperture a smaller one)
         if (!haveBase) { baseN = ClampAperture(c.CamAperture); baseT = ClampShutter(c.CamShutter); baseS = ClampIso(c.CamIso); }
         var kN = ClampAperture(c.CamAperture);
         var kS = ClampIso(c.CamIso);
@@ -147,7 +120,6 @@ internal sealed class CameraRig
         AutoShutterLimit = false;
         if (c.CamAperturePriority)
         {
-            // the shutter that meets the meter, with the compensation: EV = comp - drift
             var comp = Math.Clamp(c.CamManualEv, -5f, 5f);
             var want = baseT + dS - dN - 3f * (comp - drift);
             kT = Math.Clamp(want, 0f, ShutterLabels.Length - 1);
@@ -182,7 +154,7 @@ internal sealed class CameraRig
                 break;
             case ModeManual:
             {
-                Flags |= 1u | 32u;   // held at the base; the aperture over the director's (none in GPose, but never its f-stop)
+                Flags |= 1u | 32u;
                 if (c.CamLongExposure) Flags |= 4u;
                 if (Moving) Flags |= 8u;
                 if (c.CamIsoNoise) Flags |= 64u;

@@ -4,31 +4,11 @@ using System.Linq;
 
 namespace Lightwarden;
 
-// (plugin 1.183.3) The first start loads the shipped look.
-//
-// A settings file that isn't there yet starts from the values written in the code, and those are not the look Lightwarden ships:
-// every option added since mid-November is off there (381 look settings differed on Dec 2). So someone new didn't see the look
-// until they loaded "Default" by hand, and "Ultra" on the simple page meant the code's values. Now, when Lightwarden starts with no
-// settings file of its own (and none carried over from DoF Bridge):
-//   - at the first frame update, Default's look settings are written, with its map sizes, counts and budgets (the "this machine"
-//     settings of the performance kind: what Ultra means). HDR and the screen's settings are left alone: they are his screen's.
-//   - (1.204) its zone edits too (the lights' strengths he set, the zones' own sun and moon light and the like): a first start has none
-//     of its own to keep. Loading "Default" by hand later still asks, with its "Its zone edits too" box, as for any preset.
-//   - Default's ReShade side (the Picture effects' values and switches) waits the way a load's does while ReShade isn't answering:
-//     it is set the first time the Lightwarden window is open with ReShade ready (PresetFxTick). Until then FirstLook stays 2 in
-//     the settings file, so a later start asks again.
-//   - (1.205.5) and it is seen through (PresetPlugin.cs PictureFirstTick, PictureOwe): once ReShade has taken it, the look's switches
-//     and the values whose defaults moved are checked, set again up to three times if one isn't, and ReShade's preset is then saved
-//     once, even with its Auto Save off, the save seen to happen. FirstLook goes to 0 only then. Not finished: tried again at the next
-//     start, gently (only what is still wrong); after two starts given up (Configuration.FirstLookStarts). Before, the first start counted as done as soon as the values were handed over: an effect ReShade had
-//     skipped, or still compiling after a minute, never got them, and with Auto Save off none were kept past that start. The player
-//     was left on the effect files' old defaults (AgX, no limit on the metering): the "weird look" of 1.205.0-1.205.4.
-// A settings file that exists is never touched by this: FirstLook is 0 there and stays 0.
 public sealed partial class Plugin
 {
-    private bool firstLookQueued;   // (this start) the Picture side decided once (PictureFirstTick)
+    private bool firstLookQueued;
 
-    /// <summary>Each frame update. Nothing unless a first start is still owed its look (Configuration.FirstLook 1 or 2).</summary>
+    /// <summary>Each frame update.</summary>
     private void FirstLookTick()
     {
         var c = config;
@@ -46,10 +26,7 @@ public sealed partial class Plugin
                 lock (settingsLock)
                 {
                     var plan = PresetCore.Plan(p, c, Defaults);
-                    // what Ultra means goes in with the look; the screen's and HDR's settings stay as they are
                     foreach (var m in plan.Machine) m.Tick = m.Kind == PresetFields.Kind.Perf;
-                    // (1.204, his call of Dec 3) and the Default's zone edits (his lights' strengths and the zones' own light settings):
-                    // a first start has none of its own to keep
                     plan.ZonesTick = plan.HasZones;
                     zones = plan.ZonesTick ? plan.ZoneEntries : 0;
                     look = plan.LookChanges; machine = plan.Machine.Count(m => m.Tick);
@@ -67,7 +44,6 @@ public sealed partial class Plugin
                     + (notes.Count > 0 ? " " + string.Join(" ", notes.Take(4)) : ""));
                 PresetSay("Welcome: the shipped look \"Default\" is loaded.");
             }
-            // (1.205.5) FirstLook 2, the Picture side: PresetPlugin.cs PictureFirstTick, on the window's draw thread once ReShade answers
         }
         catch (Exception e)
         {

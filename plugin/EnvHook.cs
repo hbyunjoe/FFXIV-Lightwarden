@@ -4,28 +4,17 @@ using FFXIVClientStructs.FFXIV.Client.Graphics.Environment;
 
 namespace Lightwarden;
 
-// Hooks the game's environment update (the function that fills in EnvState: sun, moon and
-// ambient colours, fog, clouds...). Lighting colours have to be changed right here: the
-// renderer derives its light values from EnvState before the scene render, so writes made
-// later in the frame have no effect. Same function Brio hooks for its Advanced panel
-// (signature from Brio, Etheirys/Brio).
 internal sealed unsafe class EnvHook : IDisposable
 {
-    // (plugin 1.23) found by the game-memory self-test (probe env.state_update: the whole function, a member-by-member copy of
-    // EnvState, so its pattern also vouches for the EnvState layout the lighting controls write; Brio's signature is its start,
-    // "0F 10 42 08 0F 11 41 08 F2 0F 10 4A 18"); 7.58 and the Oct 16 build: 0x69800.
 
     private delegate nint UpdateEnvironmentDelegate(byte* to, byte* from);
     private readonly Hook<UpdateEnvironmentDelegate>? hook;
-    // (plugin 1.171.2) the game's ease of one environment state toward another, in place ((1 - t) x to + t x from for each value; probe
-    // env.state_ease): the environment set's state eases toward its fresh values while the weather changes, and the lighting controls
-    // keep their scaled values out of it (LightingControls.BeforeEase). Optional: without it the lighting controls work as before.
     private delegate nint EaseEnvironmentDelegate(byte* to, byte* from, float t);
     private readonly Hook<EaseEnvironmentDelegate>? easeHook;
 
     /// <summary>Where EnvManager's live environment state starts (and its size).</summary>
     public const int EnvStateOffset = 0x58, EnvStateSize = 0x2F8;
-    /// <summary>Lighting controls: called around every call (to, from, live EnvState or null).</summary>
+    /// <summary>Lighting controls.</summary>
     public LightingControls? Lighting { get; set; }
     public bool Installed => hook != null;
     public string Status { get; } = "";
@@ -33,8 +22,7 @@ internal sealed unsafe class EnvHook : IDisposable
     public string EaseStatus { get; } = "";
     public long EaseCalls { get; private set; }
     public long Calls { get; private set; }
-    /// <summary>The lighting controls threw in the hook and were dropped for this session; logged once
-    /// (plugin 0.62.x: silently before), shown in the Lighting page and in Diagnostics.</summary>
+    /// <summary>The lighting controls threw in the hook and were dropped for this session; logged once (plugin 0.62.x: silently before), shown in the Lighting page and in Diagnostics.</summary>
     public bool LightingFailed { get; private set; }
 
     private void LightingFailure(Exception ex)
@@ -62,7 +50,6 @@ internal sealed unsafe class EnvHook : IDisposable
             hook = null;
             Status = "Not found: " + ex.Message;
         }
-        // (plugin 1.171.2) the ease, only beside the update (the lighting controls' bookkeeping is the update hook's)
         if (hook == null) { EaseStatus = "Off: the environment update isn't hooked."; return; }
         if (!selfTest.Ok(GameFeature.LightingEase)) { EaseStatus = selfTest.Off(GameFeature.LightingEase); return; }
         try

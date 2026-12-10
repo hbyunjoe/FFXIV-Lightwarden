@@ -4,18 +4,6 @@ using Qs = Lightwarden.CapsuleShadows.Qs;
 
 namespace Lightwarden;
 
-// (plugin 0.81) A character's eyes and head from its skeleton, for focus: the eyes (j_f_eye_l / j_f_eye_r) are in the
-// face's own partial skeleton, the head (j_kao) in the body's (partial 0). Only reads, as the capsule shadows do
-// (CapsuleShadows' helpers: the model pose when Havok has it in sync, else built from the local pose).
-//
-// The face's model space is put onto the body's by matching the two skeletons' j_kao (the face skeleton is attached
-// there); when the face has no j_kao of its own its model space is taken as the body's. Eyes farther than 0.6 m (x the
-// character's scale) from the head bone are rejected. Without eyes: a point at the front of the face, at eye level,
-// carried by the head bone (offsets from the bind pose's upright frame, x the body size from its leg length).
-// Forward: the body's bind-pose forward (toes) carried by the head bone, so it turns with the head.
-// (plugin 0.99) Also, for "focus on whoever acts": the hands (j_te_l / j_te_r) and the eyes' midpoint (or the estimate) in the
-// body's own frame, measured from the pelvis (j_kosi) and turned with it, in metres (x the character's scale), so walking along,
-// turning round and the camera don't move them; and the pelvis in the world (how fast the body itself moves).
 internal sealed unsafe class EyeFinder
 {
     public enum Source : byte { None = 0, Eyes = 1, HeadBone = 2 }
@@ -23,26 +11,26 @@ internal sealed unsafe class EyeFinder
     public struct Result
     {
         public Source Source;
-        public Vector3 Head;          // the head bone (world)
-        public Vector3 EyeL, EyeR;    // the eyes (world; with HeadBone both are the estimated point)
-        public Vector3 Forward;       // the face's forward (world, unit)
-        public Vector3 Point;         // the focus point for a camera: the nearer eye, or the estimated point
-        public bool Body;             // (0.99) the points below were read
-        public Vector3 HandL, HandR, HeadB;   // (0.99) in the body's frame (from the pelvis, turned with it; metres)
-        public Vector3 Pelvis;        // (0.99) world
-        public Vector3 HandWL, HandWR;   // (0.99.1) the hands in the world (what they hold, for the autofocus)
+        public Vector3 Head;
+        public Vector3 EyeL, EyeR;
+        public Vector3 Forward;
+        public Vector3 Point;
+        public bool Body;
+        public Vector3 HandL, HandR, HeadB;
+        public Vector3 Pelvis;
+        public Vector3 HandWL, HandWR;
     }
 
-    private const float EyeFwd = 0.07f, EyeUp = 0.08f;   // the estimate (x body size): front of the face, eye level, from j_kao
+    private const float EyeFwd = 0.07f, EyeUp = 0.08f;
     private const float ReferenceLeg = 0.82f;
 
     private sealed class BodyInfo
     {
         public int Count; public nint KaoName;
         public int Kao = -1;
-        public int Kosi = -1, TeL = -1, TeR = -1;   // (0.99) the pelvis and the hands
-        public Vector3 FwdLocal = Vector3.UnitZ;   // forward in j_kao's own space (bind pose)
-        public Vector3 EyeOffLocal;                // the estimate's offset in j_kao's own space
+        public int Kosi = -1, TeL = -1, TeR = -1;
+        public Vector3 FwdLocal = Vector3.UnitZ;
+        public Vector3 EyeOffLocal;
         public long LastUsed;
     }
     private sealed class FaceInfo
@@ -74,7 +62,6 @@ internal sealed unsafe class EyeFinder
         var parentCount0 = *(int*)(hk0 + 0x20);
         if (!CapsuleShadows.ModelOf(pose0, parents0, parentCount0, bi.Kao, 0, out var kao)) return false;
 
-        // world transform (as CapsuleShadows: the draw object's, scale x CharacterBase 0x2A0 x 0x2A4)
         var obj = &chara->DrawObject.Object;
         Vector3 pos = obj->Position;
         Quaternion rot = obj->Rotation;
@@ -96,7 +83,6 @@ internal sealed unsafe class EyeFinder
         r.Head = World(kao.T);
         if (!Finite(r.Head)) return false;
 
-        // (0.99) the pelvis and the hands (the body's frame: from the pelvis, turned with it)
         var haveBody = false;
         Qs kosi = default;
         if (bi.Kosi >= 0 && bi.TeL >= 0 && bi.TeR >= 0
@@ -115,7 +101,6 @@ internal sealed unsafe class EyeFinder
             }
         }
 
-        // the eyes, from whichever other partial skeleton has them (the face)
         for (var p = 1; p < sk->PartialSkeletonCount; p++)
         {
             var pose = (nint)sk->PartialSkeletons[p].GetHavokPose(0);
@@ -132,12 +117,11 @@ internal sealed unsafe class EyeFinder
             var lm = l.T; var rm = rr.T;
             if (fi.Kao >= 0 && CapsuleShadows.ModelOf(pose, parents, parentCount, fi.Kao, 0, out var fk))
             {
-                // the face's j_kao onto the body's
                 var align = kaoR * Quaternion.Conjugate(Quaternion.Normalize(fk.R));
                 lm = kao.T + Vector3.Transform(lm - fk.T, align);
                 rm = kao.T + Vector3.Transform(rm - fk.T, align);
             }
-            var limit = 0.6f;   // model units (the scale is applied after)
+            var limit = 0.6f;
             if (!(Vector3.Distance(lm, kao.T) < limit && Vector3.Distance(rm, kao.T) < limit)) continue;
             r.EyeL = World(lm); r.EyeR = World(rm);
             if (!Finite(r.EyeL) || !Finite(r.EyeR)) continue;
@@ -147,7 +131,6 @@ internal sealed unsafe class EyeFinder
             return true;
         }
 
-        // no eyes: the estimate carried by the head bone
         var estModel = kao.T + Vector3.Transform(kao.S * bi.EyeOffLocal, kaoR);
         var est = World(estModel);
         if (!Finite(est)) return false;
@@ -159,7 +142,6 @@ internal sealed unsafe class EyeFinder
 
     private static bool Finite(Vector3 v) => float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z);
 
-    // (0.99) a model-space point in the body's frame: from the pelvis, turned back by the pelvis's rotation, in metres
     private static Vector3 BodyOf(in Qs kosi, Vector3 m, float scale)
         => scale * Vector3.Transform(m - kosi.T, Quaternion.Conjugate(Quaternion.Normalize(kosi.R)));
 
@@ -177,7 +159,6 @@ internal sealed unsafe class EyeFinder
         {
             var name = (byte*)CapsuleShadows.NamePtr(bones, i);
             if (name == null) continue;
-            // (0.99) the pelvis and the hands
             if (info.Kosi < 0 && CapsuleShadows.NameIs(name, "j_kosi")) { info.Kosi = i; continue; }
             if (info.TeL < 0 && CapsuleShadows.NameIs(name, "j_te_l")) { info.TeL = i; continue; }
             if (info.TeR < 0 && CapsuleShadows.NameIs(name, "j_te_r")) { info.TeR = i; continue; }
@@ -193,7 +174,6 @@ internal sealed unsafe class EyeFinder
         if (kao < 0) return info;
         info.KaoName = CapsuleShadows.NamePtr(bones, kao);
 
-        // the bind pose: forward from the toes, body size from the left leg, both in j_kao's own space
         var parents = *(nint*)(hk + 0x18);
         var parentCount = *(int*)(hk + 0x20);
         var refData = *(nint*)(hk + 0x38);
@@ -247,7 +227,6 @@ internal sealed unsafe class EyeFinder
 
     private static float SafeDiv(float a, float b) => MathF.Abs(b) > 1e-4f ? a / b : a;
 
-    // skeletons not used for a while (zone changes)
     private void Forget()
     {
         List<nint>? gone = null;

@@ -3,20 +3,9 @@ using System.Collections.Generic;
 
 namespace Lightwarden;
 
-// (plugin 1.23) The game-memory self-test's core: patterns found in the game's code at load, with no Dalamud dependency (the offline
-// test harness compiles this file as it is). A probe is a pattern of the game's own code (wildcards where a patch moves addresses):
-// - Code: where a function or an instruction is (the address = the match + Offset);
-// - Call: a call's target (the rel32 at the match + Offset);
-// - Rip: a rip-relative operand's target, a global (its disp32 at the match + Offset + DispAt, the instruction ending at + InsnEnd);
-// - Witness: game code that uses a structure offset the plugin relies on, with the offset written out (not a wildcard). If a patch
-//   moves that field, every instruction using it changes, so the witness stops matching and the features needing it turn off.
-// A probe is found when one of its patterns matches exactly once in the game's .text; on the verified build each pattern is first
-// tried where it was when the table was made (no search). SameAs: two probes that must resolve to the same address (a hook's call
-// site and the function it reaches), or this one counts as missing.
 internal enum ProbeKind { Code, Call, Rip, Witness }
 
-/// <summary>A feature of the table: its label and what it does for the Diagnostics list; CsOnly: it uses only ClientStructs (which
-/// follows each patch by itself), so no probe of the game's code decides it.</summary>
+/// <summary>A feature of the table.</summary>
 internal sealed record GameFeatureInfo(GameFeature Feature, string Label, string What, bool CsOnly, string[] Deps);
 
 internal sealed class Probe
@@ -24,19 +13,18 @@ internal sealed class Probe
     public required string Id;
     public required ProbeKind Kind;
     public required string[] Patterns;
-    public int Offset;            // Code / Call / Rip: from the match to the instruction (or the function start)
-    public int DispAt = 3;        // Rip: the disp32's place in the instruction
-    public int InsnEnd = 7;       // Rip: the instruction's length
-    public required int[] VerifiedAt;   // per pattern: where it matched (its start, an RVA) on the verified build
-    public required int VerifiedRva;    // Code / Call / Rip: the resolved address on the verified build; Witness: 0
-    public required ulong Features;     // GameFeature bits that need it
-    public required string What;        // for the Diagnostics list
-    public string? SameAs;              // another probe that must resolve to the same address
+    public int Offset;
+    public int DispAt = 3;
+    public int InsnEnd = 7;
+    public required int[] VerifiedAt;
+    public required int VerifiedRva;
+    public required ulong Features;
+    public required string What;
+    public string? SameAs;
 
-    // results
     public bool Found;
-    public int Rva = -1;          // resolved (Code / Call / Rip)
-    public int MatchAt = -1;      // where the pattern that matched starts
+    public int Rva = -1;
+    public int MatchAt = -1;
     public int PatternUsed = -1;
     public string Status = "not checked";
 }
@@ -58,7 +46,6 @@ internal static class ProbePattern
             if (parts[i] == "??" || parts[i] == "?") continue;
             b[i] = Convert.ToByte(parts[i], 16); f[i] = true;
         }
-        // the longest run of fixed bytes is searched first (vectorised IndexOf), the rest checked at each hit
         int bestAt = 0, bestLen = 0;
         for (var i = 0; i < f.Length;)
         {
@@ -107,8 +94,7 @@ internal sealed class ProbeTable
     public readonly List<Probe> Probes;
     public ProbeTable(List<Probe> probes) { Probes = probes; }
 
-    /// <summary>text: the game's .text as loaded (an unhooked copy), textRva: its RVA. verifiedBuild: the exe's hash is the one the
-    /// table was made for (each pattern is tried at its recorded place first).</summary>
+    /// <summary>Text: the game's .text as loaded (an unhooked copy), textRva.</summary>
     public void Resolve(ReadOnlySpan<byte> text, int textRva, bool verifiedBuild)
     {
         foreach (var p in Probes) ResolveOne(text, textRva, verifiedBuild, p);
@@ -136,7 +122,7 @@ internal sealed class ProbeTable
                 var parsed = ProbePattern.Parse(p.Patterns[k]);
                 var at = -1;
                 if (verifiedBuild && k < p.VerifiedAt.Length && ProbePattern.MatchesAt(text, p.VerifiedAt[k] - textRva, parsed))
-                    at = p.VerifiedAt[k] - textRva;   // where it was when the table was made (checked offline to be its only match)
+                    at = p.VerifiedAt[k] - textRva;
                 else
                 {
                     var n = ProbePattern.Count(text, parsed, 2, out var first);

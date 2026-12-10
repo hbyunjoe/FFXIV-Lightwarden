@@ -1,9 +1,3 @@
-// (plugin 1.89) Sand and snow on the wind: the settings for the add-on's own particles (dust.hpp, dust_host.hpp; "go sand", Nov 19).
-// The add-on draws streamers along the ground and powder at characters' feet at the fog pass; this side decides when (the weather),
-// how much, the wind that carries them (the fog's own direction, the waves' weather level for its speed) and the tint, and writes them
-// to Local\Lightwarden.Atmos.v1 3164-3223 each frame. The characters reach the add-on through the fluid's discs (FogFluid.cs writes
-// them while either the fluid or this is on). The kind of ground: (1.94, add-on 1.93) the add-on notes where the game draws its own
-// footprints (snow and sand), and powder and the share of streamers in every weather can go by that.
 using System;
 using System.Globalization;
 using Dalamud.Bindings.ImGui;
@@ -13,11 +7,10 @@ namespace Lightwarden;
 public sealed partial class Plugin
 {
     internal const uint DustAddonMinor = 189;
-    internal const uint DustSoftAddonMinor = 193;   // (1.94) the ground's kind by the game's footprints, the smaller size, the stronger powder
+    internal const uint DustSoftAddonMinor = 193;
     internal bool DustAsked => LwOn && config.Fog && config.Dust && AddonMinorNow >= DustAddonMinor;
 
-    /// <summary>The weather's share of streamers (the game's Weather sheet's ids): Wind 5, Gales 6, Dust Storms 11, Sandstorms 12, Snow 15,
-    /// Blizzards 16. A first guess to tune by eye.</summary>
+    /// <summary>The weather's share of streamers (the game's Weather sheet's ids).</summary>
     internal static float DustShareOf(int weather) => weather switch { 5 => 0.5f, 6 => 1f, 11 => 0.8f, 12 => 1f, 15 => 0.15f, 16 => 1f, _ => 0f };
     internal static bool DustIsSnow(int weather) => weather is 15 or 16;
     internal static bool DustPowderWeather(int weather) => weather is 11 or 12 or 15 or 16;
@@ -26,7 +19,6 @@ public sealed partial class Plugin
     private bool dustStarted, dustBroken;
     private long dustLastTs;
 
-    // the frame update (after the waves' level was stepped): the settings to the add-on, also while off (it then knows a 1.89 plugin runs)
     private void DustFrame()
     {
         var now = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -36,30 +28,27 @@ public sealed partial class Plugin
         var target = config.DustWhen == 1 ? 1f : known ? DustShareOf(ovWeather) : 0f;
         if (!dustStarted || !float.IsFinite(dustShare)) { dustShare = target; dustStarted = true; }
         else dustShare += (target - dustShare) * (1f - MathF.Exp(-Math.Clamp(float.IsFinite(dt) ? dt : 0f, 0f, 1f) / 2f));
-        float keepD = IndoorKeep(2), keepM = IndoorKeep(3);   // (1.132) in an inn room: how much of the sand and snow, and of the motes, is kept
+        float keepD = IndoorKeep(2), keepM = IndoorKeep(3);
         var asked = DustAsked && !dustBroken && keepD > 0f;
         var snow = known && DustIsSnow(ovWeather);
         var soft = AddonMinorNow >= DustSoftAddonMinor;
         var powder = config.DustPowderWhen == 1 || (config.DustPowderWhen == 3 && soft) || (config.DustPowderWhen == 0 && known && DustPowderWeather(ovWeather));
-        // (a weather with no streamers of its own says neither sand nor snow: there the wisps take the ground's own colour, paled)
         var tintGround = soft && !(known && DustShareOf(ovWeather) > 0f) && !snow;
-        // the wind near the ground: the fog's own direction, 1.5 m/s in still air to 11.5 m/s at the waves' level 1 (Gales)
         var a = (float.IsFinite(config.FogWindDir) ? config.FogWindDir : 0f) * MathF.PI / 180f;
         var level = float.IsFinite(waterWaves.Level) ? Math.Clamp(waterWaves.Level, 0f, 1f) : 0.3f;
         var sp = 1.5f + 10f * level;
         var amount = float.IsFinite(config.DustAmount) ? Math.Clamp(config.DustAmount, 0f, 1f) : 0.5f;
         atmos.PublishDust(asked, config.DustMotion, powder && config.DustPowder > 0f, dustShare * keepD, config.DustPowder * keepD, config.DustSize, 3f,
-            MathF.Sin(a) * sp, -MathF.Cos(a) * sp, config.DustOpacity, config.DustTint, snow ? 0xFFFFFFu : 0xC8E8FFu,   // (b g r: snow white, sand 255 232 200)
+            MathF.Sin(a) * sp, -MathF.Cos(a) * sp, config.DustOpacity, config.DustTint, snow ? 0xFFFFFFu : 0xC8E8FFu,
             (uint)(5000f + 45000f * amount), 1f,
             powderSoft: soft && config.DustPowderWhen == 3, baseShare: soft && config.DustWhen == 0 ? config.DustBase * keepD : 0f, baseSoft: config.DustBaseSoft,
             tintGround: tintGround,
-            // (1.95) the air's three (Air.cs): each asked for on its own, the dust's box on or off
             sway: TreeSwayAsked, swayAmount: config.TreeSwayAmount, swayGusts: config.TreeSwayGusts,
             gameWind: LwOn && config.WindGame && AddonMinorNow >= AirAddonMinor, motes: MotesAsked && !dustBroken && keepM > 0f,
             moteAmount: config.MotesAmount * keepM, moteSize: config.MotesSizeMm * 0.001f, moteBright: config.MotesBright, sunNow: AirSunNow,
             swayHold: state == "GPose",
-            fall: FallLeanAsked, fallAmount: config.FallLeanAmount, grass: GrassSwayAsked, grassAmount: config.GrassSwayAmount,   // (1.99)
-            gusts: GrassGustsAsked, gustsAmount: config.GrassGustsStrength);   // (1.104.5)
+            fall: FallLeanAsked, fallAmount: config.FallLeanAmount, grass: GrassSwayAsked, grassAmount: config.GrassSwayAmount,
+            gusts: GrassGustsAsked, gustsAmount: config.GrassGustsStrength);
     }
 
     /// <summary>The line under "Sand and snow on the wind".</summary>
@@ -88,7 +77,7 @@ public sealed partial class Plugin
     private static bool DrawDust(Plugin p, Configuration c)
     {
         var changed = false;
-        Ui.Heading("Sand and snow on the wind##dust");   // ((1.207.4) a heading, as on the rest of the Mist page)
+        Ui.Heading("Sand and snow on the wind##dust");
         changed |= Ui.Checkbox("Sand and snow on the wind##dust", ref c.Dust);
         if (ImGui.IsItemHovered()) Ui.Tip("Lightwarden's own blowing sand and snow (up to 50,000 particles) in windy weathers, and powder kicked up at "
             + "feet.\nCost: about 0.1 ms. Needs Lightwarden's fog.");

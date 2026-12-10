@@ -8,32 +8,14 @@ using Lumina.Models.Models;
 
 namespace Lightwarden;
 
-// (plugin 1.85.0, add-on 1.85.0) "Its ground from the zone's terrain": the low-ground mist's ground map (the add-on's fog.hpp: 128 x 128
-// cells of 4 m round the camera) learnt the ground only from what the screen had shown, so ground not seen yet was a guess, and a cell's
-// height changed as more of it came into view: the far mist shifted on slopes and cliffs as he moved (his words of Nov 18 19:17, with
-// 1.81.2: "I still see a bit of the distortion on cliffs and stuff"; 19:45: "parsing the mesh would solve a lot of problems with the
-// mist if it used the resources we already have"). The zone's terrain is in the game's files: its plates (bg/.../bgplate/terrain.tera
-// and 0000.mdl ..., as the lamp bake's "The ground casts too" finds them: LampBake.TerrainFolder). Here each plate near the camera is
-// read once, off the game's thread, into a grid of heights (MistTerrainMath.Rasterize), and the 256 x 256 cells round the camera are
-// sent to the add-on in shared memory of their own (the Atmos block has no room for 512 KB):
-//   Local\Lightwarden.MistTerrain.v1, 64 + 256 * 256 * 8 bytes, made here (the add-on opens it: mist_terrain.hpp, must match):
-//   0 magic 'LWTR', 4 version 1, 8 the sequence (odd while written), 12 1: the cells are good (0: none: off, or a zone without
-//   terrain), 16 20 the window's centre (world cells, int), 24 a cell's size (m), 28 the cells across (256), 32 the zone, 36 the cells
-//   known, 40 (1.94 CF) the cells' kind (0 the terrain's lowest and highest; 1 floors from the game's collision: MistFloors.cs),
-//   48 this plugin's tick (Environment.TickCount64, written about once a second on its own, outside the sequence: the add-on
-//   takes the cells only while it is fresh, so a plugin that has gone leaves no terrain of another zone behind);
-//   64 the cells, rows by z: world cell (x, z) at ((z & 255) * 256 + (x & 255)) * 8: its lowest and highest (two floats; no terrain
-//   there: highest < lowest).
-// No game memory is read here: the zone's number from the plugin, the folder from the game's sheet, the files through Lumina.
 internal sealed unsafe class MistTerrain : IDisposable
 {
     public const uint AddonMinor = 185;
     public const string MappingName = @"Local\Lightwarden.MistTerrain.v1";
-    private const uint Magic = 0x5254574C;   // 'LWTR'
+    private const uint Magic = 0x5254574C;
     private const int N = MistTerrainMath.Window, Header = 64, Size = Header + N * N * 8;
-    public const float ReadWithin = 400f;    // m: plates this near the camera (on the level) are read (the add-on's map reaches 256 m,
-                                             // the window is sent again every 64 m)
-    public const float DropBeyond = 900f;    // m: with many plates kept, those farther than this go
+    public const float ReadWithin = 400f;
+    public const float DropBeyond = 900f;
     public const int KeepPlates = 500;
     private const int ResendCells = 16;
 
@@ -53,7 +35,7 @@ internal sealed unsafe class MistTerrain : IDisposable
     private volatile bool stopping;
     private volatile int gen;
     private readonly float[] window = new float[N * N * 2];
-    private readonly float[] terrain = new float[N * N * 2];   // ((1.94 CF) the terrain's own pairs of the window sent, for the rays' start)
+    private readonly float[] terrain = new float[N * N * 2];
     private int terrCx, terrCz; private bool terrValid;
     private uint kind, sentKind;
     private readonly Func<float, float, float> terrainHi;
@@ -63,7 +45,7 @@ internal sealed unsafe class MistTerrain : IDisposable
     private int sentCx, sentCz, frame;
     private long lastSend, lastTick;
 
-    /// <summary>For the window: what was found and how far the reading is.</summary>
+    /// <summary>For the window.</summary>
     public string Status { get; private set; } = "";
     public int Plates => plates.Count;
     public int Read { get; private set; }
@@ -71,8 +53,7 @@ internal sealed unsafe class MistTerrain : IDisposable
     public int Known { get; private set; }
     public int PlacedLocal { get; private set; }
     public int PlacedWorld { get; private set; }
-    /// <summary>The terrain's lowest and highest in the cell under the player (NaN: none there), and his feet's height: the check, in
-    /// the game, that the plates are read and placed right (standing on open ground the three agree).</summary>
+    /// <summary>The terrain's lowest and highest in the cell under the player (NaN: none there), and his feet's height.</summary>
     public float UnderLo { get; private set; } = float.NaN;
     public float UnderHi { get; private set; } = float.NaN;
     public float FeetY { get; private set; } = float.NaN;
@@ -102,7 +83,7 @@ internal sealed unsafe class MistTerrain : IDisposable
 
     private void Publish(bool valid, int cx, int cz)
     {
-        if (ptr == null && !valid) return;   // (never made: nothing to take back)
+        if (ptr == null && !valid) return;
         if (!Ensure()) return;
         var seqPtr = (uint*)(ptr + 8);
         var seq = Volatile.Read(ref *seqPtr);
@@ -113,7 +94,7 @@ internal sealed unsafe class MistTerrain : IDisposable
         *(int*)(ptr + 16) = cx; *(int*)(ptr + 20) = cz;
         *(float*)(ptr + 24) = MistTerrainMath.Cell; *(uint*)(ptr + 28) = N;
         *(uint*)(ptr + 32) = zone; *(uint*)(ptr + 36) = (uint)Known;
-        *(uint*)(ptr + 40) = valid ? kind : 0u;   // (1.94 CF)
+        *(uint*)(ptr + 40) = valid ? kind : 0u;
         sentKind = valid ? kind : 0u;
         *(ulong*)(ptr + 48) = (ulong)Environment.TickCount64;
         if (valid) fixed (float* w = window) Buffer.MemoryCopy(w, ptr + Header, (long)N * N * 8, (long)N * N * 8);
@@ -157,8 +138,7 @@ internal sealed unsafe class MistTerrain : IDisposable
         Status = string.Format(CultureInfo.InvariantCulture, "The terrain: {0} plate(s) of {1} m.", plates.Count, tera.PlateSize);
     }
 
-    /// <summary>Once a frame. on: the option, with the low-ground mist on and an add-on that reads it. cam: the camera (the add-on's
-    /// map is round it). feet: the player (the check), or null.</summary>
+    /// <summary>Once a frame. on.</summary>
     public void Frame(bool on, uint zoneNow, Vector3 cam, Vector3? feet, IDataManager data, MistFloors? floors = null)
     {
         frame++;
@@ -178,7 +158,6 @@ internal sealed unsafe class MistTerrain : IDisposable
             catch (Exception ex) { plates.Clear(); Status = "The terrain: couldn't be read (" + ex.Message + ")."; }
         }
         var now = Environment.TickCount64;
-        // (1.94 CF) the floors from the game's collision, gathered a few cells a frame (also in zones with no terrain)
         var fl = floors != null && !floors.Broken;
         if (fl) floors!.Frame(zoneNow, cam, feet, terrainHi);
         if (plates.Count == 0 && !fl) { Beat(now); return; }
@@ -192,7 +171,6 @@ internal sealed unsafe class MistTerrain : IDisposable
         }
         if (plates.Count > 0 && frame % 20 == 1)
         {
-            // the plates near the camera not read yet, nearest first
             var want = new List<(float D, int K)>();
             for (var k = 0; k < plates.Count; k++)
             {
@@ -220,7 +198,6 @@ internal sealed unsafe class MistTerrain : IDisposable
                     }
                 });
             }
-            // many plates kept: the far ones go (read again if he comes back)
             if (grids.Count > KeepPlates)
             {
                 var drop = new List<int>();
@@ -247,13 +224,11 @@ internal sealed unsafe class MistTerrain : IDisposable
         if (feet is { } f && sentValid && float.IsFinite(f.X + f.Y + f.Z))
         {
             FeetY = f.Y;
-            // ((1.94 CF) with the floors in the window the terrain's own pairs are in the copy)
             if (MistTerrainMath.At(sentKind == 1u ? terrain : window, sentCx, sentCz, f.X, f.Z, out var lo, out var hi)) { UnderLo = lo; UnderHi = hi; }
             else UnderLo = UnderHi = float.NaN;
         }
     }
 
-    // the plugin's tick, about once a second (outside the sequence: the add-on only compares it with the clock)
     private void Beat(long now)
     {
         if (ptr == null || now - lastTick < 1000) return;
@@ -261,7 +236,7 @@ internal sealed unsafe class MistTerrain : IDisposable
         lastTick = now;
     }
 
-    /// <summary>The line under the box: the plates, the reading, and the check under the player.</summary>
+    /// <summary>The line under the box.</summary>
     public string Line()
     {
         if (Status.Length == 0) return "";
@@ -277,11 +252,6 @@ internal sealed unsafe class MistTerrain : IDisposable
         return s;
     }
 
-    // a plate's ground meshes (as the lamp bake picks them: the ground itself where the plate has it, its coarser shadow stand-ins
-    // only where it has nothing else; no water, fog sheets, light shafts or glass), into a grid. Not the water: under water the ground
-    // is the bed, as it is in the depth the add-on's picks are made from (it raises a bed up to 10 m under the known water's height
-    // to that height itself); with the water's surface here instead, a cell not seen yet would be at the surface and drop to its bed
-    // once seen (tried in fog157's canyon: the mist's largest change through the walk 0.96 of its density, against 0.29 with the bed)
     private static MistTerrainMath.Grid? ReadPlate(IDataManager data, string path, float x, float z, out int rule)
     {
         rule = 0;

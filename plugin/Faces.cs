@@ -1,16 +1,13 @@
-// (plugin 1.128, add-on 1.127) Faces, stage 1: the eyes. The Characters tab's section, its status line and what the add-on is sent (the
-// atmosphere memory's bytes 2464-2559: AtmosBridge.PublishFace; add-on face.hpp). Three options, each off by default with a strength:
-// the lid shadow, the wet highlight, the white's shading. The compare is the Characters tab's own (SkinCompare); the view isn't saved.
 using Dalamud.Bindings.ImGui;
 
 namespace Lightwarden;
 
 public sealed partial class Plugin
 {
-    public const uint FaceAddonMinor = 227;   // (1.128) the add-on that knows it (1.127)
-    public const uint SkinShineAddonMinor = 229;   // (1.130) faces, stage 2: the add-on that knows skin's highlights (1.129)
-    public const uint EyesAddonMinor = 261;        // (1.171) faces, stage 3: the add-on that knows the new eye (1.161)
-    internal bool faceView;                   // not saved: what each part touches
+    public const uint FaceAddonMinor = 227;
+    public const uint SkinShineAddonMinor = 229;
+    public const uint EyesAddonMinor = 261;
+    internal bool faceView;
 
     private const string FaceCost = "Cost: each eye in view is drawn once more for the wet highlight and once more for the lid shadow and "
         + "the white's shading together (two small draws an eye, only its own pixels; the lid shadow reads the screen up to 35 times a "
@@ -20,8 +17,8 @@ public sealed partial class Plugin
     private void PublishFaces()
     {
         var on = LwOn && AddonMinorNow >= FaceAddonMinor;
-        var shine = AddonMinorNow >= SkinShineAddonMinor;   // (1.130)
-        var eye3 = on && AddonMinorNow >= EyesAddonMinor;    // (1.171)
+        var shine = AddonMinorNow >= SkinShineAddonMinor;
+        var eye3 = on && AddonMinorNow >= EyesAddonMinor;
         atmos.PublishFace(on && config.EyeLidShadow, config.EyeLidStrength, config.EyeLidReach, on && config.EyeWet, config.EyeWetStrength,
             config.EyeWetSharpness, on && config.EyeWhite, config.EyeWhiteStrength, config.EyeSmallest, on && config.SkinCompare, on && faceView,
             on && shine && config.SkinSharp, config.SkinSharpShare, on && shine && config.SkinCrease, config.SkinCreaseStrength,
@@ -82,7 +79,6 @@ public sealed partial class Plugin
             ImGui.Unindent();
         }
 
-        // (1.171) stage 3: a new eye, its first three steps (add-on 1.161)
         ImGui.Spacing();
         ImGui.TextDisabled("A new eye:");
         var newOk = p.AddonMinorNow >= EyesAddonMinor;
@@ -150,7 +146,7 @@ public sealed partial class Plugin
         if (!addonOk) ImGui.EndDisabled();
         ImGui.PushTextWrapPos(0f);
         ImGui.TextDisabled(FaceStatusText(p, c));
-        if (c.EyePupils || c.EyeCornea || c.EyeDepth || c.EyeGlow) ImGui.TextDisabled("A new eye: " + EyeNewStatusText(p, c));   // (1.171)
+        if (c.EyePupils || c.EyeCornea || c.EyeDepth || c.EyeGlow) ImGui.TextDisabled("A new eye: " + EyeNewStatusText(p, c));
         ImGui.PopTextWrapPos();
         return changed;
     }
@@ -158,7 +154,7 @@ public sealed partial class Plugin
     private const string EyeNewCost = "Cost: the iris is drawn once more in the G-buffer for each eye in view (a small draw, only its own "
         + "pixels); with any of the three on, one draw does all of them. No video memory.";
 
-    /// <summary>(1.171) The new eye's options, last frame, in words.</summary>
+    /// <summary>The new eye's options, last frame, in words.</summary>
     private static string EyeNewStatusText(Plugin p, Configuration c)
     {
         if (!c.EyePupils && !c.EyeCornea && !c.EyeDepth && !c.EyeGlow) return "Off.";
@@ -186,7 +182,7 @@ public sealed partial class Plugin
         return char.ToUpperInvariant(s[0]) + s.Substring(1) + ".";
     }
 
-    /// <summary>(1.128) The eyes, last frame, in words.</summary>
+    /// <summary>The eyes, last frame, in words.</summary>
     private static string FaceStatusText(Plugin p, Configuration c)
     {
         if (!c.EyeLidShadow && !c.EyeWet && !c.EyeWhite) return "Off.";
@@ -200,8 +196,6 @@ public sealed partial class Plugin
         return $"Drawn last frame: {r.GBufferDraws} eye draw(s) for the wet highlight, {r.MaterialDraws} for the lid shadow and the white." + left;
     }
 
-    // ---- (1.130) Faces, stage 2: skin's highlights. Two options, each off by default; the same region's flags bits 6 and 7 and two
-    // floats (add-on 1.129, face.hpp). The compare is the Characters tab's own; the view is the eyes' ("Show what each part touches").
     private const string SkinShineLights = "Which lights: the sun and the moon, and Lightwarden's lamps' own highlights (GI pages). The "
         + "game's own placed lamps and the indoor fake lights keep the game's 15 % (their passes aren't drawn again). The camera light's "
         + "highlight is made later, in the game's skin shader, and stays as it is.";
@@ -250,7 +244,7 @@ public sealed partial class Plugin
         return changed;
     }
 
-    /// <summary>(1.130) Skin's highlights, last frame, in words.</summary>
+    /// <summary>Skin's highlights, last frame, in words.</summary>
     private static string SkinShineStatusText(Plugin p, Configuration c)
     {
         if (!c.SkinSharp && !c.SkinCrease) return "Off.";

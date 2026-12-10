@@ -6,8 +6,6 @@ using SceneCameraManager = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Camera
 
 namespace Lightwarden;
 
-// Memory layout taken from SirenBrink/FFXIV-NativeDoF 0.1.8 (MIT), which verified it
-// against the October 16, 2026 game build.
 [StructLayout(LayoutKind.Explicit, Size = 0x34)]
 internal struct DofParameters
 {
@@ -38,18 +36,15 @@ internal struct DofSnapshot
     public float EffectiveAperture;
     public float CameraDistance;
     public bool HasLens;
-    public float FoV;        // render camera vertical field of view (radians)
+    public float FoV;
     public float AspectRatio;
     public float NearPlane;
-    public Vector3 CameraOrigin;  // render camera position
-    public Vector3 CameraLookAt;  // point the scene camera looks at
+    public Vector3 CameraOrigin;
+    public Vector3 CameraLookAt;
 }
 
 internal sealed unsafe class DofReader
 {
-    // (plugin 1.23) the game-memory self-test (GameSelfTest.cs) finds the DoF manager's global (probe dof.manager_slot: the game's
-    // own load of it) and vouches for the offsets below (witnesses and ClientStructs checks); until 1.22 the exe's hash had to be
-    // the verified build's (patch 7.58: 0x290B498, loaded at 0x668C5).
     internal const int FlagsOffset = 0x4470;
     private const int ParametersOffset = 0x46E8;
     internal const uint DofBit = 1u << 7;
@@ -86,7 +81,6 @@ internal sealed unsafe class DofReader
         snapshot.DofOn = (*(uint*)(p + FlagsOffset) & DofBit) != 0;
         snapshot.P = *(DofParameters*)(p + ParametersOffset);
 
-        // Values the blur pass actually used on the last rendered frame.
         var parts = *(nint*)(p + 0x4C8);
         var coc = parts == 0 ? 0 : *(nint*)parts;
         if (coc != 0)
@@ -101,7 +95,6 @@ internal sealed unsafe class DofReader
         var camera = cameraManager == null ? null : cameraManager->Camera;
         snapshot.CameraDistance = camera == null ? float.NaN : camera->Distance;
 
-        // The camera actually rendering the scene (the cutscene camera during cutscenes).
         var sceneCameras = SceneCameraManager.Instance();
         if (sceneCameras != null && sceneCameras->CameraIndex >= 0 && sceneCameras->CameraIndex < 14)
         {
@@ -121,7 +114,6 @@ internal sealed unsafe class DofReader
         return true;
     }
 
-    // Same readiness checks the original plugin performs before touching the block.
     internal static bool Ready(nint manager)
     {
         if (manager == 0) return false;

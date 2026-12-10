@@ -7,27 +7,16 @@ using SceneObjectType = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.ObjectTyp
 
 namespace Lightwarden;
 
-// (plugin 1.52, add-on 1.52; the optimisation round's first cut) "Characters drawn in full" (Characters tab): one budget for the four
-// features that draw characters again (gear reflections, older gear's metal, real thickness, the lamps' character maps). All (the
-// default) is as before; a number keeps their extra draws for the player and the nearest others (CharaBudget.cs chooses; the add-on's
-// chara_budget.hpp tells at each draw whose it is from its bones). Not applied in cutscenes and GPose unless ticked. The list goes to
-// the add-on every frame update (the lamps' bake region's spare bytes, AtmosBridge.PublishCharaBudget).
-//
-// (plugin 1.105, add-on 1.104) Two numbers now: one for the gear reflections (older gear's metal and the lamps' character maps go by
-// it), one for real thickness. His report of Nov 20 08:36: with a number, even 12, metal on creatures and mounts went off while they
-// moved and came back when they stood (the add-on's match; chara_budget.hpp says why and what it does now). This side's part: minions,
-// pets and the chocobo companion are listed as their owner's; a large creature's size and a rider's mount's go along (the add-on's
-// loose match reaches that much farther); each entry has a tag the add-on remembers a draw's owner by.
 public sealed partial class Plugin
 {
-    internal const uint CharaBudgetLimitsAddonMinor = 204;   // (1.105) the two numbers, the owned entries, sizes and tags
-    internal const float CharaBudgetMountSize = 3f, CharaBudgetOrnamentSize = 1.5f;   // metres a rider's mount / a fashion accessory adds
+    internal const uint CharaBudgetLimitsAddonMinor = 204;
+    internal const float CharaBudgetMountSize = 3f, CharaBudgetOrnamentSize = 1.5f;
     private readonly Dictionary<uint, int> charaBudgetByEntity = new();
     private readonly Dictionary<int, int> charaBudgetByIndex = new();
     internal bool CharaBudgetLimits => AddonMinorNow >= CharaBudgetLimitsAddonMinor;
     internal const uint CharaBudgetAddonMinor = 152;
-    internal const uint CharaBudgetMirrorAddonMinor = 154;   // (1.54 M) the tick box: characters outside the budget left out of the mirror
-    internal const float CharaBudgetRadius = 1.5f;   // metres across a draw's bones may sit from its character (the add-on's match)
+    internal const uint CharaBudgetMirrorAddonMinor = 154;
+    internal const float CharaBudgetRadius = 1.5f;
     private readonly CharaBudget charaBudget = new();
     private long charaBudgetLastTs;
     private uint charaBudgetZone = uint.MaxValue, charaBudgetEpoch;
@@ -38,21 +27,18 @@ public sealed partial class Plugin
         && (config.CharaBudget > 0 || (config.CharaBudgetThick > 0 && CharaBudgetLimits));
     internal bool CharaBudgetSuspended => (state == "Cutscene" || state == "GPose") && !config.CharaBudgetScenes;
 
-    // the frame update: the characters gathered and chosen, the list to the add-on (also while All: its sequence says the plugin runs)
     private void CharaBudgetFrame()
     {
         var now = System.Diagnostics.Stopwatch.GetTimestamp();
         var dt = charaBudgetLastTs == 0 ? 0f : (float)((now - charaBudgetLastTs) / (double)System.Diagnostics.Stopwatch.Frequency);
         charaBudgetLastTs = now;
-        var zone = ZoneNow;   // (1.72.1) the zone whose map is loaded
+        var zone = ZoneNow;
         if (zone != charaBudgetZone) { charaBudgetZone = zone; charaBudgetEpoch++; charaBudget.Reset(); }
         var asked = CharaBudgetAsked && !charaBudgetBroken;
         Span<Vector3> pos = stackalloc Vector3[CharaBudget.Max];
         Span<float> slack = stackalloc float[CharaBudget.Max];
         Span<byte> rank = stackalloc byte[CharaBudget.Max], size = stackalloc byte[CharaBudget.Max], tag = stackalloc byte[CharaBudget.Max];
         var n = 0;
-        // (1.105) the two numbers (0: everyone); the list holds as many characters as the larger asks for. An add-on before 1.104 knows one
-        // number for all four features: the gear reflections' (as before)
         var limits = CharaBudgetLimits;
         var limGear = Math.Clamp(config.CharaBudget, 0, CharaBudget.Max);
         var limThick = limits ? Math.Clamp(config.CharaBudgetThick, 0, CharaBudget.Max) : 0;
@@ -77,14 +63,10 @@ public sealed partial class Plugin
         }
         else charaBudget.Reset();
         atmos.PublishCharaBudget(asked, asked && !CharaBudgetSuspended, asked && charaBudget.HasPlayer, n, charaBudgetEpoch, CharaBudgetRadius, pos, slack,
-            asked && config.CharaBudgetMirror && config.CharaBudget > 0 && AddonMinorNow >= CharaBudgetMirrorAddonMinor,   // (1.54 M)
-            limits, limGear, limThick, rank, size, tag);   // (1.105)
+            asked && config.CharaBudgetMirror && config.CharaBudget > 0 && AddonMinorNow >= CharaBudgetMirrorAddonMinor,
+            limits, limGear, limThick, rank, size, tag);
     }
 
-    // the object table's characters with a drawn model: the player (object 0) and every other one; what counts as a character: player
-    // characters, NPCs, retainers, enemies; not minions (companions), pets or the chocobo companion.
-    // (1.105) owned: those are gathered too, as their owner's (a minion sits in the table's slot after its owner's; a pet and the chocobo
-    // name their owner's entity); a mount and a fashion accessory sit at their owner's position and only add to the owner's size
     private unsafe void GatherCharaBudget(List<CharaBudget.Cand> into, bool owned)
     {
         into.Clear();
@@ -102,7 +84,7 @@ public sealed partial class Plugin
             if (draw->Object.GetObjectType() != SceneObjectType.CharacterBase) continue;
             var k = go->ObjectKind;
             var counts = k == GameObjectKind.Pc || k == GameObjectKind.EventNpc || k == GameObjectKind.Retainer
-                || (k == GameObjectKind.BattleNpc && go->SubKind != 2 && go->SubKind != 3);   // (2 a pet, 3 the chocobo companion)
+                || (k == GameObjectKind.BattleNpc && go->SubKind != 2 && go->SubKind != 3);
             if (i != 0 && !counts) continue;
             Vector3 p = draw->Object.Position;
             if (owned)
@@ -140,10 +122,9 @@ public sealed partial class Plugin
         }
     }
 
-    // metres a model reaches beyond a person's, from its hit circle (a person's is 0.5 m)
     private static float CharaBudgetSizeOf(float hitbox) => float.IsFinite(hitbox) ? Math.Clamp(hitbox - 0.5f, 0f, 15f) : 0f;
 
-    /// <summary>(1.52) The budget's state in words, for its section.</summary>
+    /// <summary>The budget's state in words, for its section.</summary>
     internal string CharaBudgetStatusText()
     {
         if (config.CharaBudget <= 0 && (config.CharaBudgetThick <= 0 || !CharaBudgetLimits))
@@ -178,7 +159,7 @@ public sealed partial class Plugin
             + (r.PlayerDist >= 0f ? string.Format(inv, "; your bones {0:0.00} m from your position", r.PlayerDist) : "") + ".";
     }
 
-    /// <summary>(1.52) Characters tab: the character budget. (1.105) Two numbers: the gear reflections', real thickness's.</summary>
+    /// <summary>Characters tab.</summary>
     private static bool DrawCharaBudget(Plugin p, Configuration c)
     {
         var changed = false;
@@ -219,7 +200,6 @@ public sealed partial class Plugin
         }
         changed |= Ui.Checkbox("Also in cutscenes and GPose##cbud", ref c.CharaBudgetScenes);
         if (ImGui.IsItemHovered()) Ui.Tip("Off: in cutscenes and GPose every character is drawn in full, whatever the numbers above.");
-        // (1.54 M) the planar mirror (Water & Surfaces tab) draws the scene again for still water, every character in it too
         changed |= Ui.Checkbox("Leave the others out of the water's mirror too##cbud", ref c.CharaBudgetMirror);
         if (ImGui.IsItemHovered()) Ui.Tip("On: characters beyond the gear reflections' number aren't drawn again in still water's mirror. Saves a millisecond or "
             + "two by the water in a crowd.");
