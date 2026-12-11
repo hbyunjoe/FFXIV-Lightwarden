@@ -1,6 +1,6 @@
 <p align="center"><img src="images/banner.gif" alt="FFXIV Lightwarden" width="100%"></p>
 
-<p align="center"><a href="https://discord.gg/BFNKgfMNM"><b>Join the Discord</b></a></p>
+<p align="center"><a href="https://discord.gg/BFNKgfMNM"><b>↡ Join the Discord ↡</b></a></p>
 
 <p align="center"><a href="https://discord.gg/BFNKgfMNM"><img src="images/discord-white-icon.webp" alt="FFXIV Lightwarden Discord" width="150"></a></p>
 
