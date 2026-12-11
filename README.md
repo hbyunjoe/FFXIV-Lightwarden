@@ -2,7 +2,7 @@
 
 <p align="center"><a href="https://discord.gg/BFNKgfMNM"><b>Join the Discord</b></a></p>
 
-[![FFXIV Lightwarden Discord](discord-white-icon.webp)](https://discord.gg/BFNKgfMNM)
+<p align="center"><a href="https://discord.gg/BFNKgfMNM"><img src="images/discord-white-icon.webp" alt="FFXIV Lightwarden Discord" width="100%"></a></p>
 
 ## Quick start
 
