@@ -1,5 +1,9 @@
 <p align="center"><img src="images/banner.gif" alt="FFXIV Lightwarden" width="100%"></p>
 
+<p align="center"><a href="https://discord.gg/BFNKgfMNM"><b>Join the Discord</b></a></p>
+
+[![FFXIV Lightwarden Discord](discord-white-icon.webp)](https://discord.gg/BFNKgfMNM)
+
 ## Quick start
 
 Video guide here: [Installing Lightwarden from scratch](https://www.youtube.com/watch?v=xdgKnypPvN8). The full written guide is [INSTALL.md](INSTALL.md).
