@@ -210,6 +210,17 @@ internal static class Ui
         if (treeOpen.Count > 0) { treeOpen.RemoveAt(treeOpen.Count - 1); if (path.Count > 0) path.RemoveAt(path.Count - 1); }
     }
 
+    /// <summary>Every warning's colour.</summary>
+    public static readonly Vector4 WarnColour = new(1f, 0.36f, 0.32f, 1f);
+
+    /// <summary>A warning line, wrapped, in WarnColour.</summary>
+    public static void Warn(string text)
+    {
+        ImGui.PushTextWrapPos(0f);
+        ImGui.TextColored(WarnColour, text);
+        ImGui.PopTextWrapPos();
+    }
+
     /// <summary>A heading line between groups of a page, in place of nesting them.</summary>
     public static void Heading(string text, string? tip = null)
     {
