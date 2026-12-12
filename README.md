@@ -102,7 +102,7 @@ Lightwarden has three parts that talk to each other while the game runs: a ReSha
 
 ## Performance
 
-As I've mentioned above, Lightwarden is a heavy graphics mod. However because it works after the draw calls, it does a lot of duplicate work and doesn't have access to the underlying engine, so it is relatively expensive for what it does. It adds a lot of rendering work on top of the game, and it was built and tuned on an RTX 4090 at 3440×1440 with a goal of 30 fps (FFXIV is my GTA VI). Expect a real cost to your frame rate, more so in busy cities (yes, Limsa AFKers render at a beautiful 27 fps) and other heavy scenes like hunt trains.
+As I've mentioned above, Lightwarden is a heavy graphics mod. And because it works after the draw calls and doesn't have access to the underlying engine, it does a lot of duplicate work so it is relatively expensive for what it does. It adds a lot of rendering work on top of the game, and it was built and tuned on an RTX 4090 at 3440×1440 with a goal of 30 fps (FFXIV is my GTA VI). Realistically I'd say my average fps is 45. Expect a real cost to your frame rate, more so in busy cities (yes, Limsa AFKers render at a beautiful 27 fps) and other heavy scenes like hunt trains. Frametime delta between vanilla and Lightwarden for me is around 10-18ms depending on scene.
 
 The plugin opens on one familiar settings page: an overall quality from Low to Ultra (Ultra is my own settings), and the DLSS and FSR support built-in. The other tabs are there if you want to dive much deeper. Limitations: **[LIMITATIONS.md](LIMITATIONS.md#performance-notes)**.
 
@@ -142,6 +142,6 @@ Lightwarden's code was written with the help of AI (Anthropic's Claude). The ove
 
 ## Disclaimer
 
-Lightwarden was originally made for personal use, so it's shared as is. I will do my best to get back to you if you open an issue on Github, but there may be times of limited support.
+Lightwarden was originally made for personal use, so it's shared as is. I will do my best to get back to you if you open an issue on Github or Discord or wherever, but there may be times of limited support.
 
 Lightwarden is an unofficial, fan-made project and is not affiliated with or endorsed by Square Enix. Third-party tools are against the game's terms of service; use it at your own risk. It changes only how the game looks on your own screen.
