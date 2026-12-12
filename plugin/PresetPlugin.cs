@@ -899,6 +899,8 @@ public sealed partial class Plugin
             }
             presetHash = "";
             presetHasUndoTick = long.MinValue;
+            lightSettingsDirty = true;
+            zoneEditsDirty = true;
             MarkConfigChanged();
             SaveConfigNow();
         }

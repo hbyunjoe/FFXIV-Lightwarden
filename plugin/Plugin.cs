@@ -361,6 +361,8 @@ public sealed class Configuration : IPluginConfiguration
     public float CamIsoNoiseStrength = 1f;
     public float CamManualCentre = 0.5f;
     public float CamMeterSpeed = 0.3f;
+    public string ExrFolder = "";
+    public bool ExrLayers = false;
     public bool Stack = true;
     public int StackFrames = 3;
     public float StackSmooth = 1.2f;
@@ -977,6 +979,7 @@ public sealed class Configuration : IPluginConfiguration
     public float IndoorRoomHaze = 6f;
     public bool IndoorHousing = false;
     public Dictionary<uint, int> OutdoorAirZones = new();
+    public Dictionary<string, OwnLightSetting> OwnLights = new();
     public Dictionary<string, float> LightStrength = new();
 
     public string PresetLoaded = "";
@@ -1552,6 +1555,7 @@ public sealed partial class Plugin : IDalamudPlugin
         PluginInterface.UiBuilder.Draw += DrawCapsuleOverlay;
         PluginInterface.UiBuilder.Draw += DrawFeetOverlay;
         PluginInterface.UiBuilder.Draw += DrawLampBakeOverlay;
+        PluginInterface.UiBuilder.Draw += DrawLightPickOverlay;
         PluginInterface.UiBuilder.Draw += DrawGposeFocusOverlay;
         PluginInterface.UiBuilder.OpenMainUi += Open;
         PluginInterface.UiBuilder.OpenConfigUi += Open;
@@ -1574,7 +1578,7 @@ public sealed partial class Plugin : IDalamudPlugin
 
     private readonly bool[] beforeSceneBroken = new bool[4];
 
-    private static readonly Vector4 WarnColour = new(1f, 0.75f, 0.3f, 1f);
+    private static readonly Vector4 WarnColour = Ui.WarnColour;
     private static void WarnText(string text)
     {
         ImGui.PushTextWrapPos(0f);
@@ -1791,6 +1795,283 @@ public sealed partial class Plugin : IDalamudPlugin
         catch {   }
     }
 
+    internal static void SetLightStrength(Plugin p, Configuration c, uint zone, SceneLights.Entry e, float str)
+    {
+        var k = SceneLights.ZoneKey(zone, e.Key);
+        var one = MathF.Abs(str - 1f) < 0.005f;
+        e.Strength = one ? 1f : str;
+        lock (p.settingsLock)
+        {
+            if (one) c.LightStrength.Remove(k);
+            else c.LightStrength[k] = str;
+        }
+        p.lightSettingsDirty = true;
+        p.zoneEditsDirty = true;
+    }
+
+    internal static void SetLightAsPoint(Plugin p, Configuration c, uint zone, SceneLights.Entry e, bool on)
+    {
+        if (!SceneLights.IsSpot(e) || e.Moving) return;
+        var k = SceneLights.ZoneKey(zone, e.Key) + SceneLights.PointSuffix;
+        e.AsPoint = on;
+        lock (p.settingsLock)
+        {
+            if (on) c.LightStrength[k] = 1f;
+            else c.LightStrength.Remove(k);
+        }
+        p.lightSettingsDirty = true;
+        p.zoneEditsDirty = true;
+    }
+    internal static void SetLightTint(Plugin p, Configuration c, uint zone, SceneLights.Entry e, Vector3? tint)
+    {
+        if (e.Moving) return;
+        var k = SceneLights.ZoneKey(zone, e.Key);
+        if (tint.HasValue)
+        {
+            var t = Vector3.Clamp(tint.Value, Vector3.Zero, Vector3.One);
+            var tm = MathF.Max(MathF.Max(t.X, t.Y), t.Z);
+            tint = tm > 1e-4f ? t / tm : Vector3.One;
+        }
+        e.HasTint = tint.HasValue;
+        if (tint.HasValue) e.Tint = tint.Value;
+        lock (p.settingsLock)
+        {
+            if (tint.HasValue)
+            {
+                c.LightStrength[k + SceneLights.TintSuffixR] = Math.Clamp(tint.Value.X, 0f, 1f);
+                c.LightStrength[k + SceneLights.TintSuffixG] = Math.Clamp(tint.Value.Y, 0f, 1f);
+                c.LightStrength[k + SceneLights.TintSuffixB] = Math.Clamp(tint.Value.Z, 0f, 1f);
+            }
+            else
+            {
+                c.LightStrength.Remove(k + SceneLights.TintSuffixR);
+                c.LightStrength.Remove(k + SceneLights.TintSuffixG);
+                c.LightStrength.Remove(k + SceneLights.TintSuffixB);
+            }
+        }
+        p.lightSettingsDirty = true;
+        p.zoneEditsDirty = true;
+    }
+    internal static void SetLightRange(Plugin p, Configuration c, uint zone, SceneLights.Entry e, float scale)
+    {
+        if (e.Moving) return;
+        var k = SceneLights.ZoneKey(zone, e.Key) + SceneLights.RangeSuffix;
+        scale = Math.Clamp(scale, SceneLights.RangeScaleMin, 1f);
+        if (scale >= 0.995f) scale = 1f;
+        e.RangeScale = scale;
+        e.Range = e.GameRange * scale;
+        lock (p.settingsLock)
+        {
+            if (scale >= 0.995f) c.LightStrength.Remove(k);
+            else c.LightStrength[k] = scale;
+        }
+        p.lightSettingsDirty = true;
+        p.zoneEditsDirty = true;
+    }
+    internal static void SetLightShadows(Plugin p, Configuration c, uint zone, SceneLights.Entry e, bool on)
+    {
+        if (e.Moving) return;
+        var k = SceneLights.ZoneKey(zone, e.Key) + SceneLights.ShadowsSuffix;
+        e.UserShadows = on;
+        lock (p.settingsLock)
+        {
+            if (on) c.LightStrength[k] = 1f;
+            else c.LightStrength.Remove(k);
+        }
+        p.lightSettingsDirty = true;
+        p.zoneEditsDirty = true;
+    }
+
+    private const string AsPointTip = "This spotlight shines all round, as a point light, over the same range. Saved for this zone. Untick: a spotlight again."
+        + "\nPoint lights have no such switch: a spotlight needs an aim and a cone.";
+
+    private void DrawLightEditExtras(SceneLights.Entry sel, uint zone)
+    {
+        if (sel.Moving) { ImGui.TextDisabled("A moving light (on a character or an effect): not edited."); return; }
+        var tinted = sel.HasTint;
+        if (ImGui.Checkbox("Colour##lwlightpick", ref tinted))
+        {
+            var g = sel.GameColor;
+            var gm = MathF.Max(MathF.Max(g.X, g.Y), g.Z);
+            SetLightTint(this, config, zone, sel, tinted ? (gm > 0f ? g / gm : Vector3.One) : null);
+            MarkConfigChanged();
+        }
+        if (ImGui.IsItemHovered())
+            Ui.Tip("Its own colour: hue and saturation from the swatch, brightness the game's (Strength sets that). "
+                + "Saved for this zone.\nCost: none.");
+        if (sel.HasTint)
+        {
+            ImGui.SameLine();
+            var t = sel.Tint;
+            if (ImGui.ColorEdit3("##lwlighttint", ref t, ImGuiColorEditFlags.NoInputs | ImGuiColorEditFlags.PickerHueWheel))
+            {
+                SetLightTint(this, config, zone, sel, t);
+                MarkConfigChanged();
+            }
+        }
+        var range = sel.RangeScale;
+        ImGui.SetNextItemWidth(180f);
+        if (ImGui.SliderFloat("Range##lwlightpick", ref range, SceneLights.RangeScaleMin, 1f, "x%.2f"))
+        {
+            SetLightRange(this, config, zone, sel, range);
+            MarkConfigChanged();
+        }
+        if (ImGui.IsItemHovered())
+            Ui.Tip("How far it reaches, as a share of the game's range (up to the game's own for now). Saved for this zone."
+                + "\nCost: none.");
+        var sh = sel.UserShadows;
+        if (ImGui.Checkbox("Shadows##lwlightpick", ref sh)) { SetLightShadows(this, config, zone, sel, sh); MarkConfigChanged(); }
+        if (ImGui.IsItemHovered())
+            Ui.Tip("It casts shadows of scenery and characters, as the game's shadowed lamps do. Saved for this zone."
+                + "\nCost: the game's own shadow maps for this light (a lamp shadow's cost).");
+        ImGui.SameLine();
+        if (ImGui.Button("All the game's##lwlightpick"))
+        {
+            SetLightStrength(this, config, zone, sel, 1f);
+            SetLightTint(this, config, zone, sel, null);
+            SetLightRange(this, config, zone, sel, 1f);
+            SetLightShadows(this, config, zone, sel, false);
+            if (SceneLights.IsSpot(sel)) SetLightAsPoint(this, config, zone, sel, false);
+            MarkConfigChanged();
+        }
+        if (ImGui.IsItemHovered()) Ui.Tip("Its strength, colour, range, shape and shadows back to the game's.");
+    }
+
+    internal bool lightPick;
+    internal string lightPickKey = "";
+    private bool lightPickPlace;
+    private void DrawLightPickOverlay()
+    {
+        if (!loaded || !config.Enabled || !lightPick || sceneLightsBroken) return;
+        if (lightPickKey != ownDeleteFor) { ownDeleteAsk = ""; ownDeleteFor = lightPickKey; }
+        try
+        {
+            sceneLightsShown = true;
+            var list = sceneLights.FoundList;
+            var dl = ImGui.GetBackgroundDrawList();
+            var io = ImGui.GetIO();
+            var mouse = ImGui.GetMousePos();
+            var zone = SettingsZoneNow();
+            var cOn = ImGui.GetColorU32(new Vector4(1f, 0.9f, 0.25f, 0.95f));
+            var cEdit = ImGui.GetColorU32(new Vector4(1f, 0.55f, 0.15f, 0.95f));
+            var cOff = ImGui.GetColorU32(new Vector4(1f, 0.25f, 0.25f, 0.95f));
+            var cDark = ImGui.GetColorU32(new Vector4(0f, 0f, 0f, 0.75f));
+            var cWhite = ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.95f));
+            var cSel = ImGui.GetColorU32(new Vector4(0.3f, 0.9f, 1f, 1f));
+            SceneLights.Entry? best = null, sel = null;
+            var bestD = 30f;
+            Vector2 bestS = default, selS = default;
+            var selOn = false;
+            foreach (var e in list)
+            {
+                if (e.Moving || e.Missed != 0 || e.Key.Length == 0 || SceneLights.IsWorldLight(e)) continue;
+                var isSel = lightPickKey.Length > 0 && e.Key == lightPickKey;
+                if (isSel) sel = e;
+                if (e.Distance > 80f || !GameGui.WorldToScreen(e.Position, out var s)) continue;
+                var off = e.Strength <= 0.001f;
+                dl.AddCircle(s, 7f, cDark, 16, 3f);
+                if (off) dl.AddCircle(s, 6f, cOff, 16, 2f);
+                else dl.AddCircleFilled(s, 5f, e.HasUserEdit ? cEdit : cOn);
+                if (isSel) { selS = s; selOn = true; }
+                var d = Vector2.Distance(s, mouse);
+                if (d < bestD) { bestD = d; best = e; bestS = s; }
+            }
+            if (selOn) dl.AddCircle(selS, 12f, cSel, 24, 2.5f);
+            string? bestOwn = null;
+            Vector2 bestOwnS = default;
+            OwnLightMarks(dl, mouse, zone, ref bestD, ref bestOwn, ref bestOwnS, cDark, cOn, cOff, cSel);
+            if (bestOwn != null) best = null;
+            if (best != null || bestOwn != null)
+            {
+                var at = best != null ? bestS : bestOwnS;
+                var mine = false;
+                ImGui.SetNextWindowPos(at - new Vector2(30f, 30f));
+                ImGui.SetNextWindowSize(new Vector2(60f, 60f));
+                ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
+                if (ImGui.Begin("##lwlightpickcatch", ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoSavedSettings
+                        | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoBringToFrontOnFocus | ImGuiWindowFlags.NoNav))
+                {
+                    mine = ImGui.IsWindowHovered();
+                    ImGui.InvisibleButton("##lwlightpickbtn", new Vector2(60f, 60f), ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
+                    if (best == null)
+                    {
+                        if (ImGui.IsItemClicked(ImGuiMouseButton.Left))
+                        {
+                            lightPickKey = OwnPickPrefix + bestOwn;
+                            lightPickPlace = true; selS = at; selOn = true;
+                        }
+                        else if (ImGui.IsItemClicked(ImGuiMouseButton.Right)) OwnLightToggle(bestOwn!);
+                    }
+                    else if (ImGui.IsItemClicked(ImGuiMouseButton.Left))
+                    {
+                        lightPickKey = best.Key; lightPickPlace = true; sel = best; selS = bestS; selOn = true;
+                    }
+                    else if (ImGui.IsItemClicked(ImGuiMouseButton.Right))
+                    {
+                        SetLightStrength(this, config, zone, best, best.Strength > 0.001f ? 0f : 1f);
+                        MarkConfigChanged();
+                    }
+                }
+                ImGui.End();
+                ImGui.PopStyleVar();
+                if ((mine || !io.WantCaptureMouse) && best == null)
+                {
+                    dl.AddCircle(at, 10f, cWhite, 20, 2f);
+                    var text = OwnLightLabel(bestOwn!);
+                    var ts = ImGui.CalcTextSize(text);
+                    var tp = at + new Vector2(14f, -ts.Y - 8f);
+                    dl.AddRectFilled(tp - new Vector2(4f, 2f), tp + ts + new Vector2(4f, 2f), cDark, 3f);
+                    dl.AddText(tp, cWhite, text);
+                }
+                else if ((mine || !io.WantCaptureMouse) && best != null)
+                {
+                    dl.AddCircle(bestS, 10f, cWhite, 20, 2f);
+                    var text = string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0}, {1:0} m, strength {2:0.00}   click: edit, right-click: {3}",
+                        SceneLights.ShapeText(best.Shape) + (best.AsPoint ? " as a point" : ""), best.Distance, best.Strength, best.Strength > 0.001f ? "off" : "on");
+                    var ts = ImGui.CalcTextSize(text);
+                    var tp = bestS + new Vector2(14f, -ts.Y - 8f);
+                    dl.AddRectFilled(tp - new Vector2(4f, 2f), tp + ts + new Vector2(4f, 2f), cDark, 3f);
+                    dl.AddText(tp, cWhite, text);
+                }
+            }
+            if (lightPickKey.Length == 0) return;
+            if (lightPickKey.StartsWith(OwnPickPrefix, StringComparison.Ordinal))
+            {
+                DrawOwnLightPanel(lightPickKey[OwnPickPrefix.Length..], selOn ? selS : mouse);
+                return;
+            }
+            if (sel == null) { lightPickKey = ""; return; }
+            var open = true;
+            if (lightPickPlace) { ImGui.SetNextWindowPos((selOn ? selS : mouse) + new Vector2(18f, 18f)); lightPickPlace = false; }
+            if (ImGui.Begin("Placed light###lwlightpick", ref open, ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoCollapse))
+            {
+                ImGui.TextUnformatted(string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0}, {1:0} m away, range {2:0}, intensity {3:0.##}, {4}",
+                    SceneLights.ShapeText(sel.Shape) + (sel.AsPoint ? " as a point" : ""), sel.Distance, sel.Range, sel.GameIntensity, SceneLights.ShadowText(sel.Flags)));
+                var str = sel.Strength;
+                var set = false;
+                if (ImGui.Button(str > 0.001f ? "Off##lwlightpick" : "On##lwlightpick", new Vector2(60f, 0f))) { str = str > 0.001f ? 0f : 1f; set = true; }
+                ImGui.SameLine();
+                ImGui.SetNextItemWidth(180f);
+                if (ImGui.SliderFloat("Strength##lwlightpick", ref str, 0f, 1.5f, "%.2f")) set = true;
+                ImGui.SameLine();
+                if (ImGui.Button("The game's##lwlightpick")) { str = 1f; set = true; }
+                if (SceneLights.IsSpot(sel))
+                {
+                    var ap = sel.AsPoint;
+                    if (ImGui.Checkbox("As a point light##lwlightpick", ref ap)) { SetLightAsPoint(this, config, zone, sel, ap); MarkConfigChanged(); }
+                    if (ImGui.IsItemHovered()) Ui.Tip(AsPointTip);
+                }
+                DrawLightEditExtras(sel, zone);
+                if (sel.DimTarget < 0.999f) ImGui.TextDisabled(string.Format(System.Globalization.CultureInfo.InvariantCulture, "No lamp at it: {0:0.00} at night (Keep is in the list).", sel.DimTarget));
+                if (!selOn) ImGui.TextDisabled("Out of the picture or past 80 m.");
+                if (set) { SetLightStrength(this, config, zone, sel, str); MarkConfigChanged(); }
+            }
+            ImGui.End();
+            if (!open) lightPickKey = "";
+        }
+        catch {   }
+    }
+
     private static string NightDimStatusText(Plugin p, Configuration c)
     {
         if (!p.nightDimHere) return "Not here: this zone isn't a town, the open world or a housing ward.";
@@ -1937,7 +2218,8 @@ public sealed partial class Plugin : IDalamudPlugin
 
     private void Update(IFramework framework)
     {
-        UpdateFrame(framework);
+        try { UpdateFrame(framework); }
+        finally { if (loaded) ExrFrame(); }
     }
 
     private void UpdateFrame(IFramework framework)
@@ -1965,6 +2247,7 @@ public sealed partial class Plugin : IDalamudPlugin
             authored = false;
         }
         lastState = state;
+        OwnLightsFrame();
         GameOwnUpdate();
         FxUpdate();
 
@@ -4143,6 +4426,12 @@ public sealed partial class Plugin : IDalamudPlugin
                                  && sunAngle.NightAmount > 0.001f;
                 lampBake.SortOnly = nightDimActive;
                 sceneLights.DimOf = nightDimActive ? (lampDimOf ??= new Func<string, float>(LampDimOf)) : null;
+                sceneLights.AsPointOf = lightAsPointOf ??= new Func<string, bool>(LightAsPointOf);
+                sceneLights.TintOf = lightTintOf ??= new Func<string, Vector3?>(LightTintOf);
+                sceneLights.RangeOf = lightRangeOf ??= new Func<string, float>(LightRangeOf);
+                sceneLights.ShadowsOf = lightShadowsOf ??= new Func<string, bool>(LightShadowsOf);
+                lampBake.SwitchedSpot ??= sceneLights.IsSwitched;
+                lampBake.GameIntensityOf ??= sceneLights.GameIntensityHeld;
                 sceneLights.TrulyOff = config.LightsTrulyOff;
                 sceneLights.Update(inWorld && Gm(GameFeature.SceneLights), lightZone, sceneLightsShown, (lightZoneHasSettings || nightDimActive) && LwOn, cam, player, lightStrengthOf ??= new Func<string, float>(LightStrengthOf));
                 sceneLights.Apply(LwOn, false);
@@ -4381,6 +4670,7 @@ public sealed partial class Plugin : IDalamudPlugin
         {
             Count(config.LightStrength.Keys); Count(config.LampBakeOverride.Keys); Count(config.AreaLights.Keys);
             Count(config.GlowLampStrength.Keys);
+            Count(config.OwnLights.Keys);
         }
         return counts;
     }
@@ -4434,6 +4724,36 @@ public sealed partial class Plugin : IDalamudPlugin
         lock (settingsLock) return config.LightStrength.TryGetValue(SceneLights.ZoneKey(lightSettingsZone, key), out var v) ? v : 1f;
     }
 
+    private Func<string, bool>? lightAsPointOf;
+    private Func<string, Vector3?>? lightTintOf;
+    private Func<string, float>? lightRangeOf;
+    private Func<string, bool>? lightShadowsOf;
+    private Vector3? LightTintOf(string key)
+    {
+        var k = SceneLights.ZoneKey(lightSettingsZone, key);
+        lock (settingsLock)
+        {
+            if (!config.LightStrength.TryGetValue(k + SceneLights.TintSuffixR, out var r)) return null;
+            config.LightStrength.TryGetValue(k + SceneLights.TintSuffixG, out var g);
+            config.LightStrength.TryGetValue(k + SceneLights.TintSuffixB, out var b);
+            return new Vector3(r, g, b);
+        }
+    }
+    private float LightRangeOf(string key)
+    {
+        var k = SceneLights.ZoneKey(lightSettingsZone, key) + SceneLights.RangeSuffix;
+        lock (settingsLock) return config.LightStrength.TryGetValue(k, out var v) ? v : 1f;
+    }
+    private bool LightShadowsOf(string key)
+    {
+        var k = SceneLights.ZoneKey(lightSettingsZone, key) + SceneLights.ShadowsSuffix;
+        lock (settingsLock) return config.LightStrength.ContainsKey(k);
+    }
+    private bool LightAsPointOf(string key)
+    {
+        lock (settingsLock) return config.LightStrength.ContainsKey(SceneLights.ZoneKey(lightSettingsZone, key) + SceneLights.PointSuffix);
+    }
+
     private Func<string, bool, float>? glowUserScaleOf;
     private float GlowUserScaleOf(string key, bool window)
     {
@@ -4474,6 +4794,7 @@ public sealed partial class Plugin : IDalamudPlugin
             PluginInterface.UiBuilder.Draw -= DrawCapsuleOverlay;
             PluginInterface.UiBuilder.Draw -= DrawFeetOverlay;
             PluginInterface.UiBuilder.Draw -= DrawLampBakeOverlay;
+            PluginInterface.UiBuilder.Draw -= DrawLightPickOverlay;
             PluginInterface.UiBuilder.Draw -= DrawGposeFocusOverlay;
             PluginInterface.UiBuilder.OpenMainUi -= Open;
             PluginInterface.UiBuilder.OpenConfigUi -= Open;
@@ -4489,8 +4810,15 @@ public sealed partial class Plugin : IDalamudPlugin
         UnloadStep("the lamp bake's reading and writing", () => lampBake.Stop());
         UnloadStep("the fog's settings", () => atmos.Dispose());
         UnloadStep("the frame update", () => { Framework.Update -= Update; });
+        UnloadStep("your own lights", () =>
+        {
+            if (Framework.IsFrameworkUnloading) return;
+            if (!Framework.RunOnFrameworkThread(() => ownLights.LetAllGo("unload")).Wait(3000))
+                Log.Warning("Lightwarden: your own lights weren't let go within 3 s at the unload.");
+        });
         UnloadStep("the DLSS jitter test (the game's own multiplier back)", DlssJitterRelease);
         UnloadStep("the depth map's shared memory", () => depthBridge.Dispose());
+        UnloadStep("Export EXR's shared memory", () => { exr?.Dispose(); exr = null; });
         UnloadStep("the mist's terrain", () => mistTerrain.Dispose());
         UnloadStep("the scene callback", () => { hider.BeforeScene = null; });
         UnloadStep("the scene hook", () => hider.Dispose());
@@ -5266,7 +5594,7 @@ public sealed partial class Plugin : IDalamudPlugin
             if (ImGui.IsItemHovered()) Ui.Tip("0.5 is the starting value (what Bend Studio's screen-space shadows use). "
                 + "\"Object thickness\" above isn't used while this is on.");
             if (p.AddonMinorNow < Step7bAddonMinor)
-                ImGui.TextColored(new Vector4(1f, 0.6f, 0.3f, 1f), "Needs the ReShade add-on 1.36: the fixed thickness is used until it is installed.");
+                ImGui.TextColored(WarnColour, "Needs the ReShade add-on 1.36: the fixed thickness is used until it is installed.");
         }
         return changed;
     }
@@ -5471,7 +5799,7 @@ public sealed partial class Plugin : IDalamudPlugin
             changed |= Ui.Checkbox("Only the pixels drawn to this frame##gilampsseminow", ref c.GiLampsSemiNow);
             if (ImGui.IsItemHovered()) Ui.Tip("Lights only the pixels this frame's see-through layers covered, not every pixel ever covered. Needs add-on 1.36.");
             if (c.GiLampsSemiNow && p.AddonMinorNow < Step7bAddonMinor)
-                ImGui.TextColored(new Vector4(1f, 0.6f, 0.3f, 1f), "Needs the ReShade add-on 1.36: all of them are lit until it is installed.");
+                ImGui.TextColored(WarnColour, "Needs the ReShade add-on 1.36: all of them are lit until it is installed.");
             ImGui.PushTextWrapPos(0f);
             ImGui.TextDisabled(GiSemiStatusText(p, c));
             ImGui.PopTextWrapPos();
@@ -7710,7 +8038,7 @@ public sealed partial class Plugin : IDalamudPlugin
     {
         var changed = false;
         var addonOk = b != null && b.AddonMinor >= 89;
-        if (!addonOk) ImGui.TextColored(new Vector4(1f, 0.6f, 0.3f, 1f), "Needs the Lightwarden add-on 0.89 or later.");
+        if (!addonOk) ImGui.TextColored(WarnColour, "Needs the Lightwarden add-on 0.89 or later.");
         Ui.Heading("Effects before the UI");
         changed |= Ui.Checkbox("Draw ReShade's effects before the game's UI##post", ref c.PostBeforeUi);
         if (ImGui.IsItemHovered()) Ui.Tip("Lightwarden runs all your ReShade effects, in your usual order, right before the game draws its UI, "
@@ -9742,7 +10070,13 @@ public sealed partial class Plugin : IDalamudPlugin
             if (ImGui.IsItemHovered()) Ui.Tip("Needs Lightwarden Tonemap for the exposure, and Lightwarden DoF, Motion Blur and Finish for the aperture, shutter and "
                 + "noise.");
             ImGui.TextDisabled(CameraStatusText(p, c));
-            if (!c.Camera) { changed |= DrawGposeFocus(p, c); changed |= DrawStack(p, c); return changed; }
+            if (!c.Camera)
+            {
+                changed |= DrawGposeFocus(p, c);
+                changed |= p.DrawExrExport();
+                changed |= DrawStack(p, c);
+                return changed;
+            }
 
             ImGui.Separator();
             changed |= CamModeCombo("Gameplay##cam", ref c.CamGameplay, "Auto: the exposure metered smoothly, a steady shutter angle, little or no depth of field.");
@@ -9863,6 +10197,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 ImGui.Unindent();
             }
             changed |= DrawGposeFocus(p, c);
+            changed |= p.DrawExrExport();
             changed |= DrawStack(p, c);
             return changed;
         }
@@ -10872,7 +11207,7 @@ public sealed partial class Plugin : IDalamudPlugin
         {
             var changed = false;
             ImGui.Separator();
-            if (!Ui.CollapsingHeader("What lights this place: tests, and the game's placed lights")) return false;
+            if (!Ui.CollapsingHeader("What lights this place: tests")) return false;
             if (!Ui.Indexing) p.sceneLightsShown = true;
             var sl = p.sceneLights;
             ImGui.TextWrapped("Tests switch one kind of light off until you untick them (never saved). Tick them one at a time: "
@@ -10926,7 +11261,15 @@ public sealed partial class Plugin : IDalamudPlugin
             Func<int, string> V = i => lc.GameValue(i).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
             ImGui.TextDisabled($"Environment here: sun {V(0)} {V(1)} {V(2)}, moon {V(3)} {V(4)} {V(5)}, fill colour {V(6)} {V(7)} {V(8)}, "
                 + $"0x44 {V(9)}, ambient {V(10)}, tint {V(11)}, 0x50 {V(12)} {V(13)} {V(14)} {V(15)}");
-            ImGui.Separator();
+            ImGui.TextDisabled("The game's placed lights, to edit: the Light editor page.");
+            return changed;
+        }
+
+        private static bool DrawLightEditor(Plugin p, Configuration c)
+        {
+            var changed = false;
+            if (!Ui.Indexing) p.sceneLightsShown = true;
+            var sl = p.sceneLights;
             if (p.sceneLightsBroken) { ImGui.TextDisabled("Placed lights: turned off after an error (see the Dalamud log)."); return changed; }
             Help("The game's placed lights: lamps, and fill lights that light a whole room, station or street evenly. "
                 + "Most fill lights cast no shadows, so they shine through walls, floors and ceilings. Listed: the lights whose range "
@@ -10937,12 +11280,23 @@ public sealed partial class Plugin : IDalamudPlugin
             if (zone != p.lightZone)
                 ImGui.TextDisabled($"Here (zone {p.lightZone}) is a copy of {p.ZoneName(zone)}'s map: its light edits apply here, and edits made here are saved for it.");
             ImGui.TextDisabled($"{list.Count} light(s) reach you, {sl.Total} in the scene (scene objects walked: {sl.NodesVisited:N0}, in {sl.LastScanMs:0.00} ms at the last scan).");
+            var pick = p.lightPick;
+            if (Ui.Checkbox("Pick lights in the picture##lightpick", ref pick)) { p.lightPick = pick; if (!pick) p.lightPickKey = ""; }
+            if (ImGui.IsItemHovered()) Ui.Tip("Marks every placed light within 80 m in the game's picture. Click the one nearest the pointer to edit it; "
+                + "right-click turns it off or on.\nYellow: the game's strength. Orange: changed. Red ring: off. Not saved; works with this window closed.\nCost: none.");
+            ImGui.SameLine();
+            ImGui.BeginDisabled(!c.LampBake);
+            changed |= Ui.Checkbox("Show the lights' kinds##lampbake", ref c.LampBakeShow);
+            ImGui.EndDisabled();
+            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Marks each light near you by kind: green at a lamp, cyan beside one, yellow between two, grey none."
+                + "\nNeeds \"Baked shadows for every lamp\" (Shadows > Lamp shadows).");
+            changed |= p.DrawOwnLightsControls();
             var shown = 0;
             foreach (var e in list)
             {
                 if (shown >= 30) { ImGui.TextDisabled($"... and {list.Count - shown} more (farther or dimmer)"); break; }
                 shown++;
-                var what = $"{SceneLights.ShapeText(e.Shape)}, {e.Distance:0} m away, {(e.Height >= 0 ? "+" : "")}{e.Height:0} m up, range {e.Range:0}, "
+                var what = $"{SceneLights.ShapeText(e.Shape)}{(e.AsPoint ? " as a point" : "")}, {e.Distance:0} m away, {(e.Height >= 0 ? "+" : "")}{e.Height:0} m up, range {e.Range:0}, "
                     + $"intensity {e.GameIntensity:0.##}, colour {e.Color.X:0.##} {e.Color.Y:0.##} {e.Color.Z:0.##}, {SceneLights.ShadowText(e.Flags)}"
                     + (e.Visible ? "" : ", hidden");
                 if (e.Moving)
@@ -10952,18 +11306,27 @@ public sealed partial class Plugin : IDalamudPlugin
                 }
                 var str = e.Strength;
                 var set = false;
+                if (p.lightPickKey.Length > 0 && e.Key == p.lightPickKey) { ImGui.TextColored(new Vector4(0.3f, 0.9f, 1f, 1f), ">"); ImGui.SameLine(); }
                 if (ImGui.SmallButton((str > 0.001f ? "Off" : "On ") + "##lb" + e.Key)) { str = str > 0.001f ? 0f : 1f; set = true; }
                 ImGui.SameLine();
                 ImGui.SetNextItemWidth(110);
                 if (Ui.SliderFloat("##ls" + e.Key, ref str, 0f, 1.5f, "%.2f")) set = true;
                 ImGui.SameLine();
-                if (e.Auto && e.ShadowApplied && !e.ShadowTest) ImGui.TextDisabled("(lamp shadows) ");
+                if (e.UserShadows && !e.ShadowTest) ImGui.TextDisabled("(your shadows) ");
+                else if (e.Auto && e.ShadowApplied && !e.ShadowTest) ImGui.TextDisabled("(lamp shadows) ");
                 else if (e.CastsShadows && !e.ShadowApplied) ImGui.TextDisabled("(shadows) ");
                 else
                 {
                     var sh = e.ShadowTest;
                     if (Ui.Checkbox("shadow##lsh" + e.Key, ref sh)) e.ShadowTest = sh;
                     if (ImGui.IsItemHovered()) Ui.Tip("Test: gives this light the game's character and object shadow flags. Try one lamp first; each renders a shadow map.");
+                }
+                if (SceneLights.IsSpot(e))
+                {
+                    ImGui.SameLine();
+                    var ap = e.AsPoint;
+                    if (Ui.Checkbox("point##lap" + e.Key, ref ap)) { SetLightAsPoint(p, c, zone, e, ap); changed = true; }
+                    if (ImGui.IsItemHovered()) Ui.Tip(AsPointTip);
                 }
                 var zk0 = SceneLights.ZoneKey(zone, e.Key);
                 bool own; float ownV;
@@ -10982,35 +11345,26 @@ public sealed partial class Plugin : IDalamudPlugin
                 }
                 ImGui.SameLine();
                 var whatNow = what + (e.DimTarget < 0.999f ? $", no lamp: {e.DimTarget:0.00} at night" : "");
-                if (MathF.Abs(e.Strength - 1f) >= 0.005f || e.ShadowTest || e.DimTarget < 0.999f) ImGui.TextUnformatted(whatNow);
+                if (e.HasUserEdit || e.ShadowTest || e.DimTarget < 0.999f) ImGui.TextUnformatted(whatNow);
                 else ImGui.TextDisabled(whatNow);
-                if (set)
-                {
-                    var k = SceneLights.ZoneKey(zone, e.Key);
-                    var one = MathF.Abs(str - 1f) < 0.005f;
-                    e.Strength = one ? 1f : str;
-                    lock (p.settingsLock)
-                    {
-                        if (one) c.LightStrength.Remove(k);
-                        else c.LightStrength[k] = str;
-                    }
-                    p.lightSettingsDirty = true;
-                    p.zoneEditsDirty = true;
-                    changed = true;
-                }
+                if (set) { SetLightStrength(p, c, zone, e, str); changed = true; }
             }
             int here;
             var prefix = SceneLights.ZoneKey(zone, "");
             lock (p.settingsLock) here = c.LightStrength.Keys.Count(k => k.StartsWith(prefix, StringComparison.Ordinal));
             if (here > 0)
             {
-                ImGui.TextDisabled($"Lights with their own strength in this zone: {here} (changes the game made to them since: {sl.GameChanges:N0})");
+                ImGui.TextDisabled($"Light edits in this zone: {here} (changes the game made to their strength since: {sl.GameChanges:N0})");
                 ImGui.SameLine();
                 if (ImGui.SmallButton("Reset this zone##lights"))
                 {
                     lock (p.settingsLock)
                         foreach (var k in c.LightStrength.Keys.Where(k => k.StartsWith(prefix, StringComparison.Ordinal)).ToList()) c.LightStrength.Remove(k);
-                    foreach (var e in list) e.Strength = 1f;
+                    foreach (var e in sl.FoundList)
+                    {
+                        e.Strength = 1f; e.AsPoint = false;
+                        e.HasTint = false; e.RangeScale = 1f; e.UserShadows = false;
+                    }
                     p.lightSettingsDirty = true;
                     p.zoneEditsDirty = true;
                     changed = true;
@@ -11510,9 +11864,6 @@ public sealed partial class Plugin : IDalamudPlugin
                         ImGui.Unindent();
                     }
                 }
-                changed |= Ui.Checkbox("Show the lights' kinds##lampbake", ref c.LampBakeShow);
-                if (ImGui.IsItemHovered()) Ui.Tip("Marks each light near you by kind: green at a lamp, cyan beside one, yellow between two, grey none.");
-                ImGui.SameLine();
                 changed |= CompareBox("Compare (left half: without)##lampbake", ref c.LampBakeCompare);
                 ImGui.SameLine();
                 changed |= Ui.Checkbox("Baked only (grey)##lampbake", ref c.LampBakeView);

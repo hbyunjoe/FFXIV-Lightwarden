@@ -27,6 +27,7 @@ public sealed partial class Plugin
             new("Camera", "Lens flare", "flare", DrawLens),
             new("Camera", "Lens", "lens", DrawLens),
             new("Light & Shadow", "Lighting", "", DrawLighting),
+            new("Light & Shadow", "Light editor", "", DrawLightEditor),
             new("Light & Shadow", "Sun shadows", "sun", DrawShadows),
             new("Light & Shadow", "Lamp shadows", "lamp", DrawShadows),
             new("Light & Shadow", "AO", "ao", DrawShadows),
@@ -54,7 +55,7 @@ public sealed partial class Plugin
             new("Picture", "Finish", "", DrawFxFinishTab, Paged: false),
             new("Picture", "Light", "", (p, c) => DrawFxSingleTab(p, FxLight, "light", "Lightwarden Light", "Exposure, white balance, "
                 + "highlights and shadows, and dehaze on the game's HDR light, before its tonemap (with \"Draw light effects before the "
-                + "game's tonemap\" on the ReShade page). Not the game's lights: those are on the Lighting page."), Paged: false),
+                + "game's tonemap\" on the ReShade page). Not the game's lights: those are on the Lighting and Light editor pages."), Paged: false),
             new("Picture", "Tonemap", "", (p, c) => DrawFxSingleTab(p, FxTonemap, "tonemap", "Lightwarden Tonemap", "Lightwarden's own "
                 + "tonemap in place of the game's (with \"Draw light effects before the game's tonemap\" on the ReShade page). With "
                 + "Lightwarden's camera on (Camera page) its exposure comes from the camera."), Paged: false),

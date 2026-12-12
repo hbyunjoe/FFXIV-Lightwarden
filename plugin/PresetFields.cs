@@ -59,11 +59,13 @@ internal static class PresetFields
             "GameOwnHold", "GameOwnKey", "GameOwnKeyMods", "FxKeyGrain", "FxKeyGrainMods", "FxKeyLutBefore", "FxKeyLutBeforeMods", "FxKeyScopes",
             "FxKeyScopesMods", "GposeFocusHotkey", "StackHotkey");
         Add(Kind.Zone,
-            "AreaLights", "GlowLampStrength", "LampBakeOverride", "LightStrength", "OutdoorAirZones");
+            "AreaLights", "GlowLampStrength", "LampBakeOverride", "LightStrength", "OutdoorAirZones",
+            "OwnLights");
         Add(Kind.State,
             "Enabled", "OvercastLearned", "PresetLoaded", "PresetLoadedHash", "PresetLoadedShipped", "Retired1105", "CharaMapsOff1207",
             "CharaMapsOn12073",
             "ShowCompareSwitches", "ShowExperimental", "Version",
+            "ExrFolder", "ExrLayers",
             "ShowAllSettings", "QualityPicked", "QualityLook", "PictureStyle", "PictureStyleOwn",
             "FirstLook",
             "PictureNoticeOwed", "FirstLookStarts", "PictureRepairHidden",

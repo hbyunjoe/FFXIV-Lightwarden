@@ -163,6 +163,9 @@ internal sealed unsafe class LampBake
     public int GlowOff;
     /// <summary>Your strength for a lamp (its key; whether it's window glass).</summary>
     public Func<string, bool, float>? GlowUserScale;
+    public volatile Func<nint, bool>? SwitchedSpot;
+    public delegate bool HeldIntensity(nint light, float now, out float game);
+    public volatile HeldIntensity? GameIntensityOf;
     /// <summary>The strength of every lamp made from a deep-red glow (embers, an unlit fire).</summary>
     public float GlowEmberScale = 1f;
     internal const float EmberMaxOther = 0.35f;
@@ -215,6 +218,7 @@ internal sealed unsafe class LampBake
         public nint Ptr;
         public Vector3 Pos;
         public float Range, Intensity;
+        public float GameIntensity;
         public Vector3 Color;
         public int Shape;
         public bool Visible;
@@ -525,8 +529,10 @@ internal sealed unsafe class LampBake
                 var rec = new LightRec
                 {
                     Ptr = (nint)light, Pos = pos, Range = range, Shape = shape, Intensity = r->Intensity, Color = r->Color,
+                    GameIntensity = GameIntensityOf is { } gi && gi((nint)light, r->Intensity, out var g0) ? g0 : r->Intensity,
                     Visible = ((SceneDrawObject*)light)->IsVisible,
-                    Key = string.Format(CultureInfo.InvariantCulture, "{0}:{1:0.0},{2:0.0},{3:0.0}", (uint)shape, pos.X, pos.Y, pos.Z),
+                    Key = string.Format(CultureInfo.InvariantCulture, "{0}:{1:0.0},{2:0.0},{3:0.0}",
+                        shape == (int)LightShape.PointLight && SwitchedSpot is { } sw && sw((nint)light) ? (uint)LightShape.SpotLight : (uint)shape, pos.X, pos.Y, pos.Z),
                 };
                 rec.Override = overrideOf(rec.Key);
                 rec.NearR = NearRFor(On, shape, range, d, scanReach, MaxRange);
@@ -874,7 +880,7 @@ internal sealed unsafe class LampBake
         var lit = new List<Vector3>();
         if (skipLit)
             foreach (var l in lights)
-                if (l.Visible && l.Intensity > 0f && l.Kind is Kind.AtLamp or Kind.BesideLamp or Kind.Between)
+                if (l.Visible && l.GameIntensity > 0f && l.Kind is Kind.AtLamp or Kind.BesideLamp or Kind.Between)
                 {
                     lit.Add(l.O0);
                     if (l.Origins > 1) lit.Add(l.O1);

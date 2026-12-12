@@ -249,7 +249,7 @@ public sealed partial class Plugin
         private static void DrawSweepBanner(Plugin p)
         {
             ImGui.PushTextWrapPos(0f);
-            ImGui.TextColored(new System.Numerics.Vector4(1f, 0.8f, 0.3f, 1f), "Measuring what each option costs here: stand still and leave the camera alone.");
+            ImGui.TextColored(Ui.WarnColour, "Measuring what each option costs here: stand still and leave the camera alone.");
             ImGui.TextUnformatted(p.SweepProgress);
             ImGui.PopTextWrapPos();
             if (ImGui.Button("Stop and put everything back##sweepstop")) p.StopSweep("you pressed Stop");
@@ -273,11 +273,11 @@ public sealed partial class Plugin
             {
                 ImGui.PushTextWrapPos(0f);
                 if (SweepGameLimitsAway())
-                    ImGui.TextColored(new System.Numerics.Vector4(1f, 0.75f, 0.3f, 1f), "The game limits the frame rate while you're marked away from "
+                    ImGui.TextColored(Ui.WarnColour, "The game limits the frame rate while you're marked away from "
                         + "keyboard (System Configuration, Display Settings), and a sweep runs longer than the away timer: turn that off first. "
                         + "A sweep stops when it comes into force.");
                 if (SweepGameLimitsInactive())
-                    ImGui.TextColored(new System.Numerics.Vector4(1f, 0.75f, 0.3f, 1f), "The game limits the frame rate while its window isn't the "
+                    ImGui.TextColored(Ui.WarnColour, "The game limits the frame rate while its window isn't the "
                         + "active one: keep the game in front during a sweep, or turn that off. A sweep stops when it comes into force.");
                 ImGui.PopTextWrapPos();
             }
