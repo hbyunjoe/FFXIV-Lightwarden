@@ -18,7 +18,7 @@ A few things hold across the whole window:
 
 ## The simple page
 
-The default page, which is akin to regular game settings menus... until you tick *Show all settings* for a deep dive.
+The default page, which is akin to regular game settings menus.
 
 - **Overall quality:** Low, Medium, High or Ultra. Ultra is the look as it was made; each level down leaves more out and runs faster.
 - **A quality level for each part:** reflections, water reflections, water detail, global illumination, sun shadows, lamp shadows, ambient occlusion, fog and light shafts, clouds, and characters. Each can go back to the game's own, or off.
@@ -33,14 +33,15 @@ Your quality settings belong to your PC, not to a preset. Loading a different pr
 
 ### Camera
 
-One camera for the whole game, set like a real one, that switches mode by what you're doing.
+A "physical" camera with an autofocus that switches mode by what you're doing.
 
 - **Lightwarden's camera:** gameplay, cutscenes and GPose each get a mode. Needs Lightwarden Tonemap for the exposure, and Lightwarden DoF, Motion Blur and Finish for the aperture, shutter and ISO.
   - **Auto** (gameplay by default): the exposure metered smoothly, a steady shutter angle, and little or no depth of field.
   - **Cinema** (cutscenes): the autofocus picks the focus and the f-stop shot by shot, the exposure rides through a shot the way a camera operator would, and settles at each cut.
   - **Manual** (GPose): aperture, shutter and ISO like a photo camera, with a meter. Long exposures blur with the shutter, and ISO adds a digital sensor's noise.
 - **GPose focus:** Lightwarden DoF's focus in GPose. The face autofocus picks the best face and focuses on its nearer eye, or use your middle-mouse button (press down on your scroll wheel) click the picture to focus on a point (or use your pointer and press Ctrl+Shift+F10).
-- **Stacked depth of field (GPose):** for stills only, and please freeze all motion if possible. Similar concept to IRL focus stacking, the camera moves across the lens and adds the frames up: reduces haloing and overall creates a more realistic falloff. Hotkey is Ctrl+Shift+F11.
+- **Export EXR:** exports the current frame as a 16-bit .exr file for editing in Photoshop, etc. However, because it is pre-tonemap there are no post-effects like Depth-of-Field, lens, grade, etc.
+- **Stacked depth of field (GPose):** for stills only, and please freeze all motion if possible. Similar concept to IRL focus stacking, the camera moves across the lens and adds the frames up: reduces haloing and a more realistic falloff. Hotkey is Ctrl+Shift+F11.
 
 ### Depth of field
 
