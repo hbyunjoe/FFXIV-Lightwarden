@@ -1093,6 +1093,8 @@ public sealed partial class Plugin
         catch (Exception ex) { p.pictureOwed = null; Log.Error(ex, "Lightwarden: the Default look's picture couldn't be seen through."); }
         try { p.LensDirtNudgeTick(); }
         catch (Exception ex) { p.config.LensDirtNudgeOwed = false; Log.Error(ex, "Lightwarden: \"Lens dirt\" couldn't be moved to 0.05."); }
+        try { p.TmLocalNudgeTick(); }
+        catch (Exception ex) { p.config.TmLocalNudgeOwed = false; Log.Error(ex, "Lightwarden: local exposure couldn't be moved to the new Default."); }
         try { p.EffectOrderTick(); }
         catch (Exception ex) { p.config.EffectOrderOwed = false; Log.Error(ex, "Lightwarden: the effects couldn't be put in order."); }
         var changed = p.PresetChanged(c);

@@ -32,6 +32,7 @@ public sealed partial class Plugin
         c.WaterFlowCompare = c.WaterParallaxCompare = false;
         c.FogSpellLightCompare = false;
         if (p != null) { p.giFilter2Compare = false; p.reflSteadyCompare = false; p.fogGlowShapeCompare = false; p.fogSkyColourCompare = false; }
+        if (p != null) { p.giFastClampCompare = false; p.reflRecentCompare = false; p.hairEdgesSmoothCompare = false; p.hairLendFilterCompare = false; p.hairEvenGiTest = false; }
         if (p != null) { p.poolCompare = false; p.followCompare = false; p.transLampsCompare = false; p.hairTipsCompare = false; p.depthNoJitterCompare = false; p.lampOwnSizeCompare = false; p.microAfterCompare = false; p.godRaysFogCompare = false; p.hazeSunCompare = false; p.glowHistoryCompare = false; p.planarMemMoreCompare = false; p.planarLightMoreCompare = false; p.reflHistMoreCompare = false; p.lampCloserCompare = false; }
         return any;
     }
@@ -55,6 +56,15 @@ public sealed partial class Plugin
                 && PresetCore.LookHash(c, c.QualityLook) == c.PresetLoadedHash;
             c.GiLampsCharaMaps = true;
             c.CharaMapsOn12073 = true;
+            if (same) c.PresetLoadedHash = PresetCore.LookHash(c, c.QualityLook);
+        }
+        if (!c.Fixes12083)
+        {
+            var same = c.PresetLoadedShipped && string.Equals(c.PresetLoaded, "Default", StringComparison.Ordinal)
+                && PresetCore.LookHash(c, c.QualityLook) == c.PresetLoadedHash;
+            c.HairLendFilter = true; c.HairLendRadius = 24f; c.FaintGlows = true;
+            c.TmLocalNudgeOwed = true;
+            c.Fixes12083 = true;
             if (same) c.PresetLoadedHash = PresetCore.LookHash(c, c.QualityLook);
         }
         if (!ShowRetired)

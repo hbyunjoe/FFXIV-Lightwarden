@@ -24,7 +24,8 @@ public sealed partial class Plugin
     private readonly List<CharaBudget.Cand> charaBudgetCands = new();
 
     internal bool CharaBudgetAsked => LwOn && AddonMinorNow >= CharaBudgetAddonMinor
-        && (config.CharaBudget > 0 || (config.CharaBudgetThick > 0 && CharaBudgetLimits));
+        && (config.CharaBudget > 0 || (config.CharaBudgetThick > 0 && CharaBudgetLimits) || CharaBudgetRays > 0);
+    internal int CharaBudgetRays => 0;
     internal bool CharaBudgetSuspended => (state == "Cutscene" || state == "GPose") && !config.CharaBudgetScenes;
 
     private void CharaBudgetFrame()
@@ -42,12 +43,13 @@ public sealed partial class Plugin
         var limits = CharaBudgetLimits;
         var limGear = Math.Clamp(config.CharaBudget, 0, CharaBudget.Max);
         var limThick = limits ? Math.Clamp(config.CharaBudgetThick, 0, CharaBudget.Max) : 0;
+        var limRays = CharaBudgetRays;
         if (asked)
         {
             try
             {
                 GatherCharaBudget(charaBudgetCands, limits);
-                n = charaBudget.Choose(charaBudgetCands, Math.Max(limGear, limThick), dt);
+                n = charaBudget.Choose(charaBudgetCands, Math.Max(Math.Max(limGear, limThick), limRays), dt);
                 for (var i = 0; i < n; i++)
                 {
                     var pk = charaBudget.Picked[i];
@@ -64,7 +66,7 @@ public sealed partial class Plugin
         else charaBudget.Reset();
         atmos.PublishCharaBudget(asked, asked && !CharaBudgetSuspended, asked && charaBudget.HasPlayer, n, charaBudgetEpoch, CharaBudgetRadius, pos, slack,
             asked && config.CharaBudgetMirror && config.CharaBudget > 0 && AddonMinorNow >= CharaBudgetMirrorAddonMinor,
-            limits, limGear, limThick, rank, size, tag);
+            limits, limGear, limThick, rank, size, tag, limRays);
     }
 
     private unsafe void GatherCharaBudget(List<CharaBudget.Cand> into, bool owned)

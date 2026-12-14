@@ -728,6 +728,25 @@ public sealed partial class Plugin
         Log.Information("Lightwarden: \"Lens dirt\" moved from the old Default's 0.1 to the new 0.05 (Lens 1.7.0).");
     }
 
+    internal void TmLocalNudgeTick()
+    {
+        var c = config;
+        if (!c.TmLocalNudgeOwed || c.FirstLook != 0 || pictureOwed != null || presetFxPending != null || presetFxAgain != null
+            || !PresetFxReady) return;
+        const string file = "Lightwarden_Tonemap.fx";
+        var e = fx.Get(file);
+        if (e == null || !e.Loaded) return;
+        var hi = e.FindUni("TmLocalHigh");
+        var lo = e.FindUni("TmLocalLow");
+        uint[] vh = Array.Empty<uint>(), vl = Array.Empty<uint>();
+        if ((hi != null && !fx.TryValue(file, hi, out vh)) || (lo != null && !fx.TryValue(file, lo, out vl))) return;
+        c.TmLocalNudgeOwed = false;
+        MarkConfigChanged();
+        if (hi != null && MathF.Abs(FxControls.F(vh[0]) - 33f) < 0.01f) fx.SetUniform(file, hi, FxDefault(hi, new[] { 27f }));
+        if (lo != null && MathF.Abs(FxControls.F(vl[0]) - 50f) < 0.01f) fx.SetUniform(file, lo, FxDefault(lo, new[] { 25f }));
+        Log.Information("Lightwarden: local exposure checked against the old Default's values (bright 33 -> 27, dark 50 -> 25).");
+    }
+
     private static readonly (string file, string tech)[] OrderedSix =
     {
         ("Lightwarden_DoF.fx", "Lightwarden_DoF"), ("Lightwarden_MotionBlur.fx", "Lightwarden_MotionBlur"), (FxLensFlare, "LW_LensFlare"),

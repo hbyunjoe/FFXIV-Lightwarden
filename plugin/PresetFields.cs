@@ -64,6 +64,7 @@ internal static class PresetFields
         Add(Kind.State,
             "Enabled", "OvercastLearned", "PresetLoaded", "PresetLoadedHash", "PresetLoadedShipped", "Retired1105", "CharaMapsOff1207",
             "CharaMapsOn12073",
+            "Fixes12083", "TmLocalNudgeOwed",
             "ShowCompareSwitches", "ShowExperimental", "Version",
             "ExrFolder", "ExrLayers",
             "ShowAllSettings", "QualityPicked", "QualityLook", "PictureStyle", "PictureStyleOwn",

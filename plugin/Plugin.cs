@@ -62,6 +62,9 @@ public sealed class Configuration : IPluginConfiguration
     public float AmbientStrengthNight = 0f;
     public float CameraLight = 0.53f;
     public float CameraLightNight = 0.21f;
+    public bool FaintGlows = true;
+    public float FaintGlow = 0.35f;
+    public float FaintGlowNight = 0.05f;
     public bool FollowLight = false;
     public bool CameraLightEyes = true;
     public float CameraLightEyesStrength = 1f;
@@ -388,6 +391,8 @@ public sealed class Configuration : IPluginConfiguration
     public bool ReflHistMore = false;
     public bool ReflSteady = true;
     public float ReflSteadyStrength = 1f;
+    public bool ReflRecent = false;
+    public float ReflRecentStrength = 1f;
     public bool ReflBright = true;
     public bool ReflFixes = true;
     public bool ReflFixesCompare = false;
@@ -463,6 +468,9 @@ public sealed class Configuration : IPluginConfiguration
     public bool HairSunTest = false;
     public bool HairEdgesMatch = true;
     public bool HairTipsShadow = true;
+    public bool HairEdgesSmooth = true;
+    public bool HairLendFilter = true;
+    public float HairLendRadius = 24f;
     public bool HairEdgesInDepth = true;
     public float HairEdgesDepthCoverage = 0.55f;
     public bool HairEdgesSource = true;
@@ -535,6 +543,8 @@ public sealed class Configuration : IPluginConfiguration
     public bool GiMovingHistory = false;
     public bool GiFilter2 = false;
     public float GiFilter2Strength = 1f;
+    public bool GiFastClamp = false;
+    public float GiFastClampStrength = 1f;
     public bool GiGlowHistoryFollow = false;
     public bool CpuMeter = !Plugin.PublicBuild;
     public bool Planar = true;
@@ -612,6 +622,8 @@ public sealed class Configuration : IPluginConfiguration
     public int FirstLookStarts;
     public bool PictureRepairHidden;
     public bool LensDirtNudgeOwed;
+    public bool TmLocalNudgeOwed;
+    public bool Fixes12083;
     public bool EffectOrderOwed = true;
     public bool WaterCardNoteHidden;
     public Dictionary<string, int> QualityPicked = new();
@@ -1374,6 +1386,7 @@ public sealed partial class Plugin : IDalamudPlugin
     private readonly LightingControls lighting = new();
     private float nightNow, worldAmbientNow = 1f;
     private float camLightNow = 1f;
+    private float faintGlowNow = 1f;
     internal volatile bool depthNoJitterCompare;
     internal volatile bool lampOwnSizeCompare;
     internal volatile bool microAfterCompare;
@@ -1381,13 +1394,18 @@ public sealed partial class Plugin : IDalamudPlugin
     internal volatile bool hazeSunCompare;
     internal volatile bool glowHistoryCompare;
     internal volatile bool giFilter2Compare;
+    internal volatile bool giFastClampCompare;
     internal volatile bool lampCloserCompare;
     internal volatile bool planarMemMoreCompare;
     internal volatile bool planarLightMoreCompare;
     internal volatile bool reflHistMoreCompare;
     internal volatile bool reflSteadyCompare;
+    internal volatile bool reflRecentCompare;
     internal volatile bool fogGlowShapeCompare;
     internal volatile bool fogSkyColourCompare;
+    internal volatile bool hairEdgesSmoothCompare;
+    internal volatile bool hairLendFilterCompare;
+    internal volatile bool hairEvenGiTest;
     internal volatile bool hairTipsCompare;
     private float threeNight, followNight = float.NaN, followKey = float.NaN, followStops = float.NaN, followRaw = float.NaN;
     private string followWhy = "";
@@ -1417,9 +1435,11 @@ public sealed partial class Plugin : IDalamudPlugin
     internal static string AddonVer(uint minor) => minor >= FullVersionFrom ? $"1.{minor / 100 - 100}.{minor % 100}"
         : minor >= 200 ? $"1.{minor - 100}" : minor >= 100 ? $"{minor / 100}.{minor % 100}" : $"0.{minor}";
     internal const uint FullVersionFrom = 10000;
-    internal const uint MadeForAddon = 30801;
+    internal const uint MadeForAddon = 30803;
     internal const uint GiFilter2Addon = 30801;
+    internal const uint GiFastClampAddon = 30803;
     internal const uint ReflSteadyAddon = 30801;
+    internal const uint ReflRecentAddon = 30803;
     internal uint AddonMinorNow => Math.Max(atmos.AddonMinor, bridge?.AddonMinor ?? 0u);
     internal const uint WaterCineAddonMinor = 148;
     internal const uint SceneSizeAddonMinor = 231;
@@ -1585,6 +1605,12 @@ public sealed partial class Plugin : IDalamudPlugin
         ImGui.TextColored(WarnColour, text);
         ImGui.PopTextWrapPos();
     }
+    private static void NoteText(string text)
+    {
+        ImGui.PushTextWrapPos(0f);
+        ImGui.TextColored(Ui.NoteColour, text);
+        ImGui.PopTextWrapPos();
+    }
     private void Guarded(int slot, string what, Action step)
     {
         if (beforeSceneBroken[slot]) return;
@@ -1623,6 +1649,7 @@ public sealed partial class Plugin : IDalamudPlugin
         {
             var inWorld = state != "Not logged in" && state != "Loading";
             capsules.Publish((CapsulesOn || RipplesOn) && inWorld, fromScene, Math.Clamp(config.CapsuleSize, 0.5f, 2f), config.CapsuleShow);
+            capsules.PublishOwners(inWorld && LwOn && config.Fog && config.FogEffects && (config.SceneryFxLit || config.FogSmokeLit));
         }
         catch (Exception ex) { capsulesBroken = true; Log.Error(ex, "Lightwarden: capsule shadows failed; turned off."); }
     }
@@ -2413,6 +2440,7 @@ public sealed partial class Plugin : IDalamudPlugin
         lighting.TestFillOff = LwOn && testFillOff;
         worldAmbientNow = Lerp(config.WorldAmbient, config.WorldAmbientNight, threeNight);
         camLightNow = Lerp(config.CameraLight, config.CameraLightNight, threeNight);
+        faintGlowNow = Lerp(config.FaintGlow, config.FaintGlowNight, threeNight);
         lighting.ShadowCoolness = config.ShadowCoolness;
         lighting.Smooth = config.SmoothLighting;
         lighting.SmoothSeconds = config.SmoothLightingSeconds;
@@ -2529,6 +2557,9 @@ public sealed partial class Plugin : IDalamudPlugin
                 | (LwOn && config.HairEdgesInDepth && config.HairEdgesSource ? 8u : 0u)
                 | (LwOn && config.HairEdgesMatch && config.HairTipsShadow ? 16u : 0u)
                 | (LwOn && config.HairEdgesMatch && config.HairTipsShadow && hairTipsCompare ? 32u : 0u)
+                | (LwOn && config.HairEdgesMatch && config.HairEdgesSmooth ? 64u | (hairEdgesSmoothCompare ? 128u : 0u) : 0u)
+                | (LwOn && config.HairEdgesMatch && config.HairLendFilter ? 2048u | (hairLendFilterCompare ? 4096u : 0u) : 0u)
+                | (ShowRefinements && LwOn && config.HairEdgesMatch && hairEvenGiTest ? 8192u : 0u)
                 | (LwOn && config.DepthNoJitter ? 256u : 0u) | (LwOn && config.DepthNoJitter && depthNoJitterCompare ? 512u : 0u)
                 | ((uint)Math.Clamp((int)MathF.Round((Math.Clamp(float.IsFinite(config.DepthNoJitterAmount) ? config.DepthNoJitterAmount : 1f,
                     -1.5f, 1.5f) + 2f) * 50f), 0, 255) << 16)
@@ -2554,7 +2585,9 @@ public sealed partial class Plugin : IDalamudPlugin
                 | (config.ReflHistEdges ? 256u : 0u)
                 | (config.ReflHistEdges && config.ReflHistMore && AddonMinorNow >= LookStackAddonMinor ? 512u | (reflHistMoreCompare ? 1024u : 0u) : 0u)
                 | (config.ReflSteady && AddonMinorNow >= ReflSteadyAddon ? 2048u | (reflSteadyCompare ? 4096u : 0u)
-                    | ((uint)Math.Clamp(MathF.Round(config.ReflSteadyStrength * 100f), 0f, 200f) << 13) : 0u),
+                    | ((uint)Math.Clamp(MathF.Round(config.ReflSteadyStrength * 100f), 0f, 200f) << 13) : 0u)
+                | (!PublicBuild && config.ReflRecent && AddonMinorNow >= ReflRecentAddon ? (1u << 21) | (reflRecentCompare ? 1u << 22 : 0u)
+                    | ((uint)Math.Clamp(MathF.Round((float.IsFinite(config.ReflRecentStrength) ? config.ReflRecentStrength : 1f) * 100f), 0f, 200f) << 23) : 0u),
             shadowFlags: config.SoftShadowDenoise ? 1u : 0u,
             wetFlags: LwOn && config.Wet ? 1u | (config.WetGameMask && !wetTest && !wetDropsTest ? 2u : 0u) | (config.WetRings ? 4u : 0u) | (wetView ? 8u : 0u)
                 | 16u | ((uint)Math.Clamp(MathF.Round(rainLevel * 255f), 0f, 255f) << 8)
@@ -2571,7 +2604,9 @@ public sealed partial class Plugin : IDalamudPlugin
                 | (config.GiMovingHistory && AddonMinorNow >= GiReviewAddonMinor ? 16u : 0u)
                 | (config.GiGlowHistoryFollow && AddonMinorNow >= LookStackAddonMinor ? 32u | (glowHistoryCompare ? 64u : 0u) : 0u)
                 | (!PublicBuild && config.GiFilter2 && AddonMinorNow >= GiFilter2Addon ? 128u | (giFilter2Compare ? 256u : 0u)
-                    | ((uint)Math.Clamp(MathF.Round((float.IsFinite(config.GiFilter2Strength) ? config.GiFilter2Strength : 1f) * 100f), 0f, 200f) << 9) : 0u),
+                    | ((uint)Math.Clamp(MathF.Round((float.IsFinite(config.GiFilter2Strength) ? config.GiFilter2Strength : 1f) * 100f), 0f, 200f) << 9) : 0u)
+                | (!PublicBuild && config.GiFastClamp && AddonMinorNow >= GiFastClampAddon ? (1u << 17) | (giFastClampCompare ? 1u << 18 : 0u)
+                    | ((uint)Math.Clamp(MathF.Round((float.IsFinite(config.GiFastClampStrength) ? config.GiFastClampStrength : 1f) * 100f), 0f, 200f) << 19) : 0u),
             aoFlags: (config.AoTemporal ? 2u : 0u) | (AoSmoothAsked ? 4u | (config.AoSmoothCharaCompare ? 8u : 0u) : 0u)
                 | (AoGroundAsked ? 16u | (config.AoSmoothGroundCompare ? 32u : 0u)
                     | ((uint)Math.Clamp((int)MathF.Round(config.AoSmoothGroundAmount * 255f), 1, 255) << 8) : 0u)
@@ -2798,7 +2833,8 @@ public sealed partial class Plugin : IDalamudPlugin
             LwOn && config.HairSoftShadows, config.HairSoftShadowReach, LwOn && config.HairDepthColour, config.HairDepthColourReach,
             LwOn && config.HairSunCompare, LwOn && config.HairSoftLight && config.HairSunTest,
             LwOn && config.HairOpacity, config.HairOpacityStrength, config.HairOpacityCompare,
-            LwOn && config.HairWideSoft && AddonMinorNow >= HairWideAddonMinor ? config.HairWideStart : 0f, config.HairWideDark);
+            LwOn && config.HairWideSoft && AddonMinorNow >= HairWideAddonMinor ? config.HairWideStart : 0f, config.HairWideDark,
+            (uint)Math.Clamp((int)MathF.Round(ShowRefinements && float.IsFinite(config.HairLendRadius) ? config.HairLendRadius : 24f), 1, 48));
         PublishFaces();
         uint waveBits = 0u;
         {
@@ -2948,7 +2984,8 @@ public sealed partial class Plugin : IDalamudPlugin
             olderMetal && config.OlderMetalSharp,
             olderMetal && config.OlderMetalLamps,
             olderMetal && config.OlderMetalCamera);
-        atmos.PublishCameraLight(LwOn && config.LightingTweaks ? camLightNow : 1f, EyeScaleNow(), RimScaleNow());
+        atmos.PublishCameraLight(LwOn && config.LightingTweaks ? camLightNow : 1f, EyeScaleNow(), RimScaleNow(),
+            LwOn && config.LightingTweaks && config.FaintGlows ? faintGlowNow : -1f);
 
         var shaderReady = bridge?.AddonStatus == 3;
         hiding = shaderReady && dofOn
@@ -4969,6 +5006,21 @@ public sealed partial class Plugin : IDalamudPlugin
                     if (CompareBox("Compare (left half as before)##gifilter2", ref f2Cmp)) p.giFilter2Compare = f2Cmp;
                     ImGui.Unindent();
                 }
+                if (p.AddonMinorNow < GiFastClampAddon) ImGui.BeginDisabled();
+                changed |= Ui.Checkbox("Hold the GI to its recent light##gifastc", ref c.GiFastClamp);
+                if (p.AddonMinorNow < GiFastClampAddon) ImGui.EndDisabled();
+                if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("The GI catches up sooner when the light changes: its long history "
+                    + "is held to the last few frames' light instead of to this frame's noisy neighbours. Flickers a little more.\n"
+                    + "Cost: about 0.05 ms and 20 MB (estimated). Needs add-on 1.208.3.");
+                if (c.GiFastClamp)
+                {
+                    ImGui.Indent();
+                    changed |= Ui.SliderFloat("Strength##gifastc", ref c.GiFastClampStrength, 0.25f, 2f, "x %.2f");
+                    if (ImGui.IsItemHovered()) Ui.Tip("How tightly it holds. 1 is as tuned. Higher: quicker, but more flicker.");
+                    var fcCmp = p.giFastClampCompare;
+                    if (CompareBox("Compare (left half as before)##gifastc", ref fcCmp)) p.giFastClampCompare = fcCmp;
+                    ImGui.Unindent();
+                }
             }
             if (ShowRefinements)
             {
@@ -4999,6 +5051,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 c.GiMovingHistory = Defaults.GiMovingHistory; c.WorldGiLamps = Defaults.WorldGiLamps;
                 c.GiGlowHistoryFollow = Defaults.GiGlowHistoryFollow;
                 c.GiFilter2 = Defaults.GiFilter2; c.GiFilter2Strength = Defaults.GiFilter2Strength;
+                c.GiFastClamp = Defaults.GiFastClamp; c.GiFastClampStrength = Defaults.GiFastClampStrength;
                 changed = true; }
         }
         if (Ui.Pg("gilamps")) changed |= DrawGiLamps(p, c);
@@ -5980,15 +6033,16 @@ public sealed partial class Plugin : IDalamudPlugin
         return $"Eyes: the catchlight at x{eye:0.00} now" + (r.EyesScaled ? " (characters drawn with it last frame)." : " (no character drawn with it last frame).");
     }
 
-    private static bool DayNightRow(string label, string id, ref float day, ref float night, float dayDefault, float nightDefault, string tip)
+    private static bool DayNightRow(string label, string id, ref float day, ref float night, float dayDefault, float nightDefault, string tip,
+                                    float max = 2f)
     {
         var changed = false;
         ImGui.SetNextItemWidth(105);
-        changed |= Ui.SliderFloat($"##{id}day", ref day, 0f, 2f, "day %.2f");
+        changed |= Ui.SliderFloat($"##{id}day", ref day, 0f, max, "day %.2f");
         if (ImGui.IsItemHovered()) Ui.Tip(tip);
         ImGui.SameLine();
         ImGui.SetNextItemWidth(105);
-        changed |= Ui.SliderFloat($"{label}##{id}night", ref night, 0f, 2f, "night %.2f");
+        changed |= Ui.SliderFloat($"{label}##{id}night", ref night, 0f, max, "night %.2f");
         if (ImGui.IsItemHovered()) Ui.Tip(tip);
         ImGui.SameLine();
         if (ImGui.SmallButton($"Reset##{id}dn")) { day = dayDefault; night = nightDefault; changed = true; }
@@ -6079,6 +6133,42 @@ public sealed partial class Plugin : IDalamudPlugin
         if ((st & 4u) != 0) text += " Background pass failed (see ReShade.log): only objects are scaled.";
         else if ((st & 2u) == 0) text += " This zone has no full-screen background pass.";
         if (b.AmbMissing > 0) text += $" {b.AmbMissing:N0} left as the game's.";
+        return text;
+    }
+
+    private static bool DrawFaintGlows(Plugin p, Configuration c)
+    {
+        var changed = false;
+        const string tip = "Some gear has a faint glow in its colour table (#080808, say). Under Lightwarden's darker nights it shows, and the piece "
+            + "looks grey. This keeps glows at or below #101010 at the value below (blended up to #303030; brighter glows stay as they are). "
+            + "Cost: a few instructions per gear pixel. Needs the ReShade add-on 1.208.3.";
+        changed |= Ui.Checkbox("Dim faint gear glows", ref c.FaintGlows);
+        if (ImGui.IsItemHovered()) Ui.Tip(tip);
+        if (!c.FaintGlows) return changed;
+        if (c.DayNight)
+        {
+            changed |= DayNightRow("Faint gear glows keep", "faintglow", ref c.FaintGlow, ref c.FaintGlowNight, Defaults.FaintGlow, Defaults.FaintGlowNight, tip, 1f);
+            NowBeside(c, p.faintGlowNow);
+        }
+        else
+        {
+            ImGui.SetNextItemWidth(220);
+            changed |= Ui.SliderFloat("Faint gear glows keep", ref c.FaintGlow, 0f, 1f, "%.2f");
+            if (ImGui.IsItemHovered()) Ui.Tip(tip);
+            ImGui.SameLine();
+            if (ImGui.SmallButton("Reset##faintglow")) { c.FaintGlow = Defaults.FaintGlow; changed = true; }
+        }
+        ImGui.TextDisabled(FaintGlowStatusText(p, c));
+        return changed;
+    }
+
+    private static string FaintGlowStatusText(Plugin p, Configuration c)
+    {
+        if (!p.atmos.TryReadCameraLight(out var r) || !r.HasGlow) return "Faint gear glows: needs the ReShade add-on 1.208.3 (full build).";
+        if (!(c.Enabled && c.LightingTweaks)) return "Faint gear glows: off with Lightwarden or Lighting controls off.";
+        if (p.faintGlowNow >= 0.999f) return "Faint gear glows: at 1.00 (the game's) now.";
+        var text = r.GlowDraws > 0 ? $"Faint gear glows: kept at x{p.faintGlowNow:0.00} on {r.GlowDraws:N0} gear draws last frame." : "Faint gear glows: no gear drawn last frame.";
+        if (r.GlowRefused) text += " Some gear shaders couldn't take it (see ReShade.log).";
         return text;
     }
 
@@ -6428,10 +6518,59 @@ public sealed partial class Plugin : IDalamudPlugin
                 + "ReShade's effects read. So DoF and AO effects treat the edges as background (a halo around the hair), and Lightwarden's own "
                 + "GI and AO lit them from whatever was behind them.");
             changed |= Ui.Checkbox("Edges get the core's GI and AO##hedge", ref c.HairEdgesMatch);
-            if (ImGui.IsItemHovered()) Ui.Tip("Each edge pixel takes Lightwarden's GI and AO from the nearest pixel of the same hair in the solid core. "
-                + "Needs Lightwarden's GI or AO on.");
+            if (ImGui.IsItemHovered()) Ui.Tip("Each edge pixel of hair takes Lightwarden's GI and AO from the solid hair nearest it. Hair and fur "
+                + "only: sheer clothing keeps its own. Needs Lightwarden's GI or AO on.");
             ImGui.TextDisabled(HairEdgeStatusText(p, c));
-            if (ShowRefinements)
+            {
+                ImGui.BeginDisabled(!c.HairEdgesMatch);
+                changed |= Ui.Checkbox("Smoother edges##hsmooth", ref c.HairEdgesSmooth);
+                if (ImGui.IsItemHovered()) Ui.Tip("The edges borrow from several pixels of the solid hair, not just one, so long see-through hair "
+                    + "doesn't break into bright and dark patches or flicker. Edges far from any solid hair keep more of their own light.\n"
+                    + "Cost: about 0.1 ms more (estimated). Needs add-on 1.208.3.");
+                if (c.HairEdgesSmooth)
+                {
+                    ImGui.SameLine();
+                    var scmp = p.hairEdgesSmoothCompare;
+                    if (CompareBox("Compare (left half as before)##hsmoothcmp", ref scmp)) p.hairEdgesSmoothCompare = scmp;
+                    if (ImGui.IsItemHovered()) Ui.Tip("The left half of the screen as before, the right half smoother. Not saved.");
+                }
+                ImGui.EndDisabled();
+            }
+            {
+                ImGui.BeginDisabled(!c.HairEdgesMatch);
+                changed |= Ui.Checkbox("Even out the borrowed GI##hlend", ref c.HairLendFilter);
+                if (ImGui.IsItemHovered()) Ui.Tip("Evens out the indirect light the soft edges borrow from the solid hair, over nearby edges of the "
+                    + "same hair at about the same distance, so single edges don't come out as dark specks. Edges that found nothing borrow from "
+                    + "their neighbours; direct light, highlights, AO and coverage are left alone.\nCost: about 0.1-0.2 ms at 3440 x 1440 "
+                    + "(measured). Needs add-on 1.208.3.");
+                if (c.HairLendFilter)
+                {
+                    ImGui.SameLine();
+                    var lcmp = p.hairLendFilterCompare;
+                    if (CompareBox("Compare (left half as before)##hlendcmp", ref lcmp)) p.hairLendFilterCompare = lcmp;
+                    if (ImGui.IsItemHovered()) Ui.Tip("The left half of the screen unfiltered, the right half evened out. Not saved.");
+                    if (ShowRefinements)
+                    {
+                        changed |= Ui.SliderFloat("Radius (px at 1440p)##hlendr", ref c.HairLendRadius, 2f, 48f, "%.0f");
+                        if (ImGui.IsItemHovered()) Ui.Tip("How far the evening-out reaches, in pixels at 1440 lines (scaled to your resolution). "
+                            + "A test setting for now.\nCost: grows with the radius.");
+                    }
+                    var b = p.bridge;
+                    var gst = b == null ? 0u : b.HairSemiStatus >> 8;
+                    ImGui.TextDisabled(b == null || b.ShadowStatus == 0 ? "" : (gst & 32u) != 0 ? "Active: evened out last frame."
+                        : (gst & 64u) != 0 ? "Couldn't run last frame (its shaders or buffers): see ReShade.log."
+                        : "Waiting: no soft edges of hair drawn last frame, the GI is off, the even-GI test is on, or the add-on is older.");
+                }
+                if (ShowRefinements)
+                {
+                    var even = p.hairEvenGiTest;
+                    if (Ui.Checkbox("Test: even GI on the soft edges##hevengi", ref even)) p.hairEvenGiTest = even;
+                    if (ImGui.IsItemHovered()) Ui.Tip("A test: every soft edge of hair gets the same indirect light, the average of what the edges "
+                        + "got the frame before. Their own direct light stays (the tips' shadow by its own switch). Specks that go are uneven GI; "
+                        + "specks that stay are gaps in the hair. Needs Lightwarden's GI. Not saved.");
+                }
+                ImGui.EndDisabled();
+            }
             {
                 ImGui.BeginDisabled(!c.HairEdgesMatch);
                 changed |= Ui.Checkbox("The tips take the hair's shadow##htips", ref c.HairTipsShadow);
@@ -6973,6 +7112,24 @@ public sealed partial class Plugin : IDalamudPlugin
                 ImGui.Unindent();
             }
         }
+        if (ShowRefinements)
+        {
+            if (p.AddonMinorNow < ReflRecentAddon) ImGui.BeginDisabled();
+            changed |= Ui.Checkbox("Hold the reflections to their recent light##reflrecent", ref c.ReflRecent);
+            if (p.AddonMinorNow < ReflRecentAddon) ImGui.EndDisabled();
+            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Rough reflections catch up sooner when what they reflect changes: "
+                + "their long history is held to the last few frames' light instead of to this frame's noisy neighbours. Mirrors hardly change.\n"
+                + "Cost: about 0.1 ms and 80 MB at 3440 x 1440 (estimated). Needs add-on 1.208.3.");
+            if (c.ReflRecent)
+            {
+                ImGui.Indent();
+                changed |= Ui.SliderFloat("Strength##reflrecent", ref c.ReflRecentStrength, 0.25f, 2f, "x %.2f");
+                if (ImGui.IsItemHovered()) Ui.Tip("How tightly it holds. 1 is as tuned. Higher: quicker, but more flicker.");
+                var rrCmp = p.reflRecentCompare;
+                if (CompareBox("Compare (left half as before)##reflrecent", ref rrCmp)) p.reflRecentCompare = rrCmp;
+                ImGui.Unindent();
+            }
+        }
         if (Ui.Exp(c.ReflReuse))
         {
             changed |= Ui.Checkbox("Rough surfaces: half-resolution rays, re-used between pixels (experimental)##refl", ref c.ReflReuse);
@@ -7078,7 +7235,9 @@ public sealed partial class Plugin : IDalamudPlugin
                 if (ImGui.Selectable(ReflQualities[i], i == q)) { c.ReflQuality = i; changed = true; }
             ImGui.EndCombo();
         }
-        if (ImGui.SmallButton("Reset reflections")) { c.ReflSteady = Defaults.ReflSteady; c.ReflSteadyStrength = Defaults.ReflSteadyStrength; p.reflSteadyCompare = false; c.ReflIntensity = Defaults.ReflIntensity; c.ReflQuality = Defaults.ReflQuality; c.ReflDebug = Defaults.ReflDebug; c.ReflThickness = Defaults.ReflThickness; c.ReflMaxRough = Defaults.ReflMaxRough; c.ReflReuse = Defaults.ReflReuse; c.ReflBright = Defaults.ReflBright; c.ReflGear = Defaults.ReflGear; c.ReflFixes = Defaults.ReflFixes; c.ReflFixesCompare = Defaults.ReflFixesCompare; c.ReflProbe = Defaults.ReflProbe; c.GearPolish = Defaults.GearPolish; c.GearShine = Defaults.GearShine; c.HairPolish = Defaults.HairPolish; c.GearMetalView = Defaults.GearMetalView; c.OlderMetalLikeNewer = Defaults.OlderMetalLikeNewer; c.OlderMetalSun = Defaults.OlderMetalSun; c.OlderMetalBare = Defaults.OlderMetalBare; c.OlderMetalBareAmount = Defaults.OlderMetalBareAmount; c.OlderMetalSharp = Defaults.OlderMetalSharp; c.OlderMetalLamps = Defaults.OlderMetalLamps; c.OlderMetalCamera = Defaults.OlderMetalCamera; changed = true; }
+        if (ImGui.SmallButton("Reset reflections")) { c.ReflSteady = Defaults.ReflSteady; c.ReflSteadyStrength = Defaults.ReflSteadyStrength; p.reflSteadyCompare = false;
+                c.ReflRecent = Defaults.ReflRecent; c.ReflRecentStrength = Defaults.ReflRecentStrength; p.reflRecentCompare = false;
+                c.ReflIntensity = Defaults.ReflIntensity; c.ReflQuality = Defaults.ReflQuality; c.ReflDebug = Defaults.ReflDebug; c.ReflThickness = Defaults.ReflThickness; c.ReflMaxRough = Defaults.ReflMaxRough; c.ReflReuse = Defaults.ReflReuse; c.ReflBright = Defaults.ReflBright; c.ReflGear = Defaults.ReflGear; c.ReflFixes = Defaults.ReflFixes; c.ReflFixesCompare = Defaults.ReflFixesCompare; c.ReflProbe = Defaults.ReflProbe; c.GearPolish = Defaults.GearPolish; c.GearShine = Defaults.GearShine; c.HairPolish = Defaults.HairPolish; c.GearMetalView = Defaults.GearMetalView; c.OlderMetalLikeNewer = Defaults.OlderMetalLikeNewer; c.OlderMetalSun = Defaults.OlderMetalSun; c.OlderMetalBare = Defaults.OlderMetalBare; c.OlderMetalBareAmount = Defaults.OlderMetalBareAmount; c.OlderMetalSharp = Defaults.OlderMetalSharp; c.OlderMetalLamps = Defaults.OlderMetalLamps; c.OlderMetalCamera = Defaults.OlderMetalCamera; changed = true; }
 
         return changed;
     }
@@ -9281,7 +9440,9 @@ public sealed partial class Plugin : IDalamudPlugin
         if ((a.FogFixStatus & 512u) != 0) return "Dust in the fog: its two pictures couldn't be made (out of video memory?): it keeps the game's look.";
         if ((fs & 32u) == 0) return "Dust in the fog: none this frame (none in view, or Lightwarden's fog not drawn: see the lines above).";
         var cn = a.FogDustCounts;
-        return $"Dust in the fog: {cn & 0xFFFu} draw(s) given the fog, {(cn >> 12) & 0xFFFu} of them also lit.";
+        var own = (cn >> 24) & 0xFFu;
+        return $"Dust in the fog: {cn & 0xFFFu} draw(s) given the fog, {(cn >> 12) & 0xFFFu} of them also lit." +
+               (own > 0 ? $" {own} a character's own (a mount, spell or aura): left unlit." : "");
     }
     private static string FogSelfStatusText(Plugin p, Configuration c, AtmosBridge a)
     {
@@ -11109,6 +11270,7 @@ public sealed partial class Plugin : IDalamudPlugin
                     NowBeside(c, p.camLightNow);
                     ImGui.TextDisabled(CameraLightStatusText(p, c));
                     changed |= DrawEyes(p, c);
+                    changed |= DrawFaintGlows(p, c);
                     changed |= DrawFollow(p, c);
                 }
                 else
@@ -11131,6 +11293,7 @@ public sealed partial class Plugin : IDalamudPlugin
                     if (ImGui.SmallButton("Reset##camlight")) { c.CameraLight = Defaults.CameraLight; changed = true; }
                     ImGui.TextDisabled(CameraLightStatusText(p, c));
                     changed |= DrawEyes(p, c);
+                    changed |= DrawFaintGlows(p, c);
                 }
                 ImGui.SetNextItemWidth(220);
                 changed |= Ui.SliderFloat("Moonlight (the light at night)", ref c.Moonlight, 0f, 2f, "%.2f");

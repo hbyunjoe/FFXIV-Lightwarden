@@ -56,6 +56,7 @@ public sealed partial class Plugin
         return gameFullScreen;
     }
     private readonly List<string> installLines = new();
+    private readonly List<string> installNotes = new();
     private string fxTonemapAt = "", fxhAt = "";
     private long fxLookedAt;
     private string strayAddon = "";
@@ -124,7 +125,7 @@ public sealed partial class Plugin
                 {
                     var gc = FFXIVClientStructs.FFXIV.Client.Graphics.Render.GraphicsConfig.Instance();
                     gameNotDlss = gc != null && gc->GraphicsRezoUpscaleType != 2;
-                    gameNotFsr = gc != null && gc->GraphicsRezoUpscaleType != 0;
+                    gameNotFsr = gc != null && gc->GraphicsRezoUpscaleType == 2;
                 }
                 catch {   }
             }
@@ -140,6 +141,8 @@ public sealed partial class Plugin
 
         var lines = installLines;
         lines.Clear();
+        var notes = installNotes;
+        notes.Clear();
         if (!alive && !addonRanSeen && s.AddonWhy.Length > 0) lines.Add(s.AddonWhy);
         if (c.Enabled && c.HdrOwn && GameFullScreen()) lines.Add(HdrFullScreenText);
         if (s.Rest)
@@ -193,14 +196,15 @@ public sealed partial class Plugin
                 lines.Add("ReShade's effects are going over the UI: the game's last pass covers the screen and Lightwarden can't draw "
                     + "under it. Set the game's Gamma to 50 and turn off any colour filter (System Configuration).");
             if (gameNotFsr && c.FsrOn)
-                lines.Add("AMD FSR is picked in Upscaling, but the game's Graphics Upscaling isn't AMD FSR, so it does nothing. Set it "
+                notes.Add("AMD FSR is picked in Upscaling, but the game's Graphics Upscaling isn't AMD FSR, so it does nothing. Set it "
                     + "to AMD FSR, with Anti-aliasing at TSCMAA + Camera Jitter (System Configuration > Graphics Settings).");
             else if (gameNotDlss && c.DlssControls && c.DlssSize is >= 33 and <= 100)
-                lines.Add("A DLSS render size is picked, but the game's Graphics Upscaling isn't NVIDIA DLSS, so it does nothing. Pick "
+                notes.Add("A DLSS render size is picked, but the game's Graphics Upscaling isn't NVIDIA DLSS, so it does nothing. Pick "
                     + "NVIDIA DLSS there (System Configuration > Graphics Settings; it needs an NVIDIA RTX card), or set the render "
                     + "size back to the game's own.");
         }
         foreach (var line in lines) WarnText(line);
+        foreach (var line in notes) NoteText(line);
         if (waterCard && !c.WaterCardNoteHidden)
         {
             WarnText("Your card is an AMD Radeon RX 9000: Lightwarden's water reflections are off on it for now (its driver crashes "

@@ -4,6 +4,7 @@ using FFXIVClientStructs.FFXIV.Client.Game.Object;
 using CharacterBase = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase;
 using SceneObjectType = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.ObjectType;
 using SceneCameraManager = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CameraManager;
+using CharacterStruct = FFXIVClientStructs.FFXIV.Client.Game.Character.Character;
 
 namespace Lightwarden;
 
@@ -523,9 +524,80 @@ internal sealed unsafe class CapsuleShadows : IDisposable
         empty = nChars == 0;
     }
 
+    public const int OwnersOffset = 40960, OwnersMax = 128;
+    private const float OwnersReach = 120f;
+    private uint ownersSeq, ownersFrame;
+    private bool ownersEmpty = true;
+    private readonly List<(float D, Vector4 P)> ownerCands = new();
+    /// <summary>Characters sent last frame for the effects (0 while it's off).</summary>
+    public int OwnersSent { get; private set; }
+
+    /// <summary>Right before the world-scene render (main thread), next to Publish.</summary>
+    public void PublishOwners(bool on)
+    {
+        ownerCands.Clear();
+        if (on)
+        {
+            var mgr = GameObjectManager.Instance();
+            var sceneCameras = SceneCameraManager.Instance();
+            if (mgr != null && sceneCameras != null && sceneCameras->CurrentCamera != null)
+            {
+                Vector3 camera = sceneCameras->CurrentCamera->Object.Position;
+                var objects = mgr->Objects.IndexSorted;
+                for (var i = 0; i < objects.Length && float.IsFinite(camera.X + camera.Y + camera.Z); i++)
+                {
+                    var go = objects[i].Value;
+                    if (go == null) continue;
+                    var draw = go->DrawObject;
+                    if (draw == null) continue;
+                    if (((int)go->RenderFlags & (int)VisibilityFlags.Model) != 0) continue;
+                    if (draw->Object.GetObjectType() != SceneObjectType.CharacterBase) continue;
+                    var p = go->Position;
+                    if (!float.IsFinite(p.X) || !float.IsFinite(p.Y) || !float.IsFinite(p.Z)) continue;
+                    var d = Vector3.Distance(p, camera);
+                    if (!(d < OwnersReach)) continue;
+                    var hr = go->HitboxRadius;
+                    var r = float.IsFinite(hr) && hr > 0.1f ? MathF.Min(hr, 40f) : 0.5f;
+                    if (go->ObjectKind == FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectKind.Pc)
+                    {
+                        var mount = ((CharacterStruct*)go)->Mount.MountObject;
+                        if (mount != null)
+                        {
+                            var mr = ((GameObject*)mount)->HitboxRadius;
+                            if (float.IsFinite(mr) && mr > r) r = MathF.Min(mr, 6f);
+                        }
+                    }
+                    ownerCands.Add((d, new Vector4(p.X, p.Y, p.Z, r)));
+                }
+            }
+            ownerCands.Sort((a, b) => a.D.CompareTo(b.D));
+        }
+        var n = Math.Min(ownerCands.Count, OwnersMax);
+        if (n == 0 && ownersEmpty) { OwnersSent = 0; return; }
+        var at = basePtr + OwnersOffset;
+        ownersSeq++;
+        Volatile.Write(ref *(uint*)at, ownersSeq);
+        Thread.MemoryBarrier();
+        *(uint*)(at + 4) = (uint)n;
+        *(uint*)(at + 8) = ++ownersFrame;
+        *(uint*)(at + 12) = 0u;
+        var f = (float*)(at + 16);
+        for (var k = 0; k < n; k++)
+        {
+            var e = ownerCands[k].P;
+            f[k * 4] = e.X; f[k * 4 + 1] = e.Y; f[k * 4 + 2] = e.Z; f[k * 4 + 3] = e.W;
+        }
+        Thread.MemoryBarrier();
+        ownersSeq++;
+        Volatile.Write(ref *(uint*)at, ownersSeq);
+        ownersEmpty = n == 0;
+        OwnersSent = n;
+    }
+
     public void Dispose()
     {
         try { WriteEmpty(); } catch {   }
+        try { PublishOwners(false); } catch {   }
         view.SafeMemoryMappedViewHandle.ReleasePointer();
         view.Dispose();
         file.Dispose();
