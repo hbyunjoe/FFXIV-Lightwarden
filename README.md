@@ -4,6 +4,8 @@
 
 <p align="center"><a href="https://discord.gg/BFNKgfMNM"><img src="images/discord-white-icon.webp" alt="FFXIV Lightwarden Discord" width="150"></a></p>
 
+**Status: Largely feature complete. Verified and memory addresses updated for FFXIV 7.58hf1. Haven't tested with ReShade 6.9.0 but cursory look says nothing should break - I'll still wait a few weeks. Expect bugs and crashes and please provide as much information as possible such as your Reshade log, screenshots, etc.**
+
 ## Quick start
 
 Video guide here: [Installing Lightwarden from scratch](https://www.youtube.com/watch?v=xdgKnypPvN8). The full written guide is [INSTALL.md](INSTALL.md).
@@ -53,8 +55,6 @@ Lightwarden is a graphics overhaul for Final Fantasy XIV. Unlike traditional ReS
 It really only started off because I disliked how bright nights are in FFXIV and didn't like how the shadows don't line up with the sun (when have you ever seen a long shadow in this game?). But eventually the project evolved into a full study of tech art and how far I could push the game's engine. Also has minor immersion bits and bobs like foot IK.
 
 Fair warning: it requires capable hardware, so check [Performance](#performance) before diving in.
-
-**Status: Largely feature complete. Verified and memeory addresses updated for FFXIV 7.58hf1. Expect bugs and crashes and please provide as much information as possible such as your Dalamud crash log and Reshade crash log at the minimum**
 
 <p align="center"><a href="https://www.youtube.com/watch?v=k-BZbfJ0gRQ">Showcase video</a> · <a href="#key-features">Key features</a> · <a href="FEATURES.md">Every feature</a> · <a href="#more-comparisons">Comparisons</a> · <a href="HOW-IT-WORKS.md">How it works</a> · <a href="LIMITATIONS.md">Known limitations</a> · <a href="#quick-start">Quick start</a> · <a href="INSTALL.md">Full installation guide</a></p>
 
