@@ -30,8 +30,14 @@ Thanks to those who reported issues and helped me:
 - **Golgoth** who helped me identify an issue where a the plugin would crash due to how it handles ReShade preset loading and a critical scaling setting wasn't enabled when using DLSS upscaling by default (1.205.1)
 - **berryblueblu** who helped me identify that the game will not save the shader cache if installed in C:\Program Files (1.205.4)
 - **Ramj** who helped me identify that WaterCS will not compile on AMD RX 9000 series (1.205.4) [Ongoing Bug]
+- **KuroGG** who helped test the RX 9000
+- **lin2134** who helped test the RX 9000 and identified a couple of fixes to be made with various shaders, notably water.
 - **Jayzon** who helped identify that the Reshade initial settings were not loading on first start (1.205.5) and identifying an issue where if the gamma wasn't at 50, post effects would break.
-- **Faye Fantasy Fourteen** who found that in certain cases, coming out of a /sit pose would break the y position and lalafell-ify characters. 
+- **Faye Fantasy Fourteen** who found that in certain cases, coming out of a /sit pose would break the y position and lalafell-ify characters.
+- **FiraliaDev** and **VENI** for identifying an issue with GI in hair and certain transparent articles of clothing.
+- **crump** for identifying an issue where some piece of gear with an extremely low emissive value would shift colours.
+- **Zael Stormborn** for identifying an issue wherein spell effects composited incorrectly.
+- **Nerevarine** for identifying an edge-case where if an AMD card was spoofed, LW was unable to apply proper fixes.
 
 ## Licenses
 
