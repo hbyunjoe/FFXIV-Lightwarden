@@ -204,7 +204,7 @@ internal sealed unsafe class SharedBridge : IDisposable
         *(uint*)(shadowPtr + MainLayout.Settings.TransLampFlags) = transLampFlags & 0xFFu;
         *(float*)(shadowPtr + MainLayout.Settings.TransLampStrength) = float.IsFinite(transLampStrength) ? Math.Clamp(transLampStrength, 0f, 8f) : 1f;
         *(float*)(shadowPtr + MainLayout.Settings.CharaLift) = float.IsFinite(charaLiftMm) ? Math.Clamp(charaLiftMm, 0f, 10f) : 0f;
-        *(uint*)(shadowPtr + MainLayout.Settings.HairFlags) = hairFlags & 0xFFFF073Fu;
+        *(uint*)(shadowPtr + MainLayout.Settings.HairFlags) = hairFlags & 0xFFFF3FFFu;
         *(float*)(shadowPtr + MainLayout.Settings.HairStrength) = float.IsFinite(hairStrength) ? Math.Clamp(hairStrength, 0f, 8f) : 1f;
         *(float*)(shadowPtr + MainLayout.Settings.HairReach) = float.IsFinite(hairReachCm) ? Math.Clamp(hairReachCm, 0.1f, 20f) : 1.5f;
         *(float*)(shadowPtr + MainLayout.Settings.HairSpread) = float.IsFinite(hairSpread) ? Math.Clamp(hairSpread, 0f, 1f) : 0.35f;
@@ -226,7 +226,7 @@ internal sealed unsafe class SharedBridge : IDisposable
         *(float*)(shadowPtr + MainLayout.Settings.FlareStreakColour) = R(flareStreakColour, 0f, 1f, 1f);
         *(uint*)(shadowPtr + MainLayout.Settings.ReflFlags) = reflFlags;
         *(uint*)(shadowPtr + MainLayout.Settings.ShadowFlags) = shadowFlags & 1u;
-        *(uint*)(shadowPtr + MainLayout.Settings.GiFlags) = giFlags & 0x1FFFFu;
+        *(uint*)(shadowPtr + MainLayout.Settings.GiFlags) = giFlags & 0x7FFFFFFu;
         *(uint*)(shadowPtr + MainLayout.Settings.WetFlags) = wetFlags & 0xFFFFFF7Fu;
         *(float*)(shadowPtr + MainLayout.Settings.WetAmount) = R(wetAmount, 0f, 1f, 0f);
         *(float*)(shadowPtr + MainLayout.Settings.WetPuddles) = R(wetPuddles, 0f, 1f, 0.4f);

@@ -213,6 +213,9 @@ internal static class Ui
     /// <summary>Every warning's colour.</summary>
     public static readonly Vector4 WarnColour = new(1f, 0.36f, 0.32f, 1f);
 
+    /// <summary>(Dec 13, his ask) a note about a setting to match in the game (the upscaler), not a fault.</summary>
+    public static readonly Vector4 NoteColour = new(1f, 0.9f, 0.3f, 1f);
+
     /// <summary>A warning line, wrapped, in WarnColour.</summary>
     public static void Warn(string text)
     {

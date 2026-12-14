@@ -144,7 +144,7 @@ public sealed partial class Plugin
             Ui.Tip("NVIDIA DLSS: its model and render size (RTX cards). AMD FSR: AMD's newer FSR in place of the game's (any card). "
                 + "The game's own: left alone.");
         var need = GameUpscalerNote(p, c, up);
-        if (need.Length > 0) WarnText(need);
+        if (need.Length > 0) NoteText(need);
         if (up == 1) changed |= DrawDlssControls(p, c);
         else if (up == 2) changed |= DrawFsrControls(p, c);
         ImGui.Separator();
@@ -194,7 +194,7 @@ public sealed partial class Plugin
     private static string GameUpscalerNote(Plugin p, Configuration c, int up)
     {
         if (up == 0) return "";
-        var (type, _) = p.GameUpscaling();
+        var (type, scale) = p.GameUpscaling();
         if (type == 99u) return "";
         if (up == 1 && type != 2u)
             return "Set the game's Graphics Upscaling to NVIDIA DLSS too (System Configuration > Graphics Settings).";
@@ -207,6 +207,8 @@ public sealed partial class Plugin
         if ((fs & 16u) == 0u || (fs & (3u << 16)) != 0u || p.state is not ("Gameplay" or "Cutscene" or "GPose")) { fsrNotSeenSince = 0; return ""; }
         if (fsrNotSeenSince == 0) fsrNotSeenSince = now;
         return now - fsrNotSeenSince < 3000 ? ""
+            : scale >= 100u ? "The game turns its own FSR off at 100 % 3D resolution, so Lightwarden's FSR has nothing to replace. Pick a "
+                + "render size below 100 % (Native AA is 99 %)."
             : "The game's own FSR isn't running. Set Anti-aliasing to TSCMAA + Camera Jitter (System Configuration > Graphics Settings).";
     }
 
@@ -339,13 +341,13 @@ public sealed partial class Plugin
             var presetNow = (st2 & 4u) != 0 ? (int)((st2 >> 8) & 0xFFu) : 0;
             var want = c.DlssSize is >= 33 and <= 100 ? c.DlssSize : 0;
             if (want != sizeNow)
-                WarnText(c.DlssSizeLive
+                NoteText(c.DlssSizeLive
                     ? "The render size you picked isn't in force yet. It changes about a second after you pick it"
                       + (p.DlssSizeLiveNote.Length > 0 ? " (" + p.DlssSizeLiveNote + ")" : "") + "; if this line stays, " + (PublicBuild ? "see dalamud.log." : "send dalamud.log.")
                     : "The render size you picked isn't in force yet: the game reads it once, at its start. Restart the game, or tick "
                       + "\"Change the render size while playing\".");
             else if (c.DlssPreset != presetNow && rd2.DlssOut != 0)
-                WarnText(p.AddonMinorNow >= DlssLiveAddonMinor
+                NoteText(p.AddonMinorNow >= DlssLiveAddonMinor
                     ? "The model you picked isn't in force yet. It changes while you play, about two seconds after you pick it; if this line stays, "
                       + (PublicBuild ? "see ReShade.log." : "send ReShade.log.")
                     : "The model you picked isn't in force yet: it is given when the game sets DLSS up. Log out to the title screen and back in, "

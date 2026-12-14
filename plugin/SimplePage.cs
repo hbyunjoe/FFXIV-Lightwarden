@@ -79,6 +79,7 @@ public sealed partial class Plugin
             SimpleFxSwitch(p, FxMotion, "Motion blur", "Fast movement blurs the way a film camera's shutter does.\nCost: one pass over the picture.");
             SimpleFxSwitch(p, FxLensFlare, "Lens flare", "Bright lights make flares and ghosts in the lens.\nCost: small.");
             SimpleFxValue(p, FxLens, "LensDirt", "Lens dirt");
+            SimpleGrainSwitch(p);
             if (p.fx.Get(FxLens) is { Loaded: true } lens && lens.FindUni("LensDirtLook") != null)
                 WarnText("Your Lightwarden_Lens.fx is older than 1.7.0: copy the new one and Lightwarden_LensDirt.png from the zip's game folder.");
             changed |= Ui.Checkbox("Foot IK##simple", ref c.FootIk);
@@ -124,7 +125,7 @@ public sealed partial class Plugin
                 Ui.Tip("NVIDIA DLSS for NVIDIA RTX cards; AMD FSR for any card (Lightwarden runs AMD's newer FSR). Pick the same one in "
                     + "the game (System Configuration > Graphics Settings > Graphics Upscaling).\nCost: see the render size.");
             var need = GameUpscalerNote(p, c, up);
-            if (need.Length > 0) WarnText(need);
+            if (need.Length > 0) NoteText(need);
             if (up == 0) return changed;
             if (c.FsrOn)
             {
@@ -216,6 +217,29 @@ public sealed partial class Plugin
                     Ui.Tip("Not available now: ReShade isn't answering, or this effect isn't loaded in ReShade.");
             }
             ImGui.PopID();
+        }
+
+        /// <summary>Film grain on or off.</summary>
+        private static void SimpleGrainSwitch(Plugin p)
+        {
+            var e = p.FxFrameStart() ? p.fx.Get(FxFinish) : null;
+            var u = e != null && e.Loaded ? e.FindUni("FinGrain") : null;
+            var on = false;
+            var now = 0f;
+            uint[] v = Array.Empty<uint>();
+            var have = u != null && p.fx.TryValue(FxFinish, u, out v) && v.Length > 0;
+            if (have) { now = FxControls.F(v[0]); on = now > 0f; }
+            ImGui.BeginDisabled(!have);
+            if (Ui.Checkbox("Film grain##simplefxgrain", ref on) && u != null)
+            {
+                if (!on && now > 0f) { p.config.FxGrainOn = now; p.MarkConfigChanged(); }
+                var g = p.config.FxGrainOn > 0f ? p.config.FxGrainOn : 0.3f;
+                p.fx.SetUniform(FxFinish, u, new[] { BitConverter.SingleToUInt32Bits(on ? g : 0f), 0u, 0u, 0u });
+            }
+            ImGui.EndDisabled();
+            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+                Ui.Tip("A fine film grain over the picture. Off sets it to 0; on brings back the last amount you set (Lightwarden Finish's own tab has the slider)."
+                    + "\nCost: none." + (have ? "" : "\nNot available now: ReShade isn't answering, or Lightwarden Finish isn't loaded in ReShade."));
         }
 
         /// <summary>One of Lightwarden's ReShade effects, on or off (its first switch, as its own tab has it).</summary>
