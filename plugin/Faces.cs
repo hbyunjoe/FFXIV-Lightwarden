@@ -99,7 +99,7 @@ public sealed partial class Plugin
         }
         changed |= Ui.Checkbox("Light through the cornea##face", ref c.EyeCornea);
         if (ImGui.IsItemHovered()) Ui.Tip("The sun and moon light the iris through the clear dome in front of it: a bright crescent on its far side, shade "
-            + "by the rim. Lamps stay as the game lights them.\nCost: about 0.02-0.05 ms and 15 MB at 1440p (33 MB at 4K).");
+            + "by the rim. Lamps stay as the game lights them.\nCost: Almost free, and 15 MB of video memory at 1440p (33 MB at 4K).");
         if (c.EyeCornea)
         {
             ImGui.Indent();
@@ -212,7 +212,7 @@ public sealed partial class Plugin
         if (!addonOk) ImGui.BeginDisabled();
 
         changed |= Ui.Checkbox("Sharper skin highlights##skinshine", ref c.SkinSharp);
-        if (ImGui.IsItemHovered()) Ui.Tip("Moves more of skin's highlight into its small sharp layer: skin looks a little more moist, lips and nose tip stand out.\n\n" + SkinShineLights + "\n\nCost: under 0.03 ms with a face filling the screen (estimated).");
+        if (ImGui.IsItemHovered()) Ui.Tip("Moves more of skin's highlight into its small sharp layer: skin looks a little more moist, lips and nose tip stand out.\n\n" + SkinShineLights + "\n\nCost: Almost free, even with a face filling the screen (an estimate).");
         if (c.SkinSharp)
         {
             ImGui.Indent();
@@ -224,8 +224,8 @@ public sealed partial class Plugin
         }
 
         changed |= Ui.Checkbox("No shine in creases##skinshine", ref c.SkinCrease);
-        if (ImGui.IsItemHovered()) Ui.Tip("Dims skin's highlights where the ambient occlusion says it's closed in (nostrils, eye and mouth corners).\nCost: under "
-            + "0.01 ms (estimated). Needs Lightwarden's ambient occlusion.");
+        if (ImGui.IsItemHovered()) Ui.Tip("Dims skin's highlights where the ambient occlusion says it's closed in (nostrils, eye and mouth corners).\nCost: Almost free"
+            + " (an estimate). Needs Lightwarden's ambient occlusion.");
         if (c.SkinCrease)
         {
             ImGui.Indent();

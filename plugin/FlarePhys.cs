@@ -187,7 +187,7 @@ public sealed partial class Plugin
         ImGui.BeginDisabled(!known);
         if (ImGui.RadioButton("Physical##lensmode", c.LensFlareMode == 1)) { c.LensFlareMode = 1; changed = true; }
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-            Ui.Tip("A lens flare worked out from a real lens and the camera's aperture: ghosts and a starburst, from the sun.\n" + "Cost: about 0.05-0.15 ms (estimated)." + (known ? "" : $"\nNeeds add-on 1.117 (this one is 1.{p.AddonMinorNow % 100:00})."));
+            Ui.Tip("A lens flare worked out from a real lens and the camera's aperture: ghosts and a starburst, from the sun.\n" + "Cost: Low." + (known ? "" : $"\nNeeds add-on 1.117 (this one is 1.{p.AddonMinorNow % 100:00})."));
         ImGui.EndDisabled();
         ImGui.SameLine();
         if (ImGui.RadioButton("Manual##lensmode", c.LensFlareMode != 1)) { c.LensFlareMode = 0; changed = true; }
@@ -265,13 +265,13 @@ public sealed partial class Plugin
         ImGui.SameLine();
         if (ImGui.RadioButton("Sun and the brightest lamps##fphyssrc", c.FlarePhysSources == 1)) { c.FlarePhysSources = 1; changed = true; }
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-            Ui.Tip("The few lamps that send the most light into the camera flare too, hidden by what stands in front of them.\n" + "Cost: about 0.02-0.08 ms for 4 lamps (estimated)." + needs);
+            Ui.Tip("The few lamps that send the most light into the camera flare too, hidden by what stands in front of them.\n" + "Cost: Low." + needs);
         if (c.FlarePhysSources == 1)
         {
             var n = Math.Clamp(c.FlarePhysMaxLamps, 1, 8);
             if (Ui.SliderInt("Most lamps##fphys", ref n, 1, 8)) { c.FlarePhysMaxLamps = n; changed = true; }
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-                Ui.Tip("At most this many lamps flare at once (the brightest). Each adds its ghosts: about 0.01-0.02 ms each.");
+                Ui.Tip("At most this many lamps flare at once (the brightest). Each adds its ghosts, almost free each.");
             changed |= Ui.SliderFloat("Lamps' strength##fphys", ref c.FlarePhysLampStrength, 0f, 4f, "%.2f");
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
                 Ui.Tip("1: as bright as the game's lamp data and the lens make them. Cost: none.");
@@ -316,7 +316,7 @@ public sealed partial class Plugin
         ImGui.BeginDisabled(p.AddonMinorNow < FlarePhys.AddonMinor5);
         changed |= Ui.Checkbox("Physical sun##fphys", ref c.FlarePhysSunDisc);
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-            Ui.Tip("Draws the sun's disc at its real brightness before the tonemap, so it clips to white (or your HDR peak).\n" + "Cost: well under 0.05 ms." + (p.AddonMinorNow < FlarePhys.AddonMinor5 ? "\nNeeds add-on 1.122." : ""));
+            Ui.Tip("Draws the sun's disc at its real brightness before the tonemap, so it clips to white (or your HDR peak).\n" + "Cost: Almost free." + (p.AddonMinorNow < FlarePhys.AddonMinor5 ? "\nNeeds add-on 1.122." : ""));
         if (c.FlarePhysSunDisc)
         {
             changed |= Ui.SliderFloat("Sun's brightness##fphys", ref c.FlarePhysSunDiscStrength, 0.01f, 1f, "%.2f", ImGuiSliderFlags.Logarithmic);
@@ -333,7 +333,7 @@ public sealed partial class Plugin
         }
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
             Ui.Tip("The lens dirt lit as a real front element: spots near the sun and under the ghosts glow. How much dirt: \"Lens dirt\" "
-                + "in Lightwarden Lens (below, under Lens dirt). Needs Lightwarden_Lens.fx 1.5.\n" + "Cost: about 0.02 ms."
+                + "in Lightwarden Lens (below, under Lens dirt).\n" + "Cost: Almost free."
                 + (p.AddonMinorNow < FlarePhys.AddonMinor3 ? "\nNeeds add-on 1.119." : ""));
         ImGui.EndDisabled();
         ImGui.EndDisabled();

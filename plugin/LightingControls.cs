@@ -61,6 +61,7 @@ internal sealed unsafe class LightingControls
     private int liveCallsThisFrame, otherCallsThisFrame, taintedCopiesThisFrame;
     private float liveAtFrameStart = float.NaN, liveAtScene = float.NaN, targetAtFrameStart = float.NaN;
     private float moonAtFrameStart = float.NaN, moonAtScene = float.NaN;
+    private float lastSceneAmbient = float.NaN;
     private int unknownLiveCopiesThisFrame, rewrittenThisFrame;
     private uint lastFromLow;
     private float lastTargetAmbient = float.NaN;
@@ -158,6 +159,7 @@ internal sealed unsafe class LightingControls
     public void BeforeScene(byte* live)
     {
         if (live != null) { liveAtScene = *(float*)(live + AmbientStrength); moonAtScene = *(float*)(live + Moonlight); }
+        lastSceneAmbient = liveAtScene;
     }
 
     private bool Active => BuildVerified && (Enabled || DawnDuskScale < 1f || TestSunMoonOff || TestFillOff || WeatherSun < 1f || WeatherMoon < 1f);
@@ -304,6 +306,10 @@ internal sealed unsafe class LightingControls
     }
 
     private float AmbientFactor => float.IsFinite(AmbientStrengthScale) ? Math.Clamp(AmbientStrengthScale, 0f, 4f) : 1f;
+    /// <summary>(Dec 15, skin follows the fill) The live ambient strength the game lit the last scene with (kept across frames; NaN: none read).</summary>
+    internal float SceneAmbient => lastSceneAmbient;
+    /// <summary>(Dec 15) The fill in effect at the last scene.</summary>
+    internal float SceneFill => float.IsFinite(lastSceneAmbient) && float.IsFinite(GameAmbient) && GameAmbient > 1e-4f ? lastSceneAmbient / GameAmbient : float.NaN;
     private float TintFactor => float.IsFinite(ShadowCoolness) ? Math.Clamp(ShadowCoolness, 0f, 4f) : 1f;
     private float MoonFactor => TestSunMoonOff ? 0f : (Enabled ? Math.Clamp(MoonlightScale, 0f, 4f) : 1f) * DawnDuskScale * WeatherMoon;
     private float SunFactor => TestSunMoonOff ? 0f : (Enabled ? Math.Clamp(SunlightScale, 0f, 4f) : 1f) * DawnDuskScale * WeatherSun;

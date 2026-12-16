@@ -10,7 +10,7 @@ internal static class Quality
     public const int Off = 0, Low = 1, Medium = 2, High = 3, Ultra = 4, Custom = 5;
     public static readonly string[] LevelNames = { "Off", "Low", "Medium", "High", "Ultra", "Custom" };
 
-    public readonly record struct Ov(string Field, double Value, bool AtMost);
+    public readonly record struct Ov(string Field, double Value, bool AtMost, bool ZeroIsAll = false);
 
     public sealed class Row
     {
@@ -26,6 +26,7 @@ internal static class Quality
 
     private static Ov S(string f, bool v) => new(f, v ? 1.0 : 0.0, false);
     private static Ov Max(string f, double v) => new(f, v, true);
+    private static Ov Count(string f, double v) => new(f, v, true, true);
 
     private static Row Make(string key, string label, string offName, string tip, (Ov[]? ov, string what) off, (Ov[]? ov, string what) low,
         (Ov[]? ov, string what) medium, (Ov[]? ov, string what) high)
@@ -40,61 +41,70 @@ internal static class Quality
     /// <summary>The rows, in the page's order.</summary>
     public static readonly Row[] Rows =
     {
-        Make("refl", "Reflections", "Off", "Reflections of the screen on floors, walls, metal and gear.",
-            (new[] { S("Refl", false) }, "No Lightwarden reflections (the game's own stay)."),
-            (new[] { Max("ReflQuality", 0), S("ReflGear", false) }, "The fewest steps a ray; gear doesn't reflect the screen."),
-            (new[] { Max("ReflQuality", 1) }, "Fewer steps a ray (Medium)."),
-            (new[] { Max("ReflQuality", 2) }, "A few less steps a ray (High).")),
-        Make("waterrefl", "Water reflections", "Game's", "What the water mirrors: the screen, and on large calm water a second view of the scene (the mirror).",
+        Make("refl", "Reflections", "Off", "Reflections of the scene on floors, walls, metal and characters' gear.\nCost: Heavy; more with many characters on screen.",
+            (new[] { S("Refl", false) }, "No Lightwarden reflections; the game's own stay."),
+            (new[] { Max("ReflQuality", 0), S("ReflGear", false), S("OlderMetalLikeNewer", false) },
+                "The shortest reflection rays; gear doesn't reflect the scene, and older gear's metal looks as the game draws it."),
+            (new[] { Max("ReflQuality", 1), S("OlderMetalLikeNewer", false) }, "Shorter reflection rays; older gear's metal looks as the game draws it."),
+            (new[] { Max("ReflQuality", 2) }, "Slightly shorter reflection rays.")),
+        Make("waterrefl", "Water reflections", "Game's", "What water reflects: the scene on screen, plus a mirrored view of the whole scene on large calm water.\nCost: Varies; heavy with large water in view.",
             (new[] { S("ReflWater", false), S("Planar", false) }, "The game's own water reflections."),
-            (new[] { S("Planar", false) }, "The screen's reflections only: no mirror, so what is off screen isn't reflected."),
-            (new[] { S("PlanarFull", false), S("PlanarMemory", false) }, "The mirror at half size, without its memory of scenery out of view."),
-            (new[] { S("PlanarFull", false) }, "The mirror at half size.")),
-        Make("water", "Water detail", "Game's", "How the water itself is drawn: refraction, caustics, parallax, light shafts under water.",
+            (new[] { S("Planar", false) }, "Only what's on screen is reflected: no mirror, so nothing off screen shows in the water."),
+            (new[] { S("PlanarFull", false), S("PlanarMemory", false) }, "The mirror at half resolution, without its memory of scenery out of view."),
+            (new[] { S("PlanarFull", false) }, "The mirror at half resolution.")),
+        Make("water", "Water detail", "Game's", "How the water itself looks: refraction, caustics, surface depth and light shafts under water.\nCost: Low to Medium, only with water in view.",
             (new[] { S("WaterOwn", false) }, "The game's own water."),
             (new[] { S("WaterOwnRefract", false), S("WaterOwnCaustics", false), S("WaterOwnDiveCaustics", false), S("WaterParallax", false), S("WaterCineShafts", false) },
-                "No refraction to the real depth, no caustics, no parallax, no light shafts under water."),
-            (new[] { S("WaterOwnCaustics", false), S("WaterOwnDiveCaustics", false), S("WaterParallax", false) }, "No caustics from the real waves and no parallax."),
-            (null, "")),
-        Make("gi", "Global illumination", "Off", "Light that bounces: off the ground and walls, from spells and glowing things, and from lamps into the room.",
-            (new[] { S("Gi", false), S("GiLamps", false) }, "No bounced light and no light from the lamps' glow."),
+                "No refraction, caustics, surface depth or light shafts under water."),
+            (new[] { S("WaterOwnCaustics", false), S("WaterOwnDiveCaustics", false), S("WaterParallax", false) }, "No caustics and no depth effect on the water's surface."),
+            (new[] { S("WaterParallax", false) }, "No depth effect on the water's surface.")),
+        Make("gi", "Global illumination", "Off", "Light that bounces off the ground and walls, and the glow of spells, glowing things and lamps lighting their surroundings.\nCost: Heavy.",
+            (new[] { S("Gi", false), S("GiLamps", false) }, "No bounced light, and lamps' glow doesn't light the room."),
             (new[] { Max("GiQuality", 0), S("GiEffectsHalfRate", true), S("GiThisFrame", false), S("GiLamps", false) },
-                "The lowest GI quality, effects' light every other frame, and lamps don't light the room from their glow."),
+                "The coarsest bounced light; glows update every other frame, and lamps' glow doesn't light the room."),
             (new[] { Max("GiQuality", 1), S("GiEffectsHalfRate", true), S("GiLampsChara", false) },
-                "GI one step lower, effects' light every other frame, and characters cast no shadows in the lamps' own light."),
-            (new[] { S("GiEffectsHalfRate", true), Max("GiLampsCharaMapLamps", 1) }, "Effects' light every other frame; character shadow maps for one lamp.")),
-        Make("sun", "Sun shadows", "Game's", "Soft shadows from the sun and the moon, and how sharp their map is.",
+                "Coarser bounced light; glows update every other frame, and characters cast no shadows in lamps' glow."),
+            (new[] { S("GiEffectsHalfRate", true), Max("GiLampsCharaMapLamps", 1) }, "Glows update every other frame; characters' shadows in lamps' glow come from one lamp only.")),
+        Make("sun", "Sun shadows", "Game's", "Soft shadows from the sun and moon, and how sharp they are.\nCost: Heavy.",
             (new[] { S("SoftShadows", false), S("SunContactShadows", false) }, "The game's own sun shadows."),
-            (new[] { S("SoftShadowRays", false), Max("ShadowMapSun", 2048) }, "No rays towards the sun; the smallest shadow map (2048)."),
-            (new[] { S("SoftShadowRays", false), Max("ShadowMapSun", 4096) }, "No rays towards the sun; a 4096 shadow map at most."),
-            (new[] { Max("ShadowMapSun", 8192) }, "An 8192 shadow map at most.")),
-        Make("lamps", "Lamp shadows", "Game's", "Shadows from lamps, torches and windows: how many lamps get them and how sharp they are.",
+            (new[] { S("SoftShadowRays", false), Max("ShadowMapSun", 2048), S("SoftShadowDenoise", false) },
+                "Shadow softness is estimated rather than traced, soft edges aren't smoothed, and the map is the game's own High size."),
+            (new[] { S("SoftShadowRays", false), Max("ShadowMapSun", 2048) }, "Shadow softness is estimated rather than traced, and the map is the game's own High size."),
+            (new[] { Max("ShadowMapSun", 2048) }, "The shadow map at the game's own High size, so shadows are a little less sharp.")),
+        Make("lamps", "Lamp shadows", "Game's", "Shadows from lamps, torches and windows: how many lamps get them and how sharp they are.\nCost: Varies with the number of lamps nearby.",
             (new[] { S("LampShadows", false), S("LampGameMaps", false), S("LampBake", false) }, "Only the lamp shadows the game draws itself."),
-            (new[] { Max("LampShadowCount", 5), S("LampGameMaps", false), Max("ShadowMapLamps", 2048) }, "Shadows on 5 lamps at most, at the game's own map sizes."),
-            (new[] { Max("LampShadowCount", 10), Max("ShadowMapLamps", 2048) }, "Shadows on 10 lamps at most; a 2048 map for characters."),
-            (new[] { Max("LampShadowCount", 15) }, "Shadows on 15 lamps at most.")),
-        Make("ao", "Ambient occlusion", "Game's", "The soft darkening in corners and creases and where things meet.",
+            (new[] { Max("LampShadowCount", 5), S("LampGameMaps", false), Max("ShadowMapLamps", 2048) }, "Shadows on 5 lamps at most, at the game's own sharpness."),
+            (new[] { Max("LampShadowCount", 10), Max("ShadowMapLamps", 2048), S("LampGameMaps", false) },
+                "Shadows on 10 lamps at most, at the game's own sharpness."),
+            (new[] { Max("LampShadowCount", 15), Max("ShadowMapLamps", 2048) },
+                "Shadows on 15 lamps at most; characters' shadows from lamps a little less sharp.")),
+        Make("ao", "Ambient occlusion", "Game's", "The soft darkening in corners, creases and where things meet.\nCost: Low to Medium (an estimate: the cost sweeps ran with it off).",
             (new[] { S("Ao", false) }, "The game's own ambient occlusion."),
-            (new[] { Max("AoQuality", 0) }, "The fewest samples (8)."),
-            (new[] { Max("AoQuality", 1) }, "16 samples at most."),
-            (null, "")),
-        Make("fog", "Fog and light shafts", "Game's", "Lightwarden's fog: light shafts, lamps and spells lighting the mist, ground mist that moves round you.",
+            (new[] { Max("AoQuality", 0) }, "The fewest samples: grainier, with less detail."),
+            (new[] { Max("AoQuality", 1) }, "Fewer samples: a little grainier."),
+            (new[] { Max("AoQuality", 2) }, "No more than the standard 40 samples; only lowers a higher setting.")),
+        Make("fog", "Fog and light shafts", "Game's", "Lightwarden's fog: light shafts, lamps and spells lighting the mist, and ground mist that moves around you.\nCost: Medium; varies with the weather.",
             (new[] { S("Fog", false) }, "The game's own fog: no light shafts, and the game's own rain and snow."),
             (new[] { Max("FogQuality", 0), S("FogFluid", false), S("FogLampShadows", false), S("FogSpellLight", false) },
-                "The smallest fog volume; the mist doesn't move round you; lamps cast no shadows in the fog; spells don't light it."),
-            (new[] { Max("FogQuality", 1), S("FogFluid", false) }, "A medium fog volume; the mist doesn't move round you."),
-            (new[] { Max("FogQuality", 2), S("FogFine", false) }, "A fog volume one step smaller; no fine ground fog.")),
-        Make("clouds", "Clouds", "Game's", "Lightwarden's own clouds in the place of the game's.",
+                "The coarsest fog; the mist doesn't move around you, lamps cast no shadows in it, and spells don't light it."),
+            (new[] { Max("FogQuality", 1), S("FogFluid", false) }, "Coarser fog; the mist doesn't move around you."),
+            (new[] { Max("FogQuality", 2), S("FogFine", false) }, "Slightly coarser fog; no fine ground fog.")),
+        Make("clouds", "Clouds", "Game's", "Lightwarden's own clouds in place of the game's.\nCost: Medium.",
             (new[] { S("Clouds", false) }, "The game's own clouds."),
-            (new[] { S("CloudsEvery", false), Max("CloudsSteps", 32), S("CloudsLightInside", false) }, "One pixel in four drawn each frame; the fewest steps (32)."),
-            (new[] { S("CloudsEvery", false), Max("CloudsSteps", 48), S("CloudsLightInside", false) }, "One pixel in four drawn each frame; 48 steps at most."),
-            (new[] { S("CloudsEvery", false) }, "One pixel in four drawn each frame.")),
-        Make("chara", "Characters", "", "Skin, eyes and hair.",
+            (new[] { S("CloudsEvery", false), Max("CloudsSteps", 32), S("CloudsLightInside", false) }, "Clouds updated a quarter at a time, with the least detail and no light inside them."),
+            (new[] { S("CloudsEvery", false), Max("CloudsSteps", 48), S("CloudsLightInside", false) }, "Clouds updated a quarter at a time, with less detail and no light inside them."),
+            (new[] { S("CloudsEvery", false) }, "Clouds updated a quarter at a time.")),
+        Make("chara", "Characters", "", "Skin, eyes and hair, and how many nearby characters get gear reflections, older gear's metal and shadows in "
+            + "lamps' glow (outside cutscenes and GPose). With \"Leave the others out of the water's mirror too\" on, the "
+            + "rest also leave the water's mirror.\nCost: Low on your own; Heavy in crowds.",
             (null, ""),
-            (new[] { Max("SkinQuality", 1), S("SkinTransmissionLights", false), S("HairWideSoft", false), S("ContactRealThickness", false) },
-                "Fewer skin samples; light through thin skin from the sun only; plainer shadows inside hair and under characters."),
-            (new[] { Max("SkinQuality", 2), Max("SkinTransmissionLightsMax", 4) }, "A few less skin samples; light through thin skin from 4 lights at most."),
-            (null, "")),
+            (new[] { Max("SkinQuality", 1), S("SkinTransmissionLights", false), S("HairWideSoft", false), S("ContactRealThickness", false), Count("CharaBudget", 3) },
+                "Simpler skin; light through thin skin from the sun only; plainer shadows in hair and under characters; "
+                + "the extra character work for you and the 2 nearest at most."),
+            (new[] { Max("SkinQuality", 2), Max("SkinTransmissionLightsMax", 4), Count("CharaBudget", 6) },
+                "Slightly simpler skin; light through thin skin from 4 lights at most; the extra character work for you and the 5 nearest at most."),
+            (new[] { Max("SkinTransmissionLightsMax", 6), Count("CharaBudget", 8) },
+                "Light through thin skin from 6 lights at most; the extra character work for you and the 7 nearest at most.")),
     };
 
     public static Row? Find(string key) => Rows.FirstOrDefault(r => r.Key == key);
@@ -157,7 +167,7 @@ internal static class Quality
             foreach (var o in ovs)
             {
                 if (!w.TryGetValue(o.Field, out var cur)) continue;
-                w[o.Field] = o.AtMost ? Math.Min(cur, o.Value) : o.Value;
+                w[o.Field] = !o.AtMost ? o.Value : o.ZeroIsAll && cur <= 0 ? o.Value : Math.Min(cur, o.Value);
             }
         return w;
     }
@@ -181,6 +191,8 @@ internal static class Quality
             if (level == Ultra) { picked.Remove(r.Key); return true; }
             foreach (var f in r.Fields) if (TryGet(cfg, f, out var now)) look[f] = now;
         }
+        else
+            foreach (var f in r.Fields) if (!look.ContainsKey(f) && TryGet(cfg, f, out var now)) look[f] = now;
         foreach (var (f, v) in Wanted(r, level, cfg, new Dictionary<string, double>(look, StringComparer.Ordinal))) TrySet(cfg, f, v);
         if (level == Ultra)
         {
@@ -192,9 +204,19 @@ internal static class Quality
     }
 
     /// <summary>After a look was loaded.</summary>
-    public static void AfterLook(object cfg, IDictionary<string, int> picked, IDictionary<string, double> look, bool forget)
+    public static void AfterLook(object cfg, IDictionary<string, int> picked, IDictionary<string, double> look, bool forget,
+        Func<string, bool>? wrote = null)
     {
-        if (forget) { picked.Clear(); look.Clear(); return; }
+        if (forget)
+        {
+            if (wrote != null)
+                foreach (var r in Rows)
+                {
+                    if (!picked.TryGetValue(r.Key, out var lv) || !r.Has(lv) || lv == Ultra) continue;
+                    foreach (var f in r.Fields) if (!wrote(f) && look.TryGetValue(f, out var v)) TrySet(cfg, f, v);
+                }
+            picked.Clear(); look.Clear(); return;
+        }
         foreach (var r in Rows)
         {
             if (!picked.TryGetValue(r.Key, out var level) || !r.Has(level) || level == Ultra)
@@ -203,7 +225,8 @@ internal static class Quality
                 foreach (var f in r.Fields) look.Remove(f);
                 continue;
             }
-            foreach (var f in r.Fields) if (TryGet(cfg, f, out var now)) look[f] = now;
+            foreach (var f in r.Fields)
+                if ((wrote == null || wrote(f) || !look.ContainsKey(f)) && TryGet(cfg, f, out var now)) look[f] = now;
             foreach (var (f, v) in Wanted(r, level, cfg, new Dictionary<string, double>(look, StringComparer.Ordinal))) TrySet(cfg, f, v);
         }
     }

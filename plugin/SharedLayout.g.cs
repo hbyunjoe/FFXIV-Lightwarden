@@ -144,7 +144,7 @@ internal static class MainLayout
         public const int GiEffects = 336;
         public const int GiGlow = 340;
         public const int GiFalloff = 344;
-        public const int FreedWaterGame1220 = 348;
+        public const int CharFill = 348;
         public const int WaterHaze = 352;
         public const int WaterFog = 356;
         public const int SceneDebug = 360;
@@ -181,7 +181,8 @@ internal static class MainLayout
         public const int LampContactStrength = 1576;
         public const int LampContactThickness = 1580;
         public const int LampContactMax = 1584;
-        public const int LampReserved = 1588;
+        public const int SceneAmbient = 1588;
+        public const int LampReserved = 1592;
         public const int LampProbeCount = 1600;
         public const int LampProbeSeq = 1604;
         public const int LampProbe = 1608;
@@ -508,7 +509,8 @@ internal static class AtmosLayout
         public const int FsrProbeGame = 620;
         public const int FsrCtl = 624;
         public const int FsrReach = 628;
-        public const int ReservedP = 632;
+        public const int FxCeil = 632;
+        public const int ReservedP = 636;
         public const int ASeq = 640;
         public const int Status = 644;
         public const int Readings = 648;

@@ -875,7 +875,9 @@ public sealed partial class Plugin
                 lock (settingsLock)
                 {
                     notes.AddRange(PresetCore.Apply(plan, config, Defaults)); PresetAfter(config);
-                    Quality.AfterLook(config, config.QualityPicked, config.QualityLook, presetPlanKind == "load" && p.Performance);
+                    var wroteMachine = new HashSet<string>(plan.Machine.Where(m => m.Tick).Select(m => m.Name), StringComparer.Ordinal);
+                    Quality.AfterLook(config, config.QualityPicked, config.QualityLook, presetPlanKind == "load" && p.Performance,
+                        f => PresetFields.Of(f) == PresetFields.Kind.Look || wroteMachine.Contains(f));
                 }
                 config.PictureStyle = ""; config.PictureStyleOwn = "";
                 var fxTicks = new HashSet<string>(plan.Machine.Where(m => m.Tick && m.Name.StartsWith("fx:", StringComparison.Ordinal)).Select(m => m.Name));

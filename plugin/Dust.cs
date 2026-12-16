@@ -80,7 +80,7 @@ public sealed partial class Plugin
         Ui.Heading("Sand and snow on the wind##dust");
         changed |= Ui.Checkbox("Sand and snow on the wind##dust", ref c.Dust);
         if (ImGui.IsItemHovered()) Ui.Tip("Lightwarden's own blowing sand and snow (up to 50,000 particles) in windy weathers, and powder kicked up at "
-            + "feet.\nCost: about 0.1 ms. Needs Lightwarden's fog.");
+            + "feet.\nCost: Low. Needs Lightwarden's fog.");
         if (c.Dust)
         {
             ImGui.Indent();
@@ -100,17 +100,17 @@ public sealed partial class Plugin
             if (c.DustWhen == 0)
             {
                 changed |= Ui.SliderFloat("In every weather##dust", ref c.DustBase, 0f, 0.5f, "%.2f");
-                if (ImGui.IsItemHovered()) Ui.Tip("A share of streamers that is out in any weather (0.05 is a few wisps; Wind is 0.5).\nNeeds add-on 1.93.");
+                if (ImGui.IsItemHovered()) Ui.Tip("A share of streamers that is out in any weather (0.05 is a few wisps; Wind is 0.5).");
                 changed |= Ui.Checkbox("... only on snowy and sandy ground##dust", ref c.DustBaseSoft);
                 if (ImGui.IsItemHovered()) Ui.Tip("On: that share appears only on ground where the game draws footprints (snow and sand). It starts with your first steps "
                     + "there.");
             }
             changed |= Ui.SliderFloat("Powder at feet##dust", ref c.DustPowder, 0f, 5f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("Powder kicked up where you, your mount and nearby characters run (0 none, up to 5).\nNeeds \"The mist moves round "
-                + "you\" or this box; over 1 needs add-on 1.93.");
+                + "you\" or this box.");
             var pw = Math.Clamp(c.DustPowderWhen, 0, 3);
             if (Ui.Combo("Powder##dustpowderwhen", ref pw, "By the weather (snow, dust and sand storms)\0Always\0Never\0Always, on snowy and sandy ground only\0")) { c.DustPowderWhen = pw; changed = true; }
-            if (ImGui.IsItemHovered()) Ui.Tip("By the weather, or always on snowy and sandy ground (where the game draws footprints). " + "Needs add-on 1.93" + (p.AddonMinorNow < DustSoftAddonMinor && c.DustPowderWhen == 3 ? ": the one running now has no powder at this setting." : "."));
+            if (ImGui.IsItemHovered()) Ui.Tip("By the weather, or always on snowy and sandy ground (where the game draws footprints)." + (p.AddonMinorNow < DustSoftAddonMinor && c.DustPowderWhen == 3 ? ": the one running now has no powder at this setting." : "."));
             changed |= Ui.Checkbox("Write their motion for DLAA and frame generation##dust", ref c.DustMotion);
             if (ImGui.IsItemHovered()) Ui.Tip("Writes the dust's own motion into the game's motion buffer, so DLAA and frame generation don't smear it. Untick it if "
                 + "you see ghosting round the dust.");

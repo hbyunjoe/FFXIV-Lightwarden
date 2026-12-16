@@ -22,10 +22,22 @@ public sealed partial class Plugin
     private uint charaBudgetZone = uint.MaxValue, charaBudgetEpoch;
     private bool charaBudgetBroken;
     private readonly List<CharaBudget.Cand> charaBudgetCands = new();
+    internal const uint CharaBudgetSizeStatusBit = 16384u;
+    internal const float CharaBudgetPersonHeight = 1.7f;
+    internal const int CharaBudgetMinSizeLo = 2, CharaBudgetMinSizeHi = 25;
+    private const float CharaBudgetUsualFov = 0.78f;
+    private float charaBudgetFarSent;
+    internal bool CharaBudgetBySizeWanted => false;
+    internal bool CharaBudgetSizeKnown => false;
+    internal bool CharaBudgetBySizeOn => CharaBudgetBySizeWanted && CharaBudgetSizeKnown;
 
     internal bool CharaBudgetAsked => LwOn && AddonMinorNow >= CharaBudgetAddonMinor
-        && (config.CharaBudget > 0 || (config.CharaBudgetThick > 0 && CharaBudgetLimits) || CharaBudgetRays > 0);
+        && (config.CharaBudget > 0 || (config.CharaBudgetThick > 0 && CharaBudgetLimits) || CharaBudgetRays > 0
+            || CharaBudgetForYou
+            || CharaBudgetBySizeOn);
     internal int CharaBudgetRays => 0;
+    internal bool CharaBudgetForYou => false;
+    internal int CharaBudgetListForYou => 0;
     internal bool CharaBudgetSuspended => (state == "Cutscene" || state == "GPose") && !config.CharaBudgetScenes;
 
     private void CharaBudgetFrame()
@@ -49,7 +61,7 @@ public sealed partial class Plugin
             try
             {
                 GatherCharaBudget(charaBudgetCands, limits);
-                n = charaBudget.Choose(charaBudgetCands, Math.Max(Math.Max(limGear, limThick), limRays), dt);
+                n = charaBudget.Choose(charaBudgetCands, Math.Max(Math.Max(Math.Max(limGear, limThick), limRays), CharaBudgetForYou ? CharaBudgetListForYou : 0), dt);
                 for (var i = 0; i < n; i++)
                 {
                     var pk = charaBudget.Picked[i];
@@ -64,11 +76,23 @@ public sealed partial class Plugin
             }
         }
         else charaBudget.Reset();
-        atmos.PublishCharaBudget(asked, asked && !CharaBudgetSuspended, asked && charaBudget.HasPlayer, n, charaBudgetEpoch, CharaBudgetRadius, pos, slack,
-            asked && config.CharaBudgetMirror && config.CharaBudget > 0 && AddonMinorNow >= CharaBudgetMirrorAddonMinor,
-            limits, limGear, limThick, rank, size, tag, limRays);
+        var forYouOnly = asked && CharaBudgetSuspended && CharaBudgetForYou;
+        if (forYouOnly) { limGear = 0; limThick = 0; limRays = 0; }
+        var sizeFar = asked && CharaBudgetBySizeOn && !CharaBudgetSuspended ? CharaBudgetSizeFar(config.CharaBudgetMinSize) : 0f;
+        charaBudgetFarSent = sizeFar;
+        atmos.PublishCharaBudget(asked, asked && (!CharaBudgetSuspended || forYouOnly), asked && charaBudget.HasPlayer, n, charaBudgetEpoch, CharaBudgetRadius, pos, slack,
+            asked && !forYouOnly && config.CharaBudgetMirror && (config.CharaBudget > 0 || sizeFar > 0f)
+                && AddonMinorNow >= CharaBudgetMirrorAddonMinor,
+            limits, limGear, limThick, rank, size, tag, limRays, sizeFar);
     }
 
+    /// <summary>(Dec 14) The size rule's distance.</summary>
+    internal float CharaBudgetSizeFar(int pct)
+    {
+        return 0f;
+    }
+
+    private const int GposeActorIndex = 201;
     private unsafe void GatherCharaBudget(List<CharaBudget.Cand> into, bool owned)
     {
         into.Clear();
@@ -76,6 +100,10 @@ public sealed partial class Plugin
         var mgr = GameObjectManager.Instance();
         if (mgr == null) return;
         var objects = mgr->Objects.IndexSorted;
+        static bool Drawn(GameObject *o) => o != null && o->DrawObject != null && ((int)o->RenderFlags & (int)VisibilityFlags.Model) == 0
+                                            && o->DrawObject->Object.GetObjectType() == SceneObjectType.CharacterBase;
+        var you = 0;
+        if (state == "GPose" && objects.Length > GposeActorIndex && !Drawn(objects[0].Value) && Drawn(objects[GposeActorIndex].Value)) you = GposeActorIndex;
         for (var i = 0; i < objects.Length; i++)
         {
             var go = objects[i].Value;
@@ -87,14 +115,14 @@ public sealed partial class Plugin
             var k = go->ObjectKind;
             var counts = k == GameObjectKind.Pc || k == GameObjectKind.EventNpc || k == GameObjectKind.Retainer
                 || (k == GameObjectKind.BattleNpc && go->SubKind != 2 && go->SubKind != 3);
-            if (i != 0 && !counts) continue;
+            if (i != you && !counts) continue;
             Vector3 p = draw->Object.Position;
             if (owned)
             {
                 charaBudgetByIndex[i] = into.Count;
                 if (go->EntityId != 0 && go->EntityId != 0xE0000000u) charaBudgetByEntity[go->EntityId] = into.Count;
             }
-            into.Add(new CharaBudget.Cand { Id = ((ulong)go->EntityId << 32) | (uint)i, Pos = p, Player = i == 0, Counts = counts || i == 0,
+            into.Add(new CharaBudget.Cand { Id = ((ulong)go->EntityId << 32) | (uint)i, Pos = p, Player = i == you, Counts = counts || i == you,
                 Size = owned ? CharaBudgetSizeOf(go->HitboxRadius) : 0f });
         }
         if (!owned) return;
@@ -129,8 +157,10 @@ public sealed partial class Plugin
     /// <summary>The budget's state in words, for its section.</summary>
     internal string CharaBudgetStatusText()
     {
-        if (config.CharaBudget <= 0 && (config.CharaBudgetThick <= 0 || !CharaBudgetLimits))
-            return config.CharaBudgetThick > 0 ? "The number for real thickness needs the ReShade add-on 1.104: every character gets every extra draw."
+        if (config.CharaBudget <= 0 && (config.CharaBudgetThick <= 0 || !CharaBudgetLimits) && !CharaBudgetBySizeOn)
+            return CharaBudgetBySizeWanted ? "The size rule needs a newer ReShade add-on (this one doesn't know it): every character gets every "
+                + "extra draw."
+                : config.CharaBudgetThick > 0 ? "The number for real thickness needs the ReShade add-on 1.104: every character gets every extra draw."
                 : "All: every character gets every extra draw, as before.";
         if (AddonMinorNow < CharaBudgetAddonMinor) return $"Needs the ReShade add-on 1.52 (this one is 1.{AddonMinorNow % 100:00}): every character is drawn in full.";
         if (!config.Enabled) return "Lightwarden is off.";
@@ -158,7 +188,9 @@ public sealed partial class Plugin
             + $", {matched} of them found in the draws; draws given / left out last frame: gear "
             + $"reflections {F(0)}, older gear's metal {F(1)}, real thickness {F(2)}, the lamps' character maps {F(3)}"
             + (r.Unknown > 0 ? $"; {r.Unknown} draw(s) not yet known (given)" : "")
-            + (r.PlayerDist >= 0f ? string.Format(inv, "; your bones {0:0.00} m from your position", r.PlayerDist) : "") + ".";
+            + (r.PlayerDist >= 0f ? string.Format(inv, "; your bones {0:0.00} m from your position", r.PlayerDist) : "")
+            + (charaBudgetFarSent > 0f ? string.Format(inv, "; anyone farther than {0:0} m from the camera left out for their size", charaBudgetFarSent)
+                : "") + ".";
     }
 
     /// <summary>Characters tab.</summary>
@@ -193,7 +225,7 @@ public sealed partial class Plugin
         }
         if (!p.CharaBudgetLimits) ImGui.EndDisabled();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Who gets real thickness for contact shadows: everyone, just you, or you and the nearest few. Others keep the guessed "
-            + "thickness.\nNeeds add-on 1.104.");
+            + "thickness.");
         if (c.CharaBudget > 0 && c.CharaBudgetThick > 0 && p.CharaBudgetLimits)
         {
             ImGui.PushTextWrapPos(0f);
@@ -208,4 +240,5 @@ public sealed partial class Plugin
         ImGui.Separator();
         return changed;
     }
+
 }

@@ -228,7 +228,8 @@ public sealed partial class Plugin
         if (busy) ImGui.EndDisabled();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
             Ui.Tip("Saves the picture before Lightwarden's tonemap as a 16-bit float EXR: linear light, nothing clipped, for grading "
-                + "elsewhere. No depth of field, lens, grade or UI.\nCost: none until pressed; a short hitch while it's copied.");
+                + "elsewhere. Lightwarden Light and the pre-tonemap bloom, diffusion and halation are in it; depth of field, lens, "
+                + "grade and UI aren't.\nCost: none until pressed; a short hitch while it's copied.");
         ImGui.SameLine();
         if (ImGui.Button("Choose folder##exr"))
         {

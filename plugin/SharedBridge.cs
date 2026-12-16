@@ -172,7 +172,7 @@ internal sealed unsafe class SharedBridge : IDisposable
         *(float*)(shadowPtr + MainLayout.Settings.GiEffects) = Math.Clamp(giEffects, 0f, 8f);
         *(float*)(shadowPtr + MainLayout.Settings.GiGlow) = Math.Clamp(giGlow, 0f, 16f);
         *(float*)(shadowPtr + MainLayout.Settings.GiFalloff) = Math.Clamp(giFalloff, 0.5f, 3f);
-        *(float*)(shadowPtr + MainLayout.Settings.FreedWaterGame1220) = 2000f;
+        *(float*)(shadowPtr + MainLayout.Settings.CharFill) = float.IsFinite(CharFill) && CharFill >= 0f && CharFill <= 4f ? CharFill : -1f;
         *(float*)(shadowPtr + MainLayout.Settings.WaterHaze) = Math.Clamp(waterHaze, 0f, 4f);
         *(uint*)(shadowPtr + MainLayout.Settings.SceneDebug) = sceneDebug <= 5 ? sceneDebug : 0u;
         *(float*)(shadowPtr + MainLayout.Settings.GiGlowShadows) = Math.Clamp(giGlowShadows, 0f, 1f);
@@ -193,7 +193,8 @@ internal sealed unsafe class SharedBridge : IDisposable
         *(float*)(shadowPtr + MainLayout.Settings.LampContactStrength) = float.IsFinite(lampContactStrength) ? Math.Clamp(lampContactStrength, 0f, 1f) : 0.9f;
         *(float*)(shadowPtr + MainLayout.Settings.LampContactThickness) = float.IsFinite(lampContactThickness) ? Math.Clamp(lampContactThickness, 0.01f, 2f) : 0.15f;
         *(float*)(shadowPtr + MainLayout.Settings.LampContactMax) = float.IsFinite(lampContactMax) ? Math.Clamp(lampContactMax, 1f, 500f) : 30f;
-        for (var o = MainLayout.Settings.LampReserved; o < MainLayout.Settings.LampReserved + 12; o += 4) *(uint*)(shadowPtr + o) = 0u;
+        *(float*)(shadowPtr + MainLayout.Settings.SceneAmbient) = float.IsFinite(SceneAmbient) && SceneAmbient > 0f && SceneAmbient < 1000f ? SceneAmbient : 0f;
+        for (var o = MainLayout.Settings.LampReserved; o < MainLayout.Settings.LampReserved + 8; o += 4) *(uint*)(shadowPtr + o) = 0u;
         *(uint*)(shadowPtr + MainLayout.Settings.CapsuleFlags) = capsuleFlags & 3u;
         *(float*)(shadowPtr + MainLayout.Settings.CapsuleStrength) = float.IsFinite(capsuleStrength) ? Math.Clamp(capsuleStrength, 0f, 2f) : 1f;
         *(float*)(shadowPtr + MainLayout.Settings.CapsuleChars) = float.IsFinite(capsuleChars) ? Math.Clamp(capsuleChars, 0f, 1f) : 0.6f;
@@ -269,7 +270,7 @@ internal sealed unsafe class SharedBridge : IDisposable
         *(float*)(shadowPtr + MainLayout.Settings.ContactShare) = ContactShare > 0f ? R(ContactShare, 0.001f, 0.05f, 0f) : 0f;
         *(float*)(shadowPtr + MainLayout.Settings.LampContactShare) = LampContactShare > 0f ? R(LampContactShare, 0.001f, 0.05f, 0f) : 0f;
         *(uint*)(shadowPtr + MainLayout.Settings.NoiseFlags) = NoiseFlags & 0x00FFFF07u;
-        *(uint*)(shadowPtr + MainLayout.Settings.ProfFlags) = profFlags & 3u;
+        *(uint*)(shadowPtr + MainLayout.Settings.ProfFlags) = profFlags & 7u;
         *(uint*)(shadowPtr + MainLayout.Settings.PlanarFlags) = planarFlags;
         *(uint*)(shadowPtr + MainLayout.Settings.WaterFlags) = waterFlags & 0xFFFFFF01u;
         var nf = lampFades == null ? 0 : Math.Clamp(lampFadeCount, 0, Math.Min(16, lampFades.Length));
@@ -364,6 +365,10 @@ internal sealed unsafe class SharedBridge : IDisposable
     public uint TransCopied => Volatile.Read(ref *(uint*)(shadowPtr + MainLayout.Settings.TransCopied));
     /// <summary>Bit 0: the add-on's passes follow the scene's size inside the game's buffers (DLSS and FSR upscaling).</summary>
     public uint SceneFlags;
+    /// <summary>(Dec 15) Skin follows the character fill.</summary>
+    public float CharFill = -1f;
+    /// <summary>(Dec 15) ... and the game's live ambient strength at the last scene.</summary>
+    public float SceneAmbient;
     /// <summary>The scene's size as the game's G-buffer pass drew it.</summary>
     public uint SceneSeen => Volatile.Read(ref *(uint*)(shadowPtr + MainLayout.Settings.SceneSeen));
     /// <summary>Add-on 0.49: the game's character map size (texels) last frame, 0 none.</summary>

@@ -130,8 +130,18 @@ public sealed partial class Plugin
         if (config.CpuMeter && b.AddonMinor >= 70)
         {
             var st = b.CpuStatus;
-            if ((st & 64u) != 0) r.CpuMs = b.CpuMs;
+            if ((st & 64u) != 0)
+            {
+                r.CpuMs = b.CpuMs;
+                var rm = b.CpuMsRender;
+                if (rm >= 0f) r.CpuRenderMs = rm;
+            }
             if ((st & 4u) != 0) r.GpuLoad = b.GpuLoad;
+            if ((st & 64u) != 0)
+            {
+                r.Handler = new double[CpuHandlerNames.Length];
+                for (var i = 0; i < r.Handler.Length; i++) r.Handler[i] = b.HandlerMs(i);
+            }
         }
         return r;
     }
@@ -228,7 +238,7 @@ public sealed partial class Plugin
         sb.AppendLine("Frame time: the plugin's own clock between two frame updates (the whole frame: the game's passes, Lightwarden's and ReShade's).");
         sb.AppendLine("Settings after the sweep: " + (same ? "the same as before it, field for field (checked)." : "NOT the same as before; the last section is them now."));
         sb.AppendLine();
-        sb.Append(CostSweep.Text(res, GpuMeterNames));
+        sb.Append(CostSweep.Text(res, GpuMeterNames, CpuHandlerNames));
         sb.AppendLine();
         sb.AppendLine("== Left out of the sweep on purpose ==");
         foreach (var (name, why) in SweepOptions.LeftOut) sb.AppendLine($"{name}: {why}");

@@ -98,7 +98,7 @@ public sealed partial class Plugin
         Ui.Heading("Falling rain");
         changed |= Ui.Checkbox("Our own falling rain (in the place of the game's)##rainfall", ref c.RainFall);
         if (ImGui.IsItemHovered()) Ui.Tip("Lightwarden's own rain: thin lit streaks, none under roofs, with splashes near you. Needs Lightwarden's "
-            + "fog.\nCost: about 0.15-0.4 ms at 80,000 drops.");
+            + "fog.\nCost: Medium while it rains, at 80,000 drops.");
         if (!c.RainFall) return changed;
         ImGui.Indent();
         var st = RainFallStatusText(p, c);
@@ -130,20 +130,19 @@ public sealed partial class Plugin
         if (ImGui.IsItemHovered()) Ui.Tip("How far the drops reach (they fade over the last third). Past 30 m roofs can't shelter them. A larger reach "
             + "spreads the same drops thinner.");
         changed |= Ui.SliderInt("Most drops##rainfall", ref c.RainFallCap, 5000, 400000);
-        if (ImGui.IsItemHovered()) Ui.Tip("The cap on the drops drawn. 80,000 to start. Cost: the GPU time goes with the drops drawn "
-            + "(estimated 0.15 to 0.4 ms at 80,000; not measured yet).");
+        if (ImGui.IsItemHovered()) Ui.Tip("The cap on the drops drawn. 80,000 to start. Cost: grows with the drops drawn; "
+            + "Medium at 80,000.");
         changed |= Ui.Checkbox("Rings start where these drops land##rainfall", ref c.RainFallRings);
         if (ImGui.IsItemHovered()) Ui.Tip("Puddle and water rings start where these drops land instead of at random: none under roofs, more in heavier "
-            + "rain.\nCost: under 0.05 ms (estimated). Needs add-on 1.145.");
+            + "rain.\nCost: Almost free (an estimate).");
         changed |= Ui.Checkbox("Drops end on characters and other things on screen##rainfall", ref c.RainFallLand);
-        if (ImGui.IsItemHovered()) Ui.Tip("Drops within 10 m end on characters and other things on screen with a small splash.\nCost: under 0.1 ms (estimated). "
-            + "Needs add-on 1.145.");
+        if (ImGui.IsItemHovered()) Ui.Tip("Drops within 10 m end on characters and other things on screen with a small splash.\nCost: Almost free (an estimate).");
         var oldDrips = p.AddonMinorNow < RainDripsAddonMinor;
         if (oldDrips) ImGui.BeginDisabled();
         changed |= Ui.Checkbox("Drips from roof edges and awnings##rainfall", ref c.RainFallDrips);
         if (oldDrips) ImGui.EndDisabled();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Rows of heavier drips from roof, awning and bridge edges within 12 m, in steady rain or heavier. Check the edges with "
-            + "the test view below.\nCost: under 0.1 ms (estimated). Needs add-on 1.151.");
+            + "the test view below.\nCost: Almost free (an estimate).");
         if (c.RainFallDrips)
         {
             ImGui.Indent();

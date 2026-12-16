@@ -30,7 +30,8 @@ internal static class PresetFields
         var m = new Dictionary<string, Kind>(StringComparer.Ordinal);
         void Add(Kind k, params string[] names) { foreach (var n in names) m[n] = k; }
         Add(Kind.Perf,
-            "CharaBudget", "CharaBudgetMirror", "CharaBudgetScenes", "CharaBudgetThick", "FarMemory", "FlarePhysMaxLamps",
+            "CharaBudget", "CharaBudgetBySize", "CharaBudgetMinSize", "CharaBudgetMirror", "CharaBudgetScenes", "CharaBudgetThick", "FarMemory",
+            "FlarePhysMaxLamps",
             "GiLampsCharaMapLamps", "GiLampsCharaMapSize", "GiLampsPeakCap", "LampGameMapBudget", "LampGameMapScale",
             "LampGameMaps", "LampLiftGposeCap", "LampMapByShare", "LampMapNearest", "LampShadowCount", "LampSharperMaps",
             "LampSoftNearest", "PlanarMemory", "RainFallCap", "SnowFallCap", "SnowFallLandCap", "PlanarMemorySeconds", "PlanarMinSize", "ShadowMapFit", "ShadowMapGposeLamps",
@@ -80,6 +81,8 @@ internal static class PresetFields
     {
             ["BetterNoiseCompare"] = "Compare (left half: today's noise)",
             ["CharaBudget"] = "Characters drawn in full",
+            ["CharaBudgetBySize"] = "Leave out characters small on screen",
+            ["CharaBudgetMinSize"] = "Smallest on screen",
             ["CharaBudgetMirror"] = "Leave the others out of the water's mirror too",
             ["CharaBudgetScenes"] = "Also in cutscenes and GPose",
             ["CloudsCirrusCompare"] = "Compare: left half the old layer",

@@ -37,7 +37,11 @@ public sealed class SweepReading
     public double GpuTotal = double.NaN;
     public double[] Gpu = Array.Empty<double>();
     public double CpuMs = double.NaN;
+    public double CpuRenderMs = double.NaN;
     public double GpuLoad = double.NaN;
+    public bool CpuSeqKnown;
+    public uint CpuSeq;
+    public double[] Handler = Array.Empty<double>();
 }
 
 /// <summary>The timings and limits; the defaults are the plugin's.</summary>
@@ -134,6 +138,8 @@ public sealed class SweepWindow
     public int Remeasured;
     public double Se = double.NaN;
     public SweepReading? Reading;
+    public bool CpuSeqAtStartKnown;
+    public uint CpuSeqAtStart;
 }
 
 /// <summary>A row's result.</summary>
@@ -151,6 +157,7 @@ public sealed class SweepRowResult
     public double CostSe = double.NaN;
     public double SettleMs;
     public SweepReading? ReadBefore, ReadTest, ReadAfter;
+    public int FreshBefore = -1, FreshTest = -1, FreshAfter = -1;
 }
 
 public sealed class SweepResult
@@ -272,7 +279,10 @@ public sealed class CostSweep
 
     private void BeginWindow()
     {
-        windows.Add(new SweepWindow { Row = step % 2 == 1 ? (step - 1) / 2 : -1 });
+        var wn = new SweepWindow { Row = step % 2 == 1 ? (step - 1) / 2 : -1 };
+        var r0 = SafeRead();
+        if (r0 != null && r0.CpuSeqKnown) { wn.CpuSeqAtStartKnown = true; wn.CpuSeqAtStart = r0.CpuSeq; }
+        windows.Add(wn);
         windowStart = clock;
         lastBlockEnd = clock;
         nextCheck = clock + Timing.BlockMs;
@@ -377,6 +387,11 @@ public sealed class CostSweep
         }
     }
 
+    /// <summary>(Dec 14) The window's CPU reading came from an add-on window that began after the change.</summary>
+    public static int CpuFresh(SweepWindow w) =>
+        !w.CpuSeqAtStartKnown || w.Reading == null || !w.Reading.CpuSeqKnown || double.IsNaN(w.Reading.CpuMs) ? -1
+        : unchecked(w.Reading.CpuSeq - w.CpuSeqAtStart) >= 2u ? 1 : 0;
+
     private SweepReading? SafeRead()
     {
         try { return read(); } catch { return null; }
@@ -470,6 +485,7 @@ public sealed class CostSweep
                 Row = plan[r], How = hows[r], Settled = t.Settled, BaselinesSettled = b0.Settled && b1.Settled,
                 Before = b0.Median, Test = t.Median, After = b1.Median, SettleMs = t.SettleMs,
                 ReadBefore = b0.Reading, ReadTest = t.Reading, ReadAfter = b1.Reading,
+                FreshBefore = CpuFresh(b0), FreshTest = CpuFresh(t), FreshAfter = CpuFresh(b1),
             };
             if (t.Settled && !double.IsNaN(b0.Median) && !double.IsNaN(b1.Median))
             {
@@ -543,7 +559,7 @@ public sealed class CostSweep
     }
 
     /// <summary>The tables in plain text, with the second opinion and the rows that didn't settle.</summary>
-    public static string Text(SweepResult r, IReadOnlyList<string> gpuNames)
+    public static string Text(SweepResult r, IReadOnlyList<string> gpuNames, IReadOnlyList<string>? handlerNames = null)
     {
         var inv = CultureInfo.InvariantCulture;
         var sb = new StringBuilder();
@@ -598,14 +614,34 @@ public sealed class CostSweep
         sb.AppendLine("Lightwarden's GPU time (its timestamps, about a second's average) and its CPU time in the hooks a frame, read at the end of "
             + "each window: before / off / after. Then the features whose GPU time changed most with the option off (before -> off). These "
             + "leave out what an option changes in the game's own passes, and passes overlap on the GPU: the frame time above is the measure.");
+        sb.AppendLine("(Dec 14) CPU: all threads' time in Lightwarden's handlers, then the drawing thread's part of it (the game's draws "
+            + "wait on that thread). A reading marked ~ came from a window of the add-on's that began before the change (its numbers are "
+            + "partly the other state's). Handler time is wall time: waiting inside a handler (the GPU behind, a lock) counts too. Where "
+            + "the CPU time changed by 1 ms or more between two fresh readings, the handlers that changed most follow it.");
         foreach (var x in r.Rows)
         {
             if (x.ReadTest == null && x.ReadBefore == null) continue;
             var line = new StringBuilder();
             line.Append(Cut(x.Row.Name, 62)).Append(": GPU ").Append(Ms(x.ReadBefore?.GpuTotal ?? double.NaN)).Append(" / ")
                 .Append(Ms(x.ReadTest?.GpuTotal ?? double.NaN)).Append(" / ").Append(Ms(x.ReadAfter?.GpuTotal ?? double.NaN))
-                .Append(" ms; CPU ").Append(Ms(x.ReadBefore?.CpuMs ?? double.NaN)).Append(" / ").Append(Ms(x.ReadTest?.CpuMs ?? double.NaN))
-                .Append(" / ").Append(Ms(x.ReadAfter?.CpuMs ?? double.NaN)).Append(" ms");
+                .Append(" ms; CPU ").Append(CpuMark(x.ReadBefore, x.FreshBefore)).Append(" / ").Append(CpuMark(x.ReadTest, x.FreshTest))
+                .Append(" / ").Append(CpuMark(x.ReadAfter, x.FreshAfter)).Append(" ms");
+            if (!double.IsNaN(x.ReadBefore?.CpuRenderMs ?? double.NaN) || !double.IsNaN(x.ReadTest?.CpuRenderMs ?? double.NaN))
+                line.Append(" (drawing thread ").Append(CpuRenderMark(x.ReadBefore, x.FreshBefore)).Append(" / ")
+                    .Append(CpuRenderMark(x.ReadTest, x.FreshTest)).Append(" / ").Append(CpuRenderMark(x.ReadAfter, x.FreshAfter)).Append(')');
+            if (handlerNames != null && x.ReadBefore != null && x.ReadTest != null && x.FreshBefore == 1 && x.FreshTest == 1 &&
+                Math.Abs(x.ReadBefore.CpuMs - x.ReadTest.CpuMs) >= 1.0)
+            {
+                var hd = new List<(string, double, double)>();
+                var hn = Math.Min(Math.Min(x.ReadBefore.Handler.Length, x.ReadTest.Handler.Length), handlerNames.Count);
+                for (var i = 0; i < hn; i++)
+                {
+                    var a = Clean(x.ReadBefore.Handler[i]); var b = Clean(x.ReadTest.Handler[i]);
+                    if (Math.Abs(a - b) >= 0.1) hd.Add((handlerNames[i], a, b));
+                }
+                foreach (var (name, a, b) in hd.OrderByDescending(d => Math.Abs(d.Item2 - d.Item3)).Take(3))
+                    line.Append("; CPU ").Append(name).Append(' ').Append(Ms(a)).Append(" -> ").Append(Ms(b));
+            }
             if (x.ReadBefore != null && x.ReadTest != null)
             {
                 var diffs = new List<(string, double, double)>();
@@ -627,5 +663,9 @@ public sealed class CostSweep
     }
 
     private static double Clean(double v) => double.IsNaN(v) || v < 0 ? 0 : v;
+    private static string CpuRenderMark(SweepReading? x, int fresh) =>
+        x == null || double.IsNaN(x.CpuRenderMs) ? Ms(double.NaN) : (fresh == 0 ? "~" : "") + Ms(x.CpuRenderMs);
+    private static string CpuMark(SweepReading? x, int fresh) =>
+        x == null || double.IsNaN(x.CpuMs) ? Ms(double.NaN) : (fresh == 0 ? "~" : "") + Ms(x.CpuMs);
     private static string Cut(string s, int n) => s.Length <= n ? s : s.Substring(0, n - 1) + "~";
 }
