@@ -35,19 +35,22 @@ public sealed partial class Plugin
                         changed = true;
                     }
                     if (ImGui.IsItemHovered())
-                        Ui.Tip(l == Quality.Ultra ? "Everything, as the look was made." : "Sets every row below to " + Quality.LevelNames[l]
-                            + " (a row without that level takes the next one up).");
+                        Ui.Tip(l == Quality.Ultra ? "The full look, with nothing left out." : "Puts every row below at " + Quality.LevelNames[l]
+                            + ". A row that has no such level takes the next one up.");
                 }
                 ImGui.EndCombo();
             }
             if (ImGui.IsItemHovered())
-                Ui.Tip("Sets every row below at once. Ultra is the look as it was made; each level down leaves more out and runs faster. "
-                    + "Custom: the rows differ.\nCost: Ultra the most, Low the least.");
+                Ui.Tip("Sets every row below at once. Ultra is the full look; each step down trades some detail for frame rate. "
+                    + "Custom means the rows are at different levels.\nCost: Ultra is the heaviest, Low the lightest. How much a step saves "
+                    + "depends on the scene: most in crowds, in rain and at night.");
             changed |= DrawSimpleRenderSize(p, c);
+            var anyCustom = false;
             foreach (var r in Quality.Rows)
             {
                 int shown;
                 lock (p.settingsLock) shown = Quality.Shown(r, c, c.QualityPicked, c.QualityLook);
+                anyCustom |= shown == Quality.Custom;
                 ImGui.SetNextItemWidth(SimpleWidth);
                 if (Ui.BeginCombo(r.Label + "##simplerow" + r.Key, r.Name(shown)))
                 {
@@ -59,14 +62,23 @@ public sealed partial class Plugin
                             lock (p.settingsLock) Quality.Pick(r, l, c, c.QualityPicked, c.QualityLook);
                             changed = true;
                         }
-                        if (ImGui.IsItemHovered()) Ui.Tip(l == Quality.Ultra ? "Everything, as the look has it." : r.What[l]);
+                        if (ImGui.IsItemHovered()) Ui.Tip(l == Quality.Ultra ? "The full look for this row, with nothing left out." : r.What[l]);
                     }
                     ImGui.EndCombo();
                 }
                 if (ImGui.IsItemHovered())
                     Ui.Tip(r.Tip + (shown == Quality.Custom
-                        ? "\nCustom: its settings were changed by hand in the full tabs. Pick a level to set them again."
+                        ? "\nCustom: its settings no longer match the level (changed by hand in the other tabs, or the level itself changed "
+                          + "in an update). Pick a level to apply it again."
                         : shown == Quality.Ultra ? "" : "\nNow: " + r.What[shown]));
+            }
+
+            if (anyCustom)
+            {
+                ImGui.PushTextWrapPos(0f);
+                ImGui.TextDisabled("Custom: a row's settings no longer match its level (changed by hand, or the level itself changed in an "
+                    + "update). Your settings are kept; pick a level to use it again.");
+                ImGui.PopTextWrapPos();
             }
 
             Ui.Heading("Choices");
@@ -74,16 +86,16 @@ public sealed partial class Plugin
             ImGui.SetNextItemWidth(SimpleWidth);
             if (Ui.Combo("Cloud shapes##simple", ref shapes, new[] { "Classic", "Nubis" }, 2)) { c.CloudsShapesNubis = shapes == 1; changed = true; }
             if (ImGui.IsItemHovered())
-                Ui.Tip("How Lightwarden's clouds are shaped. Classic: the first shapes. Nubis: rounder, more built-up shapes.\nCost: about the same.");
+                Ui.Tip("The shape of Lightwarden's clouds. Classic is the original look; Nubis builds rounder, taller clouds.\nCost: about the same either way.");
             DrawSimpleStyle(p, c);
-            SimpleFxSwitch(p, FxMotion, "Motion blur", "Fast movement blurs the way a film camera's shutter does.\nCost: one pass over the picture.");
-            SimpleFxSwitch(p, FxLensFlare, "Lens flare", "Bright lights make flares and ghosts in the lens.\nCost: small.");
+            SimpleFxSwitch(p, FxMotion, "Motion blur", "Fast movement blurs the way it does on film.\nCost: Low (one pass over the picture).");
+            SimpleFxSwitch(p, FxLensFlare, "Lens flare", "Bright lights leave flares and ghost reflections, as in a real camera lens.\nCost: Low.");
             SimpleFxValue(p, FxLens, "LensDirt", "Lens dirt");
             SimpleGrainSwitch(p);
             if (p.fx.Get(FxLens) is { Loaded: true } lens && lens.FindUni("LensDirtLook") != null)
                 WarnText("Your Lightwarden_Lens.fx is older than 1.7.0: copy the new one and Lightwarden_LensDirt.png from the zip's game folder.");
             changed |= Ui.Checkbox("Foot IK##simple", ref c.FootIk);
-            if (ImGui.IsItemHovered()) Ui.Tip("Your character's feet follow slopes and steps while standing.\nCost: a little CPU time.");
+            if (ImGui.IsItemHovered()) Ui.Tip("Your character's feet settle onto slopes and steps while standing.\nCost: Almost free (a little CPU time).");
 
             Ui.Heading("Screen");
             changed |= DrawHdr(p, c);
@@ -99,12 +111,12 @@ public sealed partial class Plugin
             }
             ImGui.EndDisabled();
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-                Ui.Tip("Loads the look Lightwarden ships with (\"Default\"). It shows what will change first, and Undo above takes it back. "
-                    + "Your quality levels stay as you set them.");
+                Ui.Tip("Loads the look Lightwarden ships with (\"Default\"). You see what will change before it does, and Undo above takes it "
+                    + "back. Your quality levels stay as they are.");
             ImGui.SameLine();
             changed |= Ui.Checkbox("Show all settings##simple", ref c.ShowAllSettings);
             if (ImGui.IsItemHovered())
-                Ui.Tip("On (the default): every setting, in tabs, with this page as one of them. Off: only this page.\nCost: none.");
+                Ui.Tip("On: every setting, in tabs, with this page as one of them. Off: only this page.\nCost: none.");
             return changed;
         }
 
@@ -122,8 +134,9 @@ public sealed partial class Plugin
                 changed = true;
             }
             if (ImGui.IsItemHovered())
-                Ui.Tip("NVIDIA DLSS for NVIDIA RTX cards; AMD FSR for any card (Lightwarden runs AMD's newer FSR). Pick the same one in "
-                    + "the game (System Configuration > Graphics Settings > Graphics Upscaling).\nCost: see the render size.");
+                Ui.Tip("Which upscaler makes the final picture: NVIDIA DLSS (RTX cards) or AMD FSR (any card; Lightwarden uses AMD's newer "
+                    + "version). Pick the same one in the game's System Configuration > Graphics Settings > Graphics Upscaling.\n"
+                    + "Cost: depends on the render size below.");
             var need = GameUpscalerNote(p, c, up);
             if (need.Length > 0) NoteText(need);
             if (up == 0) return changed;
@@ -139,8 +152,8 @@ public sealed partial class Plugin
                     ImGui.EndCombo();
                 }
                 if (ImGui.IsItemHovered())
-                    Ui.Tip("The size the game draws at before AMD FSR makes the full picture. The largest lever on speed.\n"
-                        + "Cost: smaller is faster and softer.");
+                    Ui.Tip("How large the game draws the scene before AMD FSR scales it to your screen. The biggest single lever on frame "
+                        + "rate.\nCost: smaller is faster but softer.");
                 ImGui.PushTextWrapPos(0f); ImGui.TextDisabled("FSR now: " + FsrText(p) + "."); ImGui.PopTextWrapPos();
                 return changed;
             }
@@ -165,8 +178,9 @@ public sealed partial class Plugin
             }
             ImGui.EndDisabled();
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-                Ui.Tip("The size the game draws at before NVIDIA DLSS makes the full picture: the biggest lever on speed. Needs an RTX "
-                    + "card and DLSS picked in the game. Ultra Performance is for 4K and up. The first pick counts from the next game start.\nCost: smaller is faster and softer.");
+                Ui.Tip("How large the game draws the scene before NVIDIA DLSS scales it to your screen. It needs an RTX card with DLSS picked "
+                    + "in the game, and Ultra Performance is meant for 4K and up. Your first pick takes effect at the next game start.\n"
+                    + "Cost: smaller is faster but softer.");
             if (old) ImGui.TextDisabled($"Render size needs the ReShade add-on 1.163 (this one is {AddonVer(p.AddonMinorNow)}).");
             else if (c.DlssControls) { ImGui.PushTextWrapPos(0f); ImGui.TextDisabled("Render size now: " + DlssControlsText(p) + "."); ImGui.PopTextWrapPos(); }
             return changed;
@@ -238,8 +252,8 @@ public sealed partial class Plugin
             }
             ImGui.EndDisabled();
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-                Ui.Tip("A fine film grain over the picture. Off sets it to 0; on brings back the last amount you set (Lightwarden Finish's own tab has the slider)."
-                    + "\nCost: none." + (have ? "" : "\nNot available now: ReShade isn't answering, or Lightwarden Finish isn't loaded in ReShade."));
+                Ui.Tip("A fine film grain over the picture. Turning it back on restores the last amount you set (the slider is under Picture > Finish)."
+                    + "\nCost: Almost free." + (have ? "" : "\nNot available now: ReShade isn't answering, or Lightwarden Finish isn't loaded in ReShade."));
         }
 
         /// <summary>One of Lightwarden's ReShade effects, on or off (its first switch, as its own tab has it).</summary>

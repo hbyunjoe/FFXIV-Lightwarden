@@ -44,8 +44,8 @@ public sealed partial class Plugin
         if (old) ImGui.BeginDisabled();
         changed |= Ui.Checkbox("Sun and moon through gaps in the clouds##sunmoongaps", ref c.SunMoonGaps);
         if (old) ImGui.EndDisabled();
-        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("The sun and moon keep a clear sky's brightness, covered only by the clouds actually in front of them.\nCost: well "
-            + "under 0.1 ms.");
+        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("The sun and moon keep a clear sky's brightness, covered only by the clouds actually in front of them.\nCost: Almost fre"
+            + "e.");
         if (c.SunMoonGaps)
         {
             ImGui.Indent();

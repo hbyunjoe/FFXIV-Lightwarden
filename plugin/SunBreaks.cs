@@ -169,8 +169,8 @@ public sealed partial class Plugin
             if (oldF) ImGui.BeginDisabled();
             changed |= Ui.Checkbox("Shadows follow the clouds##sunbreaks", ref c.CloudShadowsFollow);
             if (oldF) ImGui.EndDisabled();
-            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Shadows go soft under our clouds and crisp in a break or open sky, in any weather. Needs \"Soft shadows\" and add-on "
-                + "1.150.\nCost: a few hundredths of a ms (estimated).");
+            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Shadows go soft under our clouds and crisp in a break or open sky, in any weather. Needs \"Soft shadows\""
+                + ".\nCost: Almost free (an estimate).");
             if (c.CloudShadowsFollow)
             {
                 ImGui.Indent();
@@ -205,7 +205,7 @@ public sealed partial class Plugin
             changed |= Ui.Checkbox("God rays out of the breaks##godrays", ref c.GodRays);
             if (oldR) ImGui.EndDisabled();
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Beams of sunlight in the fog through the breaks in our clouds; on fair days, darker air under stray clouds. Needs "
-                + "Lightwarden's fog and add-on 1.152.\nCost: under 0.05 ms (estimated).");
+                + "Lightwarden's fog.\nCost: Almost free (an estimate).");
             if (c.GodRays)
             {
                 ImGui.Indent();

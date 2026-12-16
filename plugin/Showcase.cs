@@ -63,7 +63,7 @@ public sealed partial class Plugin
             if (!p.GameOwnNow && was) p.gameOwnBackSince = DateTime.UtcNow;
         }
         if (ImGui.IsItemHovered()) Ui.Tip("For before-and-after shots: the whole picture is the game's own, with every Lightwarden pass and ReShade effect off. "
-            + "Untick and it's back at once.\nCost: none. Needs add-on 1.147.");
+            + "Untick and it's back at once.\nCost: none.");
         ImGui.SameLine();
         changed |= FxKeyRow("Key##gameown", ref c.GameOwnKey, ref c.GameOwnKeyMods,
             "The key for \"The game's own picture\", unset at first. It works with no window open. Pick the modifiers that must be held "

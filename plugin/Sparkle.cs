@@ -195,8 +195,8 @@ public sealed partial class Plugin
         var changed = false;
         Ui.Heading("Sparkle on snow and sand");
         changed |= Ui.Checkbox("Sparkle on snow and sand##spark", ref c.Sparkle);
-        if (ImGui.IsItemHovered()) Ui.Tip("Pin-point glints on sunlit snow and sand, fixed in the world, merging into a sheen far off.\nCost: about 0.6 ms where "
-            + "it shows (up to 1.2).");
+        if (ImGui.IsItemHovered()) Ui.Tip("Pin-point glints on sunlit snow and sand, fixed in the world, merging into a sheen far off.\nCost: Medium where "
+            + "it shows, up to Heavy.");
         if (!c.Sparkle) return changed;
         ImGui.Indent();
         ImGui.SetNextItemWidth(220);
@@ -227,7 +227,7 @@ public sealed partial class Plugin
         {
             changed |= Ui.Checkbox("Marks without a second draw##spark", ref c.SparkleTag);
             if (ImGui.IsItemHovered()) Ui.Tip("Marks the ground as the game draws it, instead of drawing it again. A few surfaces (grass-like ones) can lose "
-                + "their sparkle.\nCost: saves up to about 0.1 ms.");
+                + "their sparkle.\nCost: none; saves a little time.");
             if (c.SparkleTag && p.AddonMinorNow != 0 && p.AddonMinorNow < SparkleTagAddonMinor)
                 ImGui.TextDisabled($"Needs the ReShade add-on 1.191 (installed: {AddonVer(p.AddonMinorNow)}): the marks are drawn the older way.");
         }
@@ -303,7 +303,7 @@ public sealed partial class Plugin
     private static bool DrawStepRipples(Plugin p, Configuration c)
     {
         var changed = Ui.Checkbox("Steps ripple the puddles##wet", ref c.StepRipples);
-        if (ImGui.IsItemHovered()) Ui.Tip("Rings spread in puddles where you and nearby characters step. Needs add-on 1.82.\nCost: nothing measurable.");
+        if (ImGui.IsItemHovered()) Ui.Tip("Rings spread in puddles where you and nearby characters step.\nCost: nothing measurable.");
         if (c.StepRipples)
         {
             ImGui.Indent();

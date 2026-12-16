@@ -43,8 +43,7 @@ public sealed partial class Plugin
     {
         var changed = false;
         changed |= Ui.Checkbox("The game's snowflakes: my size and amount##gamesnow", ref c.GameSnow);
-        if (ImGui.IsItemHovered()) Ui.Tip("The game's own snowflakes at your size and amount; everything else about them stays the game's.\nCost: none for size. "
-            + "Needs add-on 1.140.");
+        if (ImGui.IsItemHovered()) Ui.Tip("The game's own snowflakes at your size and amount; everything else about them stays the game's.\nCost: none for size.");
         if (c.GameSnow)
         {
             ImGui.Indent();
@@ -52,7 +51,7 @@ public sealed partial class Plugin
             changed |= Ui.SliderFloat("The game's snowflakes: size##gamesnow", ref c.GameSnowSize, 0.2f, 1.5f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("Flake size, 1 the game's. It moves in whole-pixel steps.\nCost: none.");
             changed |= Ui.SliderFloat("The game's snowflakes: amount##gamesnow", ref c.GameSnowAmount, 1f, 3f, "%.2f");
-            if (ImGui.IsItemHovered()) Ui.Tip("Above 1, the game's snow is drawn again for more flakes.\nCost: well under 0.1 ms a step (estimated). Not tried in "
+            if (ImGui.IsItemHovered()) Ui.Tip("Above 1, the game's snow is drawn again for more flakes.\nCost: Almost free a step (an estimate). Not tried in "
                 + "game yet.");
             if (ImGui.SmallButton("Reset##gamesnow")) { c.GameSnowSize = Defaults.GameSnowSize; c.GameSnowAmount = Defaults.GameSnowAmount; changed = true; }
             ImGui.Unindent();
@@ -126,7 +125,7 @@ public sealed partial class Plugin
         Ui.Heading("Falling snow");
         changed |= Ui.Checkbox("Our own falling snow (in the place of the game's)##snowfall", ref c.SnowFall);
         if (ImGui.IsItemHovered()) Ui.Tip("Lightwarden's own snowflakes in the game's snow weathers: they fall, sway and drift with the wind, none under "
-            + "roofs.\nCost: about 0.15-0.3 ms at 50,000 (estimated). Needs Lightwarden's fog and add-on 1.141.");
+            + "roofs.\nCost: Low at 50,000 flakes (an estimate). Needs Lightwarden's fog.");
         if (!c.SnowFall) return changed;
         ImGui.Indent();
         var st = SnowFallStatusText(p, c);
@@ -151,11 +150,10 @@ public sealed partial class Plugin
         if (ImGui.IsItemHovered()) Ui.Tip("How far the flakes reach (they fade over the last third). Past 30 m roofs can't shelter them. A larger reach "
             + "spreads the same flakes thinner.");
         changed |= Ui.SliderInt("Most flakes##snowfall", ref c.SnowFallCap, 5000, 200000);
-        if (ImGui.IsItemHovered()) Ui.Tip("The cap on the flakes drawn. 50,000 to start. Cost: the GPU time goes with the flakes drawn "
-            + "(estimated 0.15 to 0.3 ms at 50,000; not measured yet).");
+        if (ImGui.IsItemHovered()) Ui.Tip("The cap on the flakes drawn. 50,000 to start. Cost: grows with the flakes drawn; "
+            + "Low at 50,000 (an estimate).");
         changed |= Ui.Checkbox("Flakes land, stick and melt##snowfall", ref c.SnowFallLand);
-        if (ImGui.IsItemHovered()) Ui.Tip("Flakes within 10 m land on surfaces you can see, lie flat and melt away.\nCost: about 0.03-0.08 ms (estimated). Needs "
-            + "add-on 1.143.");
+        if (ImGui.IsItemHovered()) Ui.Tip("Flakes within 10 m land on surfaces you can see, lie flat and melt away.\nCost: Almost free (an estimate).");
         if (c.SnowFallLand)
         {
             ImGui.Indent();
