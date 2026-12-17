@@ -102,9 +102,9 @@ Lightwarden has three parts that talk to each other while the game runs: a ReSha
 
 ## Performance
 
-As I've mentioned above, Lightwarden is a heavy graphics mod. And because it works after the draw calls and doesn't have access to the underlying engine, it does a lot of duplicate work so it is relatively expensive for what it does. It adds a lot of rendering work on top of the game, and it was built and tuned on an RTX 4090 at 3440×1440 with a goal of 30 fps (FFXIV is my GTA VI). Realistically I'd say my average fps is 45. Expect a real cost to your frame rate, more so in busy cities (yes, Limsa AFKers render at a beautiful 27 fps) and other heavy scenes like hunt trains. Frametime delta between vanilla and Lightwarden for me is around 10-18ms depending on scene.
+As I've mentioned above, Lightwarden is a heavy graphics mod. And because it works after the draw calls and doesn't have access to the underlying engine, it does a lot of duplicate work so it is relatively expensive for what it does. So I've made significant strides in performance by combining draws and optimizing any math to be had, while individually they are small, I'd say I've gone from 45fps average to 54 fps in recent updates. But keep in mind this is with a 4090 at 3440x1440 at full resolution with DLAA. I have implemented DLSS and FSR upscaling and yes, frame gen is also in the pipeline. It will basically be required once ray tracing is in, I'd imagine.
 
-The plugin opens on one familiar settings page: an overall quality from Low to Ultra (Ultra is my own settings), and the DLSS and FSR support built-in. The other tabs are there if you want to dive much deeper. Limitations: **[LIMITATIONS.md](LIMITATIONS.md#performance-notes)**.
+The plugin has a familiar settings page: an overall quality from Low to Ultra (Ultra is my own settings), and the DLSS and FSR support built-in. The other tabs are there if you want to dive much deeper. Limitations: **[LIMITATIONS.md](LIMITATIONS.md#performance-notes)**.
 
 ## More comparisons
 
