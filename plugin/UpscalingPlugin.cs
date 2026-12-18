@@ -57,12 +57,13 @@ public sealed partial class Plugin
 
     private long gameUpAt;
     private uint gameUpType = 99u, gameUpScale;
+    private uint gameUpThreshold = 99u;
     internal (uint Type, uint Scale) GameUpscaling()
     {
         var now = Environment.TickCount64;
         if (now - gameUpAt < 1000 && gameUpAt != 0) return (gameUpType, gameUpScale);
         gameUpAt = now;
-        gameUpType = 99u; gameUpScale = 0u;
+        gameUpType = 99u; gameUpScale = 0u; gameUpThreshold = 99u;
         try
         {
             var gs = GameSettings;
@@ -70,6 +71,7 @@ public sealed partial class Plugin
             {
                 if (gs.TryGet(Dalamud.Game.Config.SystemConfigOption.GraphicsRezoUpscaleType, out uint u)) gameUpType = u;
                 if (gs.TryGet(Dalamud.Game.Config.SystemConfigOption.GraphicsRezoScale, out uint sc)) gameUpScale = sc;
+                if (gs.TryGet(Dalamud.Game.Config.SystemConfigOption.DynamicRezoThreshold, out uint th)) gameUpThreshold = th;
             }
         }
         catch {   }
@@ -196,8 +198,13 @@ public sealed partial class Plugin
         if (up == 0) return "";
         var (type, scale) = p.GameUpscaling();
         if (type == 99u) return "";
-        if (up == 1 && type != 2u)
+        if (up == 1 && type != 1u)
             return "Set the game's Graphics Upscaling to NVIDIA DLSS too (System Configuration > Graphics Settings).";
+        if (up == 1)
+            return c.DlssSize is > 0 and < 100 && p.gameUpThreshold is > 0u and < 99u
+                ? "Set the game's Frame Rate Threshold to Always, or the render size counts only below that frame rate "
+                  + "(System Configuration > Graphics Settings)."
+                : "";
         if (up != 2) return "";
         if (type != 0u)
             return "Set the game's Graphics Upscaling to AMD FSR too, with Anti-aliasing at TSCMAA + Camera Jitter "
@@ -396,6 +403,7 @@ public sealed partial class Plugin
             else if (!sizeHook) s += "; the size question couldn't be reached (" + Plugin.ReportThisLine + ")";
             else s += "; the game hasn't asked DLSS for a size: it asks only with its own \"Enable dynamic resolution\" on, and renders "
                 + "at full size (DLAA) without";
+            if (c.DlssSize < 100 && p.state == "Not logged in") s += "; the title and character screens are always at full size";
         }
         return s;
     }
