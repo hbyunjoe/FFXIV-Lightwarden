@@ -476,12 +476,13 @@ internal static class PresetCore
         Plan(new Preset { Name = "Lightwarden's defaults", WrittenBy = "" }, cfg, defaults);
 
     /// <summary>A short hash of the look as it is now.</summary>
-    public static string LookHash(object cfg, IReadOnlyDictionary<string, double>? instead = null)
+    public static string LookHash(object cfg, IReadOnlyDictionary<string, double>? instead = null, string? without = null)
     {
         var o = new JObject();
         foreach (var f in Fields(cfg).OrderBy(x => x.Name, StringComparer.Ordinal))
         {
             if (PresetFields.Of(f.Name) != PresetFields.Kind.Look) continue;
+            if (without != null && string.Equals(f.Name, without, StringComparison.Ordinal)) continue;
             var v = f.GetValue(cfg);
             if (instead != null && instead.TryGetValue(f.Name, out var d) && double.IsFinite(d))
                 v = f.FieldType == typeof(bool) ? (object)(d >= 0.5) : f.FieldType == typeof(int) ? (object)(int)Math.Round(d)

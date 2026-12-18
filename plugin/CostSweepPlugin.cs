@@ -15,6 +15,7 @@ public sealed partial class Plugin
     private string sweepHisJson = "";
     private DateTime sweepStarted;
     private uint sweepZone;
+    private string sweepCamera = "";
     private float sweepGpuLoad = float.NaN;
 
     internal bool SweepRunning => sweep?.Running == true;
@@ -130,14 +131,15 @@ public sealed partial class Plugin
         if (config.CpuMeter && b.AddonMinor >= 70)
         {
             var st = b.CpuStatus;
-            if ((st & 64u) != 0)
+            var fresh = (st & 128u) == 0;
+            if ((st & 64u) != 0 && fresh)
             {
                 r.CpuMs = b.CpuMs;
                 var rm = b.CpuMsRender;
                 if (rm >= 0f) r.CpuRenderMs = rm;
             }
             if ((st & 4u) != 0) r.GpuLoad = b.GpuLoad;
-            if ((st & 64u) != 0)
+            if ((st & 64u) != 0 && fresh)
             {
                 r.Handler = new double[CpuHandlerNames.Length];
                 for (var i = 0; i < r.Handler.Length; i++) r.Handler[i] = b.HandlerMs(i);
@@ -165,9 +167,15 @@ public sealed partial class Plugin
             sweepHisJson = SweepSettingsJson();
             sweepStarted = DateTime.Now;
             sweepZone = (uint)Client.TerritoryType;
+            sweepCamera = SweepCameraNow();
             var b = bridge;
             sweepGpuLoad = b != null && config.CpuMeter && b.AddonMinor >= 70 && (b.CpuStatus & 4u) != 0 ? b.GpuLoad : float.NaN;
-            if (!sweep.Start(SweepRowsNow(), SweepOptions.Master(config), out var why)) { SweepStatus = "Not started: " + why; sweep = null; return; }
+            SweepRow? master = SweepOptions.Master(config);
+            if (!sweep.Start(SweepRowsNow(), master, out var why))
+            {
+                SweepStatus = "Not started: " + why; sweep = null;
+                return;
+            }
             SweepStatus = "";
             SweepFile = "";
             Log.Information($"Lightwarden: cost sweep started ({sweep.Steps} tests, zone {sweepZone}).");
@@ -183,6 +191,7 @@ public sealed partial class Plugin
     private void SweepEnded()
     {
         var res = sweep?.Result;
+        var only = 0;
         if (res == null) return;
         SweepLast = res;
         var after = SweepSettingsJson();
@@ -192,8 +201,9 @@ public sealed partial class Plugin
             + (same ? " Every setting is as before." : res.Kept.Count > 0 ? " Every setting is as before but " + string.Join(", ", res.Kept) + " (changed during it)."
                 : " Your settings differ from before: see the file.");
         if (!same && res.Kept.Count == 0) Log.Error("Lightwarden: after the cost sweep the settings differ from before: " + string.Join(", ", sweep!.DifferencesFromHis()));
-        var name = string.Format(CultureInfo.InvariantCulture, "Lightwarden-sweep-{0:yyyyMMdd-HHmmss}-zone{1}.txt", sweepStarted, sweepZone);
-        var text = SweepFileText(res, same, after);
+        var prefix = "";
+        var name = string.Format(CultureInfo.InvariantCulture, "Lightwarden-sweep-{0}{1:yyyyMMdd-HHmmss}-zone{2}.txt", prefix, sweepStarted, sweepZone);
+        var text = SweepFileText(res, same, after, only);
         Exception? failed = null, failedToo = null;
         string? written = null;
         foreach (var root in new[] { LwData.Reports, Path.Combine(GameDir.Folder, "Lightwarden-captures") }.Distinct())
@@ -217,23 +227,28 @@ public sealed partial class Plugin
         Log.Information("Lightwarden: cost sweep " + SweepStatus);
     }
 
-    private string SweepFileText(SweepResult res, bool same, string after)
+    private string SweepCameraNow() => haveSnapshot
+        ? string.Format(CultureInfo.InvariantCulture, "({0:0.###}, {1:0.###}, {2:0.###}) looking at ({3:0.###}, {4:0.###}, {5:0.###}), vertical FoV {6:0.#} deg",
+            current.CameraOrigin.X, current.CameraOrigin.Y, current.CameraOrigin.Z, current.CameraLookAt.X, current.CameraLookAt.Y, current.CameraLookAt.Z,
+            current.FoV * 180f / MathF.PI)
+        : "not read";
+
+    private string SweepFileText(SweepResult res, bool same, string after, int only = 0)
     {
         var inv = CultureInfo.InvariantCulture;
         var sb = new System.Text.StringBuilder();
         sb.AppendLine("Lightwarden: Measure what each option costs here (a cost sweep).");
         sb.AppendLine("Started: " + sweepStarted.ToString("yyyy-MM-dd HH:mm:ss zzz", inv) + $"; zone (territory) {sweepZone}");
         sb.AppendLine($"Plugin {typeof(Plugin).Assembly.GetName().Version}; the ReShade add-on {(AddonMinorNow > 0 ? AddonVer(AddonMinorNow) : "not detected")}");
-        sb.AppendLine("Camera at the start: " + (haveSnapshot ? string.Format(inv, "({0:0.###}, {1:0.###}, {2:0.###}) looking at ({3:0.###}, {4:0.###}, {5:0.###}), "
-            + "vertical FoV {6:0.#} deg", current.CameraOrigin.X, current.CameraOrigin.Y, current.CameraOrigin.Z, current.CameraLookAt.X, current.CameraLookAt.Y,
-            current.CameraLookAt.Z, current.FoV * 180f / MathF.PI) : "not read"));
+        sb.AppendLine("Camera at the start: " + sweepCamera);
         sb.AppendLine("GPU load at the start: " + (float.IsNaN(sweepGpuLoad) ? "not read (CPU time and the frame: Measure off, or no add-on)" : sweepGpuLoad.ToString("0", inv) + " % (3D engine)"));
         if (!float.IsNaN(sweepGpuLoad) && sweepGpuLoad < 85f)
             sb.AppendLine("NOTE: the card wasn't the limit here at the start (under 85 %): a frame-rate limit or the processor sets the frame time, "
                 + "so an option's GPU cost shows up smaller than it is, or not at all.");
         sb.AppendLine("The game's own limits (System Configuration): while away from keyboard " + (SweepGameLimitsAway() ? "ON" : "off")
             + ", while its window is inactive " + (SweepGameLimitsInactive() ? "ON" : "off") + " (a sweep stops if one of them comes into force).");
-        sb.AppendLine($"Rows: {(SweepParts ? "every part too" : "the main switches only")}. Timing: each window waits for the frame time to settle (at least "
+        var rowsWords = SweepParts ? "every part too" : "the main switches only";
+        sb.AppendLine($"Rows: {rowsWords}. Timing: each window waits for the frame time to settle (at least "
             + $"{sweep!.Timing.SettleFloorMs / 1000.0:0.0} s, at most {sweep.Timing.SettleCeilMs / 1000.0:0} s), then takes the median of {sweep.Timing.MeasureMs / 1000.0:0.0} s.");
         sb.AppendLine("Frame time: the plugin's own clock between two frame updates (the whole frame: the game's passes, Lightwarden's and ReShade's).");
         sb.AppendLine("Settings after the sweep: " + (same ? "the same as before it, field for field (checked)." : "NOT the same as before; the last section is them now."));

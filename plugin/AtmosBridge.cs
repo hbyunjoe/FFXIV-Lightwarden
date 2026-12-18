@@ -225,6 +225,7 @@ internal sealed unsafe class AtmosBridge : IDisposable
     public bool HdrDeep;
     public uint DlssCtl;
     public uint FsrCtl;
+    public uint FxCeil;
 
     public void PublishCamera(uint mode, uint flags, uint epoch, float ev, float adapt, float centre, float fnumber, float angle,
         float shutter, float iso, float noise, System.Numerics.Vector4 focus = default)
@@ -257,6 +258,7 @@ internal sealed unsafe class AtmosBridge : IDisposable
             ;
         *(uint*)(ptr + AtmosLayout.Camera.DlssCtl) = DlssCtl;
         *(uint*)(ptr + AtmosLayout.Camera.FsrCtl) = FsrCtl;
+        *(uint*)(ptr + AtmosLayout.Camera.FxCeil) = FxCeil;
         *(float*)(ptr + AtmosLayout.Camera.HdrPeak) = float.IsFinite(HdrPeak) ? Math.Clamp(HdrPeak, 400f, 4000f) : 510f;
         *(float*)(ptr + AtmosLayout.Camera.HdrPaper) = float.IsFinite(HdrPaper) ? Math.Clamp(HdrPaper, 80f, 400f) : 203f;
         *(uint*)(ptr + AtmosLayout.Camera.HdrUiFlags) = HdrUiOn ? 1u : 0u;
@@ -648,7 +650,7 @@ internal sealed unsafe class AtmosBridge : IDisposable
             }
         }
         var lmOk = float.IsFinite(x.LmTarget.X) && float.IsFinite(x.LmTarget.Y) && float.IsFinite(x.LmTarget.Z) && float.IsFinite(x.LmTarget.W);
-        *(uint*)(ptr + AtmosLayout.GiLamps.LmFlags) = x.LmFlags & 3u;
+        *(uint*)(ptr + AtmosLayout.GiLamps.LmFlags) = x.LmFlags & 31u;
         *(uint*)(ptr + AtmosLayout.GiLamps.LmLamps) = (uint)Math.Clamp(x.LmLamps, 1u, 4u);
         *(uint*)(ptr + AtmosLayout.GiLamps.LmSize) = x.LmSize == 512u ? 512u : 1024u;
         *(float*)(ptr + AtmosLayout.GiLamps.LmTarget) = lmOk ? x.LmTarget.X : 0f;
@@ -766,7 +768,7 @@ internal sealed unsafe class AtmosBridge : IDisposable
         Volatile.Write(ref *seqPtr, seq + 2);
     }
 
-    public void PublishCameraLight(float scale, float eyeScale = -1f, float rimScale = -1f)
+    public void PublishCameraLight(float scale, float eyeScale = -1f, float rimScale = -1f, float glow = -1f)
     {
         if (!Ensure()) return;
         var seqPtr = (uint*)(ptr + AtmosLayout.CamLight.Seq);
@@ -777,7 +779,8 @@ internal sealed unsafe class AtmosBridge : IDisposable
         var eyes = float.IsFinite(eyeScale) && eyeScale >= 0f;
         var rim = float.IsFinite(rimScale) && rimScale >= 0f;
         var rimBits = rim ? 4u | ((uint)MathF.Round(Math.Clamp(rimScale, 0f, 2f) * (65535f / 2f)) << 16) : 0u;
-        *(uint*)(ptr + AtmosLayout.CamLight.Flags) = (eyes ? 3u : 1u) | rimBits;
+        var glowBits = float.IsFinite(glow) && glow >= 0f ? 8u | ((uint)MathF.Round(Math.Clamp(glow, 0f, 1f) * 4095f) << 4) : 0u;
+        *(uint*)(ptr + AtmosLayout.CamLight.Flags) = (eyes ? 3u : 1u) | rimBits | glowBits;
         *(float*)(ptr + AtmosLayout.CamLight.Scale) = float.IsFinite(scale) ? Math.Clamp(scale, 0f, 2f) : 1f;
         *(float*)(ptr + AtmosLayout.CamLight.EyeScale) = eyes ? Math.Clamp(eyeScale, 0f, 2f) : 1f;
         Thread.MemoryBarrier();
@@ -791,6 +794,8 @@ internal sealed unsafe class AtmosBridge : IDisposable
         public bool HasSkin;
         public bool HasEyes, EyesScaled;
         public bool HasGearRim;
+        public bool HasGlow, GlowRefused;
+        public uint GlowDraws;
         public float GameSkinDiffuse, GameSkinSpecular;
     }
 
@@ -812,6 +817,9 @@ internal sealed unsafe class AtmosBridge : IDisposable
         r.HasEyes = (r.Status & 32u) != 0;
         r.EyesScaled = (r.Status & 64u) != 0;
         r.HasGearRim = (r.Status & 128u) != 0;
+        r.HasGlow = (r.Status & 256u) != 0;
+        r.GlowRefused = (r.Status & 512u) != 0;
+        r.GlowDraws = r.HasGlow ? r.Status >> 16 : 0u;
         r.GameSkinDiffuse = r.HasSkin ? Volatile.Read(ref *(float*)(ptr + AtmosLayout.CamLight.SkinDiffuse)) : -1f;
         r.GameSkinSpecular = r.HasSkin ? Volatile.Read(ref *(float*)(ptr + AtmosLayout.CamLight.SkinSpecular)) : -1f;
         return (r.Status & 1u) != 0;
@@ -1001,7 +1009,8 @@ internal sealed unsafe class AtmosBridge : IDisposable
     }
 
     public void PublishHairSun(bool softLight, float share, float brightness, float shape, bool softShadows, float reachCm, bool depthColour,
-        float depthCm, bool compare, bool test, bool opacity = false, float opacityStrength = 1f, bool opacityCompare = false, float wideStartCm = 0f, float wideDark = 0f)
+        float depthCm, bool compare, bool test, bool opacity = false, float opacityStrength = 1f, bool opacityCompare = false, float wideStartCm = 0f, float wideDark = 0f,
+        uint lendRadius = 0)
     {
         if (!Ensure()) return;
         var seqPtr = (uint*)(ptr + AtmosLayout.HairSun.Seq);
@@ -1011,7 +1020,8 @@ internal sealed unsafe class AtmosBridge : IDisposable
         Thread.MemoryBarrier();
         *(uint*)(ptr + AtmosLayout.HairSun.Version) = 1;
         *(ulong*)(ptr + AtmosLayout.HairSun.PluginTick) = (ulong)Environment.TickCount64;
-        *(uint*)(ptr + AtmosLayout.HairSun.Flags) = HairSunFlags(softLight, softShadows, depthColour, compare, test, opacity, opacityCompare);
+        *(uint*)(ptr + AtmosLayout.HairSun.Flags) = HairSunFlags(softLight, softShadows, depthColour, compare, test, opacity, opacityCompare)
+            | (Math.Min(lendRadius, 63u) << 8);
         *(float*)(ptr + AtmosLayout.HairSun.OpStrength) = HairOpacityStrengthOf(opacity, opacityStrength);
         *(float*)(ptr + AtmosLayout.HairSun.WideStart) = HairWideValue(wideStartCm, wideDark);
         *(float*)(ptr + AtmosLayout.HairSun.Share) = float.IsFinite(share) ? Math.Clamp(share, 0f, 1f) : 0.75f;
@@ -1237,7 +1247,9 @@ internal sealed unsafe class AtmosBridge : IDisposable
     public const int CharaBudgetMax = 12;
     public void PublishCharaBudget(bool asked, bool apply, bool player, int count, uint epoch, float radius, ReadOnlySpan<Vector3> pos,
         ReadOnlySpan<float> slack, bool mirror = false,
-        bool limits = false, int limGear = 0, int limThick = 0, ReadOnlySpan<byte> rank = default, ReadOnlySpan<byte> size = default, ReadOnlySpan<byte> tag = default)
+        bool limits = false, int limGear = 0, int limThick = 0, ReadOnlySpan<byte> rank = default, ReadOnlySpan<byte> size = default, ReadOnlySpan<byte> tag = default,
+        int limRays = 0,
+        float sizeFar = 0f)
     {
         if (!Ensure()) return;
         var seqPtr = (uint*)(ptr + AtmosLayout.LampBake.CbSeq);
@@ -1248,7 +1260,10 @@ internal sealed unsafe class AtmosBridge : IDisposable
         var n = Math.Clamp(count, 0, Math.Min(CharaBudgetMax, Math.Min(pos.Length, slack.Length)));
         limits = limits && rank.Length >= n && size.Length >= n && tag.Length >= n;
         *(uint*)(ptr + AtmosLayout.LampBake.CbFlags) = (asked ? 1u : 0u) | (apply ? 2u : 0u) | (player && n > 0 ? 4u : 0u) | (mirror ? 8u : 0u)
-            | (limits ? 16u | ((uint)Math.Clamp(limGear, 0, CharaBudgetMax) << 8) | ((uint)Math.Clamp(limThick, 0, CharaBudgetMax) << 12) : 0u);
+            | (limits ? 16u | ((uint)Math.Clamp(limGear, 0, CharaBudgetMax) << 8) | ((uint)Math.Clamp(limThick, 0, CharaBudgetMax) << 12)
+                | ((uint)Math.Clamp(limRays, 0, CharaBudgetMax) << 16) : 0u)
+            | (sizeFar > 0f && float.IsFinite(sizeFar) ? 32u : 0u);
+        *(float*)(ptr + (AtmosLayout.LampBake.ReservedP + 24)) = sizeFar > 0f && float.IsFinite(sizeFar) ? Math.Clamp(sizeFar, 1f, 1000f) : 0f;
         *(uint*)(ptr + AtmosLayout.LampBake.CbCount) = (uint)n;
         *(uint*)(ptr + AtmosLayout.LampBake.CbEpoch) = epoch;
         *(float*)(ptr + AtmosLayout.LampBake.CbRadius) = float.IsFinite(radius) ? Math.Clamp(radius, 0.25f, 10f) : 1.5f;
@@ -1281,6 +1296,23 @@ internal sealed unsafe class AtmosBridge : IDisposable
         public uint Status, Matched, Unknown, Buffers, Reads, Check;
         public uint[] Given, Left;
         public float PlayerDist, PlayerDy;
+    }
+
+    public uint CharaBudgetStatusNow()
+    {
+        if (ptr == null) return 0u;
+        var seqPtr = (uint*)(ptr + AtmosLayout.LampBake.CbASeq);
+        for (var attempt = 0; attempt < 4; ++attempt)
+        {
+            var s1 = Volatile.Read(ref *seqPtr);
+            if ((s1 & 1u) != 0) { Thread.SpinWait(20); continue; }
+            Thread.MemoryBarrier();
+            var st = *(uint*)(ptr + AtmosLayout.LampBake.CbStatus);
+            Thread.MemoryBarrier();
+            if (Volatile.Read(ref *seqPtr) != s1) continue;
+            return s1 != 0 ? st : 0u;
+        }
+        return 0u;
     }
 
     public bool TryReadCharaBudget(out CharaBudgetReading r)
@@ -1558,7 +1590,7 @@ internal sealed unsafe class AtmosBridge : IDisposable
         *(ulong*)(ptr + AtmosLayout.Mirror.PluginTick) = (ulong)Environment.TickCount64;
         *(uint*)(ptr + AtmosLayout.Mirror.Flags) = flags & 127u;
         *(uint*)(ptr + AtmosLayout.Mirror.Zone) = zone;
-        *(uint*)(ptr + AtmosLayout.Mirror.WaterFlags) = waterFlags & 0xFFFF3Fu;
+        *(uint*)(ptr + AtmosLayout.Mirror.WaterFlags) = waterFlags & 0xFFFFFF3Fu;
         Thread.MemoryBarrier();
         Volatile.Write(ref *seqPtr, seq + 2);
     }

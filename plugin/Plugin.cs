@@ -401,6 +401,7 @@ public sealed class Configuration : IPluginConfiguration
     public bool ReflFixesCompare = false;
     public bool ReflProbe = true;
     public bool ReflGearOneDraw = false;
+    public bool ReflOlderOneDraw = false;
     public bool ReflGear = true;
     public float GearPolish = 0.8f;
     public float GearShine = 1.28f;
@@ -629,6 +630,7 @@ public sealed class Configuration : IPluginConfiguration
     public bool LensDirtNudgeOwed;
     public bool TmLocalNudgeOwed;
     public bool Fixes12083;
+    public bool OlderOneDraw12085;
     public bool EffectOrderOwed = true;
     public bool WaterCardNoteHidden;
     public Dictionary<string, int> QualityPicked = new();
@@ -1326,6 +1328,7 @@ public sealed partial class Plugin : IDalamudPlugin
         ("the flare alone", c => c.LensFlare && !c.LensInReshade && c.LensTest, c => c.LensTest = false),
         ("planar reflections debug view", c => c.Planar && c.ReflWater && c.PlanarDebug > 0, c => c.PlanarDebug = 0),
         ("water reflections coloured by their source", c => c.ReflWater && c.WaterSourceView, c => c.WaterSourceView = false),
+        ("where the mirror's picture comes from", c => c.ReflWater && c.Planar && c.PlanarWater && c.PlanarWhereView, c => c.PlanarWhereView = false),
         ("the rivers' flow as colour", c => c.WaterOwn && c.WaterWaves && c.WaterFlow && c.WaterFlowView, c => c.WaterFlowView = false),
         ("the water parallax's shift as colour", c => c.WaterOwn && c.WaterWaves && c.WaterParallax && c.WaterParallaxView, c => c.WaterParallaxView = false),
         ("the mist's air from above", c => c.Fog && c.FogWeather && c.FogFluid && c.FogFluidView, c => c.FogFluidView = false),
@@ -1472,11 +1475,12 @@ public sealed partial class Plugin : IDalamudPlugin
     internal static string AddonVer(uint minor) => minor >= FullVersionFrom ? $"1.{minor / 100 - 100}.{minor % 100}"
         : minor >= 200 ? $"1.{minor - 100}" : minor >= 100 ? $"{minor / 100}.{minor % 100}" : $"0.{minor}";
     internal const uint FullVersionFrom = 10000;
-    internal const uint MadeForAddon = 30804;
+    internal const uint MadeForAddon = 30805;
     internal const uint GiFilter2Addon = 30801;
     internal const uint GiFastClampAddon = 30803;
     internal const uint ReflSteadyAddon = 30801;
     internal const uint ReflRecentAddon = 30803;
+    internal const uint OlderOneDrawAddon = 30805;
     internal uint AddonMinorNow => Math.Max(atmos.AddonMinor, bridge?.AddonMinor ?? 0u);
     internal const uint WaterCineAddonMinor = 148;
     internal const uint SceneSizeAddonMinor = 231;
@@ -2624,6 +2628,7 @@ public sealed partial class Plugin : IDalamudPlugin
             postFlags: (config.PostBeforeUi ? 1u : 0u) | (config.PostKeepAlpha ? 2u : 0u) | (config.PostMotion ? 4u : 0u) | (config.PostScene ? 8u : 0u)
                 | (config.PostHandOff ? 16u : 0u),
             reflFlags: (config.ReflReuse ? 2u : 0u) | (config.ReflBright ? 4u : 0u) | (config.ReflGear ? 8u : 0u)
+                | (config.ReflGear && config.ReflGearOneDraw && config.ReflOlderOneDraw && AddonMinorNow >= OlderOneDrawAddon ? 1u : 0u)
                 | (config.ReflFixes ? 16u : 0u) | (config.ReflFixes && config.ReflFixesCompare ? 32u : 0u)
                 | (config.ReflFixes && config.ReflProbe ? 64u : 0u)
                 | (config.ReflGear && config.ReflGearOneDraw && AddonMinorNow >= GearOneDrawAddonMinor ? 128u : 0u)
@@ -2674,7 +2679,8 @@ public sealed partial class Plugin : IDalamudPlugin
                      | (config.PlanarSky ? 0u : 128u) | (config.PlanarWater && config.PlanarGlows ? 256u : 0u) : 0u)
                 | (LwOn && config.ReflWater && config.WaterSourceView ? 64u : 0u)
                 | (LwOn && config.ReflWater && config.Planar && config.PlanarWater && config.PlanarFillGaps && AddonMinorNow >= PlanarFillAddonMinor ? 512u : 0u)
-                | (LwOn && config.ReflWater && config.PlanarWhereView && AddonMinorNow >= PlanarFillAddonMinor ? 2048u : 0u)
+                | (LwOn && config.ReflWater && config.Planar && config.PlanarWater && config.PlanarWhereView
+                   && AddonMinorNow >= PlanarFillAddonMinor ? 2048u : 0u)
                 | (LwOn && config.ReflWater && config.Planar && config.PlanarWater && config.PlanarFillGaps && config.PlanarMemory
                    && AddonMinorNow >= PlanarMemAddonMinor ? 1024u | (MemSecondsCode(config.PlanarMemorySeconds, AddonMinorNow) << 12) : 0u)
                 | (LwOn && config.ReflWater && config.WaterSky && config.WaterSkyMemory && config.FarMemory
@@ -2801,7 +2807,7 @@ public sealed partial class Plugin : IDalamudPlugin
             else
             {
                 var haveReading = atmos.TryReadCamera(out var camReading);
-                var toneDrawn = bridge != null && (bridge.ToneStatus & 0xFFu) == 1u;
+                var toneDrawn = bridge != null && (bridge.ToneStatus & 0xFFu) is 1u or 13u;
                 meterKey = haveReading && (camReading.Status & 6u) == 6u && toneDrawn && float.IsFinite(camReading.Key) ? camReading.Key : float.NaN;
                 cameraRig.Update(config, state, haveSnapshot && current.HasLens, current.CameraOrigin, current.CameraLookAt, current.FoV,
                     haveReading, camReading, toneDrawn);
@@ -2997,7 +3003,8 @@ public sealed partial class Plugin : IDalamudPlugin
                 AeHeight = AetheryteHeight,
                 AeOldWay = !config.AetheryteOwnOnly && AeOwnKnown(),
                 LmFlags = AddonMinorNow >= LampMapAddonMinor && LwOn && config.GiLamps && config.GiLampsChara && config.GiLampsCharaMaps
-                    ? 1u | (config.GiLampsCharaMapCompare ? 2u : 0u) : 0u,
+                    ? 1u | (config.GiLampsCharaMapCompare ? 2u : 0u)
+                    : 0u,
                 LmLamps = (uint)Math.Clamp(config.GiLampsCharaMapLamps, 1, 4),
                 LmSize = config.GiLampsCharaMapSize == 512 ? 512u : 1024u,
                 LmTarget = config.GiLampsCharaMaps && LampMapTarget.Find(out var lmSphere) ? lmSphere : System.Numerics.Vector4.Zero,
@@ -7211,6 +7218,17 @@ public sealed partial class Plugin : IDalamudPlugin
             changed |= Ui.Checkbox("In the game's own draw (faster)##refl", ref c.ReflGearOneDraw);
             if (p.AddonMinorNow < GearOneDrawAddonMinor) ImGui.EndDisabled();
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Gear gets its reflection in the game's own draw instead of being drawn twice more. Same picture, much cheaper.");
+            if (c.ReflGearOneDraw)
+            {
+                ImGui.Indent();
+                if (p.AddonMinorNow < OlderOneDrawAddon) ImGui.BeginDisabled();
+                changed |= Ui.Checkbox("Older gear too##refl", ref c.ReflOlderOneDraw);
+                if (p.AddonMinorNow < OlderOneDrawAddon) ImGui.EndDisabled();
+                if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Older gear's bare metal and its lamp and camera "
+                    + "highlights come out of the gear's own draw instead of up to three more. Turn it off if those highlights change or "
+                    + "flicker.\nCost: none; it saves time in crowds with lots of older gear (about 1-2 fps in a packed city).");
+                ImGui.Unindent();
+            }
             ImGui.Unindent();
         }
         changed |= Ui.SliderFloat("Gear polish##refl", ref c.GearPolish, 0f, 1f, "%.2f");
@@ -8335,6 +8353,7 @@ public sealed partial class Plugin : IDalamudPlugin
             4 => "Tonemap: the game's (no target found).",
             5 => "Tonemap: the game's (its target isn't the light buffer's size).",
             6 => "Tonemap: the game's (its target is an sRGB texture Lightwarden can't write plainly; see ReShade.log).",
+            13 => "Tonemap: the game's last frame: DLSS on the scene's light was ready, but Lightwarden's tonemap didn't draw after it (the exposure kept as with Lightwarden's).",
             _ => "Tonemap: the game's (turn on Lightwarden Tonemap in ReShade for ours).",
         };
     }
@@ -8896,7 +8915,7 @@ public sealed partial class Plugin : IDalamudPlugin
                         Ui.Tip("Blends the mirror's edges against its sky over a few pixels instead of a hard line.\nCost: a few reads at the mirror's edges." + (p.AddonMinorNow < PlanarFillAddonMinor ? "\nNeeds add-on 1.124." : ""));
                     ImGui.SameLine();
                 }
-                Ui.Checkbox("Where the mirror's picture comes from##planar", ref c.PlanarWhereView);
+                changed |= Ui.Checkbox("Where the mirror's picture comes from##planar", ref c.PlanarWhereView);
                 if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
                     Ui.Tip("Debug view: the water's reflection tinted by its source (none mirror, green remembered, cyan far, blue screen, red "
                         + "sky, yellow the game's).");
@@ -9339,7 +9358,7 @@ public sealed partial class Plugin : IDalamudPlugin
         var st = a.GearReflStatus;
         if ((st & 65536u) == 0) return "Older gear's metal: needs add-on 1.4 (restart the game after installing it).";
         return (st & 32768u) != 0 ? "Older gear's metal: on."
-            : "Older gear's metal: not traced last frame (no gear drawn again: no character on screen, or the reflections didn't run; see Diagnostics).";
+            : "Older gear's metal: not traced last frame (no gear processed: no character on screen, or the reflections didn't run; see Diagnostics).";
     }
 
     private static string OlderMetalLitStatusText(AtmosBridge a, Configuration c)
@@ -9379,7 +9398,7 @@ public sealed partial class Plugin : IDalamudPlugin
         var st = a.GearReflStatus;
         if ((st & 16384u) == 0) return "Test view: needs add-on 1.3.1 (restart the game after installing it).";
         return (st & 8192u) != 0 ? "Test view: on. Magenta: older gear's metal as measured; cyan: newer gear's."
-            : "Test view: not drawn last frame (no gear drawn again: no character on screen, or the reflections didn't run; see Diagnostics).";
+            : "Test view: not drawn last frame (no gear processed: no character on screen, or the reflections didn't run; see Diagnostics).";
     }
 
     private static string GearReflStatusText(AtmosBridge a)
@@ -9392,7 +9411,7 @@ public sealed partial class Plugin : IDalamudPlugin
         var n = cn & 0xFFFFu;
         var us = cn >> 16;
         var text = (st & 2u) != 0
-            ? $"Gear: {n} gear draw(s) drawn twice more for their reflection, {us / 1000.0:0.00} ms of CPU."
+            ? $"Gear: {n} gear draw(s) processed for their reflections last frame, {us / 1000.0:0.00} ms of CPU."
             : "Gear: none drawn this frame (no characters in view, or Lightwarden's reflections waiting).";
         if ((st & 16u) != 0) text += " Some were drawn in a way Lightwarden leaves alone: they keep the game's reflections.";
         return text;
@@ -9572,7 +9591,7 @@ public sealed partial class Plugin : IDalamudPlugin
         var text = $"Now: {ctx}, {mode}.";
         if (r.Mode == 0u) return text;
         var have = p.atmos.TryReadCamera(out var rd);
-        var toneDrawn = p.bridge != null && (p.bridge.ToneStatus & 0xFFu) == 1u;
+        var toneDrawn = p.bridge != null && (p.bridge.ToneStatus & 0xFFu) is 1u or 13u;
         var lightOn = have && (rd.Status & 8u) != 0 && p.bridge != null && (p.bridge.SceneStatus & 0xFFu) == 1u;
         if (!toneDrawn && lightOn)
             text += " Exposure: through Lightwarden Light, on the game's tonemap (its eye adaptation keeps metering, so Manual can't hold the "

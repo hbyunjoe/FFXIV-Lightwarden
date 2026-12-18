@@ -299,6 +299,7 @@ internal static class ShippedPresets
     "RainFallThickMm": 2.0,
     "RainFallVisibility": 4.0,
     "ReflGearOneDraw": true,
+    "ReflOlderOneDraw": true,
     "ReflHistEdges": true,
     "ReflHistMore": true,
     "ReflIntensity": 1.4,

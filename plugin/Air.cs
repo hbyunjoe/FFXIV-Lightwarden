@@ -78,7 +78,7 @@ public sealed partial class Plugin
         }
         changed |= Ui.Checkbox("Falling snow and rain lean more with the wind##air", ref c.FallLean);
         if (ImGui.IsItemHovered()) Ui.Tip("Leans the game's own snow and rain further with the wind (at 3: snow about 10 degrees, rain about 35).\nCost: none to "
-            + "measure. Needs add-on 1.99.");
+            + "measure.");
         if (c.FallLean)
         {
             ImGui.Indent();
@@ -88,8 +88,7 @@ public sealed partial class Plugin
             ImGui.Unindent();
         }
         changed |= Ui.Checkbox("Grass sways more##air", ref c.GrassSway);
-        if (ImGui.IsItemHovered()) Ui.Tip("Multiplies how much the game's grass sways, and lets it swell with the trees' gusts.\nCost: none to measure. Needs "
-            + "add-on 1.99.");
+        if (ImGui.IsItemHovered()) Ui.Tip("Multiplies how much the game's grass sways, and lets it swell with the trees' gusts.\nCost: none to measure.");
         if (c.GrassSway)
         {
             ImGui.Indent();
@@ -99,8 +98,8 @@ public sealed partial class Plugin
             ImGui.Unindent();
         }
         changed |= Ui.Checkbox("Gusts through the grass##air", ref c.GrassGusts);
-        if (ImGui.IsItemHovered()) Ui.Tip("Fronts of wind sweep across the grass within 40 m, bending it as they pass, as on a windy meadow.\nCost: about 0.02 ms "
-            + "(estimated). Needs add-on 1.103.7.");
+        if (ImGui.IsItemHovered()) Ui.Tip("Fronts of wind sweep across the grass within 40 m, bending it as they pass, as on a windy meadow.\nCost: Almost free "
+            + "(an estimate).");
         if (c.GrassGusts)
         {
             ImGui.Indent();
@@ -121,8 +120,8 @@ public sealed partial class Plugin
             ImGui.Unindent();
         }
         changed |= Ui.Checkbox("Dust motes in the light##air", ref c.Motes);
-        if (ImGui.IsItemHovered()) Ui.Tip("Fine dust within 12 m, seen only where light falls on it: a sun shaft, a window, a lamp.\nCost: not measured, under "
-            + "0.2 ms expected. Needs Lightwarden's fog.");
+        if (ImGui.IsItemHovered()) Ui.Tip("Fine dust within 12 m, seen only where light falls on it: a sun shaft, a window, a lamp.\nCost: Low (an"
+            + " estimate). Needs Lightwarden's fog.");
         if (c.Motes)
         {
             ImGui.Indent();

@@ -86,6 +86,9 @@ internal sealed unsafe class LampBake
     private ulong writtenDynSig;
     private readonly (uint Seq, ulong[] Keys)[] dynFiles = new (uint, ulong[])[3];
     private int writeGen;
+    private uint writeZone = uint.MaxValue, writeSeq;
+    private bool writeLooks;
+    public int StaleWrites { get; private set; }
     private float WorldReachEff => MathF.Max(ShapesReach, Math.Clamp(WorldReach, WorldReachMin, WorldReachMax));
     public const float WorldReachMin = 20f, WorldReachMax = 150f;
     private bool writtenWorld;
@@ -337,7 +340,6 @@ internal sealed unsafe class LampBake
     private volatile int gen;
     private volatile bool stopping;
     private int writeSlot;
-    private volatile bool writeInData;
     private bool writeTriedData;
     private long lastWrite;
     private readonly Dictionary<nint, Vector3> lastPos = new();
@@ -360,7 +362,19 @@ internal sealed unsafe class LampBake
     private readonly List<LightRec> lights = new();
     private readonly HashSet<string> current = new(StringComparer.Ordinal);
     private long lastScan;
-    private Task<string>? writing;
+    private Task<WriteResult>? writing;
+    /// <summary>(11A audit, CPU-01) What a bake file write's task gives back, taken on the framework thread once the write is known to be the current request's.</summary>
+    internal sealed class WriteResult
+    {
+        public string Error = "";
+        public bool InData;
+        public List<string> Closed = new();
+        public int GlowClosedIn, GlowInFile;
+    }
+
+    /// <summary>(11A audit, CPU-01) Whether a finished write is still the current request's.</summary>
+    internal static bool WriteIsCurrent(int startedGen, int gen, uint startedZone, uint zone, bool startedLooks, bool looks, uint startedSeq, uint seq)
+        => startedGen == gen && startedZone == zone && startedLooks == looks && startedSeq == seq + 1u;
     private bool dataRefusedLogged;
     private string? gameDir;
     private readonly object overlayLock = new();
@@ -387,19 +401,31 @@ internal sealed unsafe class LampBake
         if (writing != null && writing.IsCompleted)
         {
             var w = writing; writing = null;
-            if (w.IsFaulted || w.Result.Length > 0)
+            if (!WriteIsCurrent(writeGen, gen, writeZone, zone, writeLooks, readLooks, writeSeq, Seq))
             {
-                Status = "Couldn't write the bake file: " + (w.IsFaulted ? w.Exception?.GetBaseException().Message : w.Result);
+                StaleWrites++;
+                if (w.IsFaulted) _ = w.Exception;
+                lastScan = 0;
+                Plugin.Log.Information($"Lightwarden: the lamp bake's write {writeSeq} ended after the zone or the lamps' own light changed: dropped.");
+            }
+            else if (w.IsFaulted || w.IsCanceled || w.Result.Error.Length > 0)
+            {
+                Status = "Couldn't write the bake file: " + (w.IsFaulted ? w.Exception?.GetBaseException().Message : w.IsCanceled ? "cancelled" : w.Result.Error);
                 if (!writeTriedData && LwData.Folder.Length > 0)
                     Status += " A game folder in Program Files can refuse new files: the ReShade add-on 1.207.2 or later has this file kept in "
                               + LwData.Shown + " instead. Update the add-on.";
                 current.Clear();
+                writtenWorld = false;
             }
             else
             {
-                Seq++; Slot = writeSlot; PublishedInData = writeInData; Published = true; lastWrite = Environment.TickCount64;
+                var r = w.Result;
+                closedKeys.Clear();
+                foreach (var k in r.Closed) closedKeys[k] = true;
+                ClosedIn = r.Closed.Count; GlowClosedIn = r.GlowClosedIn; GlowInFile = r.GlowInFile;
+                Seq++; Slot = writeSlot; PublishedInData = r.InData; Published = true; lastWrite = Environment.TickCount64;
                 WorldInFile = writeWorld; WorldCentre = writeCentre; WorldReachInFile = writeReach;
-                DynKeys = writeGen == gen ? writeDyn : Array.Empty<ulong>();
+                DynKeys = writeDyn;
                 dynFiles[Seq % (uint)dynFiles.Length] = (Seq, DynKeys);
             }
         }
@@ -456,6 +482,8 @@ internal sealed unsafe class LampBake
         lampLess = new HashSet<string>(StringComparer.Ordinal);
         zone = uint.MaxValue; lastScan = 0; steady = false;
         Published = false; PublishedInData = false;
+        WorldInFile = false; writtenWorld = false; writtenShapes = false;
+        ClosedIn = 0; GlowClosedIn = 0; GlowInFile = 0;
         slowLogged = false;
         lock (overlayLock) overlay.Clear();
     }
@@ -817,7 +845,6 @@ internal sealed unsafe class LampBake
         var bake = Build(parts, models, cands, cutNow, ShapesRound || WorldRound ? camera : null, WorldRound ? worldReach : ShapesReach,
                          version >= 4u ? MaxDynamic : 0);
         writtenDynSig = version >= 4u ? DynamicSig(SelectDynamic(parts, models, camera, worldReach, MaxDynamic), parts) : 0UL;
-        writeGen = gen;
         writeDyn = new ulong[bake.Dynamics.Count];
         for (var di = 0; di < writeDyn.Length; di++) writeDyn[di] = bake.Dynamics[di].Key;
         writtenShapes = ShapesRound; writtenShapesAt = camera;
@@ -836,36 +863,34 @@ internal sealed unsafe class LampBake
         foreach (var (l, _) in cands) if (l.Kind == Kind.Glow && l.Hue != Vector3.Zero) writtenGlowHue[l.Key] = l.Hue;
         Masks = bake.Masks.Count; CutDropped = bake.CutDropped;
         gameDir ??= GameDir();
-        var slot = Published ? 1 - Slot : 0;
+        var slot = Seq > 0 ? 1 - Slot : 0;
         writeSlot = slot;
         var file = slot == 0 ? "bake-A.bin" : "bake-B.bin";
         var path = Path.Combine(gameDir, "Lightwarden-lampbake", file);
         var data = AddonReadsData ? LwData.Folder : "";
         var dataPath = data.Length > 0 ? Path.Combine(data, "lampbake", file) : "";
-        writeInData = false;
         writeTriedData = dataPath.Length > 0;
+        writeGen = gen; writeZone = zone; writeLooks = readLooks;
         var seq = Seq + 1;
+        writeSeq = seq;
         var territory = zone;
         writing = Task.Run(() =>
         {
-            var closed = new List<string>();
-            DropClosedIn(bake, closed);
-            closedKeys.Clear();
-            foreach (var k in closed) closedKeys[k] = true;
-            ClosedIn = closed.Count;
-            var gc = 0; foreach (var k in closed) if (k.StartsWith("g:", StringComparison.Ordinal)) gc++;
-            GlowClosedIn = gc;
-            var gi = 0; foreach (var l in bake.Lamps) if (l.Kind == Kind.Glow) gi++;
-            GlowInFile = gi;
+            var res = new WriteResult();
+            DropClosedIn(bake, res.Closed);
+            foreach (var k in res.Closed) if (k.StartsWith("g:", StringComparison.Ordinal)) res.GlowClosedIn++;
+            foreach (var l in bake.Lamps) if (l.Kind == Kind.Glow) res.GlowInFile++;
             if (dataPath.Length > 0)
             {
                 var e = Write(dataPath, bake, territory, seq, version);
-                if (e.Length == 0) { writeInData = true; return ""; }
+                if (e.Length == 0) { res.InData = true; return res; }
                 if (!dataRefusedLogged) { dataRefusedLogged = true; Plugin.Log.Warning($"Lightwarden: the lamp bake's file couldn't be written in {dataPath} ({e}): next to the game instead."); }
                 var g = Write(path, bake, territory, seq, version);
-                return g.Length == 0 ? "" : e + " (and next to the game: " + g + ")";
+                res.Error = g.Length == 0 ? "" : e + " (and next to the game: " + g + ")";
+                return res;
             }
-            return Write(path, bake, territory, seq, version);
+            res.Error = Write(path, bake, territory, seq, version);
+            return res;
         });
         Status = $"Writing {cands.Count} lamp(s) for the add-on..." + reading;
     }

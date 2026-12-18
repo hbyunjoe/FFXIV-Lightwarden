@@ -67,6 +67,15 @@ public sealed partial class Plugin
             c.Fixes12083 = true;
             if (same) c.PresetLoadedHash = PresetCore.LookHash(c, c.QualityLook);
         }
+        if (!c.OlderOneDraw12085)
+        {
+            var same = c.PresetLoadedShipped && string.Equals(c.PresetLoaded, "Default", StringComparison.Ordinal)
+                && (PresetCore.LookHash(c, c.QualityLook) == c.PresetLoadedHash
+                    || PresetCore.LookHash(c, c.QualityLook, nameof(Configuration.ReflOlderOneDraw)) == c.PresetLoadedHash);
+            c.ReflOlderOneDraw = true;
+            c.OlderOneDraw12085 = true;
+            if (same) c.PresetLoadedHash = PresetCore.LookHash(c, c.QualityLook);
+        }
         if (!ShowRetired)
         {
             c.UnderwaterColour = false; c.FogThinSkip = false; c.AoTemporal = false; c.FogOwnWind = false;
