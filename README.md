@@ -4,7 +4,7 @@
 
 <p align="center"><a href="https://discord.gg/BFNKgfMNM"><img src="images/discord-white-icon.webp" alt="FFXIV Lightwarden Discord" width="150"></a></p>
 
-<p align="center"><strong>Status: Largely feature complete.</strong> Tested for FFXIV 7.58hf1. Haven't tested with ReShade 6.9.0 but cursory look says nothing should break - I'll still build with 6.8.0 in mind for now. Any bugs and crashes and please provide as much information as possible such as your Reshade log, screenshots, etc.</p>
+<p align="center"><strong>Status: Largely feature complete.</strong> Tested for FFXIV 7.58hf1. ReShade 6.9.0 works fine but I'll still build with 6.8.0 in mind for now since 6.9.0 is so new. Any bugs and crashes and please provide as much information as possible such as your Reshade log, screenshots, etc.</p>
 
 ## Quick start
 
