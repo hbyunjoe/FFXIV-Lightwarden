@@ -64,7 +64,7 @@ internal static class FxShift
         [("Lightwarden_MotionBlur.fx", "ShutterSpeed")] = (new[] { 100.0f }, new[] { 48.0f }),
         [("Lightwarden_Tonemap.fx", "TmAdapt")] = (new[] { 1.5f }, new[] { 1.0f }),
         [("Lightwarden_Tonemap.fx", "TmCurve")] = (new[] { 0.0f }, new[] { 6.0f }),
-        [("Lightwarden_Tonemap.fx", "TmFollow")] = (new[] { 50.0f }, new[] { 45.0f }),
+        [("Lightwarden_Tonemap.fx", "TmFollow")] = (new[] { 50.0f }, new[] { 50.0f }),
         [("Lightwarden_Tonemap.fx", "TmLimit")] = (new[] { 0f }, new[] { 1f }),
         [("Lightwarden_Tonemap.fx", "TmLocal")] = (new[] { 0f }, new[] { 1f }),
         [("Lightwarden_Tonemap.fx", "TmLocalHigh")] = (new[] { 50.0f }, new[] { 27.0f }),
@@ -73,7 +73,7 @@ internal static class FxShift
         [("Lightwarden_Tonemap.fx", "TmLocalSize")] = (new[] { 12.0f }, new[] { 13.0f }),
         [("Lightwarden_Tonemap.fx", "TmLutMix")] = (new[] { 1.0f }, new[] { 0.0f }),
         [("Lightwarden_Tonemap.fx", "TmMaxDown")] = (new[] { 1.5f }, new[] { 1.8f }),
-        [("Lightwarden_Tonemap.fx", "TmMaxUp")] = (new[] { 2.5f }, new[] { 2.0f }),
+        [("Lightwarden_Tonemap.fx", "TmMaxUp")] = (new[] { 2.5f }, new[] { 4.0f }),
     };
 
     public static bool Has(string file, string name) => Table.ContainsKey((file, name));

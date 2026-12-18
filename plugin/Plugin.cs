@@ -630,6 +630,8 @@ public sealed class Configuration : IPluginConfiguration
     public bool LensDirtNudgeOwed;
     public bool TmLocalNudgeOwed;
     public bool Fixes12083;
+    public bool Fixes12086;
+    public bool TmMeterNudgeOwed;
     public bool OlderOneDraw12085;
     public bool EffectOrderOwed = true;
     public bool WaterCardNoteHidden;
@@ -1475,7 +1477,7 @@ public sealed partial class Plugin : IDalamudPlugin
     internal static string AddonVer(uint minor) => minor >= FullVersionFrom ? $"1.{minor / 100 - 100}.{minor % 100}"
         : minor >= 200 ? $"1.{minor - 100}" : minor >= 100 ? $"{minor / 100}.{minor % 100}" : $"0.{minor}";
     internal const uint FullVersionFrom = 10000;
-    internal const uint MadeForAddon = 30805;
+    internal const uint MadeForAddon = 30806;
     internal const uint GiFilter2Addon = 30801;
     internal const uint GiFastClampAddon = 30803;
     internal const uint ReflSteadyAddon = 30801;
@@ -2851,7 +2853,8 @@ public sealed partial class Plugin : IDalamudPlugin
             var snowOn = LwOn && config.Snow;
             var snowRoofOn = snowOn && config.SnowRoofs;
             var skyRoofOn = LwOn && (ovRoofFill > 0f || ovRoofHaze > 0f);
-            var roofOn = snowRoofOn || skyRoofOn;
+            var ringOn = config.SnowRoofSteady && (snowRoofOn || (LwOn && (config.SnowFall || config.RainFall)));
+            var roofOn = snowRoofOn || skyRoofOn || ringOn;
             roofOk = false;
             if (roofOn && !roofBroken)
             {
@@ -2867,7 +2870,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 Math.Clamp(config.SpecAaMax, 0.02f, 0.5f), LwOn ? lensRain : 0f, lensCamUp, lensCamSpeed,
                 snowOn ? snowLevel * Math.Clamp(config.SnowStrength, 0f, 1f) : 0f, Math.Clamp(config.SnowWhite, 0.3f, 1f), snowOn && snowView,
                 snowRoofOn, roofOk ? roofRows : null, roofCam, roofEpoch, roofLook, skyRoof: skyRoofOn, snowOnWhite: snowOn && config.SnowOnWhite,
-                roofSteady: snowRoofOn && config.SnowRoofSteady);
+                roofSteady: ringOn);
             var rst = atmos.SurfacesStatus;
             if ((rst & 8u) != 0) roofSeenEpoch = roofEpoch;
         }
@@ -2966,7 +2969,7 @@ public sealed partial class Plugin : IDalamudPlugin
             PomFlagsOf(LwOn, config.PomRefine, config.PomRefineSteps, config.PomFullSteps, AddonMinorNow)
             | HexFlagsOf(LwOn, config.HexTiling, config.HexTilingSharpness, config.HexTilingEase, config.HexTilingAuto, AddonMinorNow),
             hexPicker.SheetReq, hexSeq, hexCmd);
-        atmos.PublishLampBake(config.Enabled && (config.LampBake || config.GiLamps) && !lampBakeBroken && lampBake.Published, config.LampBakeSoft,
+        atmos.PublishLampBake(config.Enabled && (config.LampBake || config.GiLamps || lampBake.WorldRound) && !lampBakeBroken && lampBake.Published, config.LampBakeSoft,
             config.LampBakeView, config.LampBakeCompare, lampBake.Seq, lampBake.Slot, ZoneNow,
             config.LampBakeFace, LampBake.MaxCubes, config.Enabled ? config.LampSoftNearest : 0, config.LampBakeBias,
             AddonMinorNow >= LampBake.PoolAddonMinor ? GiLampsFaceOf(config.GiLampsFace) : 0,

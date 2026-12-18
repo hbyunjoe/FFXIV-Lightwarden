@@ -133,7 +133,7 @@ internal sealed unsafe class LampBake
         while (s < strength && s < 64f) s *= 2f;
         return s;
     }
-    public bool Active => On || GlowOn;
+    public bool Active => On || GlowOn || WorldRound;
 
     public string Status { get; private set; } = "Off.";
     public int LightsNear, Baked, ModelsLoaded, ModelsWanted, ModelsFailed, Parts;

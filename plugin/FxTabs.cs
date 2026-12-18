@@ -553,6 +553,9 @@ public sealed partial class Plugin
                 if (name is "TmExposure" or "TmCentre")
                     return ("Lightwarden's camera (Camera page) hands its own exposure and metering to the tonemap while it runs; this is used otherwise.",
                             cam ? "Lightwarden's camera is on: its exposure is used where it runs." : "");
+                if (name == "TmSdrLift")
+                    return ("Kept with this PC's settings, like HDR's paper white: loading a look doesn't change it. Only an SDR picture "
+                            + "uses it; with Lightwarden's HDR output on it does nothing.", "");
                 break;
             case FxLight:
                 if (name == "LightExposure")
@@ -745,6 +748,25 @@ public sealed partial class Plugin
         if (hi != null && MathF.Abs(FxControls.F(vh[0]) - 33f) < 0.01f) fx.SetUniform(file, hi, FxDefault(hi, new[] { 27f }));
         if (lo != null && MathF.Abs(FxControls.F(vl[0]) - 50f) < 0.01f) fx.SetUniform(file, lo, FxDefault(lo, new[] { 25f }));
         Log.Information("Lightwarden: local exposure checked against the old Default's values (bright 33 -> 27, dark 50 -> 25).");
+    }
+
+    internal void TmMeterNudgeTick()
+    {
+        var c = config;
+        if (!c.TmMeterNudgeOwed || c.FirstLook != 0 || pictureOwed != null || presetFxPending != null || presetFxAgain != null
+            || !PresetFxReady) return;
+        const string file = "Lightwarden_Tonemap.fx";
+        var e = fx.Get(file);
+        if (e == null || !e.Loaded) return;
+        var fo = e.FindUni("TmFollow");
+        var up = e.FindUni("TmMaxUp");
+        uint[] vf = Array.Empty<uint>(), vu = Array.Empty<uint>();
+        if ((fo != null && !fx.TryValue(file, fo, out vf)) || (up != null && !fx.TryValue(file, up, out vu))) return;
+        c.TmMeterNudgeOwed = false;
+        MarkConfigChanged();
+        if (fo != null && MathF.Abs(FxControls.F(vf[0]) - 45f) < 0.01f) fx.SetUniform(file, fo, FxDefault(fo, new[] { 50f }));
+        if (up != null && MathF.Abs(FxControls.F(vu[0]) - 2f) < 0.005f) fx.SetUniform(file, up, FxDefault(up, new[] { 4f }));
+        Log.Information("Lightwarden: the meter checked against the old Default's values (makes up 45 -> 50 %, brightens by at most 2.0 -> 4.0 EV).");
     }
 
     private static readonly (string file, string tech)[] OrderedSix =
