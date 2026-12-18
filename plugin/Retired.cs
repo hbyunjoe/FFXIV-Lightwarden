@@ -67,6 +67,7 @@ public sealed partial class Plugin
             c.Fixes12083 = true;
             if (same) c.PresetLoadedHash = PresetCore.LookHash(c, c.QualityLook);
         }
+        if (!c.Fixes12086) { c.TmMeterNudgeOwed = true; c.Fixes12086 = true; }
         if (!c.OlderOneDraw12085)
         {
             var same = c.PresetLoadedShipped && string.Equals(c.PresetLoaded, "Default", StringComparison.Ordinal)

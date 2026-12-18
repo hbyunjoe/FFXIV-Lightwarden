@@ -66,6 +66,7 @@ internal static class PresetFields
             "Enabled", "OvercastLearned", "PresetLoaded", "PresetLoadedHash", "PresetLoadedShipped", "Retired1105", "CharaMapsOff1207",
             "CharaMapsOn12073",
             "Fixes12083", "TmLocalNudgeOwed",
+            "Fixes12086", "TmMeterNudgeOwed",
             "OlderOneDraw12085",
             "ShowCompareSwitches", "ShowExperimental", "Version",
             "ExrFolder", "ExrLayers",

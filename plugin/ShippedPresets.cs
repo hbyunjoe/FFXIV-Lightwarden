@@ -2534,7 +2534,7 @@ internal static class ShippedPresets
       "Lightwarden_Tonemap.fx": {
         "TmAdapt": 1.0,
         "TmCurve": 6,
-        "TmFollow": 45.0,
+        "TmFollow": 50.0,
         "TmLimit": 1,
         "TmLocal": 1,
         "TmLocalHigh": 27.0,
@@ -2543,7 +2543,7 @@ internal static class ShippedPresets
         "TmLocalSize": 13.0,
         "TmLutMix": 0.0,
         "TmMaxDown": 1.8,
-        "TmMaxUp": 2.0
+        "TmMaxUp": 4.0
       },
       "Lightwarden_Grade.fx": {
         "GrClarity": 50.0,

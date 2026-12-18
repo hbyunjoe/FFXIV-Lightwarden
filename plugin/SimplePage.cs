@@ -98,6 +98,8 @@ public sealed partial class Plugin
             if (ImGui.IsItemHovered()) Ui.Tip("Your character's feet settle onto slopes and steps while standing.\nCost: Almost free (a little CPU time).");
 
             Ui.Heading("Screen");
+            if (p.fx.Get(FxTonemap) is { Loaded: true } tm && tm.FindUni("TmSdrLift") == null)
+                WarnText("Your Lightwarden_Tonemap.fx is older than 1.16 (SDR screens' darks): copy the new one from the zip's game folder.");
             changed |= DrawHdr(p, c);
 
             changed |= DrawPatchStatus(p, c);
