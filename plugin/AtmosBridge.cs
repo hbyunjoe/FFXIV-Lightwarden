@@ -376,7 +376,7 @@ internal sealed unsafe class AtmosBridge : IDisposable
 
     public void PublishSurfaces(bool aa, bool aaCharacters, float aaStrength, float aaMax, float rain, float camUp, float camSpeed,
         float snow, float snowWhite, bool snowView, bool roof, float[]? roofRows, System.Numerics.Vector3? cam, uint epoch,
-        System.Numerics.Vector3? look, bool skyRoof = false, bool snowOnWhite = false, bool roofSteady = false)
+        System.Numerics.Vector3? look, bool skyRoof = false, bool snowOnWhite = false, bool roofSteady = false, bool roofGapsOpen = false)
     {
         if (!Ensure()) return;
         var seqPtr = (uint*)(ptr + AtmosLayout.Surfaces.Seq);
@@ -389,7 +389,8 @@ internal sealed unsafe class AtmosBridge : IDisposable
         *(uint*)(ptr + AtmosLayout.Surfaces.Flags) = (aa ? 1u : 0u) | (aaCharacters ? 2u : 0u) | (snowView ? 4u : 0u) | (roof ? 8u : 0u)
             | (skyRoof ? 16u : 0u) | 32u
             | (snowOnWhite ? 64u : 0u)
-            | (roofSteady ? 128u : 0u);
+            | (roofSteady ? 128u : 0u)
+            | (roofGapsOpen ? 256u : 0u);
         *(float*)(ptr + AtmosLayout.Surfaces.Aa) = aaStrength;
         *(float*)(ptr + AtmosLayout.Surfaces.AaMax) = aaMax;
         *(float*)(ptr + AtmosLayout.Surfaces.Rain) = rain;

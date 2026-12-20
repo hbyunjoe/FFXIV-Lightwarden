@@ -761,6 +761,7 @@ public sealed class Configuration : IPluginConfiguration
     public float SnowWhite = 0.8f;
     public bool SnowRoofs = true;
     public bool SnowRoofSteady = true;
+    public bool SnowRoofClose = true;
     public bool SnowOnWhite = false;
     public bool Sparkle = false;
     public float SparkleStrength = 1f;
@@ -1477,7 +1478,7 @@ public sealed partial class Plugin : IDalamudPlugin
     internal static string AddonVer(uint minor) => minor >= FullVersionFrom ? $"1.{minor / 100 - 100}.{minor % 100}"
         : minor >= 200 ? $"1.{minor - 100}" : minor >= 100 ? $"{minor / 100}.{minor % 100}" : $"0.{minor}";
     internal const uint FullVersionFrom = 10000;
-    internal const uint MadeForAddon = 30806;
+    internal const uint MadeForAddon = 30807;
     internal const uint GiFilter2Addon = 30801;
     internal const uint GiFastClampAddon = 30803;
     internal const uint ReflSteadyAddon = 30801;
@@ -2870,7 +2871,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 Math.Clamp(config.SpecAaMax, 0.02f, 0.5f), LwOn ? lensRain : 0f, lensCamUp, lensCamSpeed,
                 snowOn ? snowLevel * Math.Clamp(config.SnowStrength, 0f, 1f) : 0f, Math.Clamp(config.SnowWhite, 0.3f, 1f), snowOn && snowView,
                 snowRoofOn, roofOk ? roofRows : null, roofCam, roofEpoch, roofLook, skyRoof: skyRoofOn, snowOnWhite: snowOn && config.SnowOnWhite,
-                roofSteady: ringOn);
+                roofSteady: ringOn, roofGapsOpen: true);
             var rst = atmos.SurfacesStatus;
             if ((rst & 8u) != 0) roofSeenEpoch = roofEpoch;
         }
@@ -8064,6 +8065,14 @@ public sealed partial class Plugin : IDalamudPlugin
                     changed |= Ui.Checkbox("Hold the roof's edge still as the camera moves##snow", ref c.SnowRoofSteady);
                     if (ImGui.IsItemHovered()) Ui.Tip("Holds the snow's edge at a roof still as the camera moves, instead of creeping and snapping back.\nCost: Almost free "
                         + "(an estimate).");
+                    if (ShowRetired) {
+                    ImGui.BeginDisabled(!c.SnowRoofSteady);
+                    changed |= Ui.Checkbox("Close small gaps in a roof (retired: does nothing)##snow", ref c.SnowRoofClose);
+                    if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("The game's roof map has small gaps in some ceilings, and snow lay under them in "
+                        + "patches. On: a gap up to about 1.4 m across with roof going on to both sides counts as roof. It works with the edge held still "
+                        + "(above).\nCost: almost free (an estimate).");
+                    ImGui.EndDisabled();
+                    }
                     ImGui.Unindent();
                 }
             }
@@ -8077,7 +8086,7 @@ public sealed partial class Plugin : IDalamudPlugin
             Ui.Checkbox("Show where it lies (not saved)##snow", ref p.snowView);
             if (ImGui.IsItemHovered()) Ui.Tip("A test view: the snow pink (where full snow would lie, if none is lying now), and blue "
                 + "where a roof keeps it off.");
-            if (ImGui.SmallButton("Reset##snow")) { c.SnowStrength = Defaults.SnowStrength; c.SnowWhite = Defaults.SnowWhite; c.SnowRoofs = Defaults.SnowRoofs; c.SnowRoofSteady = Defaults.SnowRoofSteady; c.SnowOnWhite = Defaults.SnowOnWhite; changed = true; }
+            if (ImGui.SmallButton("Reset##snow")) { c.SnowStrength = Defaults.SnowStrength; c.SnowWhite = Defaults.SnowWhite; c.SnowRoofs = Defaults.SnowRoofs; c.SnowRoofSteady = Defaults.SnowRoofSteady; c.SnowRoofClose = Defaults.SnowRoofClose; c.SnowOnWhite = Defaults.SnowOnWhite; changed = true; }
             ImGui.TextDisabled(p.SnowStatusText());
         }
         return changed;
@@ -8097,6 +8106,8 @@ public sealed partial class Plugin : IDalamudPlugin
             : $"{level}, {weather}: none lying.";
     }
 
+    private string RoofGapsText(uint st)
+        => "";
     private string RoofStatusText(uint st)
     {
         if (!config.SnowRoofs) return " Under roofs too (that option is off).";
@@ -8107,7 +8118,7 @@ public sealed partial class Plugin : IDalamudPlugin
         if ((st & 8u) != 0)
             return !config.SnowRoofSteady ? " Kept from under roofs (the game's roof map)."
                 : (st & 512u) == 0 ? " Kept from under roofs (the game's roof map; holding its edge still needs add-on 1.142)."
-                : (st & 256u) != 0 ? " Kept from under roofs (the game's roof map, its edge held still)."
+                : (st & 256u) != 0 ? " Kept from under roofs (the game's roof map, its edge held still" + RoofGapsText(st) + ")."
                 : " Kept from under roofs (the game's roof map; its edge not held still this frame).";
         if (roofBroken) return " Under roofs too: reading the game's roof camera failed (see the log).";
         if (!roofOk) return Gm(GameFeature.Roof) ? " Under roofs too: the game's roof camera isn't there now." : " Under roofs too: " + selfTest.WhyOff(GameFeature.Roof) + ".";
@@ -9763,13 +9774,19 @@ public sealed partial class Plugin : IDalamudPlugin
             Ui.Page = "";
             Ui.SeekTick();
             changed |= DrawSearch(p, c);
-            if (!c.ShowAllSettings) { Ui.At("Simple", ""); changed |= DrawSimplePage(p, c); }
+            if (!c.ShowAllSettings) { Ui.At("Simple", ""); changed |= PageGuard.Draw("Simple", () => DrawSimplePage(p, c)); }
             else if (ImGui.BeginTabBar("LightwardenTabs"))
             {
                 foreach (var top in TopTabs)
                 {
                     if (!ImGui.BeginTabItem(top, Ui.TabFlags(top, ""))) continue;
-                    if (top == "Simple") { Ui.At("Simple", ""); changed |= DrawSimplePage(p, c); ImGui.EndTabItem(); continue; }
+                    if (top == "Simple")
+                    {
+                        Ui.At("Simple", "");
+                        changed |= PageGuard.Draw("Simple", () => DrawSimplePage(p, c));
+                        ImGui.EndTabItem();
+                        continue;
+                    }
                     if (ImGui.BeginTabBar(TopBarIds[top], ImGuiTabBarFlags.FittingPolicyScroll))
                     {
                         foreach (var pg in Pages)
@@ -9779,13 +9796,13 @@ public sealed partial class Plugin : IDalamudPlugin
                             {
                                 if (!PageBegin(pg.Sub, pg.Page, Ui.TabFlags(top, pg.Sub))) continue;
                                 Ui.At(top, pg.Sub);
-                                changed |= pg.Draw(p, c);
+                                changed |= PageGuard.Draw(top + " > " + pg.Sub, () => pg.Draw(p, c));
                                 changed |= PageEnd(c);
                             }
                             else if (ImGui.BeginTabItem(pg.Sub, Ui.TabFlags(top, pg.Sub)))
                             {
                                 Ui.At(top, pg.Sub);
-                                changed |= pg.Draw(p, c);
+                                changed |= PageGuard.Draw(top + " > " + pg.Sub, () => pg.Draw(p, c));
                                 ImGui.EndTabItem();
                             }
                         }

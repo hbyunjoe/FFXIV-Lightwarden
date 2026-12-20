@@ -27,8 +27,10 @@ public sealed partial class Plugin
     internal const int CharaBudgetMinSizeLo = 2, CharaBudgetMinSizeHi = 25;
     private const float CharaBudgetUsualFov = 0.78f;
     private float charaBudgetFarSent;
-    internal bool CharaBudgetBySizeWanted => false;
-    internal bool CharaBudgetSizeKnown => false;
+    private bool charaBudgetSizeKnown;
+    private float charaBudgetFov;
+    internal bool CharaBudgetBySizeWanted => config.CharaBudgetBySize;
+    internal bool CharaBudgetSizeKnown => charaBudgetSizeKnown;
     internal bool CharaBudgetBySizeOn => CharaBudgetBySizeWanted && CharaBudgetSizeKnown;
 
     internal bool CharaBudgetAsked => LwOn && AddonMinorNow >= CharaBudgetAddonMinor
@@ -45,6 +47,8 @@ public sealed partial class Plugin
         var now = System.Diagnostics.Stopwatch.GetTimestamp();
         var dt = charaBudgetLastTs == 0 ? 0f : (float)((now - charaBudgetLastTs) / (double)System.Diagnostics.Stopwatch.Frequency);
         charaBudgetLastTs = now;
+        if (config.CharaBudgetBySize && !charaBudgetSizeKnown && (atmos.CharaBudgetStatusNow() & CharaBudgetSizeStatusBit) != 0) charaBudgetSizeKnown = true;
+        if (haveSnapshot && current.HasLens && current.FoV > 0.05f && current.FoV < 3f) charaBudgetFov = current.FoV;
         var zone = ZoneNow;
         if (zone != charaBudgetZone) { charaBudgetZone = zone; charaBudgetEpoch++; charaBudget.Reset(); }
         var asked = CharaBudgetAsked && !charaBudgetBroken;
@@ -89,7 +93,10 @@ public sealed partial class Plugin
     /// <summary>(Dec 14) The size rule's distance.</summary>
     internal float CharaBudgetSizeFar(int pct)
     {
-        return 0f;
+        var share = Math.Clamp(pct, CharaBudgetMinSizeLo, CharaBudgetMinSizeHi) / 100f;
+        var fov = charaBudgetFov > 0f ? charaBudgetFov : CharaBudgetUsualFov;
+        var d = CharaBudgetPersonHeight / (2f * share * MathF.Tan(0.5f * fov));
+        return float.IsFinite(d) ? Math.Clamp(d, 2f, 500f) : 0f;
     }
 
     private const int GposeActorIndex = 201;
@@ -232,13 +239,40 @@ public sealed partial class Plugin
             ImGui.TextDisabled("Twelve entries in all: your own minion, pet or chocobo always takes one, the others' take what is left.");
             ImGui.PopTextWrapPos();
         }
+        changed |= DrawCharaBudgetBySize(p, c);
         changed |= Ui.Checkbox("Also in cutscenes and GPose##cbud", ref c.CharaBudgetScenes);
         if (ImGui.IsItemHovered()) Ui.Tip("Off: in cutscenes and GPose every character is drawn in full, whatever the numbers above.");
         changed |= Ui.Checkbox("Leave the others out of the water's mirror too##cbud", ref c.CharaBudgetMirror);
-        if (ImGui.IsItemHovered()) Ui.Tip("On: characters beyond the gear reflections' number aren't drawn again in still water's mirror. Saves a millisecond or "
-            + "two by the water in a crowd.");
+        if (ImGui.IsItemHovered()) Ui.Tip("On: anyone without gear reflections (beyond the number, or too small on screen) isn't drawn again in still "
+            + "water's mirror either. Saves a millisecond or two by the water in a crowd.");
         ImGui.Separator();
         return changed;
     }
 
+    /// <summary>(Dec 14) The size rule's switch and size ((Dec 18) both builds').</summary>
+    private static bool DrawCharaBudgetBySize(Plugin p, Configuration c)
+    {
+        var changed = Ui.Checkbox("Leave out characters small on screen##cbsize", ref c.CharaBudgetBySize);
+        if (ImGui.IsItemHovered()) Ui.Tip("On: anyone who looks smaller than the size below gets none of these extra draws, whatever the numbers "
+            + "above. You always keep yours.\nCost: saves GPU and CPU time in crowds, the most when many are far away.");
+        if (!c.CharaBudgetBySize) return changed;
+        ImGui.Indent();
+        if (!p.CharaBudgetSizeKnown)
+        {
+            ImGui.PushTextWrapPos(0f);
+            ImGui.TextDisabled("Needs a newer ReShade add-on (this one doesn't know the size rule): nobody is left out for their size.");
+            ImGui.PopTextWrapPos();
+        }
+        var v = Math.Clamp(c.CharaBudgetMinSize, CharaBudgetMinSizeLo, CharaBudgetMinSizeHi);
+        var shown = string.Format(CultureInfo.InvariantCulture, "{0}%% (someone beyond about {1:0} m)", v, p.CharaBudgetSizeFar(v));
+        if (Ui.SliderInt("Smallest on screen##cbsize", ref v, CharaBudgetMinSizeLo, CharaBudgetMinSizeHi, shown, ImGuiSliderFlags.AlwaysClamp))
+        {
+            c.CharaBudgetMinSize = Math.Clamp(v, CharaBudgetMinSizeLo, CharaBudgetMinSizeHi);
+            changed = true;
+        }
+        if (ImGui.IsItemHovered()) Ui.Tip("How tall someone of average height must look, as a share of the screen's height, to keep the extra "
+            + "draws. Higher leaves out more and saves more. The distance is where that is with your camera's field of view.");
+        ImGui.Unindent();
+        return changed;
+    }
 }

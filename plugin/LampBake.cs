@@ -44,6 +44,9 @@ internal sealed unsafe class LampBake
     internal const uint GEmissiveColor = 0x38A64362u, GDiffuseColor = 0x2C2A34DDu, GSpecularUVScale = 0x8D03A782u;
     internal const uint SamplerSpecularMap0 = 0x1BBC2F12u, SamplerEnvMap = 0xF8D7957Au;
     public const int LookSize = 32;
+    public const int ColourSize = 64, MaxSlices = 2048, MaxLooks = 65536;
+    public const uint NoLook = 0xFFFFFFFFu;
+    public const uint TexAddonMinor = 30808;
     public const float GlowLampMax = 4f;
     public const int MaxGlowLamps = 256;
     public const uint PoolAddonMinor = 113;
@@ -80,6 +83,8 @@ internal sealed unsafe class LampBake
     public bool WorldRound { get; set; }
     public float WorldReach = 60f;
     public bool WorldDynamic { get; set; }
+    public bool WorldTextures { get; set; }
+    public int TexSlices, TexLooks, TexMeshes, TexDropped;
     public const int MaxDynamic = 64;
     public ulong[] DynKeys { get; private set; } = Array.Empty<ulong>();
     private ulong[] writeDyn = Array.Empty<ulong>();
@@ -272,6 +277,9 @@ internal sealed unsafe class LampBake
         public Vector3 Diffuse = Vector3.One;
         public Vector3 Emissive;
         public Vector2 ColorUv = Vector2.One, GlowUv = Vector2.One;
+        public byte[]? Tex;
+        public bool TexMask;
+        public uint Address;
         public bool Glows => MathF.Max(Emissive.X, MathF.Max(Emissive.Y, Emissive.Z)) > 1e-5f;
     }
     internal sealed class PartRec
@@ -298,6 +306,7 @@ internal sealed unsafe class LampBake
         public float[] Pos = Array.Empty<float>(); public uint[] Idx = Array.Empty<uint>();
         public float[]? Uv; public MaskData? Mask; public float Threshold; public uint Address;
         public Vector3 Albedo = new(GlowAlbedoDefault); public bool Emits;
+        public MatLook? Look; public float[]? TexUv;
     }
     internal sealed class MaskData { public byte[] A = Array.Empty<byte>(); public byte Min, Max; }
     internal enum CastKind : byte { None = 0, Solid = 1, CutOut = 2 }
@@ -326,6 +335,10 @@ internal sealed unsafe class LampBake
     private readonly ConcurrentDictionary<string, MatLook?> materialLooks = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, byte[]?> lookTextures = new(StringComparer.OrdinalIgnoreCase);
     private volatile bool readLooks;
+    private volatile bool readTex;
+    private readonly ConcurrentDictionary<string, byte[]?> colourTextures = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, byte[]> texSlices = new(StringComparer.OrdinalIgnoreCase);
+    private bool writtenDyn;
     private bool writtenCut;
     private bool writtenTerrain;
     private nint terrainLayout; private uint terrainZone = uint.MaxValue; private bool terrainTried;
@@ -391,12 +404,16 @@ internal sealed unsafe class LampBake
             return;
         }
         if (territory != zone) { Forget(); zone = territory; }
-        if (GlowOn != readLooks)
+        var wantLooks = GlowOn || WorldTextures;
+        if (wantLooks != readLooks || WorldTextures != readTex)
         {
+            var texChanged = WorldTextures != readTex;
+            readLooks = wantLooks;
+            readTex = WorldTextures;
             var z = zone;
             Forget(); zone = z;
-            readLooks = GlowOn;
-            if (!GlowOn) { materialLooks.Clear(); lookTextures.Clear(); }
+            if (!wantLooks || texChanged) { materialLooks.Clear(); lookTextures.Clear(); }
+            colourTextures.Clear(); texSlices.Clear();
         }
         if (writing != null && writing.IsCompleted)
         {
@@ -430,6 +447,7 @@ internal sealed unsafe class LampBake
             }
         }
         TakeRead();
+        if (readTex && toRead.IsEmpty && (reader == null || reader.IsCompleted) && !colourTextures.IsEmpty) colourTextures.Clear();
         StartReader(data);
         var now = Environment.TickCount64;
         if (lastScan != 0 && now - lastScan < 1000) return;
@@ -460,6 +478,7 @@ internal sealed unsafe class LampBake
         h.Add(GlowPeakCap); h.Add(GlowEmberScale); h.Add(ByGlowDist); h.Add(WindowTakesLights); h.Add(KeepByGlow); h.Add(GlowCap);
         h.Add(MathF.Round(ViewFov * 100f)); h.Add(MathF.Round(ViewAspect * 100f));
         h.Add(WorldDynamic);
+        h.Add(WorldTextures);
         return h.ToHashCode();
     }
 
@@ -468,6 +487,7 @@ internal sealed unsafe class LampBake
         Interlocked.Increment(ref gen);
         while (toRead.TryDequeue(out _)) { }
         models.Clear(); queued.Clear(); modelBytes = 0;
+        if (readTex) { materialLooks.Clear(); colourTextures.Clear(); texSlices.Clear(); }
         PruneCaches();
         lastPos.Clear(); moving.Clear(); closedKeys.Clear();
         partPoses.Clear(); glowAround = new List<LightRec>(); glowSeenKeys = new HashSet<string>(StringComparer.Ordinal);
@@ -765,7 +785,10 @@ internal sealed unsafe class LampBake
         lampLess = lampLessNow;
         KeptByGlow = keptByGlow;
         var version = AddonMinor >= GlowAddonMinor ? 3u : AddonMinor >= CutAddonMinor ? 2u : 1u;
-        if (version == 3u && WorldRound && WorldDynamic) version = 4u;
+        var dyn = version == 3u && WorldRound && WorldDynamic;
+        if (dyn) version = 4u;
+        var tex = version >= 3u && WorldRound && WorldTextures && AddonMinor >= TexAddonMinor;
+        if (tex) version = 5u;
         GlowFound = GlowSent = GlowCoveredCount = GlowDropped = GlowAhead = GlowDark = 0;
         var pools = AddonMinor >= PoolAddonMinor;
         if (pools)
@@ -807,8 +830,8 @@ internal sealed unsafe class LampBake
             && (ShapesRound != writtenShapes || WorldRound != writtenWorld || (WorldRound && worldReach != writtenWorldReach)
                 || ((ShapesRound || WorldRound) && Vector3.Distance(camera, writtenShapesAt) >= ShapesMove)
                 || ((ShapesRound || WorldRound) && missing < writtenMissing))) same = false;
-        var dynSig = version >= 4u ? DynamicSig(SelectDynamic(parts, models, writtenShapesAt, worldReach, MaxDynamic), parts) : 0UL;
-        if (same && (dynSig != writtenDynSig || (version >= 4u) != (writtenVersion >= 4u))) same = false;
+        var dynSig = dyn ? DynamicSig(SelectDynamic(parts, models, writtenShapesAt, worldReach, MaxDynamic), parts) : 0UL;
+        if (same && (dynSig != writtenDynSig || dyn != writtenDyn || (version >= 5u) != (writtenVersion >= 5u))) same = false;
         if (same && GlowOn && GlowFollowObject && Published && Environment.TickCount64 - lastWrite >= GlowRewriteMs)
             foreach (var (l, _) in cands)
                 if (l.Kind == Kind.Glow && l.Glow != null && writtenGlowLum.TryGetValue(l.Key, out var wl) && GlowMoved(wl, Vector3.Dot(l.Glow.Power, LumW)))
@@ -833,6 +856,7 @@ internal sealed unsafe class LampBake
                      + (On && Glowed > 0 ? $" {Glowed} with their shadows from their lamp's glowing shade." : "")
                      + (Published && writtenCut ? $" {Masks} see-through texture(s) cut out{(CutDropped > 0 ? $" ({CutDropped} more mesh(es) past the limit cast nothing)" : "")}." : "")
                      + (CutOuts && version < 2u ? " Cut-outs need the ReShade add-on 1.11: they cast nothing." : "")
+                     + (Published && writtenVersion >= 5u ? $" For the rays' hits: {TexSlices} colour map(s), {TexLooks} material(s), {TexMeshes} mesh(es) with one{(TexDropped > 0 ? $" ({TexDropped} past the limit keep their flat colour)" : "")}." : "")
                      + GlowStatus(version);
             return;
         }
@@ -843,8 +867,9 @@ internal sealed unsafe class LampBake
             return;
         }
         var bake = Build(parts, models, cands, cutNow, ShapesRound || WorldRound ? camera : null, WorldRound ? worldReach : ShapesReach,
-                         version >= 4u ? MaxDynamic : 0);
-        writtenDynSig = version >= 4u ? DynamicSig(SelectDynamic(parts, models, camera, worldReach, MaxDynamic), parts) : 0UL;
+                         dyn ? MaxDynamic : 0, tex, GlowOn);
+        writtenDynSig = dyn ? DynamicSig(SelectDynamic(parts, models, camera, worldReach, MaxDynamic), parts) : 0UL;
+        writtenDyn = dyn;
         writeDyn = new ulong[bake.Dynamics.Count];
         for (var di = 0; di < writeDyn.Length; di++) writeDyn[di] = bake.Dynamics[di].Key;
         writtenShapes = ShapesRound; writtenShapesAt = camera;
@@ -862,6 +887,9 @@ internal sealed unsafe class LampBake
         writtenGlowHue.Clear();
         foreach (var (l, _) in cands) if (l.Kind == Kind.Glow && l.Hue != Vector3.Zero) writtenGlowHue[l.Key] = l.Hue;
         Masks = bake.Masks.Count; CutDropped = bake.CutDropped;
+        TexSlices = bake.Slices.Count; TexLooks = bake.Looks.Count; TexDropped = bake.TexDropped;
+        TexMeshes = 0;
+        foreach (var lk in bake.MeshTex) if (lk != NoLook) TexMeshes++;
         gameDir ??= GameDir();
         var slot = Seq > 0 ? 1 - Slot : 0;
         writeSlot = slot;
@@ -1472,6 +1500,8 @@ internal sealed unsafe class LampBake
                 uv = how.Mask == null ? null : ScaledUvs(mesh.Vertices, how.UvScale);
                 if (uv == null) continue;
             }
+            float[]? tuv = null;
+            if (lk?.Tex != null) tuv = uv ?? ScaledUvs(mesh.Vertices, lk.ColorUv);
             var pos = new float[nv * 3];
             for (var v = 0; v < nv; v++)
             {
@@ -1490,8 +1520,9 @@ internal sealed unsafe class LampBake
             {
                 Pos = pos, Idx = idx, Uv = uv, Mask = uv != null ? how.Mask : null, Threshold = how.Threshold, Address = how.Address,
                 Albedo = lk != null ? MeshAlbedo(mesh, lk) : new Vector3(GlowAlbedoDefault), Emits = lk != null && lk.Glows,
+                Look = tuv != null ? lk : null, TexUv = tuv,
             });
-            md.Bytes += pos.Length * 4L + idx.Length * 4L + (uv?.Length ?? 0) * 4L;
+            md.Bytes += pos.Length * 4L + idx.Length * 4L + (uv?.Length ?? 0) * 4L + (tuv != null && !ReferenceEquals(tuv, uv) ? tuv.Length * 4L : 0L);
             if (uv != null && maskSeen.Add(how.Mask!)) md.Bytes += how.Mask!.A.Length;
         }
         if (md.Lamps.Count > 1) MergeGlowLamps(md.Lamps);
@@ -1693,6 +1724,7 @@ internal sealed unsafe class LampBake
         var path = mat.ResolvedPath ?? mat.MaterialPath;
         if (string.IsNullOrEmpty(path)) return null;
         if (materialLooks.TryGetValue(path, out var c)) return c;
+        var gen0 = gen; var tex0 = readTex;
         MatLook? look = null;
         try
         {
@@ -1713,12 +1745,19 @@ internal sealed unsafe class LampBake
                 if (!float.IsFinite(look.ColorUv.X + look.ColorUv.Y)) look.ColorUv = Vector2.One;
                 if (!float.IsFinite(look.GlowUv.X + look.GlowUv.Y)) look.GlowUv = Vector2.One;
                 var crystal = string.Equals(new Material(mf).ShaderPack ?? "", "crystal.shpk", StringComparison.OrdinalIgnoreCase);
+                string? texPath = null, glowPath = null; bool texDx11 = false, glowDx11 = false;
                 if (mf.Samplers != null && mf.TextureOffsets != null)
                     foreach (var s in mf.Samplers)
                     {
                         if (s.TextureIndex >= mf.TextureOffsets.Length) continue;
                         var dx11 = (mf.TextureOffsets[s.TextureIndex].Flags & 0x8000) != 0;
-                        if (s.SamplerId == SamplerColorMap0 && !crystal) look.Color = LookTexture(data, TexturePath(mf, s.TextureIndex), dx11);
+                        if (readTex && s.SamplerId == SamplerColorMap0 && !crystal && texPath == null)
+                        { texPath = TexturePath(mf, s.TextureIndex); texDx11 = dx11; look.Address = s.Flags & 15u; }
+                        if (readTex && s.SamplerId == SamplerSpecularMap0 && look.Glows && glowPath == null)
+                        { glowPath = TexturePath(mf, s.TextureIndex); glowDx11 = dx11; }
+                        if (s.SamplerId == SamplerColorMap0 && !crystal)
+                            look.Color = readTex && ColourTexture(data, TexturePath(mf, s.TextureIndex), dx11) is { } c64
+                                ? Resample4(c64, ColourSize, ColourSize, LookSize) : LookTexture(data, TexturePath(mf, s.TextureIndex), dx11);
                         else if (s.SamplerId == SamplerEnvMap && crystal && LookTexture(data, TexturePath(mf, s.TextureIndex), dx11) is { } env)
                             look.Color = LookFlat(env);
                         else if (s.SamplerId == SamplerSpecularMap0 && look.Glows)
@@ -1732,11 +1771,51 @@ internal sealed unsafe class LampBake
                             }
                         }
                     }
+                if (readTex && !string.IsNullOrEmpty(texPath) && ColourTexture(data, texPath, texDx11) is { } ct)
+                {
+                    byte[]? ga = null;
+                    if (look.Glows && !string.IsNullOrEmpty(glowPath) && look.GlowUv == look.ColorUv) ga = ColourTexture(data, glowPath, glowDx11);
+                    look.TexMask = ga != null;
+                    look.Tex = texSlices.GetOrAdd(texPath + "|" + (ga != null ? glowPath : ""), _ => SliceOf(ct, ga));
+                }
             }
         }
         catch (Exception ex) { Plugin.Log.Debug($"Lightwarden: the lamps' glow couldn't read {path}: {ex.Message}"); look = null; }
-        materialLooks[path] = look;
+        if (gen0 == gen && tex0 == readTex) materialLooks[path] = look;
         return look;
+    }
+
+    private byte[]? ColourTexture(IDataManager data, string path, bool dx11)
+    {
+        if (string.IsNullOrEmpty(path)) return null;
+        if (colourTextures.TryGetValue(path, out var got)) return got;
+        byte[]? o = null;
+        try
+        {
+            TexFile? tex = null;
+            if (dx11)
+            {
+                var slash = path.LastIndexOf('/');
+                tex = data.GetFile<TexFile>(path[..(slash + 1)] + "--" + path[(slash + 1)..]);
+            }
+            tex ??= data.GetFile<TexFile>(path);
+            if (tex != null) o = SizedOf(tex, ColourSize);
+        }
+        catch (Exception ex) { Plugin.Log.Debug($"Lightwarden: the rays' colours couldn't read {path}: {ex.Message}"); o = null; }
+        colourTextures[path] = o;
+        return o;
+    }
+
+    internal static byte[] SliceOf(byte[] bgra, byte[]? glow)
+    {
+        var n = bgra.Length / 4;
+        var o = new byte[n * 4];
+        for (var k = 0; k < n; k++)
+        {
+            o[k * 4] = bgra[k * 4 + 2]; o[k * 4 + 1] = bgra[k * 4 + 1]; o[k * 4 + 2] = bgra[k * 4];
+            o[k * 4 + 3] = glow != null && glow.Length >= (k + 1) * 4 ? glow[k * 4 + 3] : (byte)255;
+        }
+        return o;
     }
 
     private byte[]? LookTexture(IDataManager data, string path, bool dx11)
@@ -1776,11 +1855,12 @@ internal sealed unsafe class LampBake
         return o;
     }
 
-    internal static byte[]? LookOf(TexFile tex)
+    internal static byte[]? LookOf(TexFile tex) => SizedOf(tex, LookSize);
+    internal static byte[]? SizedOf(TexFile tex, int size)
     {
         int w = tex.Header.Width, h = tex.Header.Height;
         if (w <= 0 || h <= 0) return null;
-        var level = PickMip(w, h, Math.Max(1, tex.Header.MipCount), LookSize);
+        var level = PickMip(w, h, Math.Max(1, tex.Header.MipCount), size);
         var buf = tex.TextureBuffer.Filter(level, 0, TexFile.TextureFormat.B8G8R8A8);
         int sw = buf.Width, sh = buf.Height;
         var bgra = buf.RawData;
@@ -1791,7 +1871,7 @@ internal sealed unsafe class LampBake
             if (Bc1Bgra(raw.RawData, raw.Width, raw.Height) is { } a && raw.Width == sw && raw.Height == sh)
                 for (var k = 0; k < sw * sh; k++) bgra[k * 4 + 3] = a[k * 4 + 3];
         }
-        return Resample4(bgra, sw, sh, LookSize);
+        return Resample4(bgra, sw, sh, size);
     }
 
     internal static byte[] Resample4(byte[] bgra, int sw, int sh, int size)
@@ -2238,12 +2318,19 @@ internal sealed unsafe class LampBake
         public bool IsCut(int mesh) => mesh < MeshCut.Count && MeshCut[mesh].Mask != NoMask;
         public readonly List<(Vector3 Albedo, bool Emits)> MeshLook = new();
         public readonly List<(uint FirstMesh, uint MeshCount, Matrix4x4 M, Vector4 Sphere, ulong Key)> Dynamics = new();
+        public readonly List<byte[]> Slices = new();
+        public readonly List<(MatLook Look, uint Slice)> Looks = new();
+        public readonly List<uint> MeshTex = new();
+        public readonly List<float[]?> TexUvChunks = new();
+        public int TexDropped;
     }
 
     internal static BakeData Build(List<PartRec> parts, Dictionary<string, ModelData?> models, List<(LightRec L, float D)> cands, bool cutOuts = false,
-                                   Vector3? shapesAt = null, float shapesReach = 0f, int dynMax = 0)
+                                   Vector3? shapesAt = null, float shapesReach = 0f, int dynMax = 0, bool textures = false, bool flat = true)
     {
         var b = new BakeData();
+        var lookIndex = new Dictionary<MatLook, uint>(ReferenceEqualityComparer.Instance);
+        var sliceIndex = new Dictionary<byte[], uint>(ReferenceEqualityComparer.Instance);
         var modelFirst = new Dictionary<string, (uint First, uint Count)>(StringComparer.OrdinalIgnoreCase);
         var partInstance = new Dictionary<int, uint>();
         var maskIndex = new Dictionary<MaskData, uint>(ReferenceEqualityComparer.Instance);
@@ -2270,7 +2357,24 @@ internal sealed unsafe class LampBake
                     if (mask == NoMask) { b.Meshes.Add((b.VertexCount, nv, b.IndexCount, (uint)m.Idx.Length)); b.VertexCount += nv; }
                     else { b.Meshes.Add((b.CutVertexCount, nv, b.IndexCount, (uint)m.Idx.Length)); b.CutVertexCount += nv; }
                     b.MeshCut.Add((mask, m.Threshold, m.Address));
-                    b.MeshLook.Add((m.Albedo, m.Emits));
+                    b.MeshLook.Add(flat ? (m.Albedo, m.Emits) : (new Vector3(GlowAlbedoDefault), false));
+                    var look = NoLook;
+                    if (textures && m.Look is { Tex: { } slice } lk && slice.Length == ColourSize * ColourSize * 4 && m.TexUv != null && m.TexUv.Length == nv * 2)
+                    {
+                        if (!lookIndex.TryGetValue(lk, out look))
+                        {
+                            look = NoLook;
+                            if (!sliceIndex.TryGetValue(slice, out var sl))
+                            {
+                                sl = NoLook;
+                                if (b.Slices.Count < MaxSlices) { sl = (uint)b.Slices.Count; b.Slices.Add(slice); sliceIndex[slice] = sl; }
+                            }
+                            if (sl != NoLook && b.Looks.Count < MaxLooks) { look = (uint)b.Looks.Count; b.Looks.Add((lk, sl)); lookIndex[lk] = look; }
+                        }
+                        if (look == NoLook) b.TexDropped++;
+                    }
+                    b.MeshTex.Add(look);
+                    b.TexUvChunks.Add(look != NoLook && mask == NoMask ? m.TexUv : null);
                     b.VertexChunks.Add(m.Pos); b.IndexChunks.Add(m.Idx); b.UvChunks.Add(mask == NoMask ? null : m.Uv);
                     b.IndexCount += (uint)m.Idx.Length;
                 }
@@ -2418,7 +2522,20 @@ internal sealed unsafe class LampBake
     {
         try
         {
-            if (version < 1u || version > 4u) return "unknown file version " + version;
+            if (version < 1u || version > 5u) return "unknown file version " + version;
+            if (version >= 5u)
+            {
+                if (b.MeshTex.Count != b.Meshes.Count || b.TexUvChunks.Count != b.Meshes.Count) return "the meshes' looks don't cover the meshes";
+                if (b.Slices.Count > MaxSlices || b.Looks.Count > MaxLooks || (b.Slices.Count == 0) != (b.Looks.Count == 0)) return "too many looks, or looks without slices";
+                foreach (var sl in b.Slices) if (sl.Length != ColourSize * ColourSize * 4) return "a slice of the wrong size";
+                foreach (var (_, sl) in b.Looks) if (sl >= (uint)b.Slices.Count) return "a look without its slice";
+                for (var k = 0; k < b.Meshes.Count; k++)
+                {
+                    if (b.MeshTex[k] == NoLook) continue;
+                    if (b.MeshTex[k] >= (uint)b.Looks.Count) return "a mesh's look isn't in the file";
+                    if (!b.IsCut(k) && (b.TexUvChunks[k] is not { } tu || tu.Length != b.Meshes[k].VertexCount * 2)) return "a mesh with a look without its UVs";
+                }
+            }
             if (version < 4u && b.Dynamics.Count > 0) return "moving parts in a version " + version + " file";
             if (version == 1u && (b.Masks.Count > 0 || b.CutVertexCount > 0)) return "cut-outs in a version 1 file";
             var glows = 0u;
@@ -2440,6 +2557,7 @@ internal sealed unsafe class LampBake
                 if (version >= 2u) { w.Write((uint)b.Masks.Count); w.Write(b.Masks.Count > 0 ? (uint)MaskSize : 0u); w.Write(b.CutVertexCount); }
                 if (version >= 3u) { w.Write(glows); w.Write(0u); }
                 if (version >= 4u) { w.Write((uint)b.Dynamics.Count); w.Write(0u); }
+                if (version >= 5u) { w.Write((uint)b.Slices.Count); w.Write(b.Slices.Count > 0 ? (uint)ColourSize : 0u); w.Write((uint)b.Looks.Count); w.Write(0u); }
                 for (var k = 0; k < b.Meshes.Count; k++)
                 {
                     var m = b.Meshes[k];
@@ -2452,6 +2570,7 @@ internal sealed unsafe class LampBake
                     var al = Vector3.Clamp(look.Item1, Vector3.Zero, Vector3.One);
                     if (!float.IsFinite(al.X + al.Y + al.Z)) al = new Vector3(GlowAlbedoDefault);
                     w.Write(al.X); w.Write(al.Y); w.Write(al.Z); w.Write(look.Item2 ? 1u : 0u);
+                    if (version >= 5u) w.Write(b.MeshTex[k]);
                 }
                 foreach (var i in b.Instances)
                 {
@@ -2511,6 +2630,25 @@ internal sealed unsafe class LampBake
                         w.Write(d.Sphere.X); w.Write(d.Sphere.Y); w.Write(d.Sphere.Z); w.Write(d.Sphere.W);
                         w.Write((uint)d.Key); w.Write((uint)(d.Key >> 32));
                     }
+                if (version >= 5u)
+                {
+                    if (b.Looks.Count > 0)
+                        for (var k = 0; k < b.VertexChunks.Count; k++)
+                        {
+                            if (b.IsCut(k)) continue;
+                            if (b.TexUvChunks[k] is { } tu) foreach (var f in tu) w.Write(f);
+                            else for (var v = 0u; v < b.Meshes[k].VertexCount * 2u; v++) w.Write(0f);
+                        }
+                    foreach (var (lk, sl) in b.Looks)
+                    {
+                        var df = Vector3.Max(lk.Diffuse, Vector3.Zero); var em = Vector3.Max(lk.Emissive, Vector3.Zero);
+                        if (!float.IsFinite(df.X + df.Y + df.Z)) df = Vector3.One;
+                        if (!float.IsFinite(em.X + em.Y + em.Z)) em = Vector3.Zero;
+                        w.Write(df.X); w.Write(df.Y); w.Write(df.Z); w.Write(sl);
+                        w.Write(em.X); w.Write(em.Y); w.Write(em.Z); w.Write((lk.Address & 15u) | (lk.TexMask ? 16u : 0u));
+                    }
+                    foreach (var sl in b.Slices) w.Write(sl);
+                }
             }
             File.Move(tmp, path, true);
             return "";

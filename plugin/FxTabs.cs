@@ -970,6 +970,7 @@ public sealed partial class Plugin
             }
             ImGui.EndChild();
         }
+        else ImGui.EndChild();
         ImGui.TextDisabled(LutStatusText(p, c, p.bridge));
         if (grade != null && grade.Loaded)
             foreach (var u in grade.Unis)
