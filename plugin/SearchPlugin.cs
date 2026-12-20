@@ -183,11 +183,14 @@ public sealed partial class Plugin
                 Ui.ShowExp = true;
                 Ui.At(pg.Top, pg.Sub);
                 Ui.Page = pg.Paged ? pg.Page : "";
-                try { pg.Draw(p, indexCfg ?? c); }
-                catch (Exception e)
+                try
                 {
-                    indexSkip.Add(pg.Top + "|" + pg.Sub);
-                    if (!indexErrSaid) { indexErrSaid = true; Plugin.Log.Warning(e, $"Lightwarden: the search couldn't look through {pg.Top} > {pg.Sub}; it's left out (said once)."); }
+                    var e = PageGuard.Try(() => pg.Draw(p, indexCfg ?? c), out _, out _);
+                    if (e != null)
+                    {
+                        indexSkip.Add(pg.Top + "|" + pg.Sub);
+                        if (!indexErrSaid) { indexErrSaid = true; Plugin.Log.Warning(e, $"Lightwarden: the search couldn't look through {pg.Top} > {pg.Sub}; it's left out (said once)."); }
+                    }
                 }
                 finally
                 {
