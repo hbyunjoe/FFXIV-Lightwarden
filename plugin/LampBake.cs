@@ -21,8 +21,9 @@ using SceneDrawObject = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.DrawObjec
 
 namespace Lightwarden;
 
-internal sealed unsafe class LampBake
+internal sealed unsafe partial class LampBake
 {
+    private const bool ZoneActive = false, ZoneBusy = false;
     public const float SmallPart = 1.2f, FixtureGap = 0.35f, LampSearch = 2.5f, BesideLamp = 1.5f;
     public const float GlowReach = 2.5f, GlowPieceMax = 1.5f;
     public const int MaxGlows = 64;
@@ -138,7 +139,9 @@ internal sealed unsafe class LampBake
         while (s < strength && s < 64f) s *= 2f;
         return s;
     }
-    public bool Active => On || GlowOn || WorldRound;
+    public bool Active => On || GlowOn || WorldRound || ZoneActive;
+    /// <summary>(package 100) The last walk through the layout's placed parts.</summary>
+    public int WalkNoGraphics, WalkHidden;
 
     public string Status { get; private set; } = "Off.";
     public int LightsNear, Baked, ModelsLoaded, ModelsWanted, ModelsFailed, Parts;
@@ -452,13 +455,13 @@ internal sealed unsafe class LampBake
         var now = Environment.TickCount64;
         if (lastScan != 0 && now - lastScan < 1000) return;
         var sig = Signature();
-        if (lastScan != 0 && Relaxed && steady && sig == scanSig && now - lastScan < IdleScanMs
+        if (lastScan != 0 && Relaxed && steady && !ZoneBusy && sig == scanSig && now - lastScan < IdleScanMs
             && Vector3.DistanceSquared(camera, scanCam) < IdleMove * IdleMove && Vector3.DistanceSquared(lookAt, scanLook) < IdleMove * IdleMove)
             return;
         lastScan = now;
         scanSig = sig; scanCam = camera; scanLook = lookAt; steady = false;
         var sw = Stopwatch.StartNew();
-        if (TerrainOn || WorldRound) { try { FindTerrain(data); } catch (Exception ex) { terrainPlates.Clear(); TerrainStatus = "The ground: couldn't be read (" + ex.Message + ")."; } }
+        if (TerrainOn || WorldRound || ZoneActive) { try { FindTerrain(data); } catch (Exception ex) { terrainPlates.Clear(); TerrainStatus = "The ground: couldn't be read (" + ex.Message + ")."; } }
         else if (terrainTried) { terrainTried = false; terrainPlates.Clear(); TerrainPlates = TerrainNear = TerrainRead = 0; TerrainOff = 0f; TerrainStatus = ""; }
         try { Scan(camera, lookAt, overrideOf); }
         catch (Exception ex) { Status = "Scan failed: " + ex.Message; Plugin.Log.Error(ex, "Lightwarden: the lamp bake's scan failed."); }
@@ -479,6 +482,7 @@ internal sealed unsafe class LampBake
         h.Add(MathF.Round(ViewFov * 100f)); h.Add(MathF.Round(ViewAspect * 100f));
         h.Add(WorldDynamic);
         h.Add(WorldTextures);
+        h.Add(ZoneActive);
         return h.ToHashCode();
     }
 
@@ -631,15 +635,16 @@ internal sealed unsafe class LampBake
         var scanNow = Environment.TickCount64;
         var movingParts = 0;
         var walkStart = Stopwatch.GetTimestamp(); var walked = 0;
+        int walkNoGfx = 0, walkHidden = 0;
         key = InstanceType.BgPart;
         if (layout->InstancesByType.TryGetValuePointer(in key, out var bb) && bb != null && bb->Value != null)
             foreach (var entry in *bb->Value)
             {
                 walked++;
                 var inst = (BgPartsLayoutInstance*)entry.Item2.Value;
-                if (inst == null || inst->GraphicsObject == null) continue;
+                if (inst == null || inst->GraphicsObject == null) { walkNoGfx++; continue; }
                 var g = (SceneObject*)inst->GraphicsObject;
-                if (!((SceneDrawObject*)inst->GraphicsObject)->IsVisible) continue;
+                if (!((SceneDrawObject*)inst->GraphicsObject)->IsVisible) { walkHidden++; continue; }
                 Vector3 pos = g->Position;
                 var sphere = MathF.Max(inst->BoundingSphereSize, 0.5f);
                 if (!float.IsFinite(pos.X + pos.Y + pos.Z + sphere)) continue;
@@ -664,6 +669,7 @@ internal sealed unsafe class LampBake
                                         LayoutKey = entry.Item1, LivePos = livePos, LiveRot = liveRot, LiveScale = liveScale });
             }
         WalkMs = (float)Stopwatch.GetElapsedTime(walkStart).TotalMilliseconds; Walked = walked;
+        WalkNoGraphics = walkNoGfx; WalkHidden = walkHidden;
         var terrainNear = 0;
         if ((TerrainOn || WorldRound) && terrainPlates.Count > 0)
         {
@@ -695,7 +701,7 @@ internal sealed unsafe class LampBake
             var g = gen;
             foreach (var (wantPath, _) in want) { queued.Add(wantPath); toRead.Enqueue((g, wantPath)); }
         }
-        if (modelBytes > MaxModelBytes)
+        if (modelBytes > MaxModelBytes && !ZoneActive)
         {
             var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var p in parts) used.Add(p.Path);
@@ -2323,10 +2329,12 @@ internal sealed unsafe class LampBake
         public readonly List<uint> MeshTex = new();
         public readonly List<float[]?> TexUvChunks = new();
         public int TexDropped;
+        public Dictionary<string, (uint First, uint Count)>? ModelFirst;
     }
 
     internal static BakeData Build(List<PartRec> parts, Dictionary<string, ModelData?> models, List<(LightRec L, float D)> cands, bool cutOuts = false,
-                                   Vector3? shapesAt = null, float shapesReach = 0f, int dynMax = 0, bool textures = false, bool flat = true)
+                                   Vector3? shapesAt = null, float shapesReach = 0f, int dynMax = 0, bool textures = false, bool flat = true,
+                                   int maxMasks = MaxMasks)
     {
         var b = new BakeData();
         var lookIndex = new Dictionary<MatLook, uint>(ReferenceEqualityComparer.Instance);
@@ -2348,7 +2356,7 @@ internal sealed unsafe class LampBake
                         if (!cutOuts || m.Uv == null || m.Uv.Length != nv * 2) continue;
                         if (!maskIndex.TryGetValue(m.Mask, out mask))
                         {
-                            if (b.Masks.Count >= MaxMasks) { b.CutDropped++; continue; }
+                            if (b.Masks.Count >= maxMasks) { b.CutDropped++; continue; }
                             mask = (uint)b.Masks.Count;
                             b.Masks.Add(m.Mask);
                             maskIndex[m.Mask] = mask;
@@ -2419,6 +2427,7 @@ internal sealed unsafe class LampBake
             b.Lamps.Add(l);
             b.LampExcl.Add((f0, c0, f1, c1));
         }
+        b.ModelFirst = modelFirst;
         return b;
     }
 

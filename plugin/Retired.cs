@@ -6,6 +6,17 @@ namespace Lightwarden;
 public sealed partial class Plugin
 {
     internal static readonly bool ShowRetired = false;
+    private static readonly string[] Added12088 =
+    {
+        nameof(Configuration.FogMistSteady), nameof(Configuration.FogFluidAlong), nameof(Configuration.FogFloorEased),
+        nameof(Configuration.HairClothLend), nameof(Configuration.SheerGearMotion), nameof(Configuration.GiEffectsAfterFog),
+        nameof(Configuration.PlanarMemoryResize), nameof(Configuration.LampMaskOnce), nameof(Configuration.LampWallLight),
+    };
+    private static readonly string[] ShineEyeAdded = new[] { nameof(Configuration.ShineFollow), nameof(Configuration.Shine),
+        nameof(Configuration.EyeEmissiveFollow), nameof(Configuration.EyeEmissive) }.Concat(Added12088).ToArray();
+    private static readonly string[] ShineEyeAddedOlder = new[] { nameof(Configuration.ReflOlderOneDraw),
+        nameof(Configuration.ShineFollow), nameof(Configuration.Shine), nameof(Configuration.EyeEmissiveFollow),
+        nameof(Configuration.EyeEmissive) }.Concat(Added12088).ToArray();
     internal static bool ShowCompares;
 
     private static bool CompareBox(string label, ref bool v)
@@ -72,15 +83,57 @@ public sealed partial class Plugin
         {
             var same = c.PresetLoadedShipped && string.Equals(c.PresetLoaded, "Default", StringComparison.Ordinal)
                 && (PresetCore.LookHash(c, c.QualityLook) == c.PresetLoadedHash
-                    || PresetCore.LookHash(c, c.QualityLook, nameof(Configuration.ReflOlderOneDraw)) == c.PresetLoadedHash);
+                    || PresetCore.LookHash(c, c.QualityLook, nameof(Configuration.ReflOlderOneDraw)) == c.PresetLoadedHash
+                    || PresetCore.LookHash(c, c.QualityLook, ShineEyeAddedOlder) == c.PresetLoadedHash);
             c.ReflOlderOneDraw = true;
             c.OlderOneDraw12085 = true;
             if (same) c.PresetLoadedHash = PresetCore.LookHash(c, c.QualityLook);
+        }
+        if (!c.ShineEye12088)
+        {
+            var same = false;
+            try
+            {
+                same = !string.IsNullOrEmpty(c.PresetLoadedHash)
+                       && PresetCore.LookHash(c, c.QualityLook, ShineEyeAdded) == c.PresetLoadedHash;
+            }
+            catch {   }
+            c.ShineEye12088 = true;
+            if (same) { try { c.PresetLoadedHash = PresetCore.LookHash(c, c.QualityLook); } catch {   } }
+        }
+        if (!c.SmokeLitOff12088)
+        {
+            var same = false;
+            try
+            {
+                same = !string.IsNullOrEmpty(c.PresetLoadedHash) && PresetCore.LookHash(c, c.QualityLook) == c.PresetLoadedHash;
+            }
+            catch {   }
+            c.FogSmokeLit = false;
+            c.SmokeLitOff12088 = true;
+            if (same) { try { c.PresetLoadedHash = PresetCore.LookHash(c, c.QualityLook); } catch {   } }
+        }
+        if (!c.WheelStep4)
+        {
+            if (c.GposeWheelStep == 6f) c.GposeWheelStep = 4f;
+            c.WheelStep4 = true;
         }
         if (!ShowRetired)
         {
             c.UnderwaterColour = false; c.FogThinSkip = false; c.AoTemporal = false; c.FogOwnWind = false;
             c.HexTilingAuto = false;
+            if (c.GiEffectsHalfRate || (c.QualityLook?.ContainsKey(nameof(Configuration.GiEffectsHalfRate)) ?? false))
+            {
+                var same = false;
+                try
+                {
+                    same = !string.IsNullOrEmpty(c.PresetLoadedHash) && PresetCore.LookHash(c, c.QualityLook) == c.PresetLoadedHash;
+                }
+                catch {   }
+                c.GiEffectsHalfRate = false;
+                c.QualityLook?.Remove(nameof(Configuration.GiEffectsHalfRate));
+                if (same) { try { c.PresetLoadedHash = PresetCore.LookHash(c, c.QualityLook); } catch {   } }
+            }
         }
         if (!c.ShowCompareSwitches) CompareOff(c, null);
     }

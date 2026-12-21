@@ -12,13 +12,21 @@ internal static class FlarePhys
     public const uint AddonMinor4 = 221;
     public const uint AddonMinor5 = 222;
     public const uint AddonMinor6 = 223;
+    public const uint AddonMinor7 = Plugin.PublicBuild ? 30808u : 30834u;
+    public const int LensStandIn = 1;
+    public static int LensesKnown(uint addon) => addon >= AddonMinor7 ? Lenses.Length : 4;
+    public static int LensSent(int lens, uint addon)
+    {
+        var l = Math.Clamp(lens, 0, Lenses.Length - 1);
+        return l < LensesKnown(addon) ? l : LensStandIn;
+    }
     /// <summary>(plugin 1.119) The ray toward the sun.</summary>
     public const double RayEvery = 0.1, RayEveryMax = 2.0, RayBackoff = 0.2;
     public const float RaySlowMs = 0.5f, RayEase = 0.15f, RayReach = 300f;
     public static readonly string[] Lenses =
     {
         "Vintage double-Gauss (Tronnier, 1954)", "Fast fifty, 1980s (Nikkor 50 mm f/1.4)", "Modern prime (Nikkor 58 mm f/1.4G)",
-        "Anamorphic, 2x (Cooke)",
+        "Anamorphic, 2x (Cooke)", "Ultra-fast fifty (Noctilux-M 50 mm f/1, approx.)",
     };
     public static readonly string[] LensNotes =
     {
@@ -28,6 +36,9 @@ internal static class FlarePhys
         "I. A. Neil's Cooke anamorphic, US patent application 2016/0170186: about 2x squeeze, f/2.4, cylinders front and middle.\n"
             + "Its oval ghosts, its horizontal streak (the ghosts its cylinders focus to lines, drawn wider by the squeeze) and its\n"
             + "stretched starburst all come from the lens itself.",
+        "Leica's Noctilux-M 50 mm f/1, the late E60 version: seven elements in six groups, ten aperture blades.\n"
+            + "Fitted to the drawing in Leica's data sheet rather than taken from a patent, so it's close, not exact;\n"
+            + "its coatings are simulated like the others'.",
     };
     public static readonly string[] Sources = { "none", "the game's (cutscene)", "the camera's", "Lightwarden DoF's", "Camera f-number below",
         "the autofocus director's, as the DoF uses it" };
@@ -156,7 +167,8 @@ public sealed partial class Plugin
         UpdateFlareSunRay();
         var two = on && AddonMinorNow >= FlarePhys.AddonMinor2;
         bridge.FpFlags = !on ? 0u : 1u | (config.FlarePhysCineOnly ? 2u : 0u) | (flarePhysOutlines ? 4u : 0u) | (flarePhysCompare ? 8u : 0u)
-            | (uint)Math.Clamp(config.FlarePhysLens, 0, Math.Min(FlarePhys.Lenses.Length - 1, 15)) << 8 | (uint)Math.Clamp(config.FlarePhysBlades, 0, 16) << 16
+            | (uint)FlarePhys.LensSent(config.FlarePhysLens, AddonMinorNow) << 8
+            | (uint)Math.Clamp(config.FlarePhysBlades, 0, 16) << 16
             | (two && config.FlarePhysSources == 1 ? 16u : 0u) | (two && config.FlarePhysVeil ? 32u : 0u)
             | (two && config.FlarePhysOffscreen ? 64u : 0u) | (two && config.FlarePhysOffscreen && fpRayHave ? 128u : 0u)
             | (two && fpCloudsShade ? 1u << 12 | (uint)Math.Clamp(MathF.Round(config.FlarePhysCloudsStrength * 7f), 0f, 7f) << 13 : 0u)
@@ -206,9 +218,14 @@ public sealed partial class Plugin
         ImGui.PushTextWrapPos(0f);
         ImGui.TextDisabled(FlarePhysStatusText(p, c));
         ImGui.PopTextWrapPos();
-        var lens = Math.Clamp(c.FlarePhysLens, 0, FlarePhys.Lenses.Length - 1);
-        if (Ui.Combo("Lens##fphys", ref lens, FlarePhys.Lenses, FlarePhys.Lenses.Length)) { c.FlarePhysLens = lens; changed = true; }
+        var lensMax = FlarePhys.LensesKnown(p.AddonMinorNow);
+        var lens = FlarePhys.LensSent(c.FlarePhysLens, p.AddonMinorNow);
+        if (Ui.Combo("Lens##fphys", ref lens, FlarePhys.Lenses, lensMax)) { c.FlarePhysLens = lens; changed = true; }
         if (ImGui.IsItemHovered()) Ui.Tip(FlarePhys.LensNotes[lens] + "\nIts ghosts are worked out once when you pick it (a moment's work).");
+        var lensSet = Math.Clamp(c.FlarePhysLens, 0, FlarePhys.Lenses.Length - 1);
+        if (lensSet >= lensMax)
+            WarnText($"{FlarePhys.Lenses[lensSet]} needs the ReShade add-on {AddonVer(FlarePhys.AddonMinor7)} or newer: "
+                + $"{FlarePhys.Lenses[FlarePhys.LensStandIn]} stands in until then.");
         changed |= Ui.SliderFloat("Coating / age##fphys", ref c.FlarePhysCoating, 0f, 1f, "%.2f");
         if (ImGui.IsItemHovered()) Ui.Tip("0: a modern multi-coated lens, faint ghosts in muted colours. 1: an old single-coated one, bold\n"
             + "ghosts in strong colours (each surface's coating tuned to its own colour, as on old glass). Between: a blend.");

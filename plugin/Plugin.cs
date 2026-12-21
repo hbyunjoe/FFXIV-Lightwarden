@@ -16,6 +16,7 @@ public sealed class Configuration : IPluginConfiguration
 {
     public int Version { get; set; } = 7;
     public bool Enabled = true;
+    public bool RunInWorld = true, RunInDuties = true, RunInCutscenes = true, RunInGpose = true;
     public bool HoldThroughFade = true;
     public bool HideInCutscenes = true;
     public bool BridgeGpose = true;
@@ -66,6 +67,10 @@ public sealed class Configuration : IPluginConfiguration
     public bool FaintGlows = true;
     public float FaintGlow = 0.35f;
     public float FaintGlowNight = 0.05f;
+    public bool ShineFollow = true;
+    public float Shine = 1f;
+    public bool EyeEmissiveFollow = true;
+    public float EyeEmissive = 1f;
     public bool FollowLight = false;
     public bool CameraLightEyes = true;
     public float CameraLightEyesStrength = 1f;
@@ -247,7 +252,7 @@ public sealed class Configuration : IPluginConfiguration
     public float FogJumpDegrees = 30f;
     public bool FogSmooth = true;
     public bool FogLampBake = true;
-    public bool FogSmokeLit = true;
+    public bool FogSmokeLit = false;
     public float FogSmokeLamps = 1f;
     public float FogSmokeShade = 1f;
     public float FogSmokeOwnNight = 1f;
@@ -284,6 +289,9 @@ public sealed class Configuration : IPluginConfiguration
     public bool FogPoolsFloors = false;
     public bool FogPoolsFloorsSecond = true;
     public bool FogFluid = false;
+    public bool FogMistSteady = true;
+    public bool FogFluidAlong = true;
+    public bool FogFloorEased = true;
     public bool Dust = false;
     public float DustAmount = 0.5f;
     public float DustSize = 0.12f;
@@ -380,6 +388,9 @@ public sealed class Configuration : IPluginConfiguration
     public float GposeFocusArea = 0.02f;
     public float GposeFocusDistance = 3f;
     public bool GposeFocusHotkey = true;
+    public bool GposeWheelFocus = true;
+    public float GposeWheelStep = 4f;
+    public bool WheelStep4;
     public float GposeAfRack = 0.35f;
     public bool GposeAfMarkUp = false;
     public bool DofEffectsDepth = true;
@@ -474,6 +485,8 @@ public sealed class Configuration : IPluginConfiguration
     public bool HairTipsShadow = true;
     public bool HairEdgesSmooth = true;
     public bool HairLendFilter = true;
+    public bool HairClothLend = true;
+    public bool SheerGearMotion = true;
     public float HairLendRadius = 24f;
     public bool HairEdgesInDepth = true;
     public float HairEdgesDepthCoverage = 0.55f;
@@ -549,6 +562,7 @@ public sealed class Configuration : IPluginConfiguration
     public float GiFilter2Strength = 1f;
     public bool GiFastClamp = false;
     public float GiFastClampStrength = 1f;
+    public bool GiEffectsAfterFog = true;
     public bool GiGlowHistoryFollow = false;
     public bool CpuMeter = !Plugin.PublicBuild;
     public bool Planar = true;
@@ -556,6 +570,7 @@ public sealed class Configuration : IPluginConfiguration
     public bool PlanarWater = true;
     public bool PlanarSmooth = false;
     public bool PlanarMemoryMore = false;
+    public bool PlanarMemoryResize = true;
     public bool PlanarLightMore = false;
     public bool PlanarFillGaps = true;
     public bool PlanarWhereView = false;
@@ -633,6 +648,8 @@ public sealed class Configuration : IPluginConfiguration
     public bool Fixes12086;
     public bool TmMeterNudgeOwed;
     public bool OlderOneDraw12085;
+    public bool ShineEye12088;
+    public bool SmokeLitOff12088;
     public bool EffectOrderOwed = true;
     public bool WaterCardNoteHidden;
     public Dictionary<string, int> QualityPicked = new();
@@ -936,13 +953,15 @@ public sealed class Configuration : IPluginConfiguration
     public bool GiLampsImportance = false;
     public int GiLampsImportanceK = 3;
     public float GiLampsImportanceFade = 0.5f;
-    public bool GiEffectsHalfRate = true;
+    public bool GiEffectsHalfRate = false;
     public bool LightsTrulyOff = true;
     public Dictionary<string, int> LampBakeOverride = new();
     public int LampSoftNearest = 0;
     public int LampMapNearest = 0;
     public bool LampMapByShare = false;
     public bool LampContact = true;
+    public bool LampMaskOnce = true;
+    public bool LampWallLight = false;
     public float LampContactLength = 0.02f;
     public float LampContactStrength = 1f;
     public float LampContactThickness = 0.03f;
@@ -1440,6 +1459,7 @@ public sealed partial class Plugin : IDalamudPlugin
     internal volatile bool giFastClampCompare;
     internal volatile bool lampCloserCompare;
     internal volatile bool planarMemMoreCompare;
+    internal volatile bool lampWallCompare;
     internal volatile bool planarLightMoreCompare;
     internal volatile bool reflHistMoreCompare;
     internal volatile bool reflSteadyCompare;
@@ -1478,9 +1498,13 @@ public sealed partial class Plugin : IDalamudPlugin
     internal static string AddonVer(uint minor) => minor >= FullVersionFrom ? $"1.{minor / 100 - 100}.{minor % 100}"
         : minor >= 200 ? $"1.{minor - 100}" : minor >= 100 ? $"{minor / 100}.{minor % 100}" : $"0.{minor}";
     internal const uint FullVersionFrom = 10000;
-    internal const uint MadeForAddon = 30807;
+    internal const uint MadeForAddon = 30808;
     internal const uint GiFilter2Addon = 30801;
     internal const uint GiFastClampAddon = 30803;
+    internal const uint FogClothAddon = PublicBuild ? 30808u : 30830u;
+    internal const uint Dec20FixAddon = PublicBuild ? 30808u : 30831u;
+    internal const uint MistSteadyAddon = PublicBuild ? 30808u : 30832u;
+    internal const uint SimpleHdrAddon = PublicBuild ? 30808u : 30833u;
     internal const uint ReflSteadyAddon = 30801;
     internal const uint ReflRecentAddon = 30803;
     internal const uint OlderOneDrawAddon = 30805;
@@ -1717,9 +1741,72 @@ public sealed partial class Plugin : IDalamudPlugin
         };
     }
 
+    private long gposeWheelShowUntil;
+    private Vector2 gposeWheelAt;
+
+    private void DrawGposeWheelFocus()
+    {
+        try
+        {
+            var now = Environment.TickCount64;
+            if (!LwOn || !config.RunInGpose || state != "GPose") { gposeWheelShowUntil = 0; return; }
+            if (now < gposeWheelShowUntil)
+            {
+                var dl = ImGui.GetForegroundDrawList();
+                var text = string.Format(System.Globalization.CultureInfo.InvariantCulture, "Focus {0:0.00} m",
+                    config.GposeFocusDistance);
+                var at = gposeWheelAt + new Vector2(18f, 14f);
+                dl.AddText(at + new Vector2(1f, 1f), ImGui.GetColorU32(new Vector4(0f, 0f, 0f, 0.9f)), text);
+                dl.AddText(at, ImGui.GetColorU32(new Vector4(1f, 0.95f, 0.2f, 1f)), text);
+            }
+            if (!config.GposeWheelFocus || !Keys[VirtualKey.CONTROL]) return;
+            if (config.GposeFocus == 3) return;
+            var raw = RawMouse.Read();
+            if (!raw.Ok) return;
+            var io = ImGui.GetIO();
+            var ds = io.DisplaySize;
+            if (ds.X <= 0f || ds.Y <= 0f) return;
+            var mp = RawMouse.Pointer(raw, ImGui.GetMousePos(), ds, ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow), out var onPic);
+            if (!onPic) return;
+            ImGui.SetNextFrameWantCaptureMouse(true);
+            var wheel = io.MouseWheel;
+            if (wheel == 0f || !float.IsFinite(wheel)) return;
+            if (config.GposeFocus != 2)
+            {
+                config.GposeFocusDistance = GposeFocusSeed();
+                config.GposeFocus = 2;
+                gposeFocusPicking = false;
+            }
+            var step = Math.Clamp(float.IsFinite(config.GposeWheelStep) ? config.GposeWheelStep : 4f, 1f, 25f) / 100f;
+            var d = float.IsFinite(config.GposeFocusDistance) ? Math.Clamp(config.GposeFocusDistance, 0.05f, 10000f) : 3f;
+            var turns = Math.Clamp(wheel, -10f, 10f);
+            config.GposeFocusDistance = Math.Clamp(d * MathF.Pow(1f + step, turns), 0.05f, 10000f);
+            MarkConfigChanged();
+            gposeWheelShowUntil = now + 1500;
+            gposeWheelAt = mp;
+        }
+        catch { }
+    }
+
+    private float GposeFocusSeed()
+    {
+        try
+        {
+            if (config.GposeFocus == 0 && haveSnapshot && current.DofOn && float.IsFinite(current.P.FocusDistance)
+                && current.P.FocusDistance > 0.05f)
+                return current.P.FocusDistance;
+            if (config.Stack && atmos.TryReadStack(out var sr) && (sr.Status & 3u) == 3u && sr.Readings != 0
+                && float.IsFinite(sr.Focus) && sr.Focus > 0.05f)
+                return sr.Focus;
+        }
+        catch { }
+        return float.IsFinite(config.GposeFocusDistance) ? Math.Clamp(config.GposeFocusDistance, 0.05f, 10000f) : 3f;
+    }
+
     private void DrawGposeFocusOverlay()
     {
         if (loaded) DrawGposeAf();
+        if (loaded) DrawGposeWheelFocus();
         if (!loaded || !config.Enabled || config.GposeFocus != 1 || state != "GPose") { gposeFocusPicking = false; gposeFocusHotkeyDown = false; return; }
         try
         {
@@ -2560,6 +2647,8 @@ public sealed partial class Plugin : IDalamudPlugin
             if (float.IsFinite(f) && Math.Abs(f - 1f) < 0.01f) f = 1f;
             bridge.CharFill = float.IsFinite(f) ? Math.Clamp(f, 0f, 4f) : -1f;
             bridge.SceneAmbient = fillOk && float.IsFinite(lighting.SceneAmbient) ? lighting.SceneAmbient : 0f;
+            bridge.ShineScale = ShineNow();
+            bridge.EyeEmissive = EyeEmissiveNow();
         }
         bridge?.PublishShadows(enabled: LwOn && config.SoftShadows, softness: ovShadow != 1f ? Math.Clamp(config.SoftShadowSize * ovShadow, 0f, 10f) : config.SoftShadowSize, sharpest: config.SoftShadowSharpest,
             maxCaster: config.SoftShadowMaxDistance, pcfTaps: pcf, searchTaps: search,
@@ -2580,9 +2669,7 @@ public sealed partial class Plugin : IDalamudPlugin
             casterWorld: LwOn ? config.SoftShadowCasterBiasWorld : 1f, reflWater: LwOn && config.ReflWater, waterRough: config.WaterRough,
             waterSharp: config.WaterSharp, waterRipple: config.WaterRipple,
             skin: LwOn && config.Skin, skinQuality: config.SkinQuality, skinSoftness: config.SkinSoftness, skinCompare: config.SkinCompare,
-            worldAmbient: LwOn && testWorldAmbientOff ? 0f
-                : ovSky != 1f ? Math.Clamp((config.LightingTweaks ? worldAmbientNow * areaAmbientNow : 1f) * ovSky, 0f, 2f)
-                : LwOn && config.LightingTweaks ? worldAmbientNow * areaAmbientNow : 1f, giEffects: config.GiEffects,
+            worldAmbient: WorldAmbientSent(), giEffects: config.GiEffects,
             giGlow: config.GiGlow, giFalloff: config.GiFalloff, waterHaze: config.WaterHaze,
             sceneDebug: LwOn ? (uint)(sceneView == 5 && AddonMinorNow < AoSmoothAddonMinor ? 0 : Math.Clamp(sceneView, 0, 5)) : 0u,
             giGlowShadows: config.GiGlowShadows, giGlowSoft: config.GiGlowShadowSoft, giGlowThick: config.GiGlowShadowThick, giGlowMinHeight: config.GiGlowShadowMinHeight,
@@ -2595,6 +2682,8 @@ public sealed partial class Plugin : IDalamudPlugin
             lampContact: config.LampContact, lampContactLength: config.LampContactLength, lampContactStrength: config.LampContactStrength,
             lampContactThickness: config.LampContactThickness,
             lampContactMax: config.LampContactMaxDistance, lampProbe: LwOn && config.LampShadows && config.LampShadowKind == 0 && config.LampFixtureAuto,
+            lampFixFlags: AddonMinorNow >= Dec20FixAddon
+                ? (config.LampMaskOnce ? 1u : 0u) | (config.LampWallLight ? 2u | (lampWallCompare ? 4u : 0u) : 0u) : 0u,
             capsuleFlags: (CapsulesOn ? 1u : 0u) | (CapsulesOn && config.CapsuleOnly ? 2u : 0u), capsuleStrength: config.CapsuleStrength, capsuleChars: config.CapsuleOnCharacters,
             capsuleReach: config.CapsuleReach,
             transFlags: (LwOn && config.SkinTransmission ? 1u : 0u)
@@ -2612,6 +2701,10 @@ public sealed partial class Plugin : IDalamudPlugin
                 | (LwOn && config.HairEdgesMatch && config.HairEdgesSmooth ? 64u | (hairEdgesSmoothCompare ? 128u : 0u) : 0u)
                 | (LwOn && config.HairEdgesMatch && config.HairLendFilter ? 2048u | (hairLendFilterCompare ? 4096u : 0u) : 0u)
                 | (ShowRefinements && LwOn && config.HairEdgesMatch && hairEvenGiTest ? 8192u : 0u)
+                | (LwOn && config.HairEdgesMatch && config.HairClothLend && AddonMinorNow >= FogClothAddon
+                    ? 16384u : 0u)
+                | (LwOn && config.HairEdgesInDepth && config.HairEdgesSource && config.SheerGearMotion
+                    && AddonMinorNow >= Dec20FixAddon ? 32768u : 0u)
                 | (LwOn && config.DepthNoJitter ? 256u : 0u) | (LwOn && config.DepthNoJitter && depthNoJitterCompare ? 512u : 0u)
                 | ((uint)Math.Clamp((int)MathF.Round((Math.Clamp(float.IsFinite(config.DepthNoJitterAmount) ? config.DepthNoJitterAmount : 1f,
                     -1.5f, 1.5f) + 2f) * 50f), 0, 255) << 16)
@@ -2655,6 +2748,7 @@ public sealed partial class Plugin : IDalamudPlugin
                                          ? 8u | ((uint)Math.Clamp(MathF.Round((float.IsFinite(config.RipplesFarStrength) ? config.RipplesFarStrength : 1f) * 100f), 0f, 200f) << 16) : 0u)) : 0u, rippleStrength: config.RipplesStrength, rippleRain: config.RipplesRain ? rainLevel : 0f,
             giFlags: 2u | (config.GiGlowShadowReuse ? 4u : 0u) | (config.GiDepthOnePass ? 0u : 8u)
                 | (config.GiMovingHistory && AddonMinorNow >= GiReviewAddonMinor ? 16u : 0u)
+                | (config.GiEffectsAfterFog && AddonMinorNow >= FogClothAddon ? 1u << 27 : 0u)
                 | (config.GiGlowHistoryFollow && AddonMinorNow >= LookStackAddonMinor ? 32u | (glowHistoryCompare ? 64u : 0u) : 0u)
                 | (!PublicBuild && config.GiFilter2 && AddonMinorNow >= GiFilter2Addon ? 128u | (giFilter2Compare ? 256u : 0u)
                     | ((uint)Math.Clamp(MathF.Round((float.IsFinite(config.GiFilter2Strength) ? config.GiFilter2Strength : 1f) * 100f), 0f, 200f) << 9) : 0u)
@@ -2697,7 +2791,8 @@ public sealed partial class Plugin : IDalamudPlugin
                 | (LwOn && config.ReflWater && config.Planar && config.PlanarWater && config.PlanarFillGaps && config.PlanarMemory && config.PlanarMemoryMore
                    && AddonMinorNow >= LookStackAddonMinor ? (1u << 26) | (planarMemMoreCompare ? 1u << 27 : 0u) : 0u)
                 | (LwOn && config.ReflWater && config.Planar && config.PlanarWater && config.PlanarLightMore
-                   && AddonMinorNow >= LookStackAddonMinor ? (1u << 28) | (planarLightMoreCompare ? 1u << 29 : 0u) : 0u),
+                   && AddonMinorNow >= LookStackAddonMinor ? (1u << 28) | (planarLightMoreCompare ? 1u << 29 : 0u) : 0u)
+                | (config.PlanarMemoryResize && AddonMinorNow >= Dec20FixAddon ? 1u << 30 : 0u),
             waterFlags: (config.WaterSky && config.WaterSkyMemory ? 1u : 0u) | ((skyEpoch & 0xFFu) << 8)
                 | (((uint)(travelMetres * 10.0) & 0xFFFFu) << 16),
             afFlags: (afPub.Valid ? 1u : 0u) | (director.CutNow ? 2u : 0u), afFocus: afPub.Focus, afFNumber: afPub.F,
@@ -4425,6 +4520,26 @@ public sealed partial class Plugin : IDalamudPlugin
         return Math.Clamp((config.GearRimFollow ? Math.Clamp(camLightNow, 0f, 2f) : 1f) * k, 0f, 2f);
     }
 
+    /// <summary>World ambient as sent to the add-on (PublishShadows' worldAmbient).</summary>
+    private float WorldAmbientSent() =>
+        LwOn && testWorldAmbientOff ? 0f
+        : ovSky != 1f ? Math.Clamp((config.LightingTweaks ? worldAmbientNow * areaAmbientNow : 1f) * ovSky, 0f, 2f)
+        : LwOn && config.LightingTweaks ? worldAmbientNow * areaAmbientNow : 1f;
+
+    /// <summary>Gear's sphere-map shine sent to the add-on (the settings block's 1592).</summary>
+    private float ShineNow() => ScaleNow(config.ShineFollow, WorldAmbientSent(), config.Shine);
+
+    /// <summary>The eyes' emissive (1596).</summary>
+    private float EyeEmissiveNow() => ScaleNow(config.EyeEmissiveFollow, camLightNow, config.EyeEmissive);
+
+    private float ScaleNow(bool follow, float light, float strength)
+    {
+        if (!(LwOn && config.LightingTweaks)) return -1f;
+        var k = Math.Clamp(float.IsFinite(strength) ? strength : 1f, 0f, 2f);
+        var v = Math.Clamp((follow ? Math.Clamp(float.IsFinite(light) ? light : 1f, 0f, 2f) : 1f) * k, 0f, 2f);
+        return Math.Abs(v - 1f) < 0.001f ? -1f : v;
+    }
+
     private float EyeScaleNow()
     {
         if (!(LwOn && config.LightingTweaks && config.CameraLightEyes)) return -1f;
@@ -5011,6 +5126,17 @@ public sealed partial class Plugin : IDalamudPlugin
             if (ImGui.IsItemHovered()) Ui.Tip("Lets bounced light bounce again (uses last frame's result).");
             changed |= Ui.SliderFloat("Light from effects##gi", ref c.GiEffects, 0f, 4f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("Spells, glowing mounts, fire and other effects light what's around them while they're on screen. 0 is off.");
+            if (ShowRefinements)
+            {
+                ImGui.Indent();
+                if (p.AddonMinorNow < FogClothAddon) ImGui.BeginDisabled();
+                changed |= Ui.Checkbox("Effects light ignores fog##gifxfog", ref c.GiEffectsAfterFog);
+                if (p.AddonMinorNow < FogClothAddon) ImGui.EndDisabled();
+                if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+                    Ui.Tip("Only what spells, fire and other effects add counts as their light, not the glow of fog or mist. "
+                        + "Off: a misty doorway can light the room next to it.\nCost: Almost free (one small copy of the screen).");
+                ImGui.Unindent();
+            }
             changed |= Ui.SliderFloat("Light from glowing surfaces##gi", ref c.GiGlow, 0f, 12f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("Lanterns, lit windows, crystals and other glowing things light their surroundings, from the game's own glare mask. 1 "
                 + "is the glow's real brightness; 0 off.");
@@ -5031,8 +5157,13 @@ public sealed partial class Plugin : IDalamudPlugin
             changed |= Ui.Checkbox("Glow shadows from every light, shared between pixels##gi", ref c.GiGlowShadowReuse);
             if (ImGui.IsItemHovered()) Ui.Tip("Glow shadows from every light instead of the four strongest, sharing rays between pixels: less flicker.\nCost: about "
                 + "the same. Needs glow shadows above 0.");
-            changed |= Ui.Checkbox("Glow light every other frame (faster)##gi", ref c.GiEffectsHalfRate);
-            if (ImGui.IsItemHovered()) Ui.Tip("Works out glow light every other frame, saving about half its time. While the camera turns, it lags a frame.");
+            if (ShowRetired)
+            {
+                changed |= Ui.Checkbox("Glow light every other frame (faster)##gi", ref c.GiEffectsHalfRate);
+                if (ImGui.IsItemHovered())
+                    Ui.Tip("Works out glow light every other frame, saving about half its time. While the camera turns, it lags "
+                        + "a frame.");
+            }
             if (ShowRefinements)
             {
                 changed |= Ui.Checkbox("Glow shadows hold while the camera moves##giglowhist", ref c.GiGlowHistoryFollow);
@@ -5111,6 +5242,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 c.GiGlowHistoryFollow = Defaults.GiGlowHistoryFollow;
                 c.GiFilter2 = Defaults.GiFilter2; c.GiFilter2Strength = Defaults.GiFilter2Strength;
                 c.GiFastClamp = Defaults.GiFastClamp; c.GiFastClampStrength = Defaults.GiFastClampStrength;
+                c.GiEffectsAfterFog = Defaults.GiEffectsAfterFog;
                 changed = true; }
         }
         if (Ui.Pg("gilamps")) changed |= DrawGiLamps(p, c);
@@ -6230,6 +6362,55 @@ public sealed partial class Plugin : IDalamudPlugin
         return text;
     }
 
+    private static bool DrawShineEyeEmissive(Plugin p, Configuration c)
+    {
+        const string shineTip = "A sphere map adds a fixed shine to metal and gloss (jewellery, piercings, armour) after the "
+            + "game's lighting, so it didn't dim with Lightwarden's darker light and could glow white. Ticked: it dims as World "
+            + "ambient does. The strength multiplies it (1: the game's).\nCost: a few instructions per gear pixel. Needs the "
+            + "ReShade add-on " + ShineEyeAddon + ".";
+        const string eyeTip = "An eye material's emissive colour (many eye mods have one) is added after the game's lighting, so "
+            + "it didn't dim with Lightwarden's darker light. Ticked: it dims as Camera light dims the face. The strength multiplies "
+            + "it (1: the game's).\nCost: a few instructions per eye pixel. Needs the ReShade add-on " + ShineEyeAddon + ".";
+        var changed = Ui.Checkbox("Sphere-map shine dims with World ambient##shine", ref c.ShineFollow);
+        if (ImGui.IsItemHovered()) Ui.Tip(shineTip);
+        ImGui.Indent();
+        ImGui.SetNextItemWidth(220);
+        changed |= Ui.SliderFloat("Sphere-map shine strength##shinek", ref c.Shine, 0f, 2f, "%.2f");
+        if (ImGui.IsItemHovered()) Ui.Tip(shineTip);
+        ImGui.SameLine();
+        if (ImGui.SmallButton("Reset##shinek")) { c.Shine = Defaults.Shine; changed = true; }
+        ImGui.TextDisabled(p.ShineEyeStatusText(c, false));
+        ImGui.Unindent();
+        changed |= Ui.Checkbox("Eye emissive dims with the camera light##eyeemis", ref c.EyeEmissiveFollow);
+        if (ImGui.IsItemHovered()) Ui.Tip(eyeTip);
+        ImGui.Indent();
+        ImGui.SetNextItemWidth(220);
+        changed |= Ui.SliderFloat("Eye emissive strength##eyeemisk", ref c.EyeEmissive, 0f, 2f, "%.2f");
+        if (ImGui.IsItemHovered()) Ui.Tip(eyeTip);
+        ImGui.SameLine();
+        if (ImGui.SmallButton("Reset##eyeemisk")) { c.EyeEmissive = Defaults.EyeEmissive; changed = true; }
+        ImGui.TextDisabled(p.ShineEyeStatusText(c, true));
+        ImGui.Unindent();
+        return changed;
+    }
+
+    private const string ShineEyeAddon = PublicBuild ? "1.208.8" : "1.208.26 (package 101)";
+    internal string ShineEyeStatusText(Configuration c, bool eyes)
+    {
+        var name = eyes ? "Eye emissive" : "Sphere-map shine";
+        if (!atmos.TryReadCameraLight(out var r) || !r.HasShineEye) return name + ": needs the ReShade add-on " + ShineEyeAddon + ".";
+        if (!(c.Enabled && c.LightingTweaks)) return name + ": off with Lightwarden or Lighting controls off.";
+        var v = eyes ? EyeEmissiveNow() : ShineNow();
+        if (v < 0f) return name + ": at 1.00 (the game's) now.";
+        if (!eyes)
+            return $"{name}: x{v:0.00} now"
+                + (r.ShineDrew ? " (gear drawn with it last frame)." : " (no gear with a sphere map drawn last frame).");
+        var text = $"{name}: x{v:0.00} now"
+            + (r.EyeEmissiveDrew ? " (eyes drawn with it last frame)." : " (no eyes drawn with it last frame).");
+        if (r.EyeEmissiveRefused) text += " An eye shader couldn't take it (see ReShade.log).";
+        return text;
+    }
+
     private static string CameraLightStatusText(Plugin p, Configuration c)
     {
         var want = c.Enabled && c.LightingTweaks ? p.camLightNow : 1f;
@@ -6622,6 +6803,16 @@ public sealed partial class Plugin : IDalamudPlugin
                 }
                 if (ShowRefinements)
                 {
+                    ImGui.BeginDisabled(!c.HairEdgesMatch || p.AddonMinorNow < FogClothAddon);
+                    changed |= Ui.Checkbox("Sheer cloth gets GI##hcloth", ref c.HairClothLend);
+                    ImGui.EndDisabled();
+                    if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+                        Ui.Tip("See-through clothing takes the indirect light and AO of the character's solid parts next to it, "
+                            + "so sheer and solid parts of an outfit match. Off: it gets no GI and the AO of whatever is behind it.\n"
+                            + "Cost: Low; a close-up of large sheer gear may take about half a millisecond (an estimate).");
+                }
+                if (ShowRefinements)
+                {
                     var even = p.hairEvenGiTest;
                     if (Ui.Checkbox("Test: even GI on the soft edges##hevengi", ref even)) p.hairEvenGiTest = even;
                     if (ImGui.IsItemHovered()) Ui.Tip("A test: every soft edge of hair gets the same indirect light, the average of what the edges "
@@ -6655,8 +6846,19 @@ public sealed partial class Plugin : IDalamudPlugin
             changed |= Ui.Checkbox("...and their motion and normals (Crashpad)##hedge", ref c.HairEdgesSource);
             ImGui.EndDisabled();
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-                Ui.Tip("Hair's soft edges take the solid hair's motion and normals in ReShade, so motion blur moves them with the hair. Needs "
-                    + "this zip's Crashpad.\nCost: Almost free.");
+                Ui.Tip("Hair's soft edges take the solid hair's motion and normals in ReShade, so motion blur moves them with the "
+                    + "hair. Lightwarden Motion Blur and Crashpad read them.\nCost: Almost free.");
+            if (ShowRefinements)
+            {
+                ImGui.Indent();
+                ImGui.BeginDisabled(!c.HairEdgesInDepth || !c.HairEdgesSource || p.AddonMinorNow < Dec20FixAddon);
+                changed |= Ui.Checkbox("Sheer gear moves with the character##hedgecloth", ref c.SheerGearMotion);
+                ImGui.EndDisabled();
+                if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+                    Ui.Tip("See-through gear took the motion of whatever was behind it, so motion blur smeared it like the "
+                        + "background. It now takes the motion of the character's solid parts next to it.\nCost: Almost free.");
+                ImGui.Unindent();
+            }
             ImGui.TextDisabled(HairSourceStatusText(p, c));
         }
         if (Ui.Pg("skin")) { Ui.Heading("Eyes (close-ups)##face"); changed |= DrawFaces(p, c); }
@@ -8818,6 +9020,8 @@ public sealed partial class Plugin : IDalamudPlugin
         x.HazeSunCompare = hazeSunCompare;
         x.SkyHue = c.FogSkyColour && AddonMinorNow >= ReflSteadyAddon && float.IsFinite(c.FogSkyColourStrength) ? Math.Clamp(c.FogSkyColourStrength, 0f, 1f) : 0f;
         x.SkyHueCompare = fogSkyColourCompare;
+        x.MistFixes = AddonMinorNow >= MistSteadyAddon
+            ? (c.FogMistSteady ? 1u : 0u) | (c.FogFluidAlong ? 2u : 0u) | (c.FogFloorEased ? 4u : 0u) : 0u;
         return x;
     }
 
@@ -8977,6 +9181,15 @@ public sealed partial class Plugin : IDalamudPlugin
                         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
                             Ui.Tip("How long a point is kept after the game last drew it. Longer covers slower turns but shows changes late. Same cost at "
                                 + "any length.");
+                        if (ShowRefinements)
+                        {
+                            ImGui.BeginDisabled(p.AddonMinorNow < Dec20FixAddon);
+                            changed |= Ui.Checkbox("Keep it through resolution changes##planarmemsize", ref c.PlanarMemoryResize);
+                            ImGui.EndDisabled();
+                            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+                                Ui.Tip("With dynamic resolution the render size changes often, and each change emptied this memory. "
+                                    + "This keeps it.\nCost: None.");
+                        }
                         if (ShowRefinements)
                         {
                             changed |= Ui.Checkbox("Remember more##planarmemmore", ref c.PlanarMemoryMore);
@@ -10495,6 +10708,23 @@ public sealed partial class Plugin : IDalamudPlugin
             if (ImGui.IsItemHovered()) Ui.Tip("Where Lightwarden DoF focuses in GPose, overriding GPose's own focus. "
                 + "The face / eye autofocus picks the best face and focuses on its nearer eye; middle-click to choose something else.\n"
                 + "Cost: next to nothing.");
+            changed |= Ui.Checkbox("Ctrl + mouse wheel focuses##gpfocus", ref c.GposeWheelFocus);
+            if (ImGui.IsItemHovered()) Ui.Tip("Hold Ctrl and turn the wheel over the picture: up focuses farther, down nearer.\n"
+                + "The camera doesn't zoom (nor take clicks) while Ctrl is held. It switches to a fixed distance, from where it's\n"
+                + "focused now. Not with the face / eye autofocus, which keeps choosing by itself.\nCost: none.");
+            if (c.GposeWheelFocus)
+            {
+                ImGui.SameLine();
+                var step = float.IsFinite(c.GposeWheelStep) ? Math.Clamp(c.GposeWheelStep, 1f, 25f) : 4f;
+                ImGui.SetNextItemWidth(180);
+                if (Ui.SliderFloat("Step##gpwheel", ref step, 1f, 25f, "%.0f %% a notch"))
+                {
+                    c.GposeWheelStep = step; changed = true;
+                }
+                if (ImGui.IsItemHovered())
+                    Ui.Tip("How far each notch moves the focus, as a share of the distance.\n"
+                        + "Small for fine focus wide open, bigger to travel quickly.");
+            }
             if (mode == 0) return changed;
             ImGui.Indent();
             if (mode == 1)
@@ -10801,8 +11031,10 @@ public sealed partial class Plugin : IDalamudPlugin
                                 }
                             }
                             changed |= Ui.Checkbox("Smoke and steam that don't fog themselves too##fogsmoke", ref c.FogSmokeLit);
-                            if (ImGui.IsItemHovered()) Ui.Tip("Campfire smoke and pot steam, drawn unlit by the game, get lit by lamps and dimmed by shade.\nCost: Low, "
-                                + "some CPU time by many fires, and about 50 MB of video memory (an estimate).");
+                            if (ImGui.IsItemHovered()) Ui.Tip("Campfire smoke and pot steam, drawn unlit by the game, get lit by "
+                                + "lamps and dimmed by shade. Off for now: it also takes some job effects for smoke and lights "
+                                + "their flat cards (a square round a White Mage's spells, say).\nCost: Low, some CPU time by "
+                                + "many fires, and about 50 MB of video memory (an estimate).");
                             if (c.FogSmokeLit)
                             {
                                 ImGui.Indent();
@@ -11081,6 +11313,8 @@ public sealed partial class Plugin : IDalamudPlugin
             c.FogFineBright = Defaults.FogFineBright; c.FogFineCompare = Defaults.FogFineCompare;
             c.FogDrift = Defaults.FogDrift; c.FogDriftSize = Defaults.FogDriftSize; c.FogDriftSpeed = Defaults.FogDriftSpeed; c.FogOwnWind = Defaults.FogOwnWind; c.FogWindDir = Defaults.FogWindDir; c.FogWindSpeed = Defaults.FogWindSpeed;
             c.FogGameShafts = Defaults.FogGameShafts;
+            c.FogMistSteady = Defaults.FogMistSteady; c.FogFluidAlong = Defaults.FogFluidAlong;
+            c.FogFloorEased = Defaults.FogFloorEased;
         }
 
         private static float[] FogArray(float[]? a, float def)
@@ -11287,6 +11521,25 @@ public sealed partial class Plugin : IDalamudPlugin
                     }
                 }
             }
+            if (ShowRefinements && p.AddonMinorNow >= FogRollAddonMinor)
+            {
+                Ui.Heading("Steady mist##mistpage");
+                ImGui.BeginDisabled(p.AddonMinorNow < MistSteadyAddon);
+                changed |= Ui.Checkbox("Steady mist##fogsteady", ref c.FogMistSteady);
+                if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+                    Ui.Tip("Mist finer than the fog's grid shimmered in upright streaks as the camera moved. Each bit of fog now "
+                        + "takes the mist at a point that moves a little every frame, blended with the last frames, "
+                        + "except where the mist itself moved.\nCost: Low, and 12 MB of video memory (26 MB at Ultra).");
+                changed |= Ui.Checkbox("Moving mist read along the view##fogalong", ref c.FogFluidAlong);
+                if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+                    Ui.Tip("The mist that moves round you is read at four points along the view in each bit of fog, so its swirls "
+                        + "don't shimmer and stay sharp across the view.\nCost: Low, where that mist is.");
+                changed |= Ui.Checkbox("Soft mist edges on decks and ledges##fogsec", ref c.FogFloorEased);
+                if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+                    Ui.Tip("The mist on a deck, bridge or ledge ended in hard 4 m steps. It now eases off between floors at the same "
+                        + "level only: a bridge and the road under it never mix.\nCost: Almost free.");
+                ImGui.EndDisabled();
+            }
             ImGui.EndDisabled();
             if (ImGui.SmallButton("Reset the weather's fog##fog")) { var keep = c.FogGameShafts; ResetFogWeather(c); c.FogGameShafts = keep; changed = true; }
 
@@ -11377,6 +11630,7 @@ public sealed partial class Plugin : IDalamudPlugin
                     ImGui.TextDisabled(CameraLightStatusText(p, c));
                     changed |= DrawEyes(p, c);
                     changed |= DrawFaintGlows(p, c);
+                    changed |= DrawShineEyeEmissive(p, c);
                     changed |= DrawFollow(p, c);
                 }
                 else
@@ -11401,6 +11655,7 @@ public sealed partial class Plugin : IDalamudPlugin
                     ImGui.TextDisabled(CameraLightStatusText(p, c));
                     changed |= DrawEyes(p, c);
                     changed |= DrawFaintGlows(p, c);
+                    changed |= DrawShineEyeEmissive(p, c);
                 }
                 ImGui.SetNextItemWidth(220);
                 changed |= Ui.SliderFloat("Moonlight (the light at night)", ref c.Moonlight, 0f, 2f, "%.2f");
@@ -12227,6 +12482,27 @@ public sealed partial class Plugin : IDalamudPlugin
             }
             var contactNote = LampContactStatusText(p, c);
             if (contactNote.Length > 0) ImGui.TextDisabled(contactNote);
+            if (ShowRefinements)
+            {
+                ImGui.BeginDisabled(p.AddonMinorNow < Dec20FixAddon);
+                changed |= Ui.Checkbox("Lamps don't dim up close##lampmaskonce", ref c.LampMaskOnce);
+                if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+                    Ui.Tip("Some lamps dimmed when a character came close: the fade at their light's edge and their contact shadows "
+                        + "counted twice. This counts them once.\nCost: None.");
+                changed |= Ui.Checkbox("Wall lamps light their wall##lampwall", ref c.LampWallLight);
+                if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+                    Ui.Tip("A lamp's light fades out toward the edges of its box, which took most of a wall lamp's light off its own "
+                        + "wall. On: no fade toward the side just behind the lamp, so the wall gets its bright patch as in the game."
+                        + "\nCost: None.");
+                if (c.LampWallLight)
+                {
+                    ImGui.Indent();
+                    var wc = p.lampWallCompare;
+                    if (CompareBox("Compare (left half as before)##lampwall", ref wc)) p.lampWallCompare = wc;
+                    ImGui.Unindent();
+                }
+                ImGui.EndDisabled();
+            }
             changed |= Ui.Checkbox("Sharper lamp shadow maps (drawn by the game)##lampgame", ref c.LampGameMaps);
             if (ImGui.IsItemHovered()) Ui.Tip("Multiplies the size the game picks for lamps' character shadow maps, so they're sharper and steadier.\nCost: GPU time "
                 + "in crowds (capped by Budget).");

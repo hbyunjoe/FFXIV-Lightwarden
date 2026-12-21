@@ -50,6 +50,7 @@ internal sealed unsafe class AtmosBridge : IDisposable
         public bool HazeSunCompare;
         public float SkyHue;
         public bool SkyHueCompare;
+        public uint MistFixes;
         public float MistGround;
         public float Noise;
         public float NoiseSize;
@@ -168,7 +169,8 @@ internal sealed unsafe class AtmosBridge : IDisposable
         var skyHue = float.IsFinite(x.SkyHue) ? (uint)Math.Clamp(MathF.Round(x.SkyHue * 100f), 0f, 100f) : 0u;
         *(uint*)(ptr + AtmosLayout.Fog.FogFlags3) = (x.Stage3 ? 1u : 0u) | ((uint)Math.Clamp(x.Wind, 0, 2) << 1) | 8u | (float.IsFinite(x.MistGround) ? 16u : 0u)
             | (hazeSun != 0u ? 32u | (hazeSun << 8) | (x.HazeSunCompare ? 64u : 0u) : 0u)
-            | (skyHue != 0u ? 128u | (skyHue << 16) | (x.SkyHueCompare ? 0x800000u : 0u) : 0u);
+            | (skyHue != 0u ? 128u | (skyHue << 16) | (x.SkyHueCompare ? 0x800000u : 0u) : 0u)
+            | ((x.MistFixes & 7u) << 24);
         *(uint*)(ptr + AtmosLayout.Fog.FogQuality) = (uint)Math.Clamp(quality, 0, 3);
         *(float*)(ptr + AtmosLayout.Fog.FogShadow) = shadow;
         *(float*)(ptr + AtmosLayout.Fog.FogHaze) = haze;
@@ -797,6 +799,7 @@ internal sealed unsafe class AtmosBridge : IDisposable
         public bool HasGearRim;
         public bool HasGlow, GlowRefused;
         public uint GlowDraws;
+        public bool HasShineEye, EyeEmissiveRefused, EyeEmissiveDrew, ShineDrew;
         public float GameSkinDiffuse, GameSkinSpecular;
     }
 
@@ -821,6 +824,10 @@ internal sealed unsafe class AtmosBridge : IDisposable
         r.HasGlow = (r.Status & 256u) != 0;
         r.GlowRefused = (r.Status & 512u) != 0;
         r.GlowDraws = r.HasGlow ? r.Status >> 16 : 0u;
+        r.HasShineEye = (r.Status & 1024u) != 0;
+        r.EyeEmissiveRefused = (r.Status & 2048u) != 0;
+        r.EyeEmissiveDrew = (r.Status & 4096u) != 0;
+        r.ShineDrew = (r.Status & 8192u) != 0;
         r.GameSkinDiffuse = r.HasSkin ? Volatile.Read(ref *(float*)(ptr + AtmosLayout.CamLight.SkinDiffuse)) : -1f;
         r.GameSkinSpecular = r.HasSkin ? Volatile.Read(ref *(float*)(ptr + AtmosLayout.CamLight.SkinSpecular)) : -1f;
         return (r.Status & 1u) != 0;

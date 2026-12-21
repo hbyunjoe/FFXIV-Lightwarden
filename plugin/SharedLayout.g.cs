@@ -182,7 +182,8 @@ internal static class MainLayout
         public const int LampContactThickness = 1580;
         public const int LampContactMax = 1584;
         public const int SceneAmbient = 1588;
-        public const int LampReserved = 1592;
+        public const int ShineScale = 1592;
+        public const int EyeEmissive = 1596;
         public const int LampProbeCount = 1600;
         public const int LampProbeSeq = 1604;
         public const int LampProbe = 1608;

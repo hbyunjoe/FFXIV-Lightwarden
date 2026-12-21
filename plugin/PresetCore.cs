@@ -492,6 +492,22 @@ internal static class PresetCore
         return Sha256Of(Encoding.UTF8.GetBytes(o.ToString(Formatting.None)))[..16];
     }
 
+    /// <summary>The same with several settings left out (a hash kept before they were added: Retired.cs).</summary>
+    public static string LookHash(object cfg, IReadOnlyDictionary<string, double>? instead, IReadOnlyCollection<string> without)
+    {
+        var o = new JObject();
+        foreach (var f in Fields(cfg).OrderBy(x => x.Name, StringComparer.Ordinal))
+        {
+            if (PresetFields.Of(f.Name) != PresetFields.Kind.Look || without.Contains(f.Name)) continue;
+            var v = f.GetValue(cfg);
+            if (instead != null && instead.TryGetValue(f.Name, out var d) && double.IsFinite(d))
+                v = f.FieldType == typeof(bool) ? (object)(d >= 0.5) : f.FieldType == typeof(int) ? (object)(int)Math.Round(d)
+                    : f.FieldType == typeof(float) ? (object)(float)d : v;
+            o[f.Name] = ToToken(v);
+        }
+        return Sha256Of(Encoding.UTF8.GetBytes(o.ToString(Formatting.None)))[..16];
+    }
+
     /// <summary>Everything a load, a reset or an undo can change, as it is now (state left out), for the undo file.</summary>
     public static JObject UndoCopy(object cfg)
     {

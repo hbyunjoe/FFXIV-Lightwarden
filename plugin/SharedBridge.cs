@@ -93,7 +93,7 @@ internal sealed unsafe class SharedBridge : IDisposable
         float fakeSpec = 1f, int lampMode = 0, float lampSize = 0f, int lampQuality = 1, bool lampTemporal = true,
         float lampWidest = 10f, Vector4[]? lampFades = null, int lampFadeCount = 0, float lampSharp = 1f, int lampMirror = 0,
         bool lampContact = false, float lampContactLength = 0.2f, float lampContactStrength = 0.9f, float lampContactThickness = 0.15f,
-        float lampContactMax = 30f, bool lampProbe = false,
+        float lampContactMax = 30f, bool lampProbe = false, uint lampFixFlags = 0,
         uint capsuleFlags = 0, float capsuleStrength = 1f, float capsuleChars = 0.6f, float capsuleReach = 1f,
         uint transFlags = 0, float transStrength = 1f, float transReach = 6f, float charaLiftMm = 0f,
         uint transLampFlags = 0, float transLampStrength = 1f,
@@ -184,7 +184,8 @@ internal sealed unsafe class SharedBridge : IDisposable
         *(uint*)(shadowPtr + MainLayout.Settings.LampMode) = (uint)Math.Clamp(lampMode, 0, 3);
         *(float*)(shadowPtr + MainLayout.Settings.LampSize) = float.IsFinite(lampSize) ? Math.Clamp(lampSize, 0f, 1f) : 0f;
         *(uint*)(shadowPtr + MainLayout.Settings.LampQuality) = (uint)Math.Clamp(lampQuality, 0, 3);
-        *(uint*)(shadowPtr + MainLayout.Settings.LampFlags) = (lampTemporal ? 1u : 0u) | (lampProbe ? 2u : 0u);
+        *(uint*)(shadowPtr + MainLayout.Settings.LampFlags) = (lampTemporal ? 1u : 0u) | (lampProbe ? 2u : 0u)
+            | ((lampFixFlags & 7u) << 2);
         *(float*)(shadowPtr + MainLayout.Settings.LampWidest) = float.IsFinite(lampWidest) ? Math.Clamp(lampWidest, 1f, 40f) : 10f;
         *(float*)(shadowPtr + MainLayout.Settings.LampSharp) = float.IsFinite(lampSharp) ? Math.Clamp(lampSharp, 0f, 8f) : 1f;
         *(uint*)(shadowPtr + MainLayout.Settings.LampMirror) = (uint)Math.Clamp(lampMirror, 0, 4);
@@ -194,7 +195,8 @@ internal sealed unsafe class SharedBridge : IDisposable
         *(float*)(shadowPtr + MainLayout.Settings.LampContactThickness) = float.IsFinite(lampContactThickness) ? Math.Clamp(lampContactThickness, 0.01f, 2f) : 0.15f;
         *(float*)(shadowPtr + MainLayout.Settings.LampContactMax) = float.IsFinite(lampContactMax) ? Math.Clamp(lampContactMax, 1f, 500f) : 30f;
         *(float*)(shadowPtr + MainLayout.Settings.SceneAmbient) = float.IsFinite(SceneAmbient) && SceneAmbient > 0f && SceneAmbient < 1000f ? SceneAmbient : 0f;
-        for (var o = MainLayout.Settings.LampReserved; o < MainLayout.Settings.LampReserved + 8; o += 4) *(uint*)(shadowPtr + o) = 0u;
+        *(uint*)(shadowPtr + MainLayout.Settings.ShineScale) = Scale16(ShineScale);
+        *(uint*)(shadowPtr + MainLayout.Settings.EyeEmissive) = Scale16(EyeEmissive);
         *(uint*)(shadowPtr + MainLayout.Settings.CapsuleFlags) = capsuleFlags & 3u;
         *(float*)(shadowPtr + MainLayout.Settings.CapsuleStrength) = float.IsFinite(capsuleStrength) ? Math.Clamp(capsuleStrength, 0f, 2f) : 1f;
         *(float*)(shadowPtr + MainLayout.Settings.CapsuleChars) = float.IsFinite(capsuleChars) ? Math.Clamp(capsuleChars, 0f, 1f) : 0.6f;
@@ -205,7 +207,7 @@ internal sealed unsafe class SharedBridge : IDisposable
         *(uint*)(shadowPtr + MainLayout.Settings.TransLampFlags) = transLampFlags & 0xFFu;
         *(float*)(shadowPtr + MainLayout.Settings.TransLampStrength) = float.IsFinite(transLampStrength) ? Math.Clamp(transLampStrength, 0f, 8f) : 1f;
         *(float*)(shadowPtr + MainLayout.Settings.CharaLift) = float.IsFinite(charaLiftMm) ? Math.Clamp(charaLiftMm, 0f, 10f) : 0f;
-        *(uint*)(shadowPtr + MainLayout.Settings.HairFlags) = hairFlags & 0xFFFF3FFFu;
+        *(uint*)(shadowPtr + MainLayout.Settings.HairFlags) = hairFlags;
         *(float*)(shadowPtr + MainLayout.Settings.HairStrength) = float.IsFinite(hairStrength) ? Math.Clamp(hairStrength, 0f, 8f) : 1f;
         *(float*)(shadowPtr + MainLayout.Settings.HairReach) = float.IsFinite(hairReachCm) ? Math.Clamp(hairReachCm, 0.1f, 20f) : 1.5f;
         *(float*)(shadowPtr + MainLayout.Settings.HairSpread) = float.IsFinite(hairSpread) ? Math.Clamp(hairSpread, 0f, 1f) : 0.35f;
@@ -227,7 +229,7 @@ internal sealed unsafe class SharedBridge : IDisposable
         *(float*)(shadowPtr + MainLayout.Settings.FlareStreakColour) = R(flareStreakColour, 0f, 1f, 1f);
         *(uint*)(shadowPtr + MainLayout.Settings.ReflFlags) = reflFlags;
         *(uint*)(shadowPtr + MainLayout.Settings.ShadowFlags) = shadowFlags & 1u;
-        *(uint*)(shadowPtr + MainLayout.Settings.GiFlags) = giFlags & 0x7FFFFFFu;
+        *(uint*)(shadowPtr + MainLayout.Settings.GiFlags) = giFlags & 0xFFFFFFFu;
         *(uint*)(shadowPtr + MainLayout.Settings.WetFlags) = wetFlags & 0xFFFFFF7Fu;
         *(float*)(shadowPtr + MainLayout.Settings.WetAmount) = R(wetAmount, 0f, 1f, 0f);
         *(float*)(shadowPtr + MainLayout.Settings.WetPuddles) = R(wetPuddles, 0f, 1f, 0.4f);
@@ -369,6 +371,10 @@ internal sealed unsafe class SharedBridge : IDisposable
     public float CharFill = -1f;
     /// <summary>(Dec 15) ... and the game's live ambient strength at the last scene.</summary>
     public float SceneAmbient;
+    /// <summary>Gear's sphere-map shine and the eyes' emissive kept (0-2), -1 the game's.</summary>
+    public float ShineScale = -1f, EyeEmissive = -1f;
+    private static uint Scale16(float v) =>
+        float.IsFinite(v) && v >= 0f ? 0x80000000u | (uint)Math.Clamp((int)MathF.Round(Math.Min(v, 2f) * 16384f), 0, 0xFFFF) : 0u;
     /// <summary>The scene's size as the game's G-buffer pass drew it.</summary>
     public uint SceneSeen => Volatile.Read(ref *(uint*)(shadowPtr + MainLayout.Settings.SceneSeen));
     /// <summary>Add-on 0.49: the game's character map size (texels) last frame, 0 none.</summary>

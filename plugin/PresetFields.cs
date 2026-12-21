@@ -58,7 +58,8 @@ internal static class PresetFields
             "WaterSourceView", "WorldGiCompare", "WorldGiView");
         Add(Kind.Input,
             "GameOwnHold", "GameOwnKey", "GameOwnKeyMods", "FxKeyGrain", "FxKeyGrainMods", "FxKeyLutBefore", "FxKeyLutBeforeMods", "FxKeyScopes",
-            "FxKeyScopesMods", "GposeFocusHotkey", "StackHotkey");
+            "FxKeyScopesMods", "GposeFocusHotkey", "StackHotkey",
+            "GposeWheelFocus", "GposeWheelStep");
         Add(Kind.Zone,
             "AreaLights", "GlowLampStrength", "LampBakeOverride", "LightStrength", "OutdoorAirZones",
             "OwnLights");
@@ -68,6 +69,10 @@ internal static class PresetFields
             "Fixes12083", "TmLocalNudgeOwed",
             "Fixes12086", "TmMeterNudgeOwed",
             "OlderOneDraw12085",
+            "ShineEye12088",
+            "SmokeLitOff12088",
+            "WheelStep4",
+            "RunInCutscenes", "RunInDuties", "RunInGpose", "RunInWorld",
             "ShowCompareSwitches", "ShowExperimental", "Version",
             "ExrFolder", "ExrLayers",
             "ShowAllSettings", "QualityPicked", "QualityLook", "PictureStyle", "PictureStyleOwn",
@@ -114,6 +119,8 @@ internal static class PresetFields
             ["GiLampsView"] = "Its light alone",
             ["GiThisFrameCompare"] = "Compare (left half: as before)",
             ["GposeFocusHotkey"] = "Ctrl+Shift+F10 puts the point under the mouse",
+            ["GposeWheelFocus"] = "Ctrl + mouse wheel focuses",
+            ["GposeWheelStep"] = "Ctrl + mouse wheel: the step",
             ["GpuMeter"] = "GPU time per feature",
             ["HairOpacityCompare"] = "Compare (left half: a plain yes or no, as the game makes it)",
             ["HairSunCompare"] = "Compare (left half: as before)",
