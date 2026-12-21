@@ -38,6 +38,7 @@ Thanks to those who reported issues and helped me:
 - **crump** for identifying an issue where some piece of gear with an extremely low emissive value would shift colours.
 - **Zael Stormborn** for identifying an issue wherein spell effects composited incorrectly.
 - **Nerevarine** for identifying an edge-case where if an AMD card was spoofed, LW was unable to apply proper fixes.
+- **Hoshi** and **Yinglianchun** for their independent suggestions of having a mode toggle for LW.
 
 ## Licenses
 
