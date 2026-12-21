@@ -3,9 +3,9 @@
     "Author": "hbyunjoe",
     "Name": "Lightwarden",
     "InternalName": "Lightwarden",
-    "AssemblyVersion": "1.208.7",
-    "Punchline": "Command the light: focus, sun and shadow.",
-    "Description": "Lighting, shadows, reflections, lens effects and cutscene focus for FFXIV, through its ReShade add-on. Use /lightwarden or /lw.",
+    "AssemblyVersion": "1.208.8",
+    "Punchline": "One brings shadow, this one also brings the light?",
+    "Description": "Modern Graphics for FFXIV. Use /lightwarden or /lw.",
     "RepoUrl": "https://github.com/hbyunjoe/FFXIV-Lightwarden",
     "Tags": [
       "camera",
@@ -19,9 +19,9 @@
     "LoadRequiredState": 0,
     "LoadSync": false,
     "AcceptsFeedback": false,
-    "DownloadLinkInstall": "https://github.com/hbyunjoe/FFXIV-Lightwarden/releases/download/v1.208.7/latest.zip",
-    "DownloadLinkUpdate": "https://github.com/hbyunjoe/FFXIV-Lightwarden/releases/download/v1.208.7/latest.zip",
-    "DownloadLinkTesting": "https://github.com/hbyunjoe/FFXIV-Lightwarden/releases/download/v1.208.7/latest.zip",
-    "LastUpdate": 1797728493
+    "DownloadLinkInstall": "https://github.com/hbyunjoe/FFXIV-Lightwarden/releases/download/v1.208.8/latest.zip",
+    "DownloadLinkUpdate": "https://github.com/hbyunjoe/FFXIV-Lightwarden/releases/download/v1.208.8/latest.zip",
+    "DownloadLinkTesting": "https://github.com/hbyunjoe/FFXIV-Lightwarden/releases/download/v1.208.8/latest.zip",
+    "LastUpdate": 1797812907
   }
 ]
