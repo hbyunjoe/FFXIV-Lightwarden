@@ -100,7 +100,7 @@ public sealed partial class Plugin
             Ui.Heading("Screen");
             if (p.fx.Get(FxTonemap) is { Loaded: true } tm && tm.FindUni("TmSdrLift") == null)
                 WarnText("Your Lightwarden_Tonemap.fx is older than 1.16 (SDR screens' darks): copy the new one from the zip's game folder.");
-            changed |= DrawHdr(p, c);
+            changed |= DrawSimpleHdr(p, c);
 
             changed |= DrawPatchStatus(p, c);
             ImGui.Separator();
@@ -120,6 +120,79 @@ public sealed partial class Plugin
             if (ImGui.IsItemHovered())
                 Ui.Tip("On: every setting, in tabs, with this page as one of them. Off: only this page.\nCost: none.");
             return changed;
+        }
+
+        private static bool DrawSimpleHdr(Plugin p, Configuration c)
+        {
+            var changed = false;
+            var have = p.atmos.TryReadCamera(out var rd);
+            var own = have ? rd.HdrOwnStatus : 0u;
+            var looked = p.AddonMinorNow >= SimpleHdrAddon && (own & (1u << 5)) != 0;
+            var why = "";
+            if (!c.Enabled) why = "Lightwarden is off.";
+            else if (p.AddonMinorNow < HdrOwnAddonMinor) why = $"Needs the ReShade add-on 1.164 or newer (this one is {AddonVer(p.AddonMinorNow)}).";
+            else if ((own & 8u) != 0) why = "A RenoDX add-on is loaded: it makes the picture HDR itself.";
+            else if (p.GameFullScreen()) why = HdrFullScreenText;
+            else if (looked && (own & (1u << 6)) == 0)
+                why = "Windows HDR is off for this screen: switch it on in Windows' display settings (or Win+Alt+B).";
+            var on = c.HdrOutput;
+            ImGui.BeginDisabled(why.Length > 0 && !on);
+            if (Ui.Checkbox("HDR##simplehdr", ref on))
+            {
+                c.HdrOutput = on; c.HdrOwn = on;
+                changed = true;
+            }
+            ImGui.EndDisabled();
+            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+                Ui.Tip("Lightwarden's own HDR picture, up to your screen's peak. Needs Windows HDR, Borderless Windowed and "
+                    + "Lightwarden Tonemap in ReShade; the first time, it starts with the next game start.\nCost: one full-screen "
+                    + "pass and about 20 MB.");
+            ImGui.PushTextWrapPos(0f);
+            ImGui.TextDisabled(why.Length > 0 ? why : !on ? "Off: the SDR picture." : SimpleHdrState(c, rd, own));
+            ImGui.PopTextWrapPos();
+            if (!on) return changed;
+
+            ImGui.BeginDisabled(why.Length > 0);
+            ImGui.SetNextItemWidth(SimpleWidth);
+            changed |= Ui.SliderFloat("Peak (nits)##simplehdr", ref c.HdrPeakNits, 400f, 2000f, "%.0f");
+            var nits = have ? rd.HdrOwnNits : 0f;
+            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+                Ui.Tip("The brightest your screen shows: the number the Windows HDR Calibration app gives you. Highlights roll "
+                    + "off to it; too high and the brightest lights clip to flat white." + (nits > 1f && float.IsFinite(nits)
+                        ? $" This screen tells Windows about {nits:0} nits." : ""));
+            if (nits >= 400f && nits <= 4000f && float.IsFinite(nits) && MathF.Abs(nits - c.HdrPeakNits) >= 1f)
+            {
+                ImGui.SameLine();
+                if (ImGui.SmallButton($"Use the screen's {nits:0}##simplehdr")) { c.HdrPeakNits = MathF.Round(nits); changed = true; }
+                if (ImGui.IsItemHovered())
+                    Ui.Tip("Sets the peak to what the screen tells Windows. The calibration app's number is usually closer.");
+            }
+            ImGui.SetNextItemWidth(SimpleWidth);
+            changed |= Ui.SliderFloat("Paper white (nits)##simplehdr", ref c.HdrPaperNits, 80f, 400f, "%.0f");
+            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+                Ui.Tip("How bright white looks: a white wall in daylight, and the game's UI. Lower gives a dimmer picture with "
+                    + "more room for highlights; about 200 is a good start.");
+            ImGui.EndDisabled();
+            c.HdrPeakNits = float.IsFinite(c.HdrPeakNits) ? Math.Clamp(c.HdrPeakNits, 400f, 4000f) : 510f;
+            c.HdrPaperNits = float.IsFinite(c.HdrPaperNits) ? Math.Clamp(c.HdrPaperNits, 80f, MathF.Min(400f, c.HdrPeakNits)) : 203f;
+            return changed;
+        }
+
+        private static string SimpleHdrState(Configuration c, AtmosBridge.CameraReading rd, uint own)
+        {
+            var st = rd.HdrStatus;
+            if ((st & 32u) != 0) return "Lightwarden Tonemap drew nothing: tick it in ReShade.";
+            if ((st & 512u) != 0 || (st & 8u) != 0)
+                return string.Format(System.Globalization.CultureInfo.InvariantCulture, "On (paper white {0:0}, peak {1:0} nits).",
+                    c.HdrPaperNits, c.HdrPeakNits);
+            if ((own & 4u) != 0 && (st & 4u) == 0)
+                return PublicBuild ? "Another program's HDR output is loaded, with its HDR off: the picture stays SDR."
+                    : "OptiScaler's bridge is loaded with its HDR10 output off: the picture stays SDR (the Camera tab says how).";
+            if ((own & 4u) != 0 || (st & 4u) != 0) return "Starting.";
+            if ((own & 2u) == 0) return ((rd.HdrBbStatus & (1u << 10)) != 0 || ((rd.HdrBbStatus >> 16) & 0xFFu) == 2u)
+                ? "Held off after a start that didn't get far: untick and tick it to try again."
+                : "Starts with the next game start (not with a RenoDX add-on loaded).";
+            return "Starting.";
         }
 
         /// <summary>The render size row.</summary>
