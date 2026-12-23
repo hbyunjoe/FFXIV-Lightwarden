@@ -114,11 +114,35 @@ public sealed partial class Plugin
         changed |= Ui.Checkbox("Also in housing interiors and private chambers##indoor", ref c.IndoorHousing);
         if (ImGui.IsItemHovered()) Ui.Tip("The same for the game's \"housing interior\" kind: houses' insides, private chambers, "
             + "apartments and their lobbies, company workshops. Not the wards outside. No cost.");
+        changed |= Ui.Checkbox("Also inside buildings in towns and open zones##indoor", ref c.IndoorHalls);
+        if (ImGui.IsItemHovered()) Ui.Tip("Halls, shops and caves that stand in an outdoor zone: the weather's fog, the ground mists and the blown sand ticked above "
+            + "stay out of them, and fog drifts in only a little at open doors. Places with open sides (bridges, awnings, porches) keep theirs; snow on the wind starts under no roof at all."
+            + "\nCost: almost free, and only while there is weather fog, mist or blown sand (an estimate).");
+        if (c.IndoorHalls)
+        {
+            ImGui.Indent();
+            ImGui.PushTextWrapPos(0f);
+            ImGui.TextDisabled(p.HallsStatusText());
+            ImGui.PopTextWrapPos();
+            ImGui.Unindent();
+        }
         changed |= DrawOutdoorAirChoice(p, c, "indoorbox");
         ImGui.PushTextWrapPos(0f);
         ImGui.TextDisabled(IndoorStatusText(p, c));
         ImGui.PopTextWrapPos();
         return changed;
+    }
+
+    /// <summary>(package 134) What the buildings' map found of halls round you, and where you stand.</summary>
+    internal string HallsStatusText()
+    {
+        if (shelterBroken) return "Halls and covered rooms: the map failed (see the log).";
+        if (AddonMinorNow < IndoorHallsAddon) return $"Halls and covered rooms: needs the add-on that came with this plugin (installed: {AddonVer(AddonMinorNow)}).";
+        if (!config.IndoorOutWeather && !config.IndoorOutGround && !config.IndoorOutDust) return "Halls and covered rooms: neither fog, mist nor sand is ticked above.";
+        if (OutdoorAirChoice(SettingsZoneNow()) == 2) return "Halls and covered rooms: this zone is set to \"Keep\".";
+        System.Numerics.Vector3? you = null;
+        try { if (Objects[0] is { } pl) you = pl.Position; } catch { }
+        return shelter.RoomLine(you);
     }
 
     private static readonly string[] IndoorGroupNames = { "the weather's fog, mist and drift", "the low-ground mist and the fine ground fog",

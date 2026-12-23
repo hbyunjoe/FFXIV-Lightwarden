@@ -825,7 +825,7 @@ public sealed partial class Plugin
             ["quality"] = new JObject
             {
                 ["picked"] = JObject.FromObject(config.QualityPicked), ["look"] = JObject.FromObject(config.QualityLook),
-                ["style"] = config.PictureStyle, ["styleOwn"] = config.PictureStyleOwn,
+                ["style"] = config.PictureStyle, ["styleOwn"] = config.PictureStyleOwn, ["styleStrength"] = config.PictureStyleStrength,
             },
         };
         var fxAll = PresetFxCapture(false);
@@ -879,7 +879,7 @@ public sealed partial class Plugin
                     Quality.AfterLook(config, config.QualityPicked, config.QualityLook, presetPlanKind == "load" && p.Performance,
                         f => PresetFields.Of(f) == PresetFields.Kind.Look || wroteMachine.Contains(f));
                 }
-                config.PictureStyle = ""; config.PictureStyleOwn = "";
+                config.PictureStyle = ""; config.PictureStyleOwn = ""; config.PictureStyleStrength = 1f;
                 var fxTicks = new HashSet<string>(plan.Machine.Where(m => m.Tick && m.Name.StartsWith("fx:", StringComparison.Ordinal)).Select(m => m.Name));
                 if (p.Reshade != null) PresetFxQueue(p.Reshade, false, notes, fxTicks);
                 else if (presetPlanKind == "reset") PresetFxQueue(new JObject { ["fxDefaults"] = FxShift.PartVersion }, false, notes);
@@ -1035,7 +1035,8 @@ public sealed partial class Plugin
     private bool PresetNameTaken(string name, out bool shipped)
     {
         var fn = PresetCore.FileNameFor(name);
-        shipped = ShippedPresets.All.Any(x => string.Equals(x.name, fn, StringComparison.OrdinalIgnoreCase));
+        shipped = ShippedPresets.All.Any(x => string.Equals(x.name, fn, StringComparison.OrdinalIgnoreCase))
+            || ShippedStyles.All.Any(x => string.Equals(x.Name, fn, StringComparison.OrdinalIgnoreCase));
         return shipped || File.Exists(Path.Combine(PresetDir, fn + PresetCore.Extension));
     }
 
@@ -1393,7 +1394,7 @@ public sealed partial class Plugin
             if (ImGui.IsItemHovered()) Ui.Tip("One line: who made it, for what card and resolution. Shown under the preset bar and in the load summary.");
             if (StylesUi) Ui.Checkbox("A picture style (only Grade, Finish, Bloom, Diffusion and Halation)##lwps", ref p.presetSaveStyle);
             if (StylesUi && ImGui.IsItemHovered()) Ui.Tip("Saves only the picture's grading (Grade, Finish, Bloom, Diffusion, Halation and their LUTs). It shows under "
-                + "\"Picture style\" on the Simple page.");
+                + "\"Picture style\" on the Simple page and in Picture > Grade.");
             ImGui.BeginDisabled(p.presetSaveStyle);
             Ui.Checkbox("A performance preset##lwps", ref p.presetSavePerf);
             if (ImGui.IsItemHovered()) Ui.Tip("When someone loads it, its shadow map sizes, budgets and caps are ticked by default in the summary (they can untick "

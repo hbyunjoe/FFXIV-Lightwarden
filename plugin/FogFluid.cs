@@ -123,7 +123,8 @@ public sealed partial class Plugin
         var keepFine = IndoorKeep(1);
         atmos.PublishFogFluid2(two && config.FogFluidScenery, two && config.FogFluidBanks, two && config.FogFine && keepFine > 0f, config.FogFineCompare,
             config.FogFineDensity * keepFine, config.FogFineHeight, config.FogFineWisps, config.FogFineBright,
-            config.FogFineHalf && AddonMinorNow >= FogFineHalfAddonMinor);
+            config.FogFineHalf && AddonMinorNow >= FogFineHalfAddonMinor,
+            wispsOld: !config.FogFineWispsVary);
     }
 
     /// <summary>The line about stage 2 under "The mist moves round you (fluid)".</summary>
@@ -169,6 +170,7 @@ public sealed partial class Plugin
         var gs = a.FogFluidGpuSolve; var gm = a.FogFluidGpuMarch;
         var cost = gs >= 0f ? string.Format(inv, " On the graphics card: the air {0:0.000} ms, the fog's march that reads it {1:0.000} ms (the whole march).", gs, gm)
             : " (Turn on the GPU meter in Diagnostics to see its cost.)";
-        return "The mist's air: " + what + "; 48 m round you in 9.4 cm cells." + cost;
+        var sz = Math.Clamp(float.IsFinite(c.FogFluidSize) ? c.FogFluidSize : 1f, 1f, 2f);
+        return "The mist's air: " + what + string.Format(inv, "; a {0:0} m square round you in {1:0.0} cm cells.", 48f * sz, 9.375f * sz) + cost;
     }
 }

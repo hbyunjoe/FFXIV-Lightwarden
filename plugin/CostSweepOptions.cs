@@ -84,6 +84,7 @@ internal static class SweepOptions
             Off("Indoors: outdoor air effects left out in inn rooms (ticks cleared = kept)", "Atmosphere", c,
                 x => x.IndoorOutWeather || x.IndoorOutGround || x.IndoorOutDust || x.IndoorOutMotes || x.IndoorOutShafts,
                 x => { x.IndoorOutWeather = x.IndoorOutGround = x.IndoorOutDust = x.IndoorOutMotes = x.IndoorOutShafts = false; }),
+            Part("Fog: kept out of buildings in towns and open zones", "Atmosphere", c, x => x.Fog && x.FogWeather && x.IndoorHalls, x => x.IndoorHalls = false),
             Part("Fog: rolling mist", "Atmosphere", c, x => x.Fog && x.FogWeather && x.FogRolling, x => x.FogRolling = false),
             Part("Fog: mist gathers in low ground and over water", "Atmosphere", c, x => x.Fog && x.FogWeather && x.FogPools, x => x.FogPools = false),
             Part("Fog: the mist moves round you (fluid)", "Atmosphere", c, x => x.Fog && x.FogWeather && x.FogFluid, x => x.FogFluid = false),

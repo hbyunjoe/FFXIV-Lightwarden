@@ -48,7 +48,8 @@ public sealed partial class Plugin
             moteAmount: config.MotesAmount * keepM, moteSize: config.MotesSizeMm * 0.001f, moteBright: config.MotesBright, sunNow: AirSunNow,
             swayHold: state == "GPose",
             fall: FallLeanAsked, fallAmount: config.FallLeanAmount, grass: GrassSwayAsked, grassAmount: config.GrassSwayAmount,
-            gusts: GrassGustsAsked, gustsAmount: config.GrassGustsStrength);
+            gusts: GrassGustsAsked, gustsAmount: config.GrassGustsStrength,
+            powderGround: config.DustPowderWhen == 0 || config.DustPowderWhen == 3, streamersOpen: config.DustWhen == 0);
     }
 
     /// <summary>The line under "Sand and snow on the wind".</summary>
@@ -68,7 +69,7 @@ public sealed partial class Plugin
                 : (st & 256u) != 0 ? "The fog pass had no depth or target to give it last frame." : "Waiting for the add-on.";
         var s = "Running (" + share + (p.dustShare < 0.01f && c.DustWhen == 0 ? ": no streamers in this weather" : "") + ")";
         s += (st & 32u) != 0 ? "; carried by the mist's fluid near you" : "; carried by the wind alone (the mist's fluid isn't running here)";
-        if ((st & 2048u) != 0) s += (st & 1024u) != 0 ? "; snowy or sandy ground here (the game is drawing footprints)" : "; no snowy or sandy ground seen here";
+        if ((st & 2048u) != 0) s += (st & 1024u) != 0 ? "; footprints on screen (snow or sand)" : "; no footprints on screen";
         if ((st & 64u) == 0) s += "; the scene's colour couldn't be read (the tint alone)";
         if (c.DustMotion) s += (st & 16u) != 0 ? "; their motion written" : (st & 512u) != 0 ? "; their motion NOT written (the game's motion buffer wasn't found or doesn't fit)" : "; their motion not written last frame";
         return s + ". Frames so far: " + p.atmos.DustFrames.ToString(inv) + ".";
@@ -96,21 +97,24 @@ public sealed partial class Plugin
             var when = Math.Clamp(c.DustWhen, 0, 1);
             if (Ui.Combo("Streamers##dustwhen", ref when, "By the weather\0Always (to look at them)\0")) { c.DustWhen = when; changed = true; }
             if (ImGui.IsItemHovered()) Ui.Tip("Follows the weather: half in Wind, all in Gales, Sandstorms and Blizzards, most in Dust Storms, a little "
-                + "in Snow, none in other weathers. The wind's direction is the fog's own.");
+                + "in Snow, none in other weathers. Snow never starts under a roof, sand not inside buildings (the Fog page's Indoors box). The "
+                + "wind's direction is the fog's own. Always: everywhere.");
             if (c.DustWhen == 0)
             {
                 changed |= Ui.SliderFloat("In every weather##dust", ref c.DustBase, 0f, 0.5f, "%.2f");
                 if (ImGui.IsItemHovered()) Ui.Tip("A share of streamers that is out in any weather (0.05 is a few wisps; Wind is 0.5).");
                 changed |= Ui.Checkbox("... only on snowy and sandy ground##dust", ref c.DustBaseSoft);
-                if (ImGui.IsItemHovered()) Ui.Tip("On: that share appears only on ground where the game draws footprints (snow and sand). It starts with your first steps "
-                    + "there.");
+                if (ImGui.IsItemHovered()) Ui.Tip("On: that share appears only on ground that takes footprints (snow and sand) or where Lightwarden's snow "
+                    + "lies, and near where you last walked on it. It starts with your first steps there.");
             }
             changed |= Ui.SliderFloat("Powder at feet##dust", ref c.DustPowder, 0f, 5f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("Powder kicked up where you, your mount and nearby characters run (0 none, up to 5).\nNeeds \"The mist moves round "
                 + "you\" or this box.");
             var pw = Math.Clamp(c.DustPowderWhen, 0, 3);
             if (Ui.Combo("Powder##dustpowderwhen", ref pw, "By the weather (snow, dust and sand storms)\0Always\0Never\0Always, on snowy and sandy ground only\0")) { c.DustPowderWhen = pw; changed = true; }
-            if (ImGui.IsItemHovered()) Ui.Tip("By the weather, or always on snowy and sandy ground (where the game draws footprints)." + (p.AddonMinorNow < DustSoftAddonMinor && c.DustPowderWhen == 3 ? ": the one running now has no powder at this setting." : "."));
+            if (ImGui.IsItemHovered()) Ui.Tip("By the weather, and the last choice: only where the ground round each character shows footprints (snow, "
+                + "sand) or Lightwarden's snow lies. The footprints need Lightwarden's AO on; without it, any footprints on screen count. Always: on "
+                + "any ground." + (p.AddonMinorNow < DustSoftAddonMinor && c.DustPowderWhen == 3 ? " The add-on running now has no powder at the last setting." : ""));
             changed |= Ui.Checkbox("Write their motion for DLAA and frame generation##dust", ref c.DustMotion);
             if (ImGui.IsItemHovered()) Ui.Tip("Writes the dust's own motion into the game's motion buffer, so DLAA and frame generation don't smear it. Untick it if "
                 + "you see ghosting round the dust.");

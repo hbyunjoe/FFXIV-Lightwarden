@@ -61,6 +61,8 @@ public sealed class Configuration : IPluginConfiguration
     public bool DayNight = true;
     public float WorldAmbientNight = 0.26f;
     public float AmbientStrengthNight = 0f;
+    public bool HouseShade = true;
+    public float HouseShadeStrength = 1f;
     public bool SkinFollowsFill = true;
     public float CameraLight = 0.53f;
     public float CameraLightNight = 0.21f;
@@ -331,6 +333,7 @@ public sealed class Configuration : IPluginConfiguration
     public float FogFineWisps = 0.6f;
     public float FogFineBright = 1f;
     public bool FogFineHalf = false;
+    public bool FogFineWispsVary = true;
     public bool FogFineCompare = false;
     public bool FogWeather = true;
     public float[] FogWeatherFog = { 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f };
@@ -602,6 +605,7 @@ public sealed class Configuration : IPluginConfiguration
     public float WetStrength = 1f;
     public float WetPuddles = 0.4f;
     public float WetPuddleSize = 2.7f;
+    public bool WetNotUnderWater = true;
     public float WetDarken = 1f;
     public bool WetGameMask = true;
     public bool WetRings = true;
@@ -649,13 +653,17 @@ public sealed class Configuration : IPluginConfiguration
     public bool TmMeterNudgeOwed;
     public bool OlderOneDraw12085;
     public bool ShineEye12088;
+    public bool Look12089b;
+    public bool Look12089;
     public bool SmokeLitOff12088;
     public bool EffectOrderOwed = true;
     public bool WaterCardNoteHidden;
     public Dictionary<string, int> QualityPicked = new();
     public Dictionary<string, double> QualityLook = new();
+    public bool LogDetails;
     public string PictureStyle = "";
     public string PictureStyleOwn = "";
+    public float PictureStyleStrength = 1f;
     public bool ShowExperimental = false;
     public bool ShowCompareSwitches = false;
     public bool Retired1105 = false;
@@ -777,6 +785,8 @@ public sealed class Configuration : IPluginConfiguration
     public float SnowStrength = 0.49f;
     public float SnowWhite = 0.8f;
     public bool SnowRoofs = true;
+    public bool SnowRoofKnown = true;
+    public bool SnowNotUnderWater = true;
     public bool SnowRoofSteady = true;
     public bool SnowRoofClose = true;
     public bool SnowOnWhite = false;
@@ -912,6 +922,7 @@ public sealed class Configuration : IPluginConfiguration
     public bool GiLampsFade = true;
     public bool GiLampsFollow = true;
     public float GiLampsWindows = 1f;
+    public bool GiLampsFront = true;
     public float GiLampsPeakCap = 0f;
     public float GiLampsEmbers = 1f;
     public bool GiLampsWindowHue = false;
@@ -1021,6 +1032,7 @@ public sealed class Configuration : IPluginConfiguration
     public bool IndoorOutShafts = false;
     public float IndoorRoomHaze = 6f;
     public bool IndoorHousing = false;
+    public bool IndoorHalls = true;
     public Dictionary<uint, int> OutdoorAirZones = new();
     public Dictionary<string, OwnLightSetting> OwnLights = new();
     public Dictionary<string, float> LightStrength = new();
@@ -1095,6 +1107,11 @@ public sealed partial class Plugin : IDalamudPlugin
     private readonly List<Vector3> feetScreenOverlay = new();
     private readonly FocusScene focusScene = new();
     private readonly FocusDirector director = new();
+    internal readonly Shelter shelter = new();
+    private bool shelterBroken;
+    private float snowSeen, snowSeenAge;
+    private uint snowSeenZone = uint.MaxValue;
+    private readonly long[] shelterUntil = new long[6];
     internal readonly MistTerrain mistTerrain = new();
     internal readonly MistFloors mistFloors = new();
     internal Vector3? mistFeet;
@@ -1272,6 +1289,41 @@ public sealed partial class Plugin : IDalamudPlugin
     }
     private static string AetheryteGlowStatusText(Plugin p)
         => AetheryteGlowStatusText(p.AddonMinorNow, (p.atmos.TryReadGiLamps(out var aeg) ? aeg.AeStatus : 0u), p.AetherytesNow);
+    /// <summary>(package 149) The house's shade on characters applies now.</summary>
+    private bool HouseShadeOn => LwOn && config.LightingTweaks && config.HouseShade && HouseShadeK > 0f && InHouse;
+    private float HouseShadeK => float.IsFinite(config.HouseShadeStrength) ? Math.Clamp(config.HouseShadeStrength, 0f, 1f) : 1f;
+    private bool InHouse => state != "Not logged in" && zoneMapInfo.TryGetValue(ZoneNow, out var zi) && zi.Use == 14;
+    internal const uint HouseShadeAddon = PublicBuild ? 30809u : 30869u;
+
+    /// <summary>(package 149) "In houses, characters take the room's shade" (the add-on's room_shade.hpp; both builds).</summary>
+    private static bool DrawHouseShade(Plugin p, Configuration c)
+    {
+        var changed = Ui.Checkbox("In houses, characters take the room's shade##houseshade", ref c.HouseShade);
+        if (ImGui.IsItemHovered()) Ui.Tip("In a house the game gives people its full fill light but shades the walls and floor, so people look "
+            + "lit by a flash. On: they take the shade of the room round them (1.00: all of it), and the night Camera light at any hour.\n"
+            + "Cost: very low, and only in houses.");
+        if (!c.HouseShade) return changed;
+        ImGui.Indent();
+        ImGui.SetNextItemWidth(220);
+        changed |= Ui.SliderFloat("Strength##houseshade", ref c.HouseShadeStrength, 0f, 1f, "%.2f");
+        ImGui.TextDisabled(HouseShadeText(p));
+        ImGui.Unindent();
+        return changed;
+    }
+
+    private static string HouseShadeText(Plugin p)
+    {
+        if (p.AddonMinorNow < HouseShadeAddon) return $"Needs the add-on that came with this plugin (installed: {AddonVer(p.AddonMinorNow)}).";
+        if (!p.InHouse) return "Not in a house.";
+        if (!p.HouseShadeOn || !p.atmos.TryReadPerfGpu(out var status)) return "Off here.";
+        var st = status >> 8;
+        if ((st & 0x1000u) != 0) return "The room's shade couldn't be measured (ReShade.log says why); the night Camera light still applies.";
+        if ((st & 0x800u) == 0) return "In a house: the room's shade isn't measured yet.";
+        var shade = ((st >> 1) & 0x3FFu) / 1000f;
+        return $"In a house: the room round you gets {shade * 100f:0} % of the fill light"
+            + ((st & 1u) != 0 ? $", characters {(1f + (shade - 1f) * p.HouseShadeK) * 100f:0} %." : ". No characters drawn with it last frame.");
+    }
+
     /// <summary>(Dec 15) "Skin follows the fill", under Character fill (the add-on's ambient.hpp; (1.208.4) both builds).</summary>
     private static bool DrawSkinFill(Configuration c)
     {
@@ -1439,8 +1491,7 @@ public sealed partial class Plugin : IDalamudPlugin
     /// <summary>The zone to go by.</summary>
     internal uint ZoneNow { get { var z = mapZone; return z != 0 ? z : (uint)Client.TerritoryType; } }
     private readonly object zoneLock = new();
-    private Func<string, float>? lightStrengthOf;
-    private Func<string, float>? lampDimOf;
+    private Func<string, bool, float>? lampDimOf;
     private readonly Dictionary<uint, bool> nightDimZones = new();
     private bool nightDimHere, nightDimActive;
     private readonly object settingsLock = new();
@@ -1498,11 +1549,12 @@ public sealed partial class Plugin : IDalamudPlugin
     internal static string AddonVer(uint minor) => minor >= FullVersionFrom ? $"1.{minor / 100 - 100}.{minor % 100}"
         : minor >= 200 ? $"1.{minor - 100}" : minor >= 100 ? $"{minor / 100}.{minor % 100}" : $"0.{minor}";
     internal const uint FullVersionFrom = 10000;
-    internal const uint MadeForAddon = 30808;
+    internal const uint MadeForAddon = 30809;
     internal const uint GiFilter2Addon = 30801;
     internal const uint GiFastClampAddon = 30803;
     internal const uint FogClothAddon = PublicBuild ? 30808u : 30830u;
     internal const uint Dec20FixAddon = PublicBuild ? 30808u : 30831u;
+    internal const uint IndoorHallsAddon = PublicBuild ? 30809u : 30855u;
     internal const uint MistSteadyAddon = PublicBuild ? 30808u : 30832u;
     internal const uint SimpleHdrAddon = PublicBuild ? 30808u : 30833u;
     internal const uint ReflSteadyAddon = 30801;
@@ -2245,7 +2297,9 @@ public sealed partial class Plugin : IDalamudPlugin
         var b = p.lampBake;
         var text = p.lampBakeBroken ? "Stopped after an error (see the log)." : b.Status;
         if (c.LampBakeTerrain && b.TerrainStatus.Length > 0) text += " " + b.TerrainLine;
-        if (b.ScanMs >= 1f) text += string.Format(System.Globalization.CultureInfo.InvariantCulture, " (Its scan took {0:0.0} ms, {1:0.0} of it walking the zone's {2:N0} parts.)", b.ScanMs, b.WalkMs, b.Walked);
+        if (b.ScanMs >= 1f)
+            text += string.Format(System.Globalization.CultureInfo.InvariantCulture, " (Its scan took {0:0.0} ms over {1} frames, at most {2:0.0} ms of one; "
+                + "{3:0.0} of it walking the zone's {4:N0} parts.)", b.ScanMs, b.ScanFrames, b.ScanMost, b.WalkMs, b.Walked);
         var a = p.atmos.TryReadLampBake(out var r);
         if (!a || (r.Status & 64u) == 0) return text + " The ReShade add-on 1.8 isn't running: nothing is drawn.";
         if ((r.Status & 8u) != 0) text += " The add-on couldn't read the bake file.";
@@ -2379,6 +2433,8 @@ public sealed partial class Plugin : IDalamudPlugin
         try { UpdateFrame(framework); }
         finally { if (loaded) ExrFrame(); }
     }
+
+    private bool PlanarNow => config.Planar;
 
     private void UpdateFrame(IFramework framework)
     {
@@ -2571,6 +2627,8 @@ public sealed partial class Plugin : IDalamudPlugin
         lighting.TestFillOff = LwOn && testFillOff;
         worldAmbientNow = Lerp(config.WorldAmbient, config.WorldAmbientNight, threeNight);
         camLightNow = Lerp(config.CameraLight, config.CameraLightNight, threeNight);
+        if (HouseShadeOn && config.DayNight)
+            camLightNow = Lerp(camLightNow, Math.Min(camLightNow, config.CameraLightNight), HouseShadeK);
         faintGlowNow = Lerp(config.FaintGlow, config.FaintGlowNight, threeNight);
         lighting.ShadowCoolness = config.ShadowCoolness;
         lighting.Smooth = config.SmoothLighting;
@@ -2642,11 +2700,12 @@ public sealed partial class Plugin : IDalamudPlugin
                               | ((uint)Math.Clamp((int)MathF.Round(Math.Clamp(config.LongerHistoryStrength, 0f, 1f) * 255f), 0, 255) << 24);
         if (bridge != null)
         {
-            var fillOk = LwOn && config.SkinFollowsFill && envHook.Installed && !envHook.LightingFailed;
+            var sceneOk = LwOn && envHook.Installed && !envHook.LightingFailed;
+            var fillOk = sceneOk && config.SkinFollowsFill;
             var f = fillOk ? lighting.SceneFill : float.NaN;
             if (float.IsFinite(f) && Math.Abs(f - 1f) < 0.01f) f = 1f;
             bridge.CharFill = float.IsFinite(f) ? Math.Clamp(f, 0f, 4f) : -1f;
-            bridge.SceneAmbient = fillOk && float.IsFinite(lighting.SceneAmbient) ? lighting.SceneAmbient : 0f;
+            bridge.SceneAmbient = (fillOk || (sceneOk && HouseShadeOn)) && float.IsFinite(lighting.SceneAmbient) ? lighting.SceneAmbient : 0f;
             bridge.ShineScale = ShineNow();
             bridge.EyeEmissive = EyeEmissiveNow();
         }
@@ -2771,26 +2830,26 @@ public sealed partial class Plugin : IDalamudPlugin
             shadowRays: SoftShadowRayCount(config.SoftShadowQuality).Rays, shadowRaySteps: SoftShadowRayCount(config.SoftShadowQuality).Steps,
             microStrength: config.MicroShadowStrength,
             profFlags: (config.GpuMeter ? 1u : 0u) | (config.CpuMeter ? 2u : 0u) | (config.CpuMeter && SweepRunning ? 4u : 0u),
-            planarFlags: (LwOn && config.ReflWater && config.Planar
+            planarFlags: (LwOn && config.ReflWater && PlanarNow
                 ? 1u | ((uint)Math.Clamp(config.PlanarDebug, 0, 3) << 1) | (config.PlanarWater ? 8u : 0u) | (config.PlanarWater && config.PlanarFirst ? 16u : 0u) | (config.PlanarFull ? 32u : 0u)
                      | (config.PlanarSky ? 0u : 128u) | (config.PlanarWater && config.PlanarGlows ? 256u : 0u) : 0u)
                 | (LwOn && config.ReflWater && config.WaterSourceView ? 64u : 0u)
-                | (LwOn && config.ReflWater && config.Planar && config.PlanarWater && config.PlanarFillGaps && AddonMinorNow >= PlanarFillAddonMinor ? 512u : 0u)
-                | (LwOn && config.ReflWater && config.Planar && config.PlanarWater && config.PlanarWhereView
+                | (LwOn && config.ReflWater && PlanarNow && config.PlanarWater && config.PlanarFillGaps && AddonMinorNow >= PlanarFillAddonMinor ? 512u : 0u)
+                | (LwOn && config.ReflWater && PlanarNow && config.PlanarWater && config.PlanarWhereView
                    && AddonMinorNow >= PlanarFillAddonMinor ? 2048u : 0u)
-                | (LwOn && config.ReflWater && config.Planar && config.PlanarWater && config.PlanarFillGaps && config.PlanarMemory
+                | (LwOn && config.ReflWater && PlanarNow && config.PlanarWater && config.PlanarFillGaps && config.PlanarMemory
                    && AddonMinorNow >= PlanarMemAddonMinor ? 1024u | (MemSecondsCode(config.PlanarMemorySeconds, AddonMinorNow) << 12) : 0u)
                 | (LwOn && config.ReflWater && config.WaterSky && config.WaterSkyMemory && config.FarMemory
                    && AddonMinorNow >= FarMemAddonMinor ? 65536u : 0u)
-                | (LwOn && config.ReflWater && config.Planar && config.PlanarWater && config.PlanarSmooth
+                | (LwOn && config.ReflWater && PlanarNow && config.PlanarWater && config.PlanarSmooth
                    && AddonMinorNow >= ReflReviewAddonMinor ? 131072u : 0u)
                 | (LwOn && config.ReflWater && config.WaterPpr && AddonMinorNow >= PprAddonMinor
                    ? 262144u | ((uint)Math.Clamp(config.WaterPprFill, 0, 7) << 19) : 0u)
                 | (LwOn && config.ReflWater && config.WaterSteadySlopes && AddonMinorNow >= PprAddonMinor
                    ? 4194304u | ((uint)Math.Clamp((config.WaterSlopeBlend + 1) / 3, 0, 7) << 23) : 0u)
-                | (LwOn && config.ReflWater && config.Planar && config.PlanarWater && config.PlanarFillGaps && config.PlanarMemory && config.PlanarMemoryMore
+                | (LwOn && config.ReflWater && PlanarNow && config.PlanarWater && config.PlanarFillGaps && config.PlanarMemory && config.PlanarMemoryMore
                    && AddonMinorNow >= LookStackAddonMinor ? (1u << 26) | (planarMemMoreCompare ? 1u << 27 : 0u) : 0u)
-                | (LwOn && config.ReflWater && config.Planar && config.PlanarWater && config.PlanarLightMore
+                | (LwOn && config.ReflWater && PlanarNow && config.PlanarWater && config.PlanarLightMore
                    && AddonMinorNow >= LookStackAddonMinor ? (1u << 28) | (planarLightMoreCompare ? 1u << 29 : 0u) : 0u)
                 | (config.PlanarMemoryResize && AddonMinorNow >= Dec20FixAddon ? 1u << 30 : 0u),
             waterFlags: (config.WaterSky && config.WaterSkyMemory ? 1u : 0u) | ((skyEpoch & 0xFFu) << 8)
@@ -2861,6 +2920,48 @@ public sealed partial class Plugin : IDalamudPlugin
             }
             catch (Exception) { pd = 0f; }
             atmos.PublishMistPlayer(pd);
+        }
+        if (!shelterBroken)
+        {
+            try
+            {
+                var tick = Environment.TickCount64;
+                var world = haveSnapshot && Client.IsLoggedIn && state != "Loading" && state != "Not logged in";
+                uint want = 0u, now = 0u;
+                if (LwOn)
+                {
+                    if (config.Snow && config.SnowRoofs && config.SnowRoofKnown) want |= Shelter.UseRoofs;
+                    if (config.Snow && config.SnowNotUnderWater) want |= Shelter.UseWaterSnow;
+                    if (config.Wet && (config.WetPuddles > 0f || config.WetFirstDrops) && config.WetNotUnderWater) want |= Shelter.UseWaterPuddles;
+                    if (config.IndoorHalls && OutdoorAirChoice(SettingsZoneNow()) != 2)
+                    {
+                        if (config.Fog && config.FogWeather && (config.IndoorOutWeather || config.IndoorOutGround)) want |= Shelter.UseRooms;
+                        if (DustAsked && config.DustWhen == 0 && config.IndoorOutDust) want |= Shelter.UseDust | Shelter.UseDustRooms;
+                    }
+                    if (snowing || snowTest || snowView || snowLevel > 0f) now |= Shelter.UseRoofs | Shelter.UseWaterSnow;
+                    if (wetFilm > 0f || wetDrops > 0f) now |= Shelter.UseWaterPuddles;
+                    if (fogW3Mist > 0.1f || fogW3Dens > 1.01f || fogW3Haze > 1.01f) now |= Shelter.UseRooms;
+                    if (dustShare > 0.02f) now |= ovReadOk && ovWeather > 0 && DustIsSnow(ovWeather) ? Shelter.UseDust : Shelter.UseDustRooms;
+                }
+                var uses = 0u;
+                for (var i = 0; i < shelterUntil.Length; ++i)
+                {
+                    if (world && (want & now & (1u << i)) != 0) shelterUntil[i] = tick + 30000;
+                    if (tick < shelterUntil[i]) uses |= want & (1u << i);
+                }
+                shelter.Air(config.IndoorOutWeather ? 1f : 0f, config.IndoorOutGround ? 1f : 0f, Math.Clamp(config.FogHaze, 0f, 100f) * keepS * 0.001f);
+                if (world || want == 0 || state == "Loading")
+                {
+                    var use = zoneMapInfo.TryGetValue(ZoneNow, out var zi) ? zi.Use : uint.MaxValue;
+                    var keep = use is not (13 or 14 or uint.MaxValue);
+                    shelter.Frame(world ? uses : 0u, ZoneNow, keep, current.CameraOrigin, Data);
+                }
+            }
+            catch (Exception ex)
+            {
+                shelterBroken = true;
+                Log.Error(ex, "Lightwarden: the roofs' map failed; turned off for this session.");
+            }
         }
         if (!mistTerrainBroken)
         {
@@ -2950,7 +3051,7 @@ public sealed partial class Plugin : IDalamudPlugin
             var snowRoofOn = snowOn && config.SnowRoofs;
             var skyRoofOn = LwOn && (ovRoofFill > 0f || ovRoofHaze > 0f);
             var ringOn = config.SnowRoofSteady && (snowRoofOn || (LwOn && (config.SnowFall || config.RainFall)));
-            var roofOn = snowRoofOn || skyRoofOn || ringOn;
+            var roofOn = snowRoofOn || skyRoofOn || ringOn || (DustAsked && config.DustWhen == 0);
             roofOk = false;
             if (roofOn && !roofBroken)
             {
@@ -2964,7 +3065,7 @@ public sealed partial class Plugin : IDalamudPlugin
             System.Numerics.Vector3? roofLook = camRead ? current.CameraLookAt : null;
             atmos.PublishSurfaces(LwOn && config.SpecAa, config.SpecAaCharacters, Math.Clamp(config.SpecAaStrength, 0f, 4f),
                 Math.Clamp(config.SpecAaMax, 0.02f, 0.5f), LwOn ? lensRain : 0f, lensCamUp, lensCamSpeed,
-                snowOn ? snowLevel * Math.Clamp(config.SnowStrength, 0f, 1f) : 0f, Math.Clamp(config.SnowWhite, 0.3f, 1f), snowOn && snowView,
+                snowOn ? snowLevel * snowSeen * Math.Clamp(config.SnowStrength, 0f, 1f) : 0f, Math.Clamp(config.SnowWhite, 0.3f, 1f), snowOn && snowView,
                 snowRoofOn, roofOk ? roofRows : null, roofCam, roofEpoch, roofLook, skyRoof: skyRoofOn, snowOnWhite: snowOn && config.SnowOnWhite,
                 roofSteady: ringOn, roofGapsOpen: true);
             var rst = atmos.SurfacesStatus;
@@ -3045,7 +3146,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 config.WaterCineClarity, config.WaterCineCrispPower, config.WaterCineFringe);
         }
         {
-            var mirrorOn = LwOn && config.ReflWater && config.Planar;
+            var mirrorOn = LwOn && config.ReflWater && PlanarNow;
             var remember = mirrorOn && config.PlanarWater && config.PlanarRemember;
             atmos.PublishMirror((mirrorOn && config.PlanarCull ? 1u : 0u) | (mirrorOn && config.PlanarCull && config.PlanarCullRect ? 2u : 0u)
                 | (remember ? 4u : 0u) | (remember && !config.PlanarRememberCount ? 8u : 0u) | (remember && config.PlanarRememberTint ? 16u : 0u)
@@ -3061,10 +3162,12 @@ public sealed partial class Plugin : IDalamudPlugin
         }
         hexPicker.NextCommand(out var hexSeq, out var hexCmd);
         atmos.PublishPerfGpu((LwOn && config.GiLamps && config.GiLampsImportance ? 1u : 0u)
-            | (LwOn && config.GiEffectsHalfRate ? 4u : 0u), config.GiLampsImportanceK, config.GiLampsImportanceFade,
+            | (LwOn && config.GiEffectsHalfRate ? 4u : 0u) | (config.LogDetails ? 8u : 0u)
+            | (HouseShadeOn ? 16u | (uint)MathF.Round(HouseShadeK * 255f) << 8 : 0u), config.GiLampsImportanceK, config.GiLampsImportanceFade,
             PomFlagsOf(LwOn, config.PomRefine, config.PomRefineSteps, config.PomFullSteps, AddonMinorNow)
             | HexFlagsOf(LwOn, config.HexTiling, config.HexTilingSharpness, config.HexTilingEase, config.HexTilingAuto, AddonMinorNow),
-            hexPicker.SheetReq, hexSeq, hexCmd);
+            hexPicker.SheetReq, hexSeq, hexCmd,
+            HouseShadeOn ? LampBake.PlayerFeet() : null);
         atmos.PublishLampBake(config.Enabled && (config.LampBake || config.GiLamps || lampBake.WorldRound) && !lampBakeBroken && lampBake.Published, config.LampBakeSoft,
             config.LampBakeView, config.LampBakeCompare, lampBake.Seq, lampBake.Slot, ZoneNow,
             config.LampBakeFace, LampBake.MaxCubes, config.Enabled ? config.LampSoftNearest : 0, config.LampBakeBias,
@@ -4634,15 +4737,12 @@ public sealed partial class Plugin : IDalamudPlugin
                 nightDimActive = LwOn && config.LightingTweaks && config.NightLampLess < 0.995f && nightDimHere && inWorld
                                  && sunAngle.NightAmount > 0.001f;
                 lampBake.SortOnly = nightDimActive;
-                sceneLights.DimOf = nightDimActive ? (lampDimOf ??= new Func<string, float>(LampDimOf)) : null;
-                sceneLights.AsPointOf = lightAsPointOf ??= new Func<string, bool>(LightAsPointOf);
-                sceneLights.TintOf = lightTintOf ??= new Func<string, Vector3?>(LightTintOf);
-                sceneLights.RangeOf = lightRangeOf ??= new Func<string, float>(LightRangeOf);
-                sceneLights.ShadowsOf = lightShadowsOf ??= new Func<string, bool>(LightShadowsOf);
+                sceneLights.DimOf = nightDimActive ? (lampDimOf ??= new Func<string, bool, float>(LampDimOf)) : null;
+                sceneLights.EditsOf = lightEditsHere ??= new Action<Dictionary<string, SceneLights.Edit>>(LightEditsHere);
                 lampBake.SwitchedSpot ??= sceneLights.IsSwitched;
                 lampBake.GameIntensityOf ??= sceneLights.GameIntensityHeld;
                 sceneLights.TrulyOff = config.LightsTrulyOff;
-                sceneLights.Update(inWorld && Gm(GameFeature.SceneLights), lightZone, sceneLightsShown, (lightZoneHasSettings || nightDimActive) && LwOn, cam, player, lightStrengthOf ??= new Func<string, float>(LightStrengthOf));
+                sceneLights.Update(inWorld && Gm(GameFeature.SceneLights), lightZone, sceneLightsShown, (lightZoneHasSettings || nightDimActive) && LwOn, cam, player);
                 sceneLights.Apply(LwOn, false);
             }
             catch (Exception ex) { sceneLightsBroken = true; Log.Error(ex, "Lightwarden: light controls failed; turned off."); }
@@ -4667,6 +4767,7 @@ public sealed partial class Plugin : IDalamudPlugin
                     lampBake.GlowUserScale = glowUserScaleOf ??= new Func<string, bool, float>(GlowUserScaleOf);
                     lampBake.GlowPeakCap = LampBake.GlowPeakCapNow(config.GiLampsPeakCap, testGlowStrengthsOff);
                     lampBake.GlowEmberScale = LampBake.GlowEmberNow(config.GiLampsEmbers, testGlowStrengthsOff);
+                    lampBake.GlowFront = config.GiLampsFront;
                     lampBake.ByGlowDist = float.IsFinite(config.ByGlowDist) ? Math.Clamp(config.ByGlowDist, LampBake.ByGlowMin, LampBake.ByGlowMax) : LampBake.ByGlowDefault;
                     lampBake.WindowTakesLights = config.GiLampsWindowHue && !testGlowStrengthsOff;
                     lampBake.KeepByGlow = config.NightKeepByGlow;
@@ -4683,11 +4784,10 @@ public sealed partial class Plugin : IDalamudPlugin
         sceneLightsShown = false;
     }
 
-    private float LampDimOf(string key)
+    private float LampDimOf(string key, bool hasOwn)
     {
         var hash = key.IndexOf('#');
-        if (!lampBake.IsLampLess(hash >= 0 ? key[..hash] : key)) return 1f;
-        lock (settingsLock) if (config.LightStrength.ContainsKey(SceneLights.ZoneKey(lightSettingsZone, key))) return 1f;
+        if (hasOwn || !lampBake.IsLampLess(hash >= 0 ? key[..hash] : key)) return 1f;
         return 1f + (Math.Clamp(config.NightLampLess, 0f, 1f) - 1f) * Math.Clamp(sunAngle.NightAmount, 0f, 1f);
     }
 
@@ -4925,42 +5025,59 @@ public sealed partial class Plugin : IDalamudPlugin
 
     private int LampBakeOverrideOf(string key)
     {
-        lock (settingsLock) return config.LampBakeOverride.TryGetValue(SceneLights.ZoneKey(lightSettingsZone, key), out var v) ? v : 0;
+        lock (settingsLock) return ZoneEntry(config.LampBakeOverride, lightSettingsZone, key, out var v) ? v : 0;
     }
 
-    private float LightStrengthOf(string key)
+    private static bool ZoneEntry<T>(Dictionary<string, T> of, uint zone, string key, out T v)
     {
-        lock (settingsLock) return config.LightStrength.TryGetValue(SceneLights.ZoneKey(lightSettingsZone, key), out var v) ? v : 1f;
+        v = default!;
+        if (of.Count == 0) return false;
+        Span<char> k = stackalloc char[96];
+        if (key.Length > 80 || !zone.TryFormat(k, out var n, default, System.Globalization.CultureInfo.InvariantCulture)
+            || !of.TryGetAlternateLookup<ReadOnlySpan<char>>(out var at)) return of.TryGetValue(SceneLights.ZoneKey(zone, key), out v!);
+        k[n++] = '|';
+        key.CopyTo(k[n..]);
+        return at.TryGetValue(k[..(n + key.Length)], out v!);
     }
 
-    private Func<string, bool>? lightAsPointOf;
-    private Func<string, Vector3?>? lightTintOf;
-    private Func<string, float>? lightRangeOf;
-    private Func<string, bool>? lightShadowsOf;
-    private Vector3? LightTintOf(string key)
+    private Action<Dictionary<string, SceneLights.Edit>>? lightEditsHere;
+    private readonly List<(string Entry, string Light, int Bar)> lightEditsKnown = new();
+    private object? lightEditsOf;
+    private uint lightEditsZone = uint.MaxValue;
+    private int lightEditsCount, lightEditsAge;
+    private const int LightEditsAgain = 10;
+    private void LightEditsHere(Dictionary<string, SceneLights.Edit> to)
     {
-        var k = SceneLights.ZoneKey(lightSettingsZone, key);
         lock (settingsLock)
         {
-            if (!config.LightStrength.TryGetValue(k + SceneLights.TintSuffixR, out var r)) return null;
-            config.LightStrength.TryGetValue(k + SceneLights.TintSuffixG, out var g);
-            config.LightStrength.TryGetValue(k + SceneLights.TintSuffixB, out var b);
-            return new Vector3(r, g, b);
+            var all = config.LightStrength;
+            var known = ReferenceEquals(all, lightEditsOf) && all.Count == lightEditsCount && lightEditsZone == lightSettingsZone
+                        && ++lightEditsAge < LightEditsAgain;
+            if (known && Read()) return;
+            lightEditsOf = all; lightEditsCount = all.Count; lightEditsZone = lightSettingsZone; lightEditsAge = 0;
+            lightEditsKnown.Clear();
+            var prefix = SceneLights.ZoneKey(lightSettingsZone, "");
+            foreach (var k in all.Keys)
+            {
+                if (!k.StartsWith(prefix, StringComparison.Ordinal)) continue;
+                var bar = k.IndexOf('|', prefix.Length);
+                lightEditsKnown.Add((k, bar < 0 ? k[prefix.Length..] : k[prefix.Length..bar], bar));
+            }
+            Read();
+
+            bool Read()
+            {
+                to.Clear();
+                foreach (var (entry, light, bar) in lightEditsKnown)
+                {
+                    if (!all.TryGetValue(entry, out var v)) return false;
+                    if (!to.TryGetValue(light, out var e)) e = SceneLights.Edit.None;
+                    e.Take(bar < 0 ? default : entry.AsSpan(bar), v);
+                    to[light] = e;
+                }
+                return true;
+            }
         }
-    }
-    private float LightRangeOf(string key)
-    {
-        var k = SceneLights.ZoneKey(lightSettingsZone, key) + SceneLights.RangeSuffix;
-        lock (settingsLock) return config.LightStrength.TryGetValue(k, out var v) ? v : 1f;
-    }
-    private bool LightShadowsOf(string key)
-    {
-        var k = SceneLights.ZoneKey(lightSettingsZone, key) + SceneLights.ShadowsSuffix;
-        lock (settingsLock) return config.LightStrength.ContainsKey(k);
-    }
-    private bool LightAsPointOf(string key)
-    {
-        lock (settingsLock) return config.LightStrength.ContainsKey(SceneLights.ZoneKey(lightSettingsZone, key) + SceneLights.PointSuffix);
     }
 
     private Func<string, bool, float>? glowUserScaleOf;
@@ -4976,7 +5093,7 @@ public sealed partial class Plugin : IDalamudPlugin
         if (config.GlowLampStrength.Count == 0) return s;
         float own;
         lock (settingsLock)
-            if (!config.GlowLampStrength.TryGetValue(SceneLights.ZoneKey(lightSettingsZone, key), out own)) return s;
+            if (!ZoneEntry(config.GlowLampStrength, lightSettingsZone, key, out own)) return s;
         return s * (float.IsFinite(own) ? Math.Clamp(own, 0f, 4f) : 1f);
     }
 
@@ -5028,6 +5145,7 @@ public sealed partial class Plugin : IDalamudPlugin
         UnloadStep("the DLSS jitter test (the game's own multiplier back)", DlssJitterRelease);
         UnloadStep("the depth map's shared memory", () => depthBridge.Dispose());
         UnloadStep("Export EXR's shared memory", () => { exr?.Dispose(); exr = null; });
+        UnloadStep("the roofs' map", () => shelter.Dispose());
         UnloadStep("the mist's terrain", () => mistTerrain.Dispose());
         UnloadStep("the scene callback", () => { hider.BeforeScene = null; });
         UnloadStep("the scene hook", () => hider.Dispose());
@@ -5947,6 +6065,10 @@ public sealed partial class Plugin : IDalamudPlugin
         changed |= Ui.Checkbox("Leave a lamp to its own placed light##gilamps", ref c.GiLampsSkipLit);
         if (ImGui.IsItemHovered()) Ui.Tip("A lamp with a placed light at it is left to that light, so it isn't lit twice (turn that light to 0 and the "
             + "lamp's glow takes over). Off: every glow lights.");
+        changed |= Ui.Checkbox("Light from just in front of each glowing part##gilampsfront", ref c.GiLampsFront);
+        if (ImGui.IsItemHovered()) Ui.Tip("A flat glowing part's lamp sits a little in front of it, not at its middle, so a "
+            + "light bar set in its housing doesn't light the housing's insides or cast the opening's hard shadow. Off: as "
+            + "before. Changing it bakes the lamps again. Cost: none.");
         changed |= DrawGlowLampList(p, c);
         changed |= Ui.Checkbox("Outdoors, only at night##gilamps", ref c.GiLampsNight);
         if (ImGui.IsItemHovered()) Ui.Tip("In towns, the open world and housing wards the lamps' light follows the night (the game lights "
@@ -8242,6 +8364,14 @@ public sealed partial class Plugin : IDalamudPlugin
         return string.Join(" ", parts);
     }
 
+    private static void DrawWaterLine(Plugin p)
+    {
+        ImGui.Indent();
+        ImGui.TextDisabled(p.shelterBroken ? "Water: the map failed (see the log)." : p.AddonMinorNow < IndoorHallsAddon
+            ? $"Needs the add-on that came with this plugin (installed: {AddonVer(p.AddonMinorNow)})." : p.shelter.WaterLine());
+        ImGui.Unindent();
+    }
+
     private static bool DrawSnow(Plugin p, Configuration c)
     {
         var changed = false;
@@ -8259,6 +8389,22 @@ public sealed partial class Plugin : IDalamudPlugin
                 + "greyer snow, or if it glares.");
             changed |= Ui.Checkbox("Not under roofs##snow", ref c.SnowRoofs);
             if (ImGui.IsItemHovered()) Ui.Tip("Keeps snow out from under roofs and awnings, using the game's roof map (about 30 m round the camera).");
+            if (c.SnowRoofs)
+            {
+                ImGui.Indent();
+                changed |= Ui.Checkbox("Know roofs before you reach them##snow", ref c.SnowRoofKnown);
+                if (ImGui.IsItemHovered()) Ui.Tip("Finds roofs from the buildings themselves, so halls you haven't walked "
+                    + "up to yet have no snow in them and roof edges hold still as the camera moves. On a first visit the snow waits a few seconds for it; after that the zone's "
+                    + "map is kept on your disk (150 MB at most for all zones). Off: snow lies in a hall until you come near."
+                    + "\nCost: next to none for the picture; a few seconds of reading in the background on a first visit.");
+                if (c.SnowRoofKnown)
+                    ImGui.TextDisabled(p.shelterBroken ? "The roofs' map: it failed (see the log)." : p.shelter.Line());
+                ImGui.Unindent();
+            }
+            changed |= Ui.Checkbox("Not under water##snow", ref c.SnowNotUnderWater);
+            if (ImGui.IsItemHovered()) Ui.Tip("No snow on stream beds, the sea's floor or anything else that lies under water, and a few centimetres of bare "
+                + "ground along the water's edge. Goes by the zone's own water surfaces.\nCost: almost free (an estimate).");
+            if (c.SnowNotUnderWater) DrawWaterLine(p);
             if (ShowRefinements)
             {
                 if (c.SnowRoofs)
@@ -8288,7 +8434,7 @@ public sealed partial class Plugin : IDalamudPlugin
             Ui.Checkbox("Show where it lies (not saved)##snow", ref p.snowView);
             if (ImGui.IsItemHovered()) Ui.Tip("A test view: the snow pink (where full snow would lie, if none is lying now), and blue "
                 + "where a roof keeps it off.");
-            if (ImGui.SmallButton("Reset##snow")) { c.SnowStrength = Defaults.SnowStrength; c.SnowWhite = Defaults.SnowWhite; c.SnowRoofs = Defaults.SnowRoofs; c.SnowRoofSteady = Defaults.SnowRoofSteady; c.SnowRoofClose = Defaults.SnowRoofClose; c.SnowOnWhite = Defaults.SnowOnWhite; changed = true; }
+            if (ImGui.SmallButton("Reset##snow")) { c.SnowStrength = Defaults.SnowStrength; c.SnowWhite = Defaults.SnowWhite; c.SnowRoofs = Defaults.SnowRoofs; c.SnowRoofKnown = Defaults.SnowRoofKnown; c.SnowNotUnderWater = Defaults.SnowNotUnderWater; c.SnowRoofSteady = Defaults.SnowRoofSteady; c.SnowRoofClose = Defaults.SnowRoofClose; c.SnowOnWhite = Defaults.SnowOnWhite; changed = true; }
             ImGui.TextDisabled(p.SnowStatusText());
         }
         return changed;
@@ -8297,7 +8443,8 @@ public sealed partial class Plugin : IDalamudPlugin
     internal string SnowStatusText()
     {
         var weather = wetWeather >= 0 ? $"weather {wetWeather}{WeathermanNote(wetWeather)} ({(snowing ? "snow" : "no snow")})" : "weather unknown";
-        var level = $"snow {snowLevel * 100f:0} %";
+        var level = $"snow {snowLevel * snowSeen * 100f:0} %";
+        if (snowSeen <= 0f && snowLevel > 0f) level += " (waiting for the roofs)";
         var minor = atmos.AddonMinor;
         if (minor == 0) return $"{level}, {weather}. Add-on not detected.";
         if (minor < 99) return $"{level}, {weather}. Needs add-on 0.99 (installed: {AddonVer(minor)}).";
@@ -8380,6 +8527,10 @@ public sealed partial class Plugin : IDalamudPlugin
                 + "0 = none; puddles are near mirrors.");
             ImGui.SetNextItemWidth(220);
             changed |= Ui.SliderFloat("Puddle size (m)##wet", ref c.WetPuddleSize, 0.5f, 10f, "%.1f");
+            changed |= Ui.Checkbox("No puddles under water##wet", ref c.WetNotUnderWater);
+            if (ImGui.IsItemHovered()) Ui.Tip("No puddles on stream beds, the sea's floor or anything else that lies under water. Goes by the zone's own water "
+                + "surfaces.\nCost: almost free (an estimate).");
+            if (c.WetNotUnderWater && c.WetPuddles > 0f) DrawWaterLine(p);
             ImGui.SetNextItemWidth(220);
             changed |= Ui.SliderFloat("Darker when wet##wet", ref c.WetDarken, 0f, 1f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("Wet stone, earth and wood soak up water and get darker (1 = about half as bright, as real "
@@ -8417,7 +8568,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 + "rains, so this test ignores \"Only where the game makes it wet\").");
             Ui.Checkbox("Show where it's wet (not saved)##wet", ref p.wetView);
             if (ImGui.IsItemHovered()) Ui.Tip("A test view: wet surfaces blue (stronger where wetter), puddles white.");
-            if (ImGui.SmallButton("Reset##wet")) { c.WetStrength = Defaults.WetStrength; c.WetPuddles = Defaults.WetPuddles; c.WetPuddleSize = Defaults.WetPuddleSize; c.WetDarken = Defaults.WetDarken; c.WetGameMask = Defaults.WetGameMask; c.WetRings = Defaults.WetRings; changed = true; }
+            if (ImGui.SmallButton("Reset##wet")) { c.WetStrength = Defaults.WetStrength; c.WetPuddles = Defaults.WetPuddles; c.WetPuddleSize = Defaults.WetPuddleSize; c.WetNotUnderWater = Defaults.WetNotUnderWater; c.WetDarken = Defaults.WetDarken; c.WetGameMask = Defaults.WetGameMask; c.WetRings = Defaults.WetRings; changed = true; }
             ImGui.TextDisabled(p.WetStatusText(b));
         }
         return changed;
@@ -8542,6 +8693,12 @@ public sealed partial class Plugin : IDalamudPlugin
         Ui.Heading("LUTs for Lightwarden Grade");
         ImGui.TextDisabled("(plugin 1.116) In the Grade page's LUT browser now: the folder's PNG strips and .cube files, and the .cube slots A and B.");
         ImGui.TextDisabled(LutStatusText(p, c, b));
+        ImGui.Spacing();
+        Ui.Heading("ReShade's log");
+        changed |= Ui.Checkbox("Write every detail to ReShade's log##logdetail", ref c.LogDetails);
+        if (ImGui.IsItemHovered()) Ui.Tip("For reporting a problem: tick it, then send ReShade.log from the game folder. The newest lines from "
+            + "before you ticked it are written too. Off, Lightwarden writes only the first minute, warnings and faults.\n"
+            + "Cost: a little disk writing.");
         return changed;
     }
 
@@ -8735,10 +8892,18 @@ public sealed partial class Plugin : IDalamudPlugin
 
     private void UpdateSnow(float dt)
     {
-        if (state == "Not logged in" || state == "Loading") { snowing = false; return; }
+        if (state == "Not logged in" || state == "Loading")
+        {
+            snowing = false; snowSeen = snowSeenAge = 0f;
+            return;
+        }
         var now = false;
         try { now = IsSnowing(); } catch { now = false; }
         snowing = now;
+        if (snowSeenZone != ZoneNow) { snowSeenZone = ZoneNow; snowSeen = snowSeenAge = 0f; }
+        snowSeenAge += dt;
+        if (!config.SnowRoofs || !config.SnowRoofKnown || shelterBroken) snowSeen = 1f;
+        else if (snowSeen > 0f || shelter.ReadyFor(ZoneNow) || snowSeenAge > 8f) snowSeen = Math.Min(1f, snowSeen + dt / 1.5f);
         if (snowTest) { snowLevel = 1f; snowWasTest = true; return; }
         if (snowWasTest) { snowWasTest = false; snowLevel = now ? 1f : 0f; }
         if (!config.Enabled || !config.Snow) { snowLevel = 0f; snowZone = uint.MaxValue; return; }
@@ -8749,6 +8914,7 @@ public sealed partial class Plugin : IDalamudPlugin
         var st = atmos.SurfacesStatus;
         var none = config.SnowRoofs && (st & 32u) != 0 && (st & 4u) != 0 && (st & 16u) != 0 && (st & 128u) == 0;
         roofNoneFor = none ? roofNoneFor + dt : 0f;
+        none = none && !(config.SnowRoofKnown && !shelterBroken && shelter.On && shelter.ReadyFor(zone));
         var noRoof = none && roofNoneFor >= 1f && roofSeenEpoch == roofEpoch && Gm(GameFeature.Roof) && !roofBroken && state != "GPose" && state != "Cutscene";
         snowLevel = now ? Math.Min(1f, snowLevel + dt / 60f) : Math.Max(0f, snowLevel - dt / (noRoof ? 15f : 300f));
     }
@@ -11310,6 +11476,7 @@ public sealed partial class Plugin : IDalamudPlugin
             c.FogFluidView = Defaults.FogFluidView;
             c.FogFluidScenery = Defaults.FogFluidScenery; c.FogFluidBanks = Defaults.FogFluidBanks; c.FogFine = Defaults.FogFine;
             c.FogFineDensity = Defaults.FogFineDensity; c.FogFineHeight = Defaults.FogFineHeight; c.FogFineWisps = Defaults.FogFineWisps;
+            c.FogFineWispsVary = Defaults.FogFineWispsVary;
             c.FogFineBright = Defaults.FogFineBright; c.FogFineCompare = Defaults.FogFineCompare;
             c.FogDrift = Defaults.FogDrift; c.FogDriftSize = Defaults.FogDriftSize; c.FogDriftSpeed = Defaults.FogDriftSpeed; c.FogOwnWind = Defaults.FogOwnWind; c.FogWindDir = Defaults.FogWindDir; c.FogWindSpeed = Defaults.FogWindSpeed;
             c.FogGameShafts = Defaults.FogGameShafts;
@@ -11500,7 +11667,9 @@ public sealed partial class Plugin : IDalamudPlugin
                     ImGui.BeginDisabled(!c.FogFluid);
                     changed |= Ui.Checkbox("Fine ground fog##fogfm2", ref c.FogFine);
                     ImGui.EndDisabled();
-                    if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("A crisp low layer with drifting wisps, within 40 m of you. "
+                    var fineR = 40f * Math.Clamp(float.IsFinite(c.FogFluidSize) ? c.FogFluidSize : 1f, 1f, 2f);
+                    if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+                        Ui.Tip($"A crisp low layer with drifting wisps, within {fineR:0} m of you. "
                         + "Needs \"The mist moves round you\".\nCost: Low to Medium (an estimate), and 2 MB of video memory.");
                     if (c.FogFine && c.FogFluid)
                     {
@@ -11510,6 +11679,11 @@ public sealed partial class Plugin : IDalamudPlugin
                         changed |= Ui.SliderFloat("Height##fogfine", ref c.FogFineHeight, 0.3f, 3f, "%.2f m");
                         changed |= Ui.SliderFloat("Wisps##fogfine", ref c.FogFineWisps, 0f, 1f, "%.2f");
                         if (ImGui.IsItemHovered()) Ui.Tip("0 is smooth; 1 is strong wisps with clear gaps.\nCost: tiny.");
+                        changed |= Ui.Checkbox("Break up their 12 m repeat##fogfine", ref c.FogFineWispsVary);
+                        if (ImGui.IsItemHovered())
+                            Ui.Tip("The wisps' pattern no longer repeats every 12 m, and still air doesn't pulse between two "
+                                + "patterns. Untick it to compare with the older wisps.\nCost: one or two more texture reads a "
+                                + "step.");
                         changed |= Ui.SliderFloat("Brightness##fogfine", ref c.FogFineBright, 0.25f, 3f, "x%.2f");
                         ImGui.BeginDisabled(p.AddonMinorNow < FogFineHalfAddonMinor);
                         changed |= Ui.Checkbox("At half size (faster)##fogfine", ref c.FogFineHalf);
@@ -11657,6 +11831,7 @@ public sealed partial class Plugin : IDalamudPlugin
                     changed |= DrawFaintGlows(p, c);
                     changed |= DrawShineEyeEmissive(p, c);
                 }
+                changed |= DrawHouseShade(p, c);
                 ImGui.SetNextItemWidth(220);
                 changed |= Ui.SliderFloat("Moonlight (the light at night)", ref c.Moonlight, 0f, 2f, "%.2f");
                 if (ImGui.IsItemHovered()) Ui.Tip("Brightness of the moon's light. The game lights the world with the moon from 18:00 to 6:00 "

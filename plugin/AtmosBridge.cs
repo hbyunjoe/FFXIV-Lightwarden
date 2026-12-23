@@ -1603,7 +1603,8 @@ internal sealed unsafe class AtmosBridge : IDisposable
         Volatile.Write(ref *seqPtr, seq + 2);
     }
 
-    public void PublishPerfGpu(uint flags, int impK, float impFade, uint pomFlags = 0, uint hexSheetReq = 0, uint hexCmdSeq = 0, uint hexCmd = 0)
+    public void PublishPerfGpu(uint flags, int impK, float impFade, uint pomFlags = 0, uint hexSheetReq = 0, uint hexCmdSeq = 0, uint hexCmd = 0,
+        System.Numerics.Vector3? player = null)
     {
         if (!Ensure()) return;
         var seqPtr = (uint*)(ptr + AtmosLayout.PerfGpu.Seq);
@@ -1613,7 +1614,10 @@ internal sealed unsafe class AtmosBridge : IDisposable
         Thread.MemoryBarrier();
         *(uint*)(ptr + AtmosLayout.PerfGpu.Version) = 1;
         *(ulong*)(ptr + AtmosLayout.PerfGpu.PluginTick) = (ulong)Environment.TickCount64;
-        *(uint*)(ptr + AtmosLayout.PerfGpu.Flags) = flags & 5u;
+        *(uint*)(ptr + AtmosLayout.PerfGpu.Flags) = flags & 0xFF1Du;
+        var at = PackPlace(player);
+        *(uint*)(ptr + AtmosLayout.PerfGpu.ReservedH) = (uint)at;
+        *(uint*)(ptr + AtmosLayout.PerfGpu.ReservedP2) = (uint)(at >> 32);
         *(uint*)(ptr + AtmosLayout.PerfGpu.ImpK) = (uint)Math.Clamp(impK, 1, 4);
         *(float*)(ptr + AtmosLayout.PerfGpu.ImpFade) = Math.Clamp(impFade, 0f, 0.95f);
         *(uint*)(ptr + AtmosLayout.PerfGpu.PomFlags) = pomFlags & 0xFFFF0Fu;
@@ -1622,6 +1626,13 @@ internal sealed unsafe class AtmosBridge : IDisposable
         *(uint*)(ptr + AtmosLayout.PerfGpu.HexSheetReq) = hexSheetReq;
         Thread.MemoryBarrier();
         Volatile.Write(ref *seqPtr, seq + 2);
+    }
+
+    internal static ulong PackPlace(System.Numerics.Vector3? place)
+    {
+        if (place is not { } v || !(MathF.Abs(v.X) < 1023f && MathF.Abs(v.Y) < 1023f && MathF.Abs(v.Z) < 1023f)) return 0;
+        static ulong One(float f) => (ulong)Math.Round((f + 1024.0) * (2097152.0 / 2048.0)) & 0x1FFFFFul;
+        return One(v.X) | One(v.Y) << 21 | One(v.Z) << 42 | 1ul << 63;
     }
 
     public bool TryReadPerfGpu(out uint status)
@@ -1774,7 +1785,8 @@ internal sealed unsafe class AtmosBridge : IDisposable
         bool tintGround = false, bool sway = false, float swayAmount = 1f, float swayGusts = 0f, bool gameWind = false, bool motes = false,
         float moteAmount = 0.3f, float moteSize = 0.004f, float moteBright = 1f, float sunNow = 1f, bool swayHold = false,
         bool fall = false, float fallAmount = 1f, bool grass = false, float grassAmount = 1f,
-        bool gusts = false, float gustsAmount = 1f)
+        bool gusts = false, float gustsAmount = 1f,
+        bool powderGround = false, bool streamersOpen = false)
     {
         if (!Ensure()) return;
         var seqPtr = (uint*)(ptr + AtmosLayout.Mirror.DustSeq);
@@ -1785,7 +1797,8 @@ internal sealed unsafe class AtmosBridge : IDisposable
         static float C(float v, float lo, float hi, float def) => float.IsFinite(v) ? Math.Clamp(v, lo, hi) : def;
         *(uint*)(ptr + AtmosLayout.Mirror.DustFlags) = 1u | (on ? 2u : 0u) | (on && motion ? 4u : 0u) | (on && powderOn ? 8u : 0u)
             | (on && powderSoft ? 16u : 0u) | (on && baseSoft ? 32u : 0u) | (on && tintGround ? 64u : 0u)
-            | ((uint)Math.Clamp((int)MathF.Round(C(baseShare, 0f, 0.5f, 0f) * (255f / 0.5f)), 0, 255) << 8);
+            | ((uint)Math.Clamp((int)MathF.Round(C(baseShare, 0f, 0.5f, 0f) * (255f / 0.5f)), 0, 255) << 8)
+            | (on && powderGround ? 128u : 0u) | (on && streamersOpen ? 65536u : 0u);
         *(float*)(ptr + AtmosLayout.Mirror.DustStreamers) = C(streamers, 0f, 1f, 0f);
         *(float*)(ptr + AtmosLayout.Mirror.DustPowder) = C(powder, 0f, 5f, 0f);
         *(float*)(ptr + AtmosLayout.Mirror.DustSize) = C(size, 0.005f, 0.6f, 0.12f);
@@ -1891,7 +1904,8 @@ internal sealed unsafe class AtmosBridge : IDisposable
     public uint RainfallAlive => Read(AtmosLayout.Stack.RainAlive);
     public uint RainfallSkipped => Read(AtmosLayout.Stack.RainSkipped);
     public void PublishFogFluid2(bool scenery, bool banks, bool fine, bool compare, float density, float height, float wisps, float bright,
-        bool half = false)
+        bool half = false,
+        bool wispsOld = false)
     {
         if (!Ensure()) return;
         var seqPtr = (uint*)(ptr + AtmosLayout.Stack.FmSeq);
@@ -1900,7 +1914,7 @@ internal sealed unsafe class AtmosBridge : IDisposable
         Volatile.Write(ref *seqPtr, seq + 1);
         Thread.MemoryBarrier();
         *(uint*)(ptr + AtmosLayout.Camera.Fm2Flags) = 1u | (scenery ? 2u : 0u) | (banks ? 4u : 0u) | (fine ? 8u : 0u) | (fine && compare ? 16u : 0u)
-            | (fine && half ? 32u : 0u);
+            | (fine && half ? 32u : 0u) | (fine && wispsOld ? 64u : 0u);
         *(float*)(ptr + AtmosLayout.Camera.Fm2Density) = float.IsFinite(density) ? Math.Clamp(density, 0f, 8f) : 2f;
         *(float*)(ptr + AtmosLayout.Camera.Fm2Height) = float.IsFinite(height) ? Math.Clamp(height, 0.2f, 4f) : 1.5f;
         *(float*)(ptr + AtmosLayout.Camera.Fm2Wisps) = float.IsFinite(wisps) ? Math.Clamp(wisps, 0f, 1f) : 0.6f;

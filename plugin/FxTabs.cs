@@ -253,6 +253,8 @@ public sealed partial class Plugin
     {
         var changed = false;
         DrawFxTabNote(p);
+        DrawStylePicker(p, c, "gradestyle", 260f, true);
+        ImGui.Spacing();
         Ui.Heading("Lightwarden Grade##fxgrade");
             DrawFxSection(p, FxGrade, "grade", techs: new[] { "Lightwarden_Grade" }, skipCats: new[] { "LUTs", "Scopes" });
         Ui.Heading("Scopes##fxgrade");
