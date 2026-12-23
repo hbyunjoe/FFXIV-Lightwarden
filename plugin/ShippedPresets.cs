@@ -188,7 +188,7 @@ internal static class ShippedPresets
     "GiLampsCharaRealThickness": true,
     "GiLampsCharaSoft": true,
     "GiLampsCharaThickness": 0.88,
-    "GiLampsCrisp": true,
+    "GiLampsCrisp": false,
     "GiLampsEmbers": 0.0,
     "GiLampsFace": 128,
     "GiLampsHalf": true,

@@ -23,6 +23,7 @@ internal sealed unsafe class WorldGround
     public const float ScanEvery = 1.0f;
     public const float ScanMoved = 2.0f;
     public const float ScanSoonest = 0.25f;
+    public const double WalkBudgetMs = 0.35, WalkBudgetFirstMs = 1.5;
     public const int MaxParts = 600;
     public const long MaxModelBytes = 96L << 20;
     public const long MaxPieceBytes = 128L << 20;
@@ -53,6 +54,15 @@ internal sealed unsafe class WorldGround
     private uint zone = uint.MaxValue;
     private long lastScan;
     private bool dirty;
+    private sealed class WalkState
+    {
+        public Vector3[] Pts = Array.Empty<Vector3>();
+        public Vector3 Mid; public float MidR;
+        public long Now, Ticks; public ulong At; public nint Layout; public int Walked;
+        public readonly List<(float D, nint Key, string Path, Pose At, Vector3 C, float R)> Want = new();
+    }
+    private WalkState? walk;
+    private bool walkedHere;
     private readonly ConcurrentQueue<(int Gen, nint Key, string Path, Pose At, bool BoundsOnly)> jobs = new();
     private readonly ConcurrentQueue<(int Gen, nint Key, string Path, Pose At, GroundPiece? Piece)> done = new();
     private readonly ConcurrentDictionary<string, (Vector3 C, float R)> modelBounds = new(StringComparer.OrdinalIgnoreCase);
@@ -93,7 +103,7 @@ internal sealed unsafe class WorldGround
     private void Forget()
     {
         gen++;
-        placed.Clear(); movingUntil.Clear(); spheres.Clear(); boundsAsked.Clear();
+        placed.Clear(); movingUntil.Clear(); spheres.Clear(); boundsAsked.Clear(); walk = null; walkedHere = false;
         plates.Clear(); plateTried = false; plateHalf = 0f;
         while (jobs.TryDequeue(out _)) { }
         while (done.TryDequeue(out _)) { }
@@ -132,7 +142,8 @@ internal sealed unsafe class WorldGround
                 pl.Piece = r.Piece; pl.Built = true; dirty = true;
             }
             var scanned = true;
-            if (points.Count > 0)
+            if (walk != null) scanned = Scan(walk, data);
+            else if (points.Count > 0)
             {
                 var pts = new Vector3[points.Count];
                 for (var i = 0; i < pts.Length; i++) pts[i] = points[i];
@@ -140,7 +151,7 @@ internal sealed unsafe class WorldGround
                 if (lastScan == 0 || since >= ScanEvery || (since >= ScanSoonest && MovedAway(pts, lastPoints)))
                 {
                     lastScan = now; lastPoints = pts;
-                    scanned = Scan(pts, now, data);
+                    scanned = Scan(walk = new WalkState { Pts = pts, Now = now }, data);
                 }
             }
             if (dirty) Publish();
@@ -204,30 +215,39 @@ internal sealed unsafe class WorldGround
         }
     }
 
-    private bool Scan(Vector3[] pts, long now, IDataManager data)
+    private bool Scan(WalkState w, IDataManager data)
     {
         var world = LayoutWorld.Instance();
         var layout = world == null ? null : world->ActiveLayout;
+        if (layout == null || (w.Layout != 0 && w.Layout != (nint)layout)) walk = null;
         if (layout == null)
         {
             if (placed.Count > 0 || set.Pieces.Length > 0) { placed.Clear(); spheres.Clear(); set = GroundSet.Empty; Parts = 0; Pieces = 0; Waiting = 0; }
             return false;
         }
+        if (walk == null) return true;
         var t0 = Stopwatch.GetTimestamp();
-        try { FindPlates(layout, data); } catch { plates.Clear(); }
-        var mid = Vector3.Zero;
-        foreach (var q in pts) mid += q;
-        mid /= pts.Length;
-        var midR = 0f;
-        foreach (var q in pts) midR = MathF.Max(midR, Vector3.Distance(q, mid));
-        var walked = 0;
-        var want = new List<(float D, nint Key, string Path, Pose At, Vector3 C, float R)>();
+        var stopAt = t0 + (long)((walkedHere ? WalkBudgetMs : WalkBudgetFirstMs) * 0.001 * Stopwatch.Frequency);
+        var pts = w.Pts; var now = w.Now; var want = w.Want;
+        if (w.Layout == 0)
+        {
+            w.Layout = (nint)layout;
+            try { FindPlates(layout, data); } catch { plates.Clear(); }
+            foreach (var q in pts) w.Mid += q;
+            w.Mid /= pts.Length;
+            foreach (var q in pts) w.MidR = MathF.Max(w.MidR, Vector3.Distance(q, w.Mid));
+        }
+        var mid = w.Mid; var midR = w.MidR;
         var key = InstanceType.BgPart;
-        if (layout->InstancesByType.TryGetValuePointer(in key, out var bb) && bb != null && bb->Value != null)
-            foreach (var entry in *bb->Value)
+        if (layout->InstancesByType.TryGetValuePointer(in key, out var bb) && bb != null)
+            for (var n = LampBake.From(bb->Value, w.At); n != null && !n->_Isnil; n = n->Next())
             {
-                walked++;
-                var inst = (BgPartsLayoutInstance*)entry.Item2.Value;
+                if ((++w.Walked & 63) == 0 && Stopwatch.GetTimestamp() >= stopAt)
+                {
+                    w.Walked--; w.At = n->_Myval.Item1; w.Ticks += Stopwatch.GetTimestamp() - t0;
+                    return true;
+                }
+                var inst = (BgPartsLayoutInstance*)n->_Myval.Item2.Value;
                 if (inst == null || inst->GraphicsObject == null) continue;
                 var g = (SceneObject*)inst->GraphicsObject;
                 if (!((SceneDrawObject*)inst->GraphicsObject)->IsVisible) continue;
@@ -268,7 +288,7 @@ internal sealed unsafe class WorldGround
                 if (near > Reach) continue;
                 want.Add((near, k, path, at, c, r));
             }
-        Walked = walked;
+        Walked = w.Walked; walk = null; walkedHere = true;
         for (var i = 0; i < plates.Count; i++)
         {
             var (platePath, x, z) = plates[i];
@@ -326,7 +346,7 @@ internal sealed unsafe class WorldGround
             if (gone != null) foreach (var k in gone) spheres.Remove(k);
         }
         Parts = want.Count; Waiting = waiting;
-        WalkMs = (float)Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
+        WalkMs = (float)((w.Ticks + Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency);
         return true;
     }
 

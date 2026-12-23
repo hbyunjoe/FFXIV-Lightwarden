@@ -12,11 +12,17 @@ public sealed partial class Plugin
         nameof(Configuration.HairClothLend), nameof(Configuration.SheerGearMotion), nameof(Configuration.GiEffectsAfterFog),
         nameof(Configuration.PlanarMemoryResize), nameof(Configuration.LampMaskOnce), nameof(Configuration.LampWallLight),
     };
+    private static readonly string[] Added12089 =
+    {
+        nameof(Configuration.FogFineWispsVary), nameof(Configuration.IndoorHalls), nameof(Configuration.SnowRoofKnown),
+        nameof(Configuration.SnowNotUnderWater), nameof(Configuration.WetNotUnderWater),
+        nameof(Configuration.HouseShade), nameof(Configuration.HouseShadeStrength),
+    };
     private static readonly string[] ShineEyeAdded = new[] { nameof(Configuration.ShineFollow), nameof(Configuration.Shine),
-        nameof(Configuration.EyeEmissiveFollow), nameof(Configuration.EyeEmissive) }.Concat(Added12088).ToArray();
+        nameof(Configuration.EyeEmissiveFollow), nameof(Configuration.EyeEmissive) }.Concat(Added12088).Concat(Added12089).ToArray();
     private static readonly string[] ShineEyeAddedOlder = new[] { nameof(Configuration.ReflOlderOneDraw),
         nameof(Configuration.ShineFollow), nameof(Configuration.Shine), nameof(Configuration.EyeEmissiveFollow),
-        nameof(Configuration.EyeEmissive) }.Concat(Added12088).ToArray();
+        nameof(Configuration.EyeEmissive) }.Concat(Added12088).Concat(Added12089).ToArray();
     internal static bool ShowCompares;
 
     private static bool CompareBox(string label, ref bool v)
@@ -99,6 +105,29 @@ public sealed partial class Plugin
             }
             catch {   }
             c.ShineEye12088 = true;
+            if (same) { try { c.PresetLoadedHash = PresetCore.LookHash(c, c.QualityLook); } catch {   } }
+        }
+        if (!c.Look12089)
+        {
+            var same = false;
+            try
+            {
+                same = !string.IsNullOrEmpty(c.PresetLoadedHash) && PresetCore.LookHash(c, c.QualityLook, Added12089) == c.PresetLoadedHash;
+            }
+            catch {   }
+            c.Look12089 = true;
+            if (same) { try { c.PresetLoadedHash = PresetCore.LookHash(c, c.QualityLook); } catch {   } }
+        }
+        if (!c.Look12089b)
+        {
+            var same = false;
+            try
+            {
+                same = !string.IsNullOrEmpty(c.PresetLoadedHash) && PresetCore.LookHash(c, c.QualityLook, new[]
+                    { nameof(Configuration.HouseShade), nameof(Configuration.HouseShadeStrength) }) == c.PresetLoadedHash;
+            }
+            catch {   }
+            c.Look12089b = true;
             if (same) { try { c.PresetLoadedHash = PresetCore.LookHash(c, c.QualityLook); } catch {   } }
         }
         if (!c.SmokeLitOff12088)

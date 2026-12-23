@@ -87,7 +87,7 @@ public sealed partial class Plugin
             if (Ui.Combo("Cloud shapes##simple", ref shapes, new[] { "Classic", "Nubis" }, 2)) { c.CloudsShapesNubis = shapes == 1; changed = true; }
             if (ImGui.IsItemHovered())
                 Ui.Tip("The shape of Lightwarden's clouds. Classic is the original look; Nubis builds rounder, taller clouds.\nCost: about the same either way.");
-            DrawSimpleStyle(p, c);
+            DrawStylePicker(p, c, "simplestyle", SimpleWidth, false);
             SimpleFxSwitch(p, FxMotion, "Motion blur", "Fast movement blurs the way it does on film.\nCost: Low (one pass over the picture).");
             SimpleFxSwitch(p, FxLensFlare, "Lens flare", "Bright lights leave flares and ghost reflections, as in a real camera lens.\nCost: Low.");
             SimpleFxValue(p, FxLens, "LensDirt", "Lens dirt");
@@ -259,33 +259,6 @@ public sealed partial class Plugin
             if (old) ImGui.TextDisabled($"Render size needs the ReShade add-on 1.163 (this one is {AddonVer(p.AddonMinorNow)}).");
             else if (c.DlssControls) { ImGui.PushTextWrapPos(0f); ImGui.TextDisabled("Render size now: " + DlssControlsText(p) + "."); ImGui.PopTextWrapPos(); }
             return changed;
-        }
-
-        /// <summary>The picture style.</summary>
-        private static void DrawSimpleStyle(Plugin p, Configuration c)
-        {
-            var styles = p.StyleList();
-            ImGui.SetNextItemWidth(SimpleWidth);
-            if (Ui.BeginCombo("Picture style##simple", c.PictureStyle.Length == 0 ? "The look's own" : c.PictureStyle))
-            {
-                if (ImGui.Selectable("The look's own##simplestyle", c.PictureStyle.Length == 0)) p.StyleBackToOwn();
-                for (var i = 0; i < styles.Count; i++)
-                {
-                    var e = styles[i];
-                    if (ImGui.Selectable(e.Name + (e.Shipped ? "  (shipped)" : "") + "##simplestyle" + i,
-                                         string.Equals(e.Name, c.PictureStyle, StringComparison.OrdinalIgnoreCase)))
-                    {
-                        try { p.StyleApply(p.PresetRead(e, true)); }
-                        catch (PresetException ex) { p.PresetSay("Not set: " + ex.Message, true); }
-                    }
-                    if (e.Description.Length > 0 && ImGui.IsItemHovered()) Ui.Tip(e.Description);
-                }
-                if (styles.Count == 0) ImGui.TextDisabled("No styles yet.");
-                ImGui.EndCombo();
-            }
-            if (ImGui.IsItemHovered())
-                Ui.Tip("How the finished picture is graded: colour, contrast, grain, bloom. \"The look's own\" puts it back. Make your "
-                    + "own in Tools > Presets (Save as, \"A picture style\").\nCost: none.");
         }
 
         /// <summary>One of Lightwarden's ReShade effects' values, drawn as its own tab draws it.</summary>

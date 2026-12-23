@@ -27,6 +27,7 @@ internal sealed unsafe class SceneLights
         public uint LeftZone;
         public float DimTarget = 1f, Dim = 1f;
         public string Key = "";
+        public string BaseKey = ""; public Vector3 KeyPos; public LightShape KeyShape;
         public bool Visible, Near, Moving;
         public int Missed;
         public volatile bool ShadowTest;
@@ -148,13 +149,29 @@ internal sealed unsafe class SceneLights
     public static bool IsWorldLight(Entry e) => e.Shape == LightShape.WorldLight;
     public const string PointSuffix = "|point";
     public static bool IsSpot(Entry e) => e.Shape == LightShape.SpotLight;
-    public volatile Func<string, bool>? AsPointOf;
     public const string TintSuffixR = "|cr", TintSuffixG = "|cg", TintSuffixB = "|cb";
     public const string RangeSuffix = "|range", ShadowsSuffix = "|shadows";
     public const float RangeScaleMin = 0.25f;
-    public volatile Func<string, Vector3?>? TintOf;
-    public volatile Func<string, float>? RangeOf;
-    public volatile Func<string, bool>? ShadowsOf;
+    public struct Edit
+    {
+        public bool HasStrength, HasTint, AsPoint, Shadows;
+        public float Strength, Range;
+        public Vector3 Tint;
+        public static readonly Edit None = new() { Strength = 1f, Range = 1f };
+        /// <summary>A saved entry put in.</summary>
+        public void Take(ReadOnlySpan<char> suffix, float v)
+        {
+            if (suffix.Length == 0) { HasStrength = true; Strength = v; }
+            else if (suffix.SequenceEqual(PointSuffix)) AsPoint = true;
+            else if (suffix.SequenceEqual(TintSuffixR)) { HasTint = true; Tint.X = v; }
+            else if (suffix.SequenceEqual(TintSuffixG)) Tint.Y = v;
+            else if (suffix.SequenceEqual(TintSuffixB)) Tint.Z = v;
+            else if (suffix.SequenceEqual(RangeSuffix)) Range = v;
+            else if (suffix.SequenceEqual(ShadowsSuffix)) Shadows = true;
+        }
+    }
+    public volatile Action<Dictionary<string, Edit>>? EditsOf;
+    private readonly Dictionary<string, Edit> edits = new(StringComparer.Ordinal);
     private static bool SameBits(float a, float b) => BitConverter.SingleToInt32Bits(a) == BitConverter.SingleToInt32Bits(b);
     private static bool SameBits(Vector3 a, Vector3 b) => SameBits(a.X, b.X) && SameBits(a.Y, b.Y) && SameBits(a.Z, b.Z);
     private static LightShape ShapeNow(Entry e) => e.ShapeWritten ? LightShape.PointLight : e.Shape;
@@ -200,12 +217,12 @@ internal sealed unsafe class SceneLights
     private uint zone = uint.MaxValue;
     private long lastScan;
     public const float FadeSeconds = 0.75f;
-    public volatile Func<string, float>? DimOf;
+    public volatile Func<string, bool, float>? DimOf;
     public const float DimSeconds = 2.5f;
     private long lastApply;
 
     /// <summary>Framework update.</summary>
-    public void Update(bool inWorld, uint territory, bool listShown, bool zoneHasSettings, Vector3 camera, Vector3 player, Func<string, float> strengthOf)
+    public void Update(bool inWorld, uint territory, bool listShown, bool zoneHasSettings, Vector3 camera, Vector3 player)
     {
         lock (sync)
         {
@@ -236,7 +253,7 @@ internal sealed unsafe class SceneLights
             var now = Environment.TickCount64;
             if (lastScan != 0 && now - lastScan < (listShown || AllOffTest || SpecOffTest ? 500 : AutoOn ? 1000 : 2000)) return;
             lastScan = now;
-            Scan(camera, player, strengthOf);
+            Scan(camera, player);
         }
     }
 
@@ -281,11 +298,13 @@ internal sealed unsafe class SceneLights
     private readonly HashSet<string> scanKeys = new();
     private readonly List<Entry> chooseCands = new();
 
-    private void Scan(Vector3 camera, Vector3 player, Func<string, float> strengthOf)
+    private void Scan(Vector3 camera, Vector3 player)
     {
         var world = SceneWorld.Instance();
         if (world == null) return;
         var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        edits.Clear();
+        EditsOf?.Invoke(edits);
         foreach (var e in all) e.Missed++;
         var seen = scanSeen;
         var stack = scanStack;
@@ -305,7 +324,7 @@ internal sealed unsafe class SceneLights
             {
                 if (++NodesVisited > MaxNodes) { stop = true; break; }
                 if (!seen.Add((nint)node)) break;
-                if (node->GetObjectType() == SceneObjectType.Light) Found((SceneLight*)node, camera, player, keys, strengthOf);
+                if (node->GetObjectType() == SceneObjectType.Light) Found((SceneLight*)node, camera, player, keys);
                 if (node->ChildObject != null) stack.Push((nint)node->ChildObject);
                 node = node->NextSiblingObject;
             } while (node != null && node != first);
@@ -320,8 +339,8 @@ internal sealed unsafe class SceneLights
             if (e.ShapeWritten || e.ColorWritten || !float.IsNaN(e.WrittenRange) || HoldsFlags(e)) LeaveShape(e);
             else if (!float.IsNaN(e.Written) && forgotten.Count < 512) forgotten[e.Light] = e;
         }
-        var near = new List<Entry>();
-        var found = new List<Entry>();
+        var near = new List<Entry>(NearList.Count + 8);
+        var found = new List<Entry>(all.Count);
         var total = 0;
         foreach (var e in all)
         {
@@ -395,7 +414,7 @@ internal sealed unsafe class SceneLights
 
     public volatile Func<nint, bool>? IsOwn;
 
-    private void Found(SceneLight* light, Vector3 camera, Vector3 player, HashSet<string> keys, Func<string, float> strengthOf)
+    private void Found(SceneLight* light, Vector3 camera, Vector3 player, HashSet<string> keys)
     {
         var r = light->RenderLight;
         if (r == null) return;
@@ -464,7 +483,12 @@ internal sealed unsafe class SceneLights
         e.Range = e.GameRange;
         e.Visible = ((SceneDrawObject*)light)->IsVisible;
         if (float.IsNaN(e.Written)) e.GameIntensity = r->Intensity;
-        var key = string.Format(CultureInfo.InvariantCulture, "{0}:{1:0.0},{2:0.0},{3:0.0}", (uint)e.Shape, pos.X, pos.Y, pos.Z);
+        if (e.BaseKey.Length == 0 || e.KeyPos != pos || e.KeyShape != e.Shape)
+        {
+            e.BaseKey = string.Format(CultureInfo.InvariantCulture, "{0}:{1:0.0},{2:0.0},{3:0.0}", (uint)e.Shape, pos.X, pos.Y, pos.Z);
+            e.KeyPos = pos; e.KeyShape = e.Shape;
+        }
+        var key = e.BaseKey;
         if (!keys.Add(key))
         {
             var n = 2;
@@ -472,20 +496,16 @@ internal sealed unsafe class SceneLights
             key += "#" + n.ToString(CultureInfo.InvariantCulture);
         }
         e.Key = key;
-        e.Strength = e.Moving ? 1f : strengthOf(key);
-        var asPointOf = AsPointOf;
-        e.AsPoint = !e.Moving && e.Shape == LightShape.SpotLight && asPointOf != null && asPointOf(key);
-        var tintOf = TintOf;
-        var tint = e.Moving || tintOf == null ? null : tintOf(key);
-        e.HasTint = tint.HasValue;
-        if (tint.HasValue) e.Tint = tint.Value;
-        var rangeOf = RangeOf;
-        e.RangeScale = e.Moving || rangeOf == null ? 1f : Math.Clamp(rangeOf(key), RangeScaleMin, 1f);
-        var shadowsOf = ShadowsOf;
-        e.UserShadows = !e.Moving && shadowsOf != null && shadowsOf(key);
+        if (e.Moving || !edits.TryGetValue(key, out var ed)) ed = Edit.None;
+        e.Strength = ed.Strength;
+        e.AsPoint = e.Shape == LightShape.SpotLight && ed.AsPoint;
+        e.HasTint = ed.HasTint;
+        if (ed.HasTint) e.Tint = ed.Tint;
+        e.RangeScale = Math.Clamp(ed.Range, RangeScaleMin, 1f);
+        e.UserShadows = ed.Shadows;
         e.Range = e.GameRange * e.RangeScale;
         var dimOf = DimOf;
-        e.DimTarget = e.Moving || dimOf == null ? 1f : Math.Clamp(dimOf(key), 0f, 1f);
+        e.DimTarget = e.Moving || dimOf == null ? 1f : Math.Clamp(dimOf(key, ed.HasStrength), 0f, 1f);
         var d = MathF.Min(Vector3.Distance(pos, camera), Vector3.Distance(pos, player));
         e.Distance = d;
         e.Height = pos.Y - camera.Y;
