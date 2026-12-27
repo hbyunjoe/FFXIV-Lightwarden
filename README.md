@@ -102,6 +102,8 @@ Lightwarden has three parts that talk to each other while the game runs: a ReSha
 
 As I've mentioned above, Lightwarden is a heavy graphics mod. And because it works after the draw calls and doesn't have access to the underlying engine, it does a lot of duplicate work so it is relatively expensive for what it does. I've made significant strides since the initial release in performance by combining draws and optimizing things, I'm sure I can squeeze maybe a few more ms out of the frametime but it's increasingly difficult.
 
+"But x, y, z mod runs at 60fps on my card at 4k with DLSS Performance and RR, why doesn't yours?" So in order to get path tracing, this is rendering two instances of the game world on different APIs and compositing them; this on top of everything else Lightwarden does. Again, as the mod develops, I'll do my best to look for more opportunities to optimize because that benefits everybody, myself included.
+
 The plugin has a familiar settings page: an overall quality from Low to Ultra (Ultra is my own settings), and the DLSS and FSR support built-in. The other tabs are there if you want to dive much deeper. Limitations: **[LIMITATIONS.md](LIMITATIONS.md#performance-notes)**.
 
 ## More comparisons
