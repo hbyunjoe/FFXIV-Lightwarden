@@ -4,7 +4,7 @@
 
 <p align="center"><a href="https://discord.gg/BFNKgfMNM"><img src="images/discord-white-icon.webp" alt="FFXIV Lightwarden Discord" width="150"></a></p>
 
-<p align="center"><strong>Status: Largely feature complete.</strong> Tested for FFXIV 7.58hf1. ReShade 6.9.0 works fine but I'll still build with 6.8.0 in mind for now since 6.9.0 is so new. Any bugs and crashes and please provide as much information as possible such as your Reshade log, screenshots, etc.</p>
+<p align="center"><strong>Status: 2.0.0 released with path tracing, ray reconstruction, and frame generation (along with AMD's counterparts). Largely feature complete. </strong> Tested for FFXIV 7.58hf1. ReShade 6.9.1 works fine but I'll still build with 6.8.0 in mind for now since 6.9.1 is so new. Any bugs and crashes and please provide as much information as possible such as your Reshade log, screenshots, etc.</p>
 
 ## Quick start
 
@@ -50,11 +50,9 @@ For the full step-by-step guide, including updating and uninstalling, see **[INS
 
 # Lightwarden
 
-Lightwarden is a graphics overhaul for Final Fantasy XIV. Unlike traditional ReShade shaders and presets, it doesn't just work on the final image. It replaces and extends parts of the game's own rendering pipeline to give it a more modern look, in the spirit of what ENB did for Skyrim, without replacing any of the game's textures or models. The goal isn't to make FFXIV look like a different game, but to make the world that's already there feel more immersive.
+Lightwarden is a graphics overhaul for Final Fantasy XIV featuring path tracing, traditional raster updates, and a few immersion pieces like movement and foot IK. Unlike traditional ReShade shaders and presets, it doesn't just work on the final image. It replaces and extends parts of the game's own rendering pipeline to give it a more modern look, in the spirit of what ENB did for Skyrim, without replacing any of the game's textures or models. The goal isn't to make FFXIV look like a different game, but to make the world that's already there feel more immersive.
 
-It really only started off because I disliked how bright nights are in FFXIV and didn't like how the shadows don't line up with the sun (when have you ever seen a long shadow in this game?). But eventually the project evolved into a full study of tech art and how far I could push the game's engine. Also has minor immersion bits and bobs like foot IK.
-
-Fair warning: it requires capable hardware, so check [Performance](#performance) before diving in.
+Fair warning: FFXIV is an open world MMO, I daren't touch the game's .exe so it builds upon the DX11 renderer and thus requires capable hardware, so check [Performance](#performance) before diving in.
 
 <p align="center"><a href="https://www.youtube.com/watch?v=k-BZbfJ0gRQ">Showcase video</a> · <a href="#key-features">Key features</a> · <a href="FEATURES.md">Every feature</a> · <a href="#more-comparisons">Comparisons</a> · <a href="HOW-IT-WORKS.md">How it works</a> · <a href="LIMITATIONS.md">Known limitations</a> · <a href="#quick-start">Quick start</a> · <a href="INSTALL.md">Full installation guide</a></p>
 
@@ -102,7 +100,7 @@ Lightwarden has three parts that talk to each other while the game runs: a ReSha
 
 ## Performance
 
-As I've mentioned above, Lightwarden is a heavy graphics mod. And because it works after the draw calls and doesn't have access to the underlying engine, it does a lot of duplicate work so it is relatively expensive for what it does. So I've made significant strides in performance by combining draws and optimizing any math to be had, while individually they are small, I'd say I've gone from 45fps average to 54 fps in recent updates. But keep in mind this is with a 4090 at 3440x1440 at full resolution with DLAA. I have implemented DLSS and FSR upscaling and yes, frame gen is also in the pipeline. It will basically be required once ray tracing is in, I'd imagine.
+As I've mentioned above, Lightwarden is a heavy graphics mod. And because it works after the draw calls and doesn't have access to the underlying engine, it does a lot of duplicate work so it is relatively expensive for what it does. I've made significant strides since the initial release in performance by combining draws and optimizing things, I'm sure I can squeeze maybe a few more ms out of the frametime but it's increasingly difficult.
 
 The plugin has a familiar settings page: an overall quality from Low to Ultra (Ultra is my own settings), and the DLSS and FSR support built-in. The other tabs are there if you want to dive much deeper. Limitations: **[LIMITATIONS.md](LIMITATIONS.md#performance-notes)**.
 
