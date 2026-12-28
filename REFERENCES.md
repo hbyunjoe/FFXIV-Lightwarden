@@ -18,10 +18,13 @@ Lightwarden's code is its own, apart from the pieces listed under [licenses](CRE
 - Zander Majercik, Jean-Philippe Guertin, Derek Nowrouzezahrai and Morgan McGuire, *Dynamic Diffuse Global Illumination with Ray-Traced Irradiance Fields*, JCGT 2019; and Zander Majercik, Adam Marrs, Josef Spjut and Morgan McGuire, *Scaling Probe-Based Real-Time Dynamic Global Illumination for Production*, JCGT 2021. The probes of the lamps' bounce.
 - Benedikt Bitterli, Chris Wyman, Matt Pharr, Peter Shirley, Aaron Lefohn and Wojciech Jarosz, *Spatiotemporal Reservoir Resampling for Real-Time Ray Tracing with Dynamic Direct Lighting* (ReSTIR), SIGGRAPH 2020.
 - Christoph Schied et al., *Spatiotemporal Variance-Guided Filtering* (SVGF), HPG 2017.
+- Yaobin Ouyang, Shiqiu Liu, Markus Kettunen, Matt Pharr and Jacopo Pantaleoni, *ReSTIR GI: Path Resampling for Real-Time Path Tracing*, HPG 2021. Rays passed on between pixels and frames.
+- Dmitry Zhdan, *ReBLUR: A Hierarchical Recurrent Denoiser*, Ray Tracing Gems II, 2021. Part of [NVIDIA's NRD](https://github.com/NVIDIA-RTX/NRD), which cleans up the rays' light and shadows.
 
 ## Reflections and highlights
 
 - Kenta Eto and Yusuke Tokuyoshi, *Bounded VNDF Sampling for Smith-GGX Reflections*, SIGGRAPH Asia 2023.
+- Eric Heitz, *Sampling the GGX Distribution of Visible Normals*, JCGT 2018.
 - Yusuke Tokuyoshi and Anton Kaplanyan, *Improved Geometric Specular Antialiasing*, I3D 2019.
 - Tomasz Stachowiak, *Stochastic Screen-Space Reflections*, SIGGRAPH 2015 *Advances in Real-Time Rendering*. Re-using rays between pixels on rough surfaces.
 - Brian Karis, *Real Shading in Unreal Engine 4*, SIGGRAPH 2013 course. The lamps' highlights from a lamp's real size.
@@ -30,6 +33,7 @@ Lightwarden's code is its own, apart from the pieces listed under [licenses](CRE
 
 - Andrew Schneider, *The Real-Time Volumetric Cloudscapes of Horizon Zero Dawn*, SIGGRAPH 2015 *Advances in Real-Time Rendering*; and *Nubis, Evolved*, SIGGRAPH 2022 *Advances in Real-Time Rendering*.
 - Sébastien Hillaire, *Physically Based Sky, Atmosphere and Cloud Rendering in Frostbite*, SIGGRAPH 2016 course; and *A Scalable and Production Ready Sky and Atmosphere Rendering Technique*, EGSR 2020.
+- Eric Bruneton and Fabrice Neyret, *Precomputed Atmospheric Scattering*, EGSR 2008. The numbers for the earth's air, in the sky's colours.
 - Magnus Wrenninge, Chris Kulla and Viktor Lundqvist, *Oz: The Great and Volumetric*, SIGGRAPH 2013 talk. The clouds' scattering octaves.
 - Fabian Bauer, *Creating the Atmospheric World of Red Dead Redemption 2*, SIGGRAPH 2019 *Advances in Real-Time Rendering*.
 - AshenOneArt, [HanPi Volume Cloud](https://github.com/AshenOneArt/HPVolumeCloud), 2026. The light inside the clouds (MIT, with attribution).
@@ -39,6 +43,7 @@ Lightwarden's code is its own, apart from the pieces listed under [licenses](CRE
 ## Water
 
 - Jerry Tessendorf, *Simulating Ocean Water*, SIGGRAPH course notes, 2001.
+- Joel Wretborn, Sean Flynn and Alexey Stomakhin, *Guided Bubbles and Wet Foam for Realistic Whitewater Simulation*, SIGGRAPH 2022. What wet foam looks like, and how it opens and closes.
 - K. Hasselmann et al., *Measurements of Wind-Wave Growth and Swell Decay during the Joint North Sea Wave Project (JONSWAP)*, 1973. The sea's wave spectrum.
 
 ## Surfaces
@@ -85,4 +90,3 @@ Lightwarden's code is its own, apart from the pieces listed under [licenses](CRE
 - FFXIV-NativeDoF (SirenBrink, MIT), whose memory layout Lightwarden uses to read the game's depth of field.
 - [Brio](https://github.com/Etheirys/Brio), whose signature for the game's environment update Lightwarden's lighting hook started from.
 - [Penumbra](https://github.com/xivdev/Penumbra), through which Lightwarden can read mods' file names.
-- [Spout](https://spout.zeal.co/) (Lynn Jarvis), whose protocol Lightwarden's OBS sender follows.
