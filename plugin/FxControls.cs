@@ -32,7 +32,8 @@ internal sealed unsafe class FxControls : IDisposable
         StManual = 1024, StRequested = 2048,
         StOrderWrong = 4096, StOrderKnown = 8192,
         StBeside = 16384;
-    private const uint QUniform = 1, QTechnique = 2, QDefine = 3, QBrowsePick = 4, QBrowseReload = 6, QToggleTech = 7, QToggleUniform = 8, QOrder = 9, QUseCopy = 10;
+    private const uint QUniform = 1, QTechnique = 2, QDefine = 3, QBrowsePick = 4, QBrowseReload = 6, QToggleTech = 7, QToggleUniform = 8, QOrder = 9, QUseCopy = 10,
+        QHomeOut = 11;
 
     public sealed class Tech { public string Name = "", Label = ""; public int Slot; public bool Hidden; }
     public sealed class Uni
@@ -326,6 +327,7 @@ internal sealed unsafe class FxControls : IDisposable
     public void ReloadLut() => Queue("lut|reload", QBrowseReload, "", "", "", new uint[4], 0, false);
     public void OrderEffects() => Queue("order", QOrder, "", "", "", new uint[4], 0, false);
     public void UseWritableCopy() => Queue("usecopy", QUseCopy, "", "", "", new uint[4], 0, false);
+    public void LeaveHome() => Queue("homeout", QHomeOut, "", "", "", new uint[4], 0, false);
     public void ToggleTechnique(string fx, string tech) => Queue(Key(fx, "^" + tech), QToggleTech, fx, tech, "", new uint[4], 0, false);
     public void ToggleUniform(string fx, string name, float onValue)
         => Queue(Key(fx, "^" + name), QToggleUniform, fx, name, "", new[] { BitConverter.SingleToUInt32Bits(onValue), 0u, 0u, 0u }, 1, false);

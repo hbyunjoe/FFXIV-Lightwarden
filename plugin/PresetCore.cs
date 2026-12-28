@@ -55,8 +55,9 @@ internal sealed class PresetPlan
     public readonly List<string> LookNames = new();
     public readonly List<PresetMachineItem> Machine = new();
     public int MachineSame;
+    public bool LookTick = true;
     public bool HasZones;
-    public int ZoneEntries;
+    public int ZoneEntries, ZonePlaces, ZoneNew, ZoneOther;
     public bool ZonesTick;
     public readonly List<string> Notes = new();
 }
@@ -189,6 +190,11 @@ internal static class PresetCore
         p.Performance = o["performance"] is JValue { Type: JTokenType.Boolean } b && b.Value<bool>();
         p.PictureOnly = o["pictureOnly"] is JValue { Type: JTokenType.Boolean } po && po.Value<bool>();
         p.Settings = Obj(o, "settings", true)!;
+        if (p.Settings["LeavesAmount"] == null && p.Settings["LeavesStrength"] is JValue { Type: JTokenType.Float or JTokenType.Integer } ls)
+        {
+            var was = ls.Value<double>();
+            if (double.IsFinite(was) && Math.Abs(was - 2.34) > 0.005 && Math.Abs(was - 0.48) > 0.005) p.Settings["LeavesAmount"] = Math.Round(Math.Clamp(was / 2.34, 0.0, 3.0), 3);
+        }
         p.Machine = Obj(o, "thisMachine", false) ?? new JObject();
         p.Zones = Obj(o, "zoneEdits", false);
         p.Reshade = Obj(o, "reshade", false);
@@ -422,13 +428,24 @@ internal static class PresetCore
 
         if (p.Zones != null)
         {
+            var places = new HashSet<string>(StringComparer.Ordinal);
             foreach (var kv in p.Zones)
             {
-                if (!fields.ContainsKey(kv.Key)) { unknown.Add(kv.Key); continue; }
+                if (!fields.TryGetValue(kv.Key, out var f)) { unknown.Add(kv.Key); continue; }
                 if (PresetFields.Of(kv.Key) != PresetFields.Kind.Zone) continue;
                 plan.HasZones = true;
-                plan.ZoneEntries += kv.Value is JContainer c ? c.Count : 1;
+                var theirs = Norm(f, kv.Value);
+                var mine = ToToken(f.GetValue(cfg));
+                if (theirs is not JObject to) { plan.ZoneEntries++; if (!Same(mine, theirs)) plan.ZoneOther++; continue; }
+                plan.ZoneEntries += to.Count;
+                foreach (var e in to)
+                {
+                    places.Add(e.Key.Split('|')[0]);
+                    if ((mine as JObject)?[e.Key] is not { } had) plan.ZoneNew++;
+                    else if (!Same(had, e.Value)) plan.ZoneOther++;
+                }
             }
+            plan.ZonePlaces = places.Count;
         }
         if (unknown.Count > 0)
             plan.Notes.Add(unknown.Count + " setting(s) from another version of Lightwarden skipped.");
@@ -444,7 +461,7 @@ internal static class PresetCore
         var def = Snapshot(defaults);
         foreach (var f in fields.Values)
         {
-            if (PresetFields.Of(f.Name) != PresetFields.Kind.Look) continue;
+            if (!plan.LookTick || PresetFields.Of(f.Name) != PresetFields.Kind.Look) continue;
             var target = p.Settings[f.Name];
             if (target != null && TrySet(cfg, f, target, out _)) continue;
             if (target != null) notes.Add("\"" + f.Name + "\" couldn't be read from the preset: set to its default.");

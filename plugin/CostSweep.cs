@@ -53,9 +53,11 @@ public sealed class SweepTiming
     public double SettleAbsMs = 0.15;
     public double SettleNoiseK = 3;
     public double SettleFloorMs = 800;
+    public double BackFloorMs = 8000;
     public double SettleCeilMs = 15000;
     public double MeasureMs = 1000;
     public double BaselineWaitMs = 6000;
+    public double MadeMs = 60000;
     public double BaselineJump = 0.35;
     public int MeasureMinFrames = 10;
     public float MoveMetres = 0.3f;
@@ -214,6 +216,10 @@ public sealed class CostSweep
     public int Steps => plan.Count;
     /// <summary>1-based: which row is being tried (0 during the first baseline).</summary>
     public int RowNow => step / 2 + (step % 2);
+    /// <summary>(Dec 23) The window now, from 0 (even: as he has it), and what it tries ("" as he has it).</summary>
+    public int StepNow => step;
+    public string TriedNow => Running && step % 2 == 1 ? plan[(step - 1) / 2].Name : "";
+    public string TriedHow => Running && step % 2 == 1 ? hows[(step - 1) / 2] : "";
     public string Progress
     {
         get
@@ -287,8 +293,13 @@ public sealed class CostSweep
         lastBlockEnd = clock;
         nextCheck = clock + Timing.BlockMs;
         block.Clear(); blockMedians.Clear(); blockFrames.Clear(); measured.Clear();
+        madeFor = 0;
         State = Phase.Settling;
     }
+
+    /// <summary>(package 215) Whether something he has on is still being made after a row had it off; null.</summary>
+    public Func<bool>? StillMade;
+    private double madeFor;
 
     /// <summary>One frame: its time in ms (the plugin's own clock between two frame updates).</summary>
     public void Tick(double frameMs)
@@ -306,6 +317,13 @@ public sealed class CostSweep
         var w = windows[^1];
         if (State == Phase.Settling)
         {
+            if (w.Row < 0 && StillMade != null && madeFor < Timing.MadeMs && StillMade())
+            {
+                madeFor += frameMs;
+                windowStart = lastBlockEnd = clock;
+                block.Clear(); blockMedians.Clear(); blockFrames.Clear();
+                return;
+            }
             block.Add(frameMs);
             if (clock - lastBlockEnd >= Timing.BlockMs && block.Count >= 2)
             {
@@ -315,7 +333,8 @@ public sealed class CostSweep
                 lastBlockEnd = clock;
             }
             var waited = clock - windowStart;
-            if (waited >= Timing.SettleFloorMs && blockMedians.Count >= Timing.SettleBlocks)
+            var back = windows.Count > 1 && windows[^2].Row >= 0 && plan[windows[^2].Row].Master;
+            if (waited >= (back ? Math.Max(Timing.SettleFloorMs, Timing.BackFloorMs) : Timing.SettleFloorMs) && blockMedians.Count >= Timing.SettleBlocks)
             {
                 var last = blockMedians.Skip(blockMedians.Count - Timing.SettleBlocks).ToList();
                 var frames = blockFrames.Skip(blockFrames.Count - Timing.SettleBlocks).SelectMany(b => b).ToList();
@@ -487,7 +506,7 @@ public sealed class CostSweep
                 ReadBefore = b0.Reading, ReadTest = t.Reading, ReadAfter = b1.Reading,
                 FreshBefore = CpuFresh(b0), FreshTest = CpuFresh(t), FreshAfter = CpuFresh(b1),
             };
-            if (t.Settled && !double.IsNaN(b0.Median) && !double.IsNaN(b1.Median))
+            if (t.Settled && !plan[r].Master && !double.IsNaN(b0.Median) && !double.IsNaN(b1.Median))
             {
                 rr.Cost = (b0.Median + b1.Median) / 2.0 - t.Median;
                 rr.Noise = Math.Abs(b0.Median - b1.Median);

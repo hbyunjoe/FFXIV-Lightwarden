@@ -37,9 +37,9 @@ public sealed partial class Plugin
         && (config.CharaBudget > 0 || (config.CharaBudgetThick > 0 && CharaBudgetLimits) || CharaBudgetRays > 0
             || CharaBudgetForYou
             || CharaBudgetBySizeOn);
-    internal int CharaBudgetRays => 0;
-    internal bool CharaBudgetForYou => false;
-    internal int CharaBudgetListForYou => 0;
+    internal int CharaBudgetRays => CharaBudgetLimits && RtWantsWorld && rtChara ? Math.Clamp(RtCharaNumber, 0, CharaBudget.Max) : 0;
+    internal bool CharaBudgetForYou => CharaBudgetLimits && RtWantsWorld && rtChara && (rtCharaYou || rtCharaCol);
+    internal int CharaBudgetListForYou => rtCharaNear || rtCharaCol ? CharaBudget.Max : 6;
     internal bool CharaBudgetSuspended => (state == "Cutscene" || state == "GPose") && !config.CharaBudgetScenes;
 
     private void CharaBudgetFrame()

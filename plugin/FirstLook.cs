@@ -8,6 +8,20 @@ public sealed partial class Plugin
 {
     private bool firstLookQueued;
 
+    /// <summary>(Package 234) The add-on takes its place at the game's DLSS call as the game starts, by a file it writes once the plugin has asked.</summary>
+    private static void DlssAskNow(Configuration c)
+    {
+        try
+        {
+            var at = LwData.Folder.Length > 0 ? System.IO.Path.Combine(LwData.Folder, "Lightwarden-dlss-probe.txt") : "";
+            if (at.Length == 0 || System.IO.File.Exists(at)) return;
+            System.IO.Directory.CreateDirectory(LwData.Folder);
+            System.IO.File.WriteAllText(at, "# Lightwarden's DLSS controls, asked for at its first start. Read once at the game's start.\r\n"
+                + $"want=0\r\nstate=armed\r\ncontrols=1\r\npreset={Math.Clamp(c.DlssPreset, 0, 31)}\r\nsize={(c.DlssSize is >= 33 and <= 100 ? c.DlssSize : 0)}\r\n");
+        }
+        catch (Exception e) { Log.Warning($"Lightwarden: the DLSS controls couldn't be asked for before the restart ({e.Message}); they come with the next one."); }
+    }
+
     /// <summary>Each frame update.</summary>
     private void FirstLookTick()
     {
@@ -26,7 +40,8 @@ public sealed partial class Plugin
                 lock (settingsLock)
                 {
                     var plan = PresetCore.Plan(p, c, Defaults);
-                    foreach (var m in plan.Machine) m.Tick = m.Kind == PresetFields.Kind.Perf;
+                    Card.Look();
+                    foreach (var m in plan.Machine) m.Tick = m.Kind == PresetFields.Kind.Perf || Card.Rtx && m.Name.StartsWith("Dlss", StringComparison.Ordinal);
                     plan.ZonesTick = plan.HasZones;
                     zones = plan.ZonesTick ? plan.ZoneEntries : 0;
                     look = plan.LookChanges; machine = plan.Machine.Count(m => m.Tick);
@@ -39,6 +54,7 @@ public sealed partial class Plugin
                 presetHash = "";
                 MarkConfigChanged();
                 SaveConfigNow();
+                if (c.DlssControls) DlssAskNow(c);
                 Log.Information($"Lightwarden: a first start: the shipped look \"Default\" loaded ({look} look setting(s), {machine} size(s) and budget(s), {zones} zone edit(s))"
                     + (c.FirstLook == 2 ? "; its Picture effects' values are set when the Lightwarden window is first open with ReShade ready." : ".")
                     + (notes.Count > 0 ? " " + string.Join(" ", notes.Take(4)) : ""));

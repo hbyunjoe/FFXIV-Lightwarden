@@ -24,6 +24,8 @@ internal sealed unsafe partial class LampBake
 {
     internal const double ScanBudgetMs = 0.6;
     internal const double ScanBudgetFirstMs = 2.0;
+    internal const double ScanBudgetZoneMs = 4.0;
+    private double ScanFirstMs => ZoneOn ? ScanBudgetZoneMs : ScanBudgetFirstMs;
     private IEnumerator<bool>? scan;
     private nint scanLayout;
     private double scanSum, scanMost;
@@ -37,7 +39,7 @@ internal sealed unsafe partial class LampBake
     {
         if (LayoutNow() != scanLayout) { ScanDrop(); lastScan = 0; return; }
         var t0 = Stopwatch.GetTimestamp();
-        var until = t0 + (long)((scansDone > 0 ? ScanBudgetMs : ScanBudgetFirstMs) * 0.001 * Stopwatch.Frequency);
+        var until = t0 + (long)((scansDone > 0 ? ScanBudgetMs : ScanFirstMs) * 0.001 * Stopwatch.Frequency);
         var more = false;
         try { while ((more = scan!.MoveNext()) && Stopwatch.GetTimestamp() < until) { } }
         catch (Exception ex) { more = false; Status = "Scan failed: " + ex.Message; Plugin.Log.Error(ex, "Lightwarden: the lamp bake's scan failed."); }
@@ -119,6 +121,13 @@ internal sealed unsafe partial class LampBake
             var shape = (int)r->LightShape;
             var range = r->Range;
             if (!(range > 0f) || !float.IsFinite(pos.X + pos.Y + pos.Z)) continue;
+            pos = StandsAt((nint)light, pos, out var game);
+            if (zoneLampsWalk && (shape == (int)LightShape.PointLight || shape == (int)LightShape.SpotLight) && range >= 0.5f && range <= maxRange)
+            {
+                used += 7;
+                var zshape = shape == (int)LightShape.PointLight && SwitchedSpot is { } zsw && zsw((nint)light) ? (uint)LightShape.SpotLight : (uint)shape;
+                ZoneLightSee((nint)light, pos, game, range, zshape, overrideOf);
+            }
             var d = near(pos);
             if (d > lightReach + range) continue;
             used += 7;
@@ -130,10 +139,13 @@ internal sealed unsafe partial class LampBake
                 Visible = ((SceneDrawObject*)light)->IsVisible,
                 Key = LightKeyOf((nint)light, keyShape, pos),
             };
-            rec.Override = overrideOf(rec.Key);
+            rec.GamePos = game; rec.Moved = game != pos;
+            rec.GameKey = rec.Moved ? KeyAt(keyShape, game) : rec.Key;
+            rec.Override = overrideOf(rec.GameKey);
             rec.NearR = NearRFor(on, shape, range, d, scanReach, maxRange);
-            if (lastPos.TryGetValue(rec.Ptr, out var was) && Vector3.DistanceSquared(was, pos) > 0.02f * 0.02f) moving.Add(rec.Ptr);
-            lastPos[rec.Ptr] = pos;
+            if (rec.Moved) rec.NearR = MathF.Max(rec.NearR, Vector3.Distance(game, pos) + LampSearch);
+            if (lastPos.TryGetValue(rec.Ptr, out var was) && Vector3.DistanceSquared(was, game) > 0.02f * 0.02f) moving.Add(rec.Ptr);
+            lastPos[rec.Ptr] = game;
             lights.Add(rec);
         }
         return true;
@@ -143,10 +155,11 @@ internal sealed unsafe partial class LampBake
     private string LightKeyOf(nint light, uint shape, Vector3 pos)
     {
         if (lightKeys.TryGetValue(light, out var k) && k.Shape == shape && k.Pos == pos) return k.Key;
-        var key = string.Format(CultureInfo.InvariantCulture, "{0}:{1:0.0},{2:0.0},{3:0.0}", shape, pos.X, pos.Y, pos.Z);
+        var key = KeyAt(shape, pos);
         lightKeys[light] = (shape, pos, key);
         return key;
     }
+    private static string KeyAt(uint shape, Vector3 pos) => string.Format(CultureInfo.InvariantCulture, "{0}:{1:0.0},{2:0.0},{3:0.0}", shape, pos.X, pos.Y, pos.Z);
 
     private sealed class PartMemo
     {
@@ -161,6 +174,7 @@ internal sealed unsafe partial class LampBake
     {
         public Vector3 Camera, LookAt, Player;
         public bool GlowOn, WorldRound;
+        public bool ZoneWalk;
         public float WorldReach, GlowReach, ConeLength;
         public NearCells Lights = null!;
         public NearCells? Glows;
@@ -185,10 +199,12 @@ internal sealed unsafe partial class LampBake
             var inst = (BgPartsLayoutInstance*)n->_Myval.Item2.Value;
             if (inst == null || inst->GraphicsObject == null) { w.NoGfx++; continue; }
             var g = (SceneObject*)inst->GraphicsObject;
+            if (w.ZoneWalk) zoneLayoutGfx.Add((nint)g);
             if (!((SceneDrawObject*)inst->GraphicsObject)->IsVisible) { w.Hidden++; continue; }
             Vector3 pos = g->Position;
             var sphere = MathF.Max(inst->BoundingSphereSize, 0.5f);
             if (!float.IsFinite(pos.X + pos.Y + pos.Z + sphere)) continue;
+            if (w.ZoneWalk) { used++; ZoneSee((nint)inst, key, g, pos); }
             if (!(w.WorldRound && w.Near(pos) <= w.WorldReach + sphere)
                 && !w.Lights.Near(pos, sphere) && !(w.GlowOn && (w.Near(pos) <= w.GlowReach + sphere || (w.Glows != null && w.Glows.Near(pos, sphere))
                                                                  || (w.Cone != null && w.Cone.Holds(pos, sphere, w.ConeLength))
@@ -201,6 +217,7 @@ internal sealed unsafe partial class LampBake
         return done;
     }
 
+    internal const int RtZoneGlowPowerAt = 0xCD;
     private PartRec? PartOf(BgPartsLayoutInstance* inst, ulong key, SceneObject* g, Vector3 pos, float sphere, PartWalk w)
     {
         if (!partMemos.TryGetValue((nint)inst, out var m) || m.Key != key) partMemos[(nint)inst] = m = new PartMemo { Key = key };
@@ -222,9 +239,11 @@ internal sealed unsafe partial class LampBake
         ulong raw0 = *(ulong*)((byte*)bo + 0xC8), raw1 = *(ulong*)((byte*)bo + 0xD0);
         var ci = (float)bo->ColorIntensity / 255f;
         var tint = new Vector4(bo->Color.R * ci, bo->Color.G * ci, bo->Color.B * ci, bo->Color.A / 255f);
+        var lit = (byte)(raw0 >> (RtZoneGlowPowerAt - 0xC8) * 8) / 255f;
         if (m.Rec is { Read: true } was && was.LivePos == pos && was.LiveRot == rot && was.LiveScale == scale && was.LayoutSphere == sphere && was.Tint == tint)
         {
             was.TintRaw0 = raw0; was.TintRaw1 = raw1;
+            was.Lit = lit;
             return was;
         }
         var livePos = pos; var liveRot = rot; var liveScale = scale;
@@ -233,7 +252,7 @@ internal sealed unsafe partial class LampBake
         var rec = new PartRec
         {
             Path = m.Path, Pos = pos, Rot = rot, Scale = scale, LayoutSphere = sphere, Moving = movingNow, Ptr = (nint)inst,
-            Tint = tint, TintRaw0 = raw0, TintRaw1 = raw1, LayoutKey = key, LivePos = livePos, LiveRot = liveRot, LiveScale = liveScale,
+            Tint = tint, TintRaw0 = raw0, TintRaw1 = raw1, Lit = lit, LayoutKey = key, LivePos = livePos, LiveRot = liveRot, LiveScale = liveScale,
         };
         m.Rec = movingNow ? null : rec;
         return rec;

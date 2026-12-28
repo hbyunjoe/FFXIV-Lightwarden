@@ -25,6 +25,9 @@ internal static class FxDefaults
     private static readonly Dictionary<string, Entry> entries = new(StringComparer.OrdinalIgnoreCase);
     private const long RefreshMs = 10000;
 
+    /// <summary>(package 229) The folder of the effects that go with the add-on that runs, when it runs from one of its own (HomePlugin.cs); else "".</summary>
+    public static volatile string Own = "";
+
     public static string GameDir
     {
         get
@@ -46,6 +49,7 @@ internal static class FxDefaults
     {
         var game = GameDir;
         var list = new List<(string, bool)>();
+        if (Own.Length > 0) list.Add((Own, false));
         try
         {
             var ini = Path.Combine(game, "ReShade.ini");
@@ -57,7 +61,7 @@ internal static class FxDefaults
                     foreach (var part0 in line[18..].Split(','))
                     {
                         var part = part0.Trim().Trim('"');
-                        if (part.Length == 0) continue;
+                        if (part.Length == 0 || HomeStore.Ours(part + "\\")) continue;
                         var deep = part.EndsWith("**");
                         part = part.TrimEnd('*').TrimEnd('\\', '/');
                         var full = Path.IsPathRooted(part) ? part : Path.GetFullPath(Path.Combine(game, part));

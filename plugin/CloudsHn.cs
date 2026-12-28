@@ -28,6 +28,12 @@ public sealed partial class Plugin
     internal uint CloudsDimWord() => CloudsDimBits(CloudsHnOk && AddonMinorNow >= CloudsDimAddonMinor && config.CloudsLightInside
         && config.CloudsLightDim, config.CloudsLightDimStrength);
 
+    internal static uint CloudsOwnBits(bool natural, int weather, float night)
+    {
+        var n = (uint)MathF.Round((float.IsFinite(night) ? Math.Clamp(night, 0f, 1f) : 0f) * 31f);
+        return (natural && weather is > 3 and <= 16 or 49 ? 1u << 26 : 0u) | (n << 27);
+    }
+
     /// <summary>Sky & Weather tab, Sky, Clouds.</summary>
     private static bool DrawCloudsHn(Plugin p, Configuration c)
     {

@@ -35,6 +35,7 @@ public sealed partial class Plugin
         ++fogFluidFrameNo;
         var asked = FogFluidAsked;
         var discsOnly = !asked && DustAsked && !dustBroken;
+        discsOnly |= !asked && RtFloorsAsked;
         Span<AtmosBridge.FluidDisc> discs = stackalloc AtmosBridge.FluidDisc[AtmosBridge.FluidDiscMax];
         if (!asked && !discsOnly)
         {

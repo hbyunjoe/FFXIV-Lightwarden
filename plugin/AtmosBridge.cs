@@ -227,6 +227,7 @@ internal sealed unsafe class AtmosBridge : IDisposable
     public bool HdrDeep;
     public uint DlssCtl;
     public uint FsrCtl;
+    public uint FocusPeak;
     public uint FxCeil;
 
     public void PublishCamera(uint mode, uint flags, uint epoch, float ev, float adapt, float centre, float fnumber, float angle,
@@ -260,6 +261,7 @@ internal sealed unsafe class AtmosBridge : IDisposable
             ;
         *(uint*)(ptr + AtmosLayout.Camera.DlssCtl) = DlssCtl;
         *(uint*)(ptr + AtmosLayout.Camera.FsrCtl) = FsrCtl;
+        *(uint*)(ptr + AtmosLayout.Camera.FocusPeak) = FocusPeak;
         *(uint*)(ptr + AtmosLayout.Camera.FxCeil) = FxCeil;
         *(float*)(ptr + AtmosLayout.Camera.HdrPeak) = float.IsFinite(HdrPeak) ? Math.Clamp(HdrPeak, 400f, 4000f) : 510f;
         *(float*)(ptr + AtmosLayout.Camera.HdrPaper) = float.IsFinite(HdrPaper) ? Math.Clamp(HdrPaper, 80f, 400f) : 203f;

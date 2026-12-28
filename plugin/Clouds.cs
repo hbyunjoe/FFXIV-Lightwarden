@@ -23,10 +23,12 @@ public sealed class Clouds
         [14] = 0.02f,
         [15] = 0.90f,
         [16] = 0.97f,
+        [49] = 0.48f,
     };
     private static readonly Dictionary<int, float> DensityOfWeather = new()
     {
         [7] = 1.6f, [8] = 1.3f, [9] = 1.6f, [10] = 2.0f, [15] = 1.4f, [16] = 1.8f,
+        [49] = 1.25f,
     };
 
     public static readonly (int Id, string Name)[] Weathers =
@@ -104,6 +106,7 @@ public sealed class Clouds
         [14] = new(3500f, 600f, 0.30f, 0.40f, 4f, 0.20f, 0.00f),
         [15] = new(1000f, 2900f, 0.15f, 0.20f, 8f, 0.00f, 0.00f),
         [16] = new(900f, 2700f, 0.20f, 0.60f, 30f, 0.00f, 0.00f),
+        [49] = new(1300f, 3400f, 0.75f, 0.55f, 14f, 0.45f, 0.20f),
     };
     public static Profile TableProfile(int weather) => ProfileOfWeather.TryGetValue(weather, out var p) ? p : ProfileOfWeather[2];
 

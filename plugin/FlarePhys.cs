@@ -154,6 +154,7 @@ public sealed partial class Plugin
             var dt = fpLast == DateTime.MinValue ? 1000.0 : Math.Clamp((now - fpLast).TotalSeconds, 0.0, 1000.0);
             fpLast = now;
             var target = ovReadOk && Overcast.WeatherOn(ovWeather) ? Overcast.WeatherCoverFor(ovWeather, config.OvercastCoverOf) : 0f;
+            target = MathF.Max(target, StaticVeil);
             fpCover = fpCover < 0f || dt > 30.0 ? target : fpCover + (target - fpCover) * (1f - MathF.Exp(-(float)dt / 20f));
             var s = sun.SkySun;
             fpElev = s != System.Numerics.Vector3.Zero ? MathF.Asin(Math.Clamp(s.Y, -1f, 1f)) * 180f / MathF.PI : float.NaN;

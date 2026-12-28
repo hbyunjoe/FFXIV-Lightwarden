@@ -311,7 +311,7 @@ public sealed partial class Plugin
             var now = styles.Find(e => string.Equals(e.Name, c.PictureStyle, StringComparison.OrdinalIgnoreCase));
             if (now != null && now.What.Length > 0) { ImGui.PushTextWrapPos(0f); ImGui.TextDisabled(now.What); ImGui.PopTextWrapPos(); }
             if (now?.Own is { NeedsMixer: true } && p.fx.Get(FxGrade) is { Loaded: true } g && g.FindUni("GrMixRed") == null)
-                WarnText("This style needs Lightwarden_Grade.fx 1.4.0: copy it from the zip's reshade folder and reload ReShade's effects.");
+                WarnText("This style needs Lightwarden_Grade.fx 1.4.0: " + NewFilesHow + ".");
         }
         if (grade)
         {

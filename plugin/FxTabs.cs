@@ -402,7 +402,7 @@ public sealed partial class Plugin
         if (!f.HasStructure) { ImGui.TextDisabled("Waiting for the add-on's list of effects."); return; }
         ImGui.PushTextWrapPos(0f);
         if (FxDefaults.Get(file) == null && FxDefaults.Searched(file))
-            ImGui.TextDisabled($"{file} isn't installed: copy it from the Lightwarden zip's reshade folder into reshade-shaders\\Shaders, then reload ReShade's effects.");
+            ImGui.TextDisabled($"{file} isn't installed: {NewFilesHow}.");
         else
             ImGui.TextDisabled($"{file} isn't loaded. ReShade doesn't load an effect that is off when its \"Load only enabled effects\" is on: tick it once "
                 + "in ReShade's overlay and its controls show here. (Or it didn't compile: ReShade.log says.)");
@@ -676,8 +676,7 @@ public sealed partial class Plugin
         else if (!p.lensDirtHere) WarnText("(not found in ReShade's Textures folders: no dirt shows)");
         else ImGui.TextDisabled("(in use; \"Lens dirt\" below sets how much)");
         if (look != null)
-            WarnText("This Lightwarden_Lens.fx has the old dirt looks: copy the new one (1.7.0) and Lightwarden_LensDirt.png from the zip's "
-                + "game folder for the new dirt.");
+            WarnText("This Lightwarden_Lens.fx has the old dirt looks: " + NewFilesHow + ".");
         var label = file.Length > 0 ? file + (string.Equals(file, LensDirtOwn, StringComparison.OrdinalIgnoreCase) ? " (Lightwarden's)" : "") : "(none)";
         ImGui.SetNextItemWidth(ImGui.GetFontSize() * 18f);
         if (Ui.BeginCombo("Picture", label))
@@ -903,7 +902,7 @@ public sealed partial class Plugin
         var grade = f.Get(FxGrade);
         var gradeOk = grade != null && grade.Loaded && grade.FindUni("LutBrowseFile") != null;
         if (grade != null && grade.Loaded && !gradeOk)
-            WarnText("This Lightwarden_Grade.fx is older than 1.1.0: copy the new one from the zip's reshade folder (the browser needs it).");
+            WarnText("This Lightwarden_Grade.fx is older than 1.1.0, and the browser needs a newer one: " + NewFilesHow + ".");
         else if (!gradeOk) ImGui.TextDisabled("Lightwarden Grade isn't loaded: turn it on above first (the pick is kept with its values).");
         var st = f.BrowseStatus & 0xFFu;
         var name = f.BrowseName;
@@ -1015,6 +1014,7 @@ public sealed partial class Plugin
         return changed;
     }
 
+    internal static bool KeyRow(string what, ref int key, ref int mods, string tip) => FxKeyRow(what, ref key, ref mods, tip);
     private static bool FxKeyRow(string what, ref int key, ref int mods, string tip)
     {
         var changed = false;

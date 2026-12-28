@@ -122,6 +122,7 @@ internal sealed unsafe partial class FootIk : IDisposable
         public readonly int[] Thigh = new int[2], Knee = new int[2], Foot = new int[2], Toe = new int[2];
         public readonly int[] SkirtF = { -1, -1 }, SkirtS = { -1, -1 };
         public float StandAnkle;
+        public float RestAlong;
         public float LegLength;
         public float StandToe = float.NaN;
         public Vector3 Forward = Vector3.UnitZ;
@@ -348,6 +349,7 @@ internal sealed unsafe partial class FootIk : IDisposable
                 fw.Y = 0f;
                 var fwOk = fw.Length() > 1e-4f && float.IsFinite(fw.X + fw.Z);
                 if (fwOk) r.Forward = Vector3.Normalize(fw);
+                r.RestAlong = Vector3.Dot((model[r.Foot[0]].P + model[r.Foot[1]].P) * .5f, r.Forward);
                 if (!fwOk || !(r.LegLength > 0.05f) || !float.IsFinite(r.StandAnkle) || r.StandAnkle > 0.5f * r.LegLength) r = null;
             }
             catch { r = null; }
@@ -499,6 +501,7 @@ internal sealed unsafe partial class FootIk : IDisposable
                         chars[key] = c;
                     }
                     Prepare(o, c, steps);
+                    if (o == player && motionActor != 0) ObserveMotion(o, c);
                     Vector3 at = o->Position;
                     if (float.IsFinite(at.X + at.Y + at.Z)) GroundPoints.Add(at);
                 }
@@ -797,15 +800,26 @@ internal sealed unsafe partial class FootIk : IDisposable
         if (c.Steps != null) c.Steps.IkDrop = c.Plan.Drop;
         if (-c.Plan.Drop > largestDrop) largestDrop = -c.Plan.Drop;
         var any = false;
+        scoped Span<Vector3> extra = default;
+        var movedBody = false;
+        if (motionActor != 0 && o == player && dt > 0)
+        {
+            extra = stackalloc Vector3[2];
+            extra.Clear();
+            movedBody = ApplyMotion(o, c, skel, pose, map, H, K, A, Tt, feetIn, extra, footRot);
+        }
         for (var f = 0; f < 2; f++)
         {
             var shift = f == 0 ? plan.ShiftL : plan.ShiftR;
             var pitch = f == 0 ? plan.PitchL : plan.PitchR;
             var side = f == 0 ? plan.SideL : plan.SideR;
-            if (MathF.Abs(shift) < 0.002f && MathF.Abs(pitch) < 0.002f && MathF.Abs(side) < 0.003f) continue;
+            if (MathF.Abs(shift) < 0.002f && MathF.Abs(pitch) < 0.002f && MathF.Abs(side) < 0.003f
+                && (extra.IsEmpty || extra[f].LengthSquared() < 1e-6f)
+                ) continue;
             var fwd = Tt[f] - A[f];
             fwd.Y = 0f;
             var target = A[f] + new Vector3(0f, shift / sy, 0f);
+            if (!extra.IsEmpty) target += extra[f];
             if (!LegIk.Solve(H[f], K[f], A[f], target, map.Forward, out var q1, out var q2, out _, out _, SoftKnee)) continue;
             var tilt = LegIk.Tilt(fwd, pitch, side);
             var th = pose->AccessBoneModelSpace(map.Thigh[f], hkaPose.PropagateOrNot.Propagate);
@@ -823,7 +837,15 @@ internal sealed unsafe partial class FootIk : IDisposable
             any = true;
             if (MathF.Abs(shift) > largestLift) largestLift = MathF.Abs(shift);
         }
-        if (!any) return;
+        if (!any)
+        {
+            if (movedBody)
+            {
+                pose->GetSyncedPoseLocalSpace();
+                pose->GetSyncedPoseModelSpace();
+            }
+            return;
+        }
         pose->GetSyncedPoseLocalSpace();
         var after = pose->GetSyncedPoseModelSpace();
         adjusting++;
@@ -861,6 +883,7 @@ internal sealed unsafe partial class FootIk : IDisposable
 
     private void ReleaseLocked()
     {
+        if (motionActor != 0) ConfigureMotion(0, 0, default, "Waiting for Foot IK");
         foreach (var (_, c) in chars) if (c.Steps != null) c.Steps.IkDrop = 0f;
         chars.Clear();
         Characters = 0;

@@ -1,10 +1,8 @@
 using System;
-using System.Diagnostics;
 using System.IO;
 using System.IO.MemoryMappedFiles;
 using System.Threading;
 using System.Threading.Tasks;
-using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.ImGuiFileDialog;
 
 namespace Lightwarden;
@@ -102,6 +100,7 @@ public sealed partial class Plugin
     private void ExrAsk()
     {
         if (exrWaiting != 0 || exrMoving) return;
+        if (rtShotReq != 0) { ExrSay("The path tracing page is saving a picture just now: try again in a moment.", true); return; }
         try
         {
             exr ??= new ExrBridge();
@@ -209,73 +208,5 @@ public sealed partial class Plugin
             }
             finally { exrMoving = false; }
         });
-    }
-
-    private bool DrawExrExport()
-    {
-        var changed = false;
-        if (exrPickedFolder != null)
-        {
-            config.ExrFolder = exrPickedFolder;
-            exrPickedFolder = null;
-            changed = true;
-        }
-        ImGui.Separator();
-        try { exr ??= new ExrBridge(); } catch {   }
-        var busy = exrWaiting != 0 || exrMoving;
-        if (busy) ImGui.BeginDisabled();
-        if (ImGui.Button("Export EXR##exr")) ExrAsk();
-        if (busy) ImGui.EndDisabled();
-        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-            Ui.Tip("Saves the picture before Lightwarden's tonemap as a 16-bit float EXR: linear light, nothing clipped, for grading "
-                + "elsewhere. Lightwarden Light and the pre-tonemap bloom, diffusion and halation are in it; depth of field, lens, "
-                + "grade and UI aren't.\nCost: none until pressed; a short hitch while it's copied.");
-        ImGui.SameLine();
-        if (ImGui.Button("Choose folder##exr"))
-        {
-            var start = ExrFolderNow();
-            if (!Directory.Exists(start)) start = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
-            exrDialogs.OpenFolderDialog("Where EXR files go",
-                (ok, path) => { if (ok && !string.IsNullOrEmpty(path)) exrPickedFolder = path; }, start);
-        }
-        ImGui.SameLine();
-        if (ImGui.Button("Open folder##exr"))
-        {
-            try
-            {
-                var d = ExrFolderNow();
-                Directory.CreateDirectory(d);
-                Process.Start(new ProcessStartInfo { FileName = d, UseShellExecute = true });
-            }
-            catch { ExrSay("The folder couldn't be opened.", true); }
-        }
-        if (config.ExrFolder.Length > 0)
-        {
-            ImGui.SameLine();
-            if (ImGui.SmallButton("Default##exr")) { config.ExrFolder = ""; changed = true; }
-            if (ImGui.IsItemHovered()) Ui.Tip("Back to " + ExrDefaultFolder());
-        }
-        changed |= Ui.Checkbox("Depth and normals too##exr", ref config.ExrLayers);
-        if (ImGui.IsItemHovered())
-            Ui.Tip("Adds the same frame's depth (metres from the camera) and world normals as layers \"depth\" and \"normal\". "
-                + "The file is about 2.5x larger.\nCost: none until Export; then one small pass.");
-        ImGui.TextDisabled("To: " + ExrFolderNow());
-        if (exr != null)
-        {
-            var (bw, bh, sw, sh) = exr.Live();
-            if (bw > 0 && sw > 0 && (sw < bw || sh < bh))
-                Ui.Warn($"Upscaling is on: an export is the render size ({sw}x{sh} of {bw}x{bh}), before the upscaler and not "
-                    + "anti-aliased. For stills, use DLAA or 100 % render size.");
-        }
-        var n = exrNote;
-        if (n.Text.Length > 0)
-        {
-            ImGui.PushTextWrapPos(0f);
-            if (n.Bad) ImGui.TextColored(Ui.WarnColour, n.Text);
-            else ImGui.TextDisabled(n.Text);
-            ImGui.PopTextWrapPos();
-        }
-        exrDialogs.Draw();
-        return changed;
     }
 }

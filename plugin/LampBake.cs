@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Numerics;
 using System.Text;
 using System.Threading;
@@ -23,7 +24,6 @@ namespace Lightwarden;
 
 internal sealed unsafe partial class LampBake
 {
-    private const bool ZoneActive = false, ZoneBusy = false;
     public const float SmallPart = 1.2f, FixtureGap = 0.35f, LampSearch = 2.5f, BesideLamp = 1.5f;
     public const float GlowReach = 2.5f, GlowPieceMax = 1.5f;
     public const int MaxGlows = 64;
@@ -52,6 +52,8 @@ internal sealed unsafe partial class LampBake
     public const uint SwayAddonMinor = 30857;
     public const uint FineAddonMinor = 30858;
     public const uint FullAddonMinor = 30860;
+    public const uint SightAddonMinor = 30871;
+    public const uint WaterAddonMinor = 30877;
     internal const uint SamplerColorMap1 = 0x6968DF0Au, SamplerNormalMap1 = 0xDDB3E97Fu, SamplerSpecularMap1 = 0x6CBB1F84u;
     internal const uint GSpecularColor = 0x141722D5u, GMultiSpecularColor = 0x86D60CB8u, GNormalScale = 0xB5545FBBu,
                         GMultiNormalScale = 0x793AC5A3u, GMultiDiffuseColor = 0x3F8AC211u, GMultiEmissiveColor = 0xAA676D0Fu,
@@ -111,6 +113,8 @@ internal sealed unsafe partial class LampBake
     public int TexSlices, TexLooks, TexMeshes, TexDropped;
     public int TexNormals;
     public const int MaxDynamic = 64;
+    public const int ZoneMovesMost = 1024;
+    public const uint MovesAddonMinor = 30891;
     public ulong[] DynKeys { get; private set; } = Array.Empty<ulong>();
     private ulong writtenDynSig;
     private readonly (uint Seq, ulong[] Keys)[] dynFiles = new (uint, ulong[])[3];
@@ -220,6 +224,16 @@ internal sealed unsafe partial class LampBake
     public volatile Func<nint, bool>? SwitchedSpot;
     public delegate bool HeldIntensity(nint light, float now, out float game);
     public volatile HeldIntensity? GameIntensityOf;
+    public delegate bool MovedLight(nint light, Vector3 now, out Vector3 game);
+    public volatile MovedLight? GamePlaceOf;
+    private readonly Dictionary<nint, (Vector3 At, Vector3 Seen)> dragged = new();
+    private Vector3 StandsAt(nint light, Vector3 pos, out Vector3 game)
+    {
+        if (GamePlaceOf is not { } of || !of(light, pos, out game)) { game = pos; dragged.Remove(light); return pos; }
+        if (!dragged.TryGetValue(light, out var w) || w.At == pos || Vector3.DistanceSquared(w.Seen, pos) <= 1e-6f) { dragged[light] = (pos, pos); return pos; }
+        dragged[light] = (w.At, pos);
+        return w.At;
+    }
     /// <summary>The strength of every lamp made from a deep-red glow (embers, an unlit fire).</summary>
     public float GlowEmberScale = 1f;
     internal const float EmberMaxOther = 0.35f;
@@ -272,6 +286,10 @@ internal sealed unsafe partial class LampBake
     public sealed class LightRec
     {
         public string Key = "";
+        public string GameKey = "";
+        public bool Moved;
+        public Vector3 GamePos;
+        public readonly List<Vector3> LampAt = new();
         public nint Ptr;
         public Vector3 Pos;
         public float Range, Intensity;
@@ -353,6 +371,7 @@ internal sealed unsafe partial class LampBake
         public bool Terrain;
         public Vector4 Tint;
         public ulong TintRaw0, TintRaw1;
+        public float Lit = 1f;
         public ulong LayoutKey;
         public Vector3 LivePos, LiveScale = Vector3.One;
         public Quaternion LiveRot = Quaternion.Identity;
@@ -369,6 +388,7 @@ internal sealed unsafe partial class LampBake
         public uint[]? Normals, Layer;
         public uint[]? Sway;
         public FineMask? Fine { get; set; }
+        public int Kind, There; public uint Tint;
     }
     internal sealed class FineMask
     {
@@ -382,7 +402,10 @@ internal sealed unsafe partial class LampBake
         public static readonly MeshCast Whole = new(CastKind.Solid, null, 0f, Vector2.One, 0u);
         public static readonly MeshCast Nothing = new(CastKind.None, null, 0f, Vector2.One, 0u);
         public Func<float, FineMask?>? FineAt { get; init; }
+        public Func<float>? SeenAt { get; init; }
+        public WaterLook? Water { get; init; }
     }
+    internal sealed record WaterLook(Vector3 Own, Vector3 Tint, float PerMetre, float Cover);
     internal readonly record struct CutRule(CastKind Kind, float Threshold, Vector2 UvScale);
     internal sealed class ModelData
     {
@@ -392,6 +415,18 @@ internal sealed unsafe partial class LampBake
         public bool Looked;
         public bool Window;
         public bool Sways;
+        public readonly List<MeshData> Seen = new(); public Vector3 AllCenter; public float AllRadius;
+        public bool SeenDry;
+        private int emits;
+        public bool Emits
+        {
+            get
+            {
+                static bool Of(MeshData m) => m.Emits || m.Look is { } l && (l.Glows || l.Mat is { } t && MathF.Max(t.Emissive1.X, MathF.Max(t.Emissive1.Y, t.Emissive1.Z)) > 1e-5f);
+                if (emits == 0) emits = Lamps.Count > 0 || Meshes.Exists(Of) || Seen.Exists(Of) ? 1 : -1;
+                return emits > 0;
+            }
+        }
     }
     private long modelBytes;
 
@@ -401,6 +436,7 @@ internal sealed unsafe partial class LampBake
     private readonly ConcurrentQueue<(int Gen, string Path, ModelData? Md)> readDone = new();
     private readonly ConcurrentDictionary<string, MeshCast> materialCasts = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, MaskData?> masks = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, FineMask?> fineMasks = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, MatLook?> materialLooks = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, byte[]?> lookTextures = new(StringComparer.OrdinalIgnoreCase);
     private volatile bool readLooks;
@@ -418,7 +454,8 @@ internal sealed unsafe partial class LampBake
     private float writtenGlowScale = 1f;
     private bool writtenFollow = true;
     private readonly HashSet<string> queued = new(StringComparer.OrdinalIgnoreCase);
-    private Task? reader;
+    private readonly Task?[] readers = new Task?[6];
+    private bool Reading { get { foreach (var t in readers) if (t is { IsCompleted: false }) return true; return false; } }
     private volatile int gen;
     private volatile bool stopping;
     private int writeSlot;
@@ -462,32 +499,25 @@ internal sealed unsafe partial class LampBake
     private bool dataRefusedLogged;
     private string? gameDir;
     private readonly object overlayLock = new();
-    private readonly List<(Vector3 Pos, Kind Kind, bool Baked, int Override, Vector3 O0, Vector3 O1, int Origins, string Key)> overlay = new();
+    private readonly List<(Vector3 Pos, Kind Kind, bool Baked, int Override, Vector3 O0, Vector3 O1, int Origins, string Key, string GameKey)> overlay = new();
 
     /// <summary>Framework thread, every frame.</summary>
     public void Frame(bool inWorld, uint territory, Vector3 camera, Vector3 lookAt, IDataManager data, Func<string, int> overrideOf)
     {
         if ((!Active && !SortOnly) || !inWorld)
         {
+            ZoneOffCheck();
+            if (Active && Between && ZoneLoading(territory, data)) { ScanDrop(); Status = "Waiting for the world."; return; }
+            zoneRests = false;
             if (zone != uint.MaxValue && (!inWorld || territory != zone)) Forget();
             ScanDrop();
             Status = Active ? "Waiting for the world." : "Off.";
             if (!SortOnly && lampLess.Count > 0) lampLess = new HashSet<string>(StringComparer.Ordinal);
             return;
         }
+        zoneRests = false;
         if (territory != zone) { Forget(); zone = territory; }
-        var wantLooks = GlowOn || WorldTextures;
-        if (wantLooks != readLooks || WorldTextures != readTex)
-        {
-            var texChanged = WorldTextures != readTex;
-            readLooks = wantLooks;
-            readTex = WorldTextures;
-            var z = zone;
-            Forget(); zone = z;
-            if (!wantLooks || texChanged) { materialLooks.Clear(); lookTextures.Clear(); }
-            colourTextures.Clear(); texSlices.Clear();
-            if (texChanged) materialCasts.Clear();
-        }
+        ReadsAsWanted();
         if (writing != null && writing.IsCompleted)
         {
             var w = writing; writing = null;
@@ -522,9 +552,16 @@ internal sealed unsafe partial class LampBake
             }
         }
         if (!Scanning) TakeRead();
-        if (readTex && toRead.IsEmpty && (reader == null || reader.IsCompleted) && !colourTextures.IsEmpty) colourTextures.Clear();
+        ZoneAheadFeed();
+        if (readTex && toRead.IsEmpty && !Reading && !colourTextures.IsEmpty) colourTextures.Clear();
         StartReader(data);
-        if (Scanning) { ScanOn(); return; }
+        if (Scanning)
+        {
+            ScanOn();
+            ZoneFirstFile(camera);
+            return;
+        }
+        ZoneFrame(camera);
         var now = Environment.TickCount64;
         if (lastScan != 0 && now - lastScan < 1000) return;
         var sig = Signature();
@@ -548,18 +585,23 @@ internal sealed unsafe partial class LampBake
         h.Add(WorldDynamic);
         h.Add(WorldTextures);
         h.Add(ZoneActive);
+        h.Add(ZoneLampsOn);
         return h.ToHashCode();
     }
 
-    private void Forget()
+    private void Forget(bool rest = false)
     {
         Interlocked.Increment(ref gen);
         ScanDrop(); scansDone = 0; partMemos.Clear(); lightKeys.Clear();
         while (toRead.TryDequeue(out _)) { }
-        models.Clear(); queued.Clear(); modelBytes = 0;
-        if (readTex) { materialLooks.Clear(); colourTextures.Clear(); texSlices.Clear(); }
-        PruneCaches();
-        lastPos.Clear(); moving.Clear(); closedKeys.Clear();
+        queued.Clear();
+        if (!rest)
+        {
+            models.Clear(); modelBytes = 0;
+            if (readTex) { materialLooks.Clear(); colourTextures.Clear(); texSlices.Clear(); }
+            PruneCaches();
+        }
+        lastPos.Clear(); moving.Clear(); closedKeys.Clear(); dragged.Clear();
         partPoses.Clear(); glowAround = new List<LightRec>(); glowSeenKeys = new HashSet<string>(StringComparer.Ordinal);
         partSpheres.Clear();
         glowPeak.Clear(); writtenGlowLum.Clear();
@@ -570,12 +612,28 @@ internal sealed unsafe partial class LampBake
         Array.Clear(dynFiles);
         terrainTried = false; terrainPlates.Clear(); terrainHalf = 0f; TerrainPlates = TerrainNear = TerrainRead = 0; TerrainOff = 0f; TerrainStatus = "";
         lampLess = new HashSet<string>(StringComparer.Ordinal);
-        zone = uint.MaxValue; lastScan = 0; steady = false;
+        if (!rest) zone = uint.MaxValue;
+        lastScan = 0; steady = false;
         Published = false; PublishedInData = false;
         WorldInFile = false; writtenWorld = false; writtenShapes = false;
         ClosedIn = 0; GlowClosedIn = 0; GlowInFile = 0;
         slowLogged = false;
         lock (overlayLock) overlay.Clear();
+        if (rest) ZoneRest(); else ZoneForget();
+    }
+
+    private void ReadsAsWanted()
+    {
+        var wantLooks = GlowOn || WorldTextures;
+        if (wantLooks == readLooks && WorldTextures == readTex) return;
+        var texChanged = WorldTextures != readTex;
+        readLooks = wantLooks;
+        readTex = WorldTextures;
+        var z = zone;
+        Forget(); zone = z;
+        if (!wantLooks || texChanged) { materialLooks.Clear(); lookTextures.Clear(); }
+        colourTextures.Clear(); texSlices.Clear();
+        if (texChanged) materialCasts.Clear();
     }
 
     internal static string TerrainFolder(string? gamePath, string? sheetBg)
@@ -657,8 +715,10 @@ internal sealed unsafe partial class LampBake
         var lights = new List<LightRec>(LightsNear + 16);
         var scanReach = Reach + KeepExtra;
         var lightReach = SortOnly ? MathF.Max(scanReach, SortReach) : scanReach;
-        const bool zoneLampsWalk = false;
+        var zoneLampsWalk = ZoneActive && ZoneLampsOn;
+        if (zoneLampsWalk) ZoneLightsBegin();
         for (ulong at = 0; !ScanLights(ref at, lights, Near, scanReach, lightReach, On, MaxRange, zoneLampsWalk, overrideOf);) yield return true;
+        if (zoneLampsWalk) ZoneLightsEnd();
         yield return true;
         var parts = new List<PartRec>(this.parts.Count + 16);
         var cone = GlowOn ? ViewCone.From(camera, lookAt, ViewFov, ViewAspect) : null;
@@ -668,11 +728,16 @@ internal sealed unsafe partial class LampBake
         {
             Camera = camera, LookAt = lookAt, Player = player, GlowOn = GlowOn, WorldRound = WorldRound, WorldReach = WorldReachEff, GlowReach = glowReach,
             Cone = cone, ConeLength = glowReach / ConeShare, Now = Environment.TickCount64, Lights = scanLightCells.Fill(lights, camera),
+            ZoneWalk = ZoneActive,
         };
         yield return true;
         if (GlowOn && glowAround.Count > 0) { walk.Glows = scanGlowCells.Fill(glowAround, camera); yield return true; }
+        if (walk.ZoneWalk) ZoneWalkBegin();
         while (!ScanParts(walk, parts)) yield return true;
         yield return true;
+        if (walk.ZoneWalk && walk.Walked > 0) { ZoneSceneWalk(); yield return true; }
+        else zoneLayoutGfx.Clear();
+        if (walk.ZoneWalk && (walk.Walked > 0 || zoneParts.Count == 0)) { ZoneWalkEnd(camera, walk.Walked, walk.NoGfx, walk.Hidden); yield return true; }
         var terrainNear = 0;
         if ((TerrainOn || WorldRound) && terrainPlates.Count > 0)
         {
@@ -768,8 +833,11 @@ internal sealed unsafe partial class LampBake
         {
             if ((li & 7) == 7) yield return true;
             var l = lights[li];
-            var ready = missing == 0 || (!unread.Near(l.Pos, l.NearR + LampSearch) && !PlateUnreadNear(l.Pos, l.NearR + LampSearch));
-            if (!ready) { l.Kind = Kind.None; l.Wanted = false; waiting++; if (lampLess.Contains(l.Key)) lampLessNow.Add(l.Key); continue; }
+            var stands = l.Pos;
+            if (l.Moved) l.Pos = l.GamePos;
+            var ready = missing == 0 || (!unread.Near(stands, l.NearR + LampSearch)
+                && !PlateUnreadNear(stands, l.NearR + LampSearch));
+            if (!ready) { l.Pos = stands; l.Kind = Kind.None; l.Wanted = false; waiting++; if (lampLess.Contains(l.GameKey)) lampLessNow.Add(l.GameKey); continue; }
             mine.Clear();
             var lc = Cell(l.Pos);
             for (var cx = lc.Item1 - fixAround; cx <= lc.Item1 + fixAround; cx++)
@@ -781,8 +849,14 @@ internal sealed unsafe partial class LampBake
             if (l.Kind == Kind.AtLamp && Vector3.DistanceSquared(l.O0, l.Pos) > 0.0025f) glowed++;
             if (l.Kind == Kind.NoLamp && !moving.Contains(l.Ptr) && l.Shape >= 2 && l.Shape <= 5)
             {
-                if (keepByGlow && (byGlowKeys.Contains(l.Key) || (ByGlow(l.Pos, glowAround, ByGlowDist, glowAt) && byGlowKeys.Add(l.Key)))) keptByGlow++;
-                else lampLessNow.Add(l.Key);
+                if (keepByGlow && (byGlowKeys.Contains(l.GameKey) || (ByGlow(l.Pos, glowAround, ByGlowDist, glowAt) && byGlowKeys.Add(l.GameKey)))) keptByGlow++;
+                else lampLessNow.Add(l.GameKey);
+            }
+            if (l.Moved)
+            {
+                l.LampAt.Clear();
+                l.LampAt.Add(l.O0); if (l.Origins > 1) l.LampAt.Add(l.O1);
+                l.Pos = stands; l.O0 = stands; l.Origins = 1; l.Fix0.Clear(); l.Fix1.Clear(); l.Clear = 0.15f;
             }
             var eligible = l.Visible && l.Intensity > 0f && (l.Shape == (int)LightShape.PointLight || l.Shape == (int)LightShape.SpotLight)
                            && l.Range >= 0.5f && l.Range <= MaxRange && !moving.Contains(l.Ptr);
@@ -800,6 +874,7 @@ internal sealed unsafe partial class LampBake
             if (On && wanted && (d <= Reach + l.Range || keep)) cands.Add((l, current.Contains(l.Key) ? d - KeepExtra : d));
         }
         yield return true;
+        if (ZoneActive) ZoneFixturesFrom(parts, lights);
         var version = AddonMinor >= GlowAddonMinor ? 3u : AddonMinor >= CutAddonMinor ? 2u : 1u;
         var dyn = version == 3u && WorldRound && WorldDynamic;
         if (dyn) version = 4u;
@@ -830,6 +905,7 @@ internal sealed unsafe partial class LampBake
                 foreach (var l in lights)
                     if (l.Visible && l.GameIntensity > 0f && l.Kind is Kind.AtLamp or Kind.BesideLamp or Kind.Between)
                     {
+                        if (l.Moved) { lit.AddRange(l.LampAt); continue; }
                         lit.Add(l.O0);
                         if (l.Origins > 1) lit.Add(l.O1);
                     }
@@ -885,7 +961,7 @@ internal sealed unsafe partial class LampBake
         lock (overlayLock)
         {
             overlay.Clear();
-            foreach (var l in lights) overlay.Add((l.Pos, l.Kind, l.Wanted && !closedKeys.ContainsKey(l.Key), l.Override, l.O0, l.O1, l.Origins, l.Key));
+            foreach (var l in lights) overlay.Add((l.Pos, l.Kind, l.Wanted && !closedKeys.ContainsKey(l.Key), l.Override, l.O0, l.O1, l.Origins, l.Key, l.GameKey));
         }
         var reading0 = missing > 0 ? $" Reading the models around you: {ModelsLoaded} of {ModelsWanted}; {waiting} light(s) waiting for theirs." : "";
         if (!Active)
@@ -1227,13 +1303,15 @@ internal sealed unsafe partial class LampBake
     internal static Matrix4x4 WorldLive(PartRec p) =>
         Matrix4x4.CreateScale(p.LiveScale) * Matrix4x4.CreateFromQuaternion(p.LiveRot) * Matrix4x4.CreateTranslation(p.LivePos);
 
-    internal static List<int> SelectDynamic(List<PartRec> parts, Dictionary<string, ModelData?> models, Vector3 at, float reach, int max)
+    internal static List<int> SelectDynamic(List<PartRec> parts, Dictionary<string, ModelData?> models, Vector3 at, float reach, int max,
+                                            bool seen = false)
     {
         var found = new List<(int I, float D)>();
         for (var i = 0; i < parts.Count; i++)
         {
             var p = parts[i];
-            if (!p.Moving || p.Terrain || p.LayoutKey == 0 || p.Radius <= 0f || !models.TryGetValue(p.Path, out var md) || md == null || md.Meshes.Count == 0) continue;
+            if (!p.Moving || p.Terrain || p.LayoutKey == 0 || p.Radius <= 0f || !models.TryGetValue(p.Path, out var md) || md == null) continue;
+            if (md.Meshes.Count == 0 && !(seen && md.Seen.Count > 0)) continue;
             var d = Vector3.Distance(p.Center, at);
             if (d < reach + p.Radius) found.Add((i, d));
         }
@@ -1374,31 +1452,52 @@ internal sealed unsafe partial class LampBake
             queued.Remove(r.Path);
             models[r.Path] = r.Md;
             if (r.Md == null) ModelsFailed++; else { ModelsLoaded++; modelBytes += r.Md.Bytes; }
+            ZoneReadModels++; zoneReadNews = true;
         }
     }
 
     private void StartReader(IDataManager data)
     {
-        if (stopping || toRead.IsEmpty || (reader != null && !reader.IsCompleted)) return;
-        reader = Task.Run(() =>
+        if (toRead.IsEmpty) ZoneReadTick();
+        if (stopping || toRead.IsEmpty) return;
+        var most = 1;
+        if (ZoneOn) most = Math.Clamp(Environment.ProcessorCount / 4, 2, readers.Length);
+        var many = most > 1;
+        var busy = 0;
+        foreach (var t in readers) if (t is { IsCompleted: false }) busy++;
+        for (var i = 0; i < readers.Length && busy < most && busy < toRead.Count + 1; i++)
         {
-            while (!stopping && toRead.TryDequeue(out var item))
+            if (readers[i] is { IsCompleted: false }) continue;
+            busy++;
+            readers[i] = Task.Run(() =>
             {
-                if (item.Gen != gen) continue;
-                ModelData? md = null;
-                try { md = Read(data, item.Path); }
-                catch (Exception ex) { Plugin.Log.Debug($"Lightwarden: the lamp bake couldn't read {item.Path}: {ex.Message}"); md = null; }
-                readDone.Enqueue((item.Gen, item.Path, md));
-            }
-        });
+                var me = Thread.CurrentThread; var was = me.Priority;
+                try
+                {
+                    if (many) me.Priority = ThreadPriority.BelowNormal;
+                    while (!stopping && toRead.TryDequeue(out var item))
+                    {
+                        if (item.Gen != gen) continue;
+                        ModelData? md = null;
+                        try { md = Read(data, item.Path); }
+                        catch (Exception ex) { Plugin.Log.Debug($"Lightwarden: the lamp bake couldn't read {item.Path}: {ex.Message}"); md = null; }
+                        readDone.Enqueue((item.Gen, item.Path, md));
+                    }
+                }
+                finally { if (many) me.Priority = was; }
+            });
+        }
+        ZoneReadWorkers = Math.Max(ZoneReadWorkers, busy);
+        ZoneReadTick();
     }
 
     /// <summary>Unloading: the worker and a write under way finished (a few seconds at most).</summary>
     public void Stop()
     {
         stopping = true;
-        try { reader?.Wait(3000); } catch { }
+        try { Task.WaitAll(readers.OfType<Task>().ToArray(), 3000); } catch { }
         try { writing?.Wait(3000); } catch { }
+        try { zoneWriting?.Wait(3000); } catch { }
     }
 
     private ModelData? Read(IDataManager data, string path)
@@ -1425,7 +1524,7 @@ internal sealed unsafe partial class LampBake
             if (mesh == null || mesh.Vertices == null || mesh.Indices == null || mesh.Indices.Length < 3) continue;
             var skip = false;
             var glowOk = true;
-            bool isGround = false, isStandIn = false;
+            bool isGround = false, isStandIn = false, isGlass = false, isMist = false;
             if (mesh.Types != null)
                 foreach (var t in mesh.Types)
                 {
@@ -1433,6 +1532,8 @@ internal sealed unsafe partial class LampBake
                     if (t is Mesh.MeshType.Shadow or Mesh.MeshType.TerrainShadow) isStandIn = true;
                     if (t is Mesh.MeshType.Water or Mesh.MeshType.VerticalFog or Mesh.MeshType.LightShaft or Mesh.MeshType.Glass) skip = true;
                     if (t is Mesh.MeshType.Water or Mesh.MeshType.VerticalFog or Mesh.MeshType.LightShaft or Mesh.MeshType.Shadow) glowOk = false;
+                    if (t is Mesh.MeshType.Glass) isGlass = true;
+                    if (t is Mesh.MeshType.Water or Mesh.MeshType.VerticalFog or Mesh.MeshType.LightShaft) isMist = true;
                 }
             if (glowOk && GlowingMaterial(mesh.Material)) AddGlows(md, mesh);
             var lk = look?.Invoke(mesh.Material);
@@ -1444,8 +1545,17 @@ internal sealed unsafe partial class LampBake
                 var win = WindowName(mat);
                 for (var li = before; li < md.Lamps.Count; li++) { md.Lamps[li].Material = mat; md.Lamps[li].Window = win; }
             }
+            if (skip && isGlass && !isMist && sway && !PlateLeavesOut(plateHasGround, isGround, isStandIn)) AddSeen(md, mdl, mesh, lk, cast(mesh.Material));
+            if (sway && !isStandIn && cast(mesh.Material).Water is { } water) { AddWater(md, mesh, water); continue; }
             if (skip || PlateLeavesOut(plateHasGround, isGround, isStandIn)) continue;
             var how = cast(mesh.Material);
+            var fine = sway ? how.FineAt?.Invoke(UvMetres(mesh, how.UvScale)) : null;
+            if (fine != null && how.Kind != CastKind.CutOut)
+            {
+                if (fine.Set > 0 && fine.Set < fine.W * fine.H) how = how with { Kind = CastKind.CutOut };
+                else fine = null;
+            }
+            if (how.Kind == CastKind.None && sway && !isMist && !isStandIn && how.SeenAt != null) AddSeen(md, mdl, mesh, lk, how);
             if (how.Kind == CastKind.None) continue;
             var nv = mesh.Vertices.Length;
             float[]? uv = null;
@@ -1478,11 +1588,21 @@ internal sealed unsafe partial class LampBake
                 Sway = sway ? SwayOf(mdl, mesh.MeshIndex, nv) : null,
             });
             var made = md.Meshes[^1];
+            if (sway && uv == null && tuv == null && lk != null) made.Threshold = FlatGlow(lk);
+            if (sway && isStandIn && !isGround) made.Kind = 1;
             if (made.Sway != null) { md.Sways = true; md.Bytes += made.Sway.Length * 4L; }
+            if (uv != null && fine != null) { made.Fine = fine; md.Bytes += fine.Bits.Length * 4L; }
+            if (tuv != null && lk?.Mat is { } whole)
+            {
+                made.Normals = NormalsOf(mesh.Vertices);
+                if (uv == null && (whole.Layers != 0 || whole.Adds)) made.Layer = LayerOf(mdl, mesh.MeshIndex, whole, nv);
+                md.Bytes += ((made.Normals?.Length ?? 0) + (made.Layer?.Length ?? 0)) * 4L;
+            }
             md.Bytes += pos.Length * 4L + idx.Length * 4L + (uv?.Length ?? 0) * 4L + (tuv != null && !ReferenceEquals(tuv, uv) ? tuv.Length * 4L : 0L);
             if (uv != null && maskSeen.Add(how.Mask!)) md.Bytes += how.Mask!.A.Length;
         }
         if (md.Lamps.Count > 1) MergeGlowLamps(md.Lamps);
+        if (md.Seen.Count > 0) SeenBounds(md, min, max);
         if (md.Meshes.Count == 0)
         {
             if (md.Lamps.Count == 0) { md.Center = Vector3.Zero; md.Radius = 0f; return md; }
@@ -1495,6 +1615,149 @@ internal sealed unsafe partial class LampBake
         md.Center = (min + max) * 0.5f;
         md.Radius = Vector3.Distance(max, md.Center);
         return md;
+    }
+
+    private static void AddSeen(ModelData md, MdlFile mdl, Mesh mesh, MatLook? lk, MeshCast how)
+    {
+        var there = lk is { Glows: true } ? 1f : how.SeenAt?.Invoke() ?? 1f;
+        var part = (int)MathF.Round(Math.Clamp(float.IsFinite(there) ? there : 1f, 0f, 1f) * 15f);
+        if (part <= 0 || mesh.Vertices == null || mesh.Indices == null) return;
+        var nv = mesh.Vertices.Length;
+        var pos = new float[nv * 3];
+        for (var v = 0; v < nv; v++)
+        {
+            var p = mesh.Vertices[v].Position ?? Vector4.Zero;
+            if (!float.IsFinite(p.X + p.Y + p.Z)) return;
+            pos[v * 3] = p.X; pos[v * 3 + 1] = p.Y; pos[v * 3 + 2] = p.Z;
+        }
+        var idx = new uint[mesh.Indices.Length - mesh.Indices.Length % 3];
+        for (var k = 0; k < idx.Length; k++) { var i = mesh.Indices[k]; idx[k] = i < nv ? i : 0u; }
+        var tuv = lk?.Tex != null ? ScaledUvs(mesh.Vertices, lk.ColorUv) : null;
+        var made = new MeshData
+        {
+            Pos = pos, Idx = idx, Albedo = lk != null ? MeshAlbedo(mesh, lk) : new Vector3(GlowAlbedoDefault), Emits = lk != null && lk.Glows,
+            Look = tuv != null ? lk : null, TexUv = tuv, Kind = 2, There = part,
+        };
+        if (tuv != null && lk?.Mat is { } whole)
+        {
+            made.Normals = NormalsOf(mesh.Vertices);
+            if (whole.Layers != 0 || whole.Adds) made.Layer = LayerOf(mdl, mesh.MeshIndex, whole, nv);
+        }
+        md.Seen.Add(made); md.SeenDry = true;
+        md.Bytes += (pos.Length + idx.Length + (tuv?.Length ?? 0) + (made.Normals?.Length ?? 0) + (made.Layer?.Length ?? 0)) * 4L;
+    }
+    private static void AddWater(ModelData md, Mesh mesh, WaterLook how)
+    {
+        if (mesh.Vertices == null || mesh.Indices == null) return;
+        var nv = mesh.Vertices.Length;
+        var pos = new float[nv * 3];
+        for (var v = 0; v < nv; v++)
+        {
+            var p = mesh.Vertices[v].Position ?? Vector4.Zero;
+            if (!float.IsFinite(p.X + p.Y + p.Z)) return;
+            pos[v * 3] = p.X; pos[v * 3 + 1] = p.Y; pos[v * 3 + 2] = p.Z;
+        }
+        var idx = new uint[mesh.Indices.Length - mesh.Indices.Length % 3];
+        for (var k = 0; k < idx.Length; k++) { var i = mesh.Indices[k]; idx[k] = i < nv ? i : 0u; }
+        static uint B(float x) => (uint)MathF.Round(Math.Clamp(x, 0f, 1f) * 255f);
+        md.Seen.Add(new MeshData
+        {
+            Pos = pos, Idx = idx, Albedo = how.Own, Threshold = how.PerMetre, Kind = 3,
+            There = (int)MathF.Round(Math.Clamp(how.Cover * 2f, 1f, 15f)), Tint = B(how.Tint.X) | B(how.Tint.Y) << 8 | B(how.Tint.Z) << 16,
+        });
+        md.Bytes += (pos.Length + idx.Length) * 4L;
+    }
+
+    internal sealed record ConstantTable((uint Id, int At, int Size)[] Rows, float[]? Defaults)
+    {
+        public float? Of(MtrlFile mf, int at)
+        {
+            foreach (var (id, a, n) in Rows)
+            {
+                if (at < a || at >= a + n) continue;
+                if (ConstantOf(mf, id) is { } v && (at - a) / 4 < v.Length) return v[(at - a) / 4];
+                return Defaults != null && at / 4 < Defaults.Length ? Defaults[at / 4] : null;
+            }
+            return null;
+        }
+        public static ConstantTable? Read(byte[] b)
+        {
+            if (b.Length < 0x60 || BitConverter.ToUInt32(b, 0) != 0x6B506853u) return null;
+            int blobs = (int)Math.Min(BitConverter.ToUInt32(b, 0x10), (uint)b.Length), size = (int)Math.Min(BitConverter.ToUInt32(b, 0x20), 65536u);
+            int count = BitConverter.ToUInt16(b, 0x24); var has = BitConverter.ToUInt16(b, 0x26) != 0;
+            if (count < 4 || count > 1024 || size < 16 || size > 8192) return null;
+            var used = new bool[size / 4 + 1];
+            for (var p = 0x40; p + count * 8 <= blobs; p += 4)
+            {
+                Array.Clear(used);
+                var ok = true; var sum = 0;
+                for (var i = 0; i < count && ok; i++)
+                {
+                    int at = BitConverter.ToUInt16(b, p + i * 8 + 4), n = BitConverter.ToUInt16(b, p + i * 8 + 6);
+                    ok = BitConverter.ToUInt32(b, p + i * 8) != 0u && n is > 0 and <= 256 && (at & 3) == 0 && (n & 3) == 0 && at + n <= size;
+                    for (var k = at / 4; ok && k < (at + n) / 4; k++) { ok = !used[k]; used[k] = true; }
+                    sum += n;
+                }
+                if (!ok || sum * 2 < size) continue;
+                var rows = new (uint, int, int)[count];
+                for (var i = 0; i < count; i++)
+                    rows[i] = (BitConverter.ToUInt32(b, p + i * 8), BitConverter.ToUInt16(b, p + i * 8 + 4), BitConverter.ToUInt16(b, p + i * 8 + 6));
+                float[]? def = null;
+                var d = p + count * 8;
+                if (has && d + size <= blobs)
+                {
+                    def = new float[size / 4];
+                    for (var k = 0; k < def.Length; k++) { def[k] = BitConverter.ToSingle(b, d + k * 4); if (!float.IsFinite(def[k])) { def = null; break; } }
+                }
+                return new ConstantTable(rows, def);
+            }
+            return null;
+        }
+    }
+    private readonly ConcurrentDictionary<string, ConstantTable?> waterTables = new(StringComparer.OrdinalIgnoreCase);
+    internal const uint GWaterDeepColor = 0xD315E728u, GRefractionColor = 0xBA163700u, GTransparencyDistance = 0x1624F841u, GSoftEdge = 0x2A57C3CCu;
+    /// <summary>How the water's colours were found.</summary>
+    public int WaterBy;
+    private WaterLook WaterOf(IDataManager data, MtrlFile mf, string shpk)
+    {
+        var table = waterTables.GetOrAdd(shpk, k =>
+        {
+            try { return data.GetFile("shader/sm5/shpk/" + k)?.Data is { } b ? ConstantTable.Read(b) : null; } catch { return null; }
+        });
+        WaterBy = table != null ? 1 : 2;
+        return WaterOf(mf, table, shpk.StartsWith("river", StringComparison.OrdinalIgnoreCase));
+    }
+    internal static WaterLook WaterOf(MtrlFile mf, ConstantTable? table, bool river)
+    {
+        float One(int at, uint name, int part, float def)
+        {
+            var v = table != null ? table.Of(mf, at + part * 4) : ConstantOf(mf, name) is { } c && part < c.Length ? c[part] : null;
+            return v is { } x && float.IsFinite(x) ? x : def;
+        }
+        Vector3 Three(int at, uint name, Vector3 def) => new(One(at, name, 0, def.X), One(at, name, 1, def.Y), One(at, name, 2, def.Z));
+        return new WaterLook(Vector3.Clamp(Three(river ? 48 : 112, GWaterDeepColor, new Vector3(0.02f, 0.06f, 0.07f)), Vector3.Zero, Vector3.One),
+                             Vector3.Clamp(Three(river ? 64 : 128, GRefractionColor, new Vector3(0.85f, 0.95f, 1f)), Vector3.Zero, Vector3.One),
+                             Math.Clamp(One(river ? 92 : 156, GTransparencyDistance, 0, 0.2f), 0f, 100f),
+                             Math.Clamp(One(river ? 136 : 244, GSoftEdge, 0, 1f), 0f, 100f));
+    }
+    private static void SeenBounds(ModelData md, Vector3 min, Vector3 max)
+    {
+        foreach (var m in md.Seen)
+            for (var v = 0; v + 2 < m.Pos.Length; v += 3)
+            {
+                var q = new Vector3(m.Pos[v], m.Pos[v + 1], m.Pos[v + 2]);
+                min = Vector3.Min(min, q); max = Vector3.Max(max, q);
+            }
+        md.AllCenter = (min + max) * 0.5f;
+        md.AllRadius = Vector3.Distance(max, md.AllCenter);
+    }
+    private float MeanAlpha(IDataManager data, string path, bool dx11)
+    {
+        var m = MaskFor(data, path, dx11);
+        if (m == null || m.A.Length == 0) return 1f;
+        long sum = 0;
+        foreach (var a in m.A) sum += a;
+        return sum / (255f * m.A.Length);
     }
 
     internal static uint[]? SwayOf(MdlFile mdl, int mesh, int nv)
@@ -1692,8 +1955,25 @@ internal sealed unsafe partial class LampBake
                             if (s.SamplerId != SamplerColorMap0 || s.TextureIndex >= mf.TextureOffsets.Length) continue;
                             var mask = MaskFor(data, TexturePath(mf, s.TextureIndex), (mf.TextureOffsets[s.TextureIndex].Flags & 0x8000) != 0);
                             how = CutCast(rule, mask, s.Flags & 15u);
+                            if (tex0 && mask != null)
+                            {
+                                var texPath = TexturePath(mf, s.TextureIndex);
+                                var dx11 = (mf.TextureOffsets[s.TextureIndex].Flags & 0x8000) != 0;
+                                how = new MeshCast(how.Kind, mask, rule.Threshold, rule.UvScale, s.Flags & 15u)
+                                    { FineAt = metres => FineFor(data, texPath, dx11, rule.Threshold, metres) };
+                            }
                             break;
                         }
+                }
+                if (tex0 && FileName(shpk) is "water.shpk" or "river.shpk") how = how with { Water = WaterOf(data, mf, FileName(shpk)) };
+                if (tex0 && (rule.Kind != CastKind.None || shpk.EndsWith("bguvscroll.shpk", StringComparison.OrdinalIgnoreCase)))
+                {
+                    var alphaPath = ""; var alphaDx11 = false;
+                    if (mf.Samplers != null && mf.TextureOffsets != null)
+                        foreach (var s in mf.Samplers)
+                            if (s.SamplerId == SamplerColorMap0 && s.TextureIndex < mf.TextureOffsets.Length)
+                            { alphaPath = TexturePath(mf, s.TextureIndex); alphaDx11 = (mf.TextureOffsets[s.TextureIndex].Flags & 0x8000) != 0; break; }
+                    how = how with { SeenAt = () => alphaPath.Length == 0 ? 1f : MeanAlpha(data, alphaPath, alphaDx11) };
                 }
             }
         }
@@ -1766,12 +2046,140 @@ internal sealed unsafe partial class LampBake
                     var hs = texSlices.GetOrAdd(tp + "|" + (gp ?? "") + "|" + (np ?? ""),
                                                 _ => new Lazy<HitSliceRec>(() => HitSlice(data, tp, texDx11, gp, glowDx11, np, normDx11))).Value;
                     if (hs.Bytes != null) { look.Tex = hs.Bytes; look.TexMask = hs.Mask; look.TexNormal = hs.Normal; }
+                    if (hs.Bytes != null) look.Mat = RtMatOf(mf);
                 }
             }
         }
         catch (Exception ex) { Plugin.Log.Debug($"Lightwarden: the lamps' glow couldn't read {path}: {ex.Message}"); look = null; }
         if (gen0 == gen && tex0 == readTex) materialLooks[path] = look;
         return look;
+    }
+
+    internal static float FlatGlow(MatLook lk)
+    {
+        if (!lk.Glows || lk.Color is not { Length: >= 4 } c) return 0f;
+        double r = 0, g = 0, b = 0;
+        var n = c.Length / 4;
+        for (var k = 0; k < n; k++)
+        {
+            double x = c[k * 4 + 2] / 255.0, y = c[k * 4 + 1] / 255.0, z = c[k * 4] / 255.0;
+            r += x * x; g += y * y; b += z * z;
+        }
+        var mask = 1.0;
+        if (lk.Glow is { Length: > 0 } m) { mask = 0; foreach (var v in m) mask += v / 255.0; mask /= m.Length; }
+        var L = lk.Emissive * new Vector3((float)(r * mask / n), (float)(g * mask / n), (float)(b * mask / n));
+        var most = MathF.Max(L.X, MathF.Max(L.Y, L.Z));
+        if (!(most > 1e-5f) || !float.IsFinite(most)) return 0f;
+        var e = Math.Clamp((int)MathF.Ceiling(MathF.Log2(most)), -20, 16);
+        if (most > MathF.ScaleB(1f, e) && e < 16) e++;
+        uint Bits(float v, float all) => (uint)Math.Clamp((int)MathF.Round(v / MathF.ScaleB(1f, e) * all), 0, (int)all);
+        return BitConverter.UInt32BitsToSingle(0x80000000u | (uint)(e + 127) << 23 | Bits(L.X, 255f) << 15 | Bits(L.Y, 255f) << 7 | Bits(L.Z, 127f));
+    }
+
+    internal static RtMat RtMatOf(MtrlFile mf)
+    {
+        float[] V4(uint id, float def)
+        {
+            var o = new[] { def, def, def, def };
+            if (ConstantOf(mf, id) is { } v) for (var i = 0; i < Math.Min(v.Length, 4); i++) if (float.IsFinite(v[i])) o[i] = v[i];
+            return o;
+        }
+        Vector3 V3(uint id, float def) { var v = V4(id, def); return new Vector3(v[0], v[1], v[2]); }
+        static Vector2 Ratio(float ox, float oy, float cx, float cy) => new(MathF.Abs(cx) > 1e-6f ? ox / cx : 0f, MathF.Abs(cy) > 1e-6f ? oy / cy : 0f);
+        var m = new RtMat();
+        uint layers = 0u, corners = 0u;
+        if (mf.ShaderKeys != null)
+            foreach (var k in mf.ShaderKeys)
+            {
+                if (k.Category == LayersKey) layers = k.Value;
+                if (k.Category == CornerColourKey) corners = k.Value;
+            }
+        if (mf.Samplers != null && mf.TextureOffsets != null)
+            foreach (var s in mf.Samplers)
+            {
+                var i = s.SamplerId switch
+                {
+                    SamplerColorMap0 => 0, SamplerNormalMap0 => 1, SamplerSpecularMap0 => 2, SamplerColorMap1 => 3, SamplerNormalMap1 => 4,
+                    SamplerSpecularMap1 => 5, _ => -1,
+                };
+                if (i < 0 || m.Tex[i] != null || s.TextureIndex >= mf.TextureOffsets.Length) continue;
+                var path = TexturePath(mf, s.TextureIndex);
+                if (string.IsNullOrEmpty(path)) continue;
+                m.Tex[i] = new TexRef(path, (mf.TextureOffsets[s.TextureIndex].Flags & 0x8000) != 0);
+                m.Modes |= (s.Flags & 15u) << (4 * i);
+            }
+        float[] n = V4(GNormalUVScale, 1f), c = V4(GColorUVScale, 1f), p = V4(GSpecularUVScale, 1f), b = V4(GLayerBlend, 0f);
+        m.NormalUv = Ratio(1f, 1f, c[0], c[1]); m.SpecUv = Ratio(p[0], p[1], c[0], c[1]);
+        m.NormalUv1 = Ratio(1f, 1f, c[2], c[3]); m.SpecUv1 = Ratio(p[2], p[3], c[2], c[3]);
+        m.ColorUv1 = new Vector2(n[2] * c[2], n[3] * c[3]);
+        m.Spec = V3(GSpecularColor, 1f); m.Spec1 = V3(GMultiSpecularColor, 1f);
+        m.Diffuse1 = V3(GMultiDiffuseColor, 1f); m.Emissive1 = V3(GMultiEmissiveColor, 0f);
+        m.Bump = V4(GNormalScale, 1f)[0]; m.Bump1 = V4(GMultiNormalScale, 1f)[0];
+        m.Blend = new Vector3(b[0], b[1], b[3]);
+        m.Layers = m.Tex[3] == null ? 0 : layers == LayersByAlpha ? 1 : layers == LayersByHeight ? 2 : 0;
+        m.Adds = corners == CornerColourAdds;
+        return m;
+    }
+
+    internal static uint[]? NormalsOf(Vertex[] v)
+    {
+        if (v.Length == 0 || v[0].Normal == null) return null;
+        var o = new uint[v.Length];
+        for (var i = 0; i < v.Length; i++)
+        {
+            if (v[i].Normal is not { } n) continue;
+            var l = MathF.Abs(n.X) + MathF.Abs(n.Y) + MathF.Abs(n.Z);
+            if (!(l > 1e-6f) || !float.IsFinite(l)) continue;
+            float x = n.X / l, y = n.Y / l;
+            if (n.Z < 0f) (x, y) = ((1f - MathF.Abs(y)) * (x >= 0f ? 1f : -1f), (1f - MathF.Abs(x)) * (y >= 0f ? 1f : -1f));
+            var a = (uint)MathF.Round(Math.Clamp(x * 0.5f + 0.5f, 0f, 1f) * 65535f);
+            var b = (uint)MathF.Round(Math.Clamp(y * 0.5f + 0.5f, 0f, 1f) * 65535f);
+            o[i] = Math.Max(a | b << 16, 1u);
+        }
+        return o;
+    }
+
+    internal static uint[]? LayerOf(MdlFile mdl, int mesh, RtMat mat, int nv)
+    {
+        if (nv <= 0 || mesh < 0 || mesh >= mdl.Meshes.Length || mesh >= mdl.VertexDeclarations.Length) return null;
+        int us = -1, uo = 0, ut = 0, cs = -1, co = 0;
+        foreach (var e in mdl.VertexDeclarations[mesh].VertexElements)
+        {
+            if (e.Stream == 255) break;
+            if (e.Usage == 7 && e.UsageIndex == 0 && e.Type == 8) { cs = e.Stream; co = e.Offset; }
+            if (e.Usage == 4 && e.UsageIndex == 0 && e.Type is 3 or 14) { us = e.Stream; ut = e.Type; uo = e.Offset + (e.Type == 3 ? 8 : 4); }
+            if (e.Usage == 4 && e.UsageIndex == 1 && e.Type is 1 or 3 or 13 or 14) { us = e.Stream; ut = e.Type; uo = e.Offset; }
+        }
+        if (cs is < 0 or > 2 || (mat.Layers != 0 && us is < 0 or > 2)) return null;
+        var m = mdl.Meshes[mesh];
+        var d = mdl.Data;
+        if (nv > m.VertexCount) return null;
+        bool Fits(int stream, int off, int size, out long at, out int stride)
+        {
+            at = (long)mdl.FileHeader.VertexOffset[0] + m.VertexBufferOffset[stream] + off;
+            stride = m.VertexBufferStride[stream];
+            return stride >= size && at >= 0 && at + (long)stride * (nv - 1) + size <= d.Length;
+        }
+        if (!Fits(cs, co, 4, out var ca, out var cst)) return null;
+        long ua = 0; var ust = 0;
+        var half = ut is 13 or 14;
+        if (mat.Layers != 0 && !Fits(us, uo, half ? 4 : 8, out ua, out ust)) return null;
+        var o = new uint[nv * 3];
+        for (var v = 0; v < nv; v++)
+        {
+            float x = 0f, y = 0f;
+            if (mat.Layers != 0)
+            {
+                var at = (int)(ua + (long)ust * v);
+                x = half ? (float)BitConverter.ToHalf(d, at) : BitConverter.ToSingle(d, at);
+                y = half ? (float)BitConverter.ToHalf(d, at + 2) : BitConverter.ToSingle(d, at + 4);
+                x *= mat.ColorUv1.X; y *= mat.ColorUv1.Y;
+                if (!float.IsFinite(x) || !float.IsFinite(y)) return null;
+            }
+            o[v * 3] = BitConverter.SingleToUInt32Bits(x); o[v * 3 + 1] = BitConverter.SingleToUInt32Bits(y);
+            o[v * 3 + 2] = BitConverter.ToUInt32(d, (int)(ca + (long)cst * v));
+        }
+        return o;
     }
 
     private byte[]? ColourTexture(IDataManager data, string path, bool dx11)
@@ -2274,7 +2682,7 @@ internal sealed unsafe partial class LampBake
 
     internal static Vector3 HeldPower(Dictionary<(nint Part, int Piece), GlowHold> peaks, PartRec p, int piece, GlowLamp g, long now)
     {
-        var pw = InstancePower(g, p.Tint);
+        var pw = InstancePower(g, p.Tint, p.Lit);
         var k = (p.Ptr, piece);
         peaks.TryGetValue(k, out var h);
         var held = HoldPeak(ref h, pw, now);
@@ -2296,12 +2704,13 @@ internal sealed unsafe partial class LampBake
 
     internal static bool GlowMoved(float written, float now) => now > 1e-6f && now > written * GlowRewriteRatio;
 
-    internal static Vector3 InstancePower(GlowLamp g, Vector4 tint)
+    internal static Vector3 InstancePower(GlowLamp g, Vector4 tint, float lit = 1f)
     {
+        lit = Math.Clamp(lit, 0f, 1f);
         var w = Math.Clamp(tint.W, 0f, 1f);
-        if (!(w > 0f)) return g.Power;
+        if (!(w > 0f)) return g.Power * lit;
         var c = new Vector3(MathF.Max(tint.X, 0f), MathF.Max(tint.Y, 0f), MathF.Max(tint.Z, 0f));
-        return g.Power * (1f - w) + c * g.White * w;
+        return (g.Power * (1f - w) + c * g.White * w) * lit;
     }
 
     internal static bool ByGlow(Vector3 pos, List<LightRec> glows, float dist, PointCells cells)
@@ -2444,8 +2853,7 @@ internal sealed unsafe partial class LampBake
             if (tex != null) got = MaskOf(tex);
         }
         catch (Exception ex) { Plugin.Log.Debug($"Lightwarden: the lamp bake couldn't read {path}: {ex.Message}"); got = null; }
-        masks[path] = got;
-        return got;
+        return masks.GetOrAdd(path, got);
     }
 
     private static TexFile? TextureFile(IDataManager data, string path, bool dx11)
@@ -2540,6 +2948,10 @@ internal sealed unsafe partial class LampBake
             if (m != null) foreach (var mesh in m.Meshes) if (mesh.Mask != null) keep.Add(mesh.Mask);
         foreach (var (k, v) in masks) if (v != null && !keep.Contains(v)) masks.TryRemove(k, out _);
         foreach (var (k, v) in materialCasts) if (v.Mask != null && !keep.Contains(v.Mask)) materialCasts.TryRemove(k, out _);
+        var fine = new HashSet<FineMask>(ReferenceEqualityComparer.Instance);
+        foreach (var (_, m) in models)
+            if (m != null) foreach (var mesh in m.Meshes) if (mesh.Fine != null) fine.Add(mesh.Fine);
+        foreach (var (k, v) in fineMasks) if (v != null && !fine.Contains(v)) fineMasks.TryRemove(k, out _);
     }
 
     internal sealed class BakeData
@@ -2553,6 +2965,7 @@ internal sealed unsafe partial class LampBake
         public readonly List<uint[]> IndexChunks = new();
         public uint VertexCount, IndexCount;
         public readonly List<(uint Mask, float Threshold, uint Address)> MeshCut = new();
+        public readonly List<uint> MeshKind = new();
         public readonly List<float[]?> UvChunks = new();
         public readonly List<MaskData> Masks = new();
         public uint CutVertexCount;
@@ -2580,7 +2993,7 @@ internal sealed unsafe partial class LampBake
 
     internal static BakeData Build(List<PartRec> parts, Dictionary<string, ModelData?> models, List<(LightRec L, float D)> cands, bool cutOuts = false,
                                    Vector3? shapesAt = null, float shapesReach = 0f, int dynMax = 0, bool textures = false, bool flat = true,
-                                   int maxMasks = MaxMasks)
+                                   int maxMasks = MaxMasks, bool seen = false, bool water = false)
     {
         var b = new BakeData();
         var lookIndex = new Dictionary<MatLook, uint>(ReferenceEqualityComparer.Instance);
@@ -2594,8 +3007,9 @@ internal sealed unsafe partial class LampBake
             if (!modelFirst.TryGetValue(path, out var mr))
             {
                 var first = (uint)b.Meshes.Count;
-                foreach (var m in md.Meshes)
+                foreach (var m in seen && md.Seen.Count > 0 ? md.Meshes.Concat(md.Seen) : md.Meshes)
                 {
+                    if (m.Kind == 3 && !water) continue;
                     var nv = (uint)(m.Pos.Length / 3);
                     var mask = NoMask;
                     if (m.Mask != null)
@@ -2612,7 +3026,9 @@ internal sealed unsafe partial class LampBake
                     if (mask == NoMask) { b.Meshes.Add((b.VertexCount, nv, b.IndexCount, (uint)m.Idx.Length)); b.VertexCount += nv; }
                     else { b.Meshes.Add((b.CutVertexCount, nv, b.IndexCount, (uint)m.Idx.Length)); b.CutVertexCount += nv; }
                     b.MeshCut.Add((mask, m.Threshold, m.Address));
-                    b.MeshLook.Add(flat ? (m.Albedo, m.Emits) : (new Vector3(GlowAlbedoDefault), false));
+                    b.MeshKind.Add(m.Kind == 1 ? 4u : m.Kind == 2 ? 8u | (uint)Math.Clamp(m.There, 1, 15) << 4 :
+                                   m.Kind == 3 ? 12u | (uint)Math.Clamp(m.There, 1, 15) << 4 | (m.Tint & 0xFFFFFFu) << 8 : 0u);
+                    b.MeshLook.Add(flat || m.Kind == 3 ? (m.Albedo, m.Emits) : (new Vector3(GlowAlbedoDefault), false));
                     var look = NoLook;
                     if (textures && m.Look is { Tex: { } slice } lk && slice.Length == HitSliceBytes && m.TexUv != null && m.TexUv.Length == nv * 2)
                     {
@@ -2661,7 +3077,8 @@ internal sealed unsafe partial class LampBake
         for (var i = 0; i < parts.Count; i++)
         {
             var p = parts[i];
-            if (p.Moving || p.Radius <= 0f || !models.TryGetValue(p.Path, out var md) || md == null || md.Meshes.Count == 0) continue;
+            if (p.Moving || p.Radius <= 0f || !models.TryGetValue(p.Path, out var md) || md == null ||
+                (md.Meshes.Count == 0 && !(seen && md.Seen.Count > 0))) continue;
             var reaches = false;
             foreach (var (l, _) in cands)
             {
@@ -2677,7 +3094,7 @@ internal sealed unsafe partial class LampBake
             b.InstPart.Add(i);
         }
         if (dynMax > 0 && shapesAt is Vector3 dynAt)
-            foreach (var di in SelectDynamic(parts, models, dynAt, shapesReach, dynMax))
+            foreach (var di in SelectDynamic(parts, models, dynAt, shapesReach, dynMax, seen))
             {
                 var p = parts[di];
                 var mr = Range(p.Path, models[p.Path]!);
@@ -2801,7 +3218,8 @@ internal sealed unsafe partial class LampBake
     {
         try
         {
-            if (version < 1u || version > 8u) return "unknown file version " + version;
+            if (version < 1u || version > 10u) return "unknown file version " + version;
+            if (version >= 9u && b.MeshKind.Count != b.Meshes.Count) return "the meshes' kinds don't cover the meshes";
             var full = new List<TexRef>(); var fullAt = new Dictionary<ulong, uint>();
             var layers = 0u; var normals = false;
             if (version >= 8u)
@@ -2888,13 +3306,14 @@ internal sealed unsafe partial class LampBake
                     w.Write(m.FirstVertex); w.Write(m.VertexCount); w.Write(m.FirstIndex); w.Write(m.IndexCount);
                     if (version < 2u) continue;
                     var c = k < b.MeshCut.Count ? b.MeshCut[k] : (NoMask, 0f, 0u);
-                    w.Write(c.Item1); w.Write(c.Item1 == NoMask ? 0f : c.Item2); w.Write(c.Item1 == NoMask ? 0u : c.Item3 & 15u);
+                    var wet = version >= 10u && (b.MeshKind[k] & 12u) == 12u && float.IsFinite(c.Item2);
+                    w.Write(c.Item1); w.Write(c.Item1 == NoMask && !wet && !(c.Item2 < 0f) ? 0f : c.Item2); w.Write(c.Item1 == NoMask ? 0u : c.Item3 & 15u);
                     if (version < 3u) continue;
                     var look = k < b.MeshLook.Count ? b.MeshLook[k] : (new Vector3(GlowAlbedoDefault), false);
                     var al = Vector3.Clamp(look.Item1, Vector3.Zero, Vector3.One);
                     if (!float.IsFinite(al.X + al.Y + al.Z)) al = new Vector3(GlowAlbedoDefault);
                     w.Write(al.X); w.Write(al.Y); w.Write(al.Z);
-                    w.Write((look.Item2 ? 1u : 0u) | (Sways(k) ? 2u : 0u));
+                    w.Write((look.Item2 ? 1u : 0u) | (Sways(k) ? 2u : 0u) | (version >= 9u ? b.MeshKind[k] : 0u));
                     if (version >= 5u) w.Write(b.MeshTex[k]);
                     if (version >= 7u) w.Write(b.MeshFine[k]);
                     if (version >= 8u) w.Write(b.LayerChunks[k] != null ? 1u : 0u);
@@ -3043,7 +3462,7 @@ internal sealed unsafe partial class LampBake
     public bool IsClosedIn(string key) => closedKeys.ContainsKey(key);
 
     /// <summary>For the overlay and the override (the window's thread).</summary>
-    public void CopyOverlay(List<(Vector3 Pos, Kind Kind, bool Baked, int Override, Vector3 O0, Vector3 O1, int Origins, string Key)> dst)
+    public void CopyOverlay(List<(Vector3 Pos, Kind Kind, bool Baked, int Override, Vector3 O0, Vector3 O1, int Origins, string Key, string GameKey)> dst)
     {
         dst.Clear();
         lock (overlayLock) dst.AddRange(overlay);

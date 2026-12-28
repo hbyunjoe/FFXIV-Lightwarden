@@ -30,6 +30,8 @@ public sealed partial class Plugin
                     foreach (var (k, v) in config.OwnLights)
                         if (k.StartsWith(prefix, StringComparison.Ordinal) && v != null) ownMine[k] = v.Copy();
             }
+            MateFrame();
+            if (want && !leaving && mateLight != null) ownMine[OwnLights.MateKey] = mateLight;
             sceneLights.IsOwn ??= ownLights.IsOwn;
             ownLights.Frame(want, leaving, ZoneNow, ownMine);
         }
@@ -132,10 +134,21 @@ public sealed partial class Plugin
             ImGui.SetNextItemWidth(220f);
             if (ImGui.SliderFloat("Range (m)##own", ref s.Range, OwnLightSetting.RangeMin, OwnLightSetting.RangeMax, "%.1f",
                     ImGuiSliderFlags.Logarithmic)) set = true;
+            ImGui.SetNextItemWidth(220f);
+            if (ImGui.Combo("Falloff##own", ref s.Fading, "Slow\0Like real light\0Fast\0")) set = true;
+            if (ImGui.IsItemHovered()) Ui.Tip("How quickly it gets dimmer with distance. Its range still ends it.\nCost: none.");
+            ImGui.SetNextItemWidth(220f);
+            if (ImGui.SliderFloat("Full brightness up to (m)##own", ref s.Core, OwnLightSetting.CoreMin, OwnLightSetting.CoreMax, "%.1f",
+                    ImGuiSliderFlags.Logarithmic)) set = true;
+            if (ImGui.IsItemHovered()) Ui.Tip("This close it is as bright as it gets; from there on it falls off. More of it lights a wider place evenly.\nCost: none.");
             if (s.Spot)
             {
                 ImGui.SetNextItemWidth(220f);
                 if (ImGui.SliderFloat("Cone##own", ref s.Cone, 5f, 160f, "%.0f deg")) set = true;
+                ImGui.SetNextItemWidth(220f);
+                if (ImGui.SliderFloat("Soft edge##own", ref s.Edge, OwnLightSetting.EdgeMin, OwnLightSetting.EdgeMax, "%.1f deg",
+                        ImGuiSliderFlags.Logarithmic)) set = true;
+                if (ImGui.IsItemHovered()) Ui.Tip("How far outside its cone it fades to nothing.\nCost: none.");
                 ImGui.SetNextItemWidth(220f);
                 if (ImGui.SliderFloat("Turn##own", ref s.Turn, -180f, 180f, "%.0f deg")) set = true;
                 ImGui.SetNextItemWidth(220f);
@@ -207,7 +220,7 @@ public sealed partial class Plugin
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
             Ui.Tip("A real game light of yours, above you: made in this zone each time you're here, edited in its own panel "
-                + "(purple marks while picking lights). Saved for this zone, and in presets with the other zone edits."
+                + "(purple marks while picking lights). Saved for this zone, and in presets with the other light edits."
                 + "\nCost: as one of the game's lamps.");
         int here;
         var prefix = SceneLights.ZoneKey(SettingsZoneNow(), "own:");

@@ -9,6 +9,7 @@ public sealed partial class Plugin
     private long sweepLastTs;
     private bool sweepAsked;
     internal bool SweepParts;
+    internal int SweepOnly;
     internal string SweepStatus = "";
     internal string SweepFile = "";
     internal SweepResult? SweepLast;
@@ -26,6 +27,7 @@ public sealed partial class Plugin
         if (SweepRunning) return;
         sweepAsked = true;
         SweepStatus = "Starting...";
+        RtSweepAsked = SweepOnly == SweepRt;
     }
 
     /// <summary>Stops the sweep (if one runs) and puts every setting back.</summary>
@@ -38,6 +40,7 @@ public sealed partial class Plugin
 
     private List<SweepRow> SweepRowsNow()
     {
+        if (SweepOnly == SweepRt && rtTries != null) return RtTriesRows();
         var rows = SweepOptions.Rows(config);
         return SweepParts ? rows : rows.Where(r => !r.Part).ToList();
     }
@@ -120,6 +123,7 @@ public sealed partial class Plugin
     private SweepReading? SweepRead()
     {
         var b = bridge;
+        RtTriesRead();
         if (b == null || b.AddonStatus == 0) return null;
         var r = new SweepReading();
         if (config.GpuMeter && b.AddonMinor >= 61 && (b.ProfStatus & 2u) != 0)
@@ -163,7 +167,10 @@ public sealed partial class Plugin
     {
         try
         {
-            sweep = new CostSweep(config, SweepViewNow, SweepRead, a => { lock (settingsLock) a(); });
+            var subject = SweepOnly == SweepRt ? RtTriesBegin() : config;
+            var timing = SweepOnly == SweepRt ? new SweepTiming { SettleFloorMs = 2000, MeasureMs = 1600 } : null;
+            sweep = new CostSweep(subject, SweepViewNow, SweepRead, a => { lock (settingsLock) a(); }, timing);
+            if (SweepOnly == SweepRt) sweep.StillMade = RtStillComing;
             sweepHisJson = SweepSettingsJson();
             sweepStarted = DateTime.Now;
             sweepZone = (uint)Client.TerritoryType;
@@ -171,13 +178,17 @@ public sealed partial class Plugin
             var b = bridge;
             sweepGpuLoad = b != null && config.CpuMeter && b.AddonMinor >= 70 && (b.CpuStatus & 4u) != 0 ? b.GpuLoad : float.NaN;
             SweepRow? master = SweepOptions.Master(config);
+            if (SweepOnly == SweepRt) master = RtTriesMaster();
             if (!sweep.Start(SweepRowsNow(), master, out var why))
             {
                 SweepStatus = "Not started: " + why; sweep = null;
+                SweepOnly = 0;
+                RtTriesEnd();
                 return;
             }
             SweepStatus = "";
             SweepFile = "";
+            if (SweepOnly == SweepRt) RtShotsBegin();
             Log.Information($"Lightwarden: cost sweep started ({sweep.Steps} tests, zone {sweepZone}).");
         }
         catch (Exception ex)
@@ -185,13 +196,17 @@ public sealed partial class Plugin
             SweepStatus = "Not started: " + ex.Message;
             Log.Error(ex, "Lightwarden: the cost sweep couldn't start.");
             sweep = null;
+            SweepOnly = 0;
+            RtTriesEnd();
         }
     }
 
     private void SweepEnded()
     {
         var res = sweep?.Result;
-        var only = 0;
+        var only = SweepOnly;
+        SweepOnly = 0;
+        RtTriesEnd();
         if (res == null) return;
         SweepLast = res;
         var after = SweepSettingsJson();
@@ -202,6 +217,7 @@ public sealed partial class Plugin
                 : " Your settings differ from before: see the file.");
         if (!same && res.Kept.Count == 0) Log.Error("Lightwarden: after the cost sweep the settings differ from before: " + string.Join(", ", sweep!.DifferencesFromHis()));
         var prefix = "";
+        if (only == SweepRt) prefix = "raytracing-";
         var name = string.Format(CultureInfo.InvariantCulture, "Lightwarden-sweep-{0}{1:yyyyMMdd-HHmmss}-zone{2}.txt", prefix, sweepStarted, sweepZone);
         var text = SweepFileText(res, same, after, only);
         Exception? failed = null, failedToo = null;
@@ -248,13 +264,17 @@ public sealed partial class Plugin
         sb.AppendLine("The game's own limits (System Configuration): while away from keyboard " + (SweepGameLimitsAway() ? "ON" : "off")
             + ", while its window is inactive " + (SweepGameLimitsInactive() ? "ON" : "off") + " (a sweep stops if one of them comes into force).");
         var rowsWords = SweepParts ? "every part too" : "the main switches only";
+        if (only == SweepRt) rowsWords = RtSweepShort ? "path tracing's qualities and parts" : "path tracing's qualities, and every part of it";
         sb.AppendLine($"Rows: {rowsWords}. Timing: each window waits for the frame time to settle (at least "
             + $"{sweep!.Timing.SettleFloorMs / 1000.0:0.0} s, at most {sweep.Timing.SettleCeilMs / 1000.0:0} s), then takes the median of {sweep.Timing.MeasureMs / 1000.0:0.0} s.");
         sb.AppendLine("Frame time: the plugin's own clock between two frame updates (the whole frame: the game's passes, Lightwarden's and ReShade's).");
+        if ((only == SweepRt || AddonMinorNow >= MadeFramesAddon) && rtMade) sb.AppendLine("Frame generation rests while the rows are measured (but for its own): in play each of the game's frames takes "
+            + "longer than here by what that row says, and twice as many are shown.");
         sb.AppendLine("Settings after the sweep: " + (same ? "the same as before it, field for field (checked)." : "NOT the same as before; the last section is them now."));
         sb.AppendLine();
         sb.Append(CostSweep.Text(res, GpuMeterNames, CpuHandlerNames));
         sb.AppendLine();
+        if (only == SweepRt) sb.AppendLine(RtTriesText());
         sb.AppendLine("== Left out of the sweep on purpose ==");
         foreach (var (name, why) in SweepOptions.LeftOut) sb.AppendLine($"{name}: {why}");
         sb.AppendLine();

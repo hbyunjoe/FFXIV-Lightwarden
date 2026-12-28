@@ -137,7 +137,7 @@ public sealed partial class Plugin
     internal string HallsStatusText()
     {
         if (shelterBroken) return "Halls and covered rooms: the map failed (see the log).";
-        if (AddonMinorNow < IndoorHallsAddon) return $"Halls and covered rooms: needs the add-on that came with this plugin (installed: {AddonVer(AddonMinorNow)}).";
+        if (AddonMinorNow < IndoorHallsAddon) return "Halls and covered rooms: " + NeedsAddon;
         if (!config.IndoorOutWeather && !config.IndoorOutGround && !config.IndoorOutDust) return "Halls and covered rooms: neither fog, mist nor sand is ticked above.";
         if (OutdoorAirChoice(SettingsZoneNow()) == 2) return "Halls and covered rooms: this zone is set to \"Keep\".";
         System.Numerics.Vector3? you = null;
