@@ -89,8 +89,8 @@ Remove anything on the [conflicts](INSTALL.md#conflicts) list before installing.
 
 - Windows 10 or 11, and Final Fantasy XIV launched with XIVLauncher and Dalamud
 - ReShade with full add-on support and its Standard effects package (tested with ReShade 6.8)
-- A graphics card with Direct3D feature level 11.1. Developed and tested on an RTX 4090 (see [known limitations](LIMITATIONS.md))
-- NVIDIA card if you want DLSS. AMD for FSR 4. FSR 3 is hardware agnostic. Lightwarden's look was tuned and created for full resolution (DLAA).
+- A graphics card with Direct3D feature level 12. Developed and tested on an RTX 4090 (see [known limitations](LIMITATIONS.md))
+- NVIDIA card if you want DLSS. AMD for FSR 4. FSR 3 is hardware agnostic.
 
 ## How it works
 
