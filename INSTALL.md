@@ -4,110 +4,110 @@
 
 How fortuitous, thou hast decided to venture into the great tome of installation.
 
-This guide assumes a clean install of FFXIV. If you're installing on top of an existing setup (other ReShade presets, other mods, whatever you have), please use your best judgement, and check [conflicts](#conflicts) first.
+Good news: since 2.0.0 there's a lot less of it. You install ReShade and the plugin; the plugin gets everything else itself with one click, and keeps it up to date.
 
-Video guide here for a clean install: [video guide](https://www.youtube.com/watch?v=xdgKnypPvN8)
+This guide assumes a clean install of FFXIV. If you're installing on top of an existing setup (other ReShade presets, other mods, whatever you have), please use your best judgement.
+
+**Already have Lightwarden 1.208 or older?** You don't need to start over: go to [Updating](#updating).
+
+[Video guide](https://www.youtube.com/watch?v=xdgKnypPvN8) (recorded before 2.0.0: skip the parts where files are copied into the game folder and where the preprocessor definitions are typed in)
 
 ## Before you start
 
-- **If you're already using a configuration you like with Reshade, backup your Reshade.ini and your preset(s) at least.**
 - Check the [requirements](README.md#requirements).
-- Remove anything listed under [conflicts](#conflicts), such as REST, KeepUI, and BetterShadows.
+- **Already have a ReShade setup you like?** Back up your `ReShade.ini` and your preset(s).
+- Look through the conflicts below.
 
 ## Conflicts
 
-- REST and KeepUI conflict with what Lightwarden already does. Disable/delete them before installing.
-- BetterShadows conflicts with Lightwarden, so disable/delete it before installing.
-- GShade isn't tested or supported. Leave it in the Seventh Umbral Era. Lightwarden was made with ReShade 6.8.0 with full add-on support.
-- Mods that replace the game's shader files (some skin, hair and body mods) might prevent Lightwarden's features from working on said mods. "Regular" texture and model mods should be fine.
-- Other HDR, tonemap or upscaler mods that take over the same parts of the frame (such as RenoDX) may conflict.
-- ReShade effects that do their own lighting from depth (GI, AO, bloom, DoF) will double up with Lightwarden's. Turn them off.
-- Title screen mods that swap in a different zone as the background (such as Title Edit) make Lightwarden set up a new scene each time it changes, so expect a freeze or hitch on every change or broken shaders. Just turn them off if the shader compilation hitches bother you.
+**Remove or turn off first:**
+
+- **REST** (ReShade Effect Shader Toggler) and **KeepUI:** Lightwarden already does what they do. REST can crash the game together with it.
+- **BetterShadows**
+- **ReShade effects that do their own lighting from depth** (GI, AO, bloom, DoF): they'd double up with Lightwarden's.
+- **Other frame generation** (OptiScaler, Lossless Scaling, your driver's), if you want to use Lightwarden's.
+
+**May get in the way:**
+
+- Other HDR, tonemap or upscaler mods that take over the same parts of the frame (such as RenoDX).
+- Mods that replace the game's shader files (some skin, hair and body mods): Lightwarden's features might not work on them. "Regular" texture and model mods should be fine.
+- Title screen mods that swap in another zone (such as Title Edit): Lightwarden sets up a new scene each time it changes, so expect a hitch.
+- GShade isn't tested or supported. Leave it in the Seventh Umbral Era.
 
 ## 1. Install the game and XIVLauncher
 
 You probably already have XIVLauncher. If not:
 
 1. Install the game as usual.
-2. Install [XIVLauncher](https://goatcorp.github.io/) (from its GitHub releases), which comes with Dalamud, and log in through it once so Dalamud sets itself up.
+2. Install [XIVLauncher](https://goatcorp.github.io/), which comes with Dalamud, and log in through it once so Dalamud sets itself up. Always start the game through it from now on.
 
 <!-- Screenshot: XIVLauncher -->
 
-## 2. Install ReShade with add-on support
+## 2. Install ReShade with full add-on support
 
-1. Download ReShade **with full add-on support** from [reshade.me](https://reshade.me), not the regular one. Lightwarden is tested with ReShade 6.8.0.
-2. Run the ReShade installer and pick `ffxiv_dx11.exe` in the game folder.
+1. Download ReShade **with full add-on support** from [reshade.me](https://reshade.me), not the regular one. It has to be **6.7.0 or newer**; I build and test with 6.8.0.
+2. Run the installer and pick `ffxiv_dx11.exe` in the game folder.
 3. Choose **DirectX 10/11/12**.
-4. On the page of effect packages, tick at least **Standard effects**: Lightwarden's effects need its `ReShade.fxh`. The other packages aren't needed but it's up to you.
-5. On the add-ons page, the rest is up to you, but do not tick ReShade Effect Shader Toggler (REST): having both it and Lightwarden will crash your game/conflict.
+4. On the page of effect packages you can untick everything: Lightwarden brings what its effects need. Other packages are up to you.
+5. On the add-ons page, do **not** tick ReShade Effect Shader Toggler (REST). The rest is up to you.
 
 <!-- Screenshot: the ReShade installer -->
 
-## 3. Download Lightwarden and copy its ReShade files
+## 3. Start the game
 
-On the GitHub page, look under **Releases** on the right-hand side and open the latest one. Download `Lightwarden-<version>.zip`. Not `latest.zip`: that's the plugin, which Dalamud installs for you in step 6.
+ReShade shows a banner at the top. You can skip its tutorial, and don't tick any effects: Lightwarden does that itself.
 
-Open the zip and copy everything inside its `game folder` into your game folder (the one with `ffxiv_dx11.exe`), letting it merge with what's there:
+Leave **Generic Depth** on in ReShade's **Add-ons** tab (it is by default). Lightwarden builds on it. **Effect Runtime Sync** doesn't matter either way.
 
-- `Lightwarden.addon64` goes next to `ffxiv_dx11.exe`.
-- Lightwarden's effects (`Lightwarden_*.fx`) go into `reshade-shaders\Shaders`.
-- Its LUT and lens dirt textures (`Lightwarden_LUT.png`, `Lightwarden_LensDirt.png`) go into `reshade-shaders\Textures`.
-- The `Lightwarden-FSR` folder (AMD's FSR files) goes next to `ffxiv_dx11.exe` too. It's only used if you pick AMD FSR.
+## 4. Change the game's graphics settings
 
-<!-- Screenshot: where each file goes -->
+In System Configuration > Graphics Settings:
 
-## 4. The first start, and ReShade's depth setting
+| Setting | Set it to | Why |
+|---|---|---|
+| Real-Time Reflections | **on** | Lightwarden's water mirror needs it. |
+| Shadow Softening | **Weak or Strong** | At Strongest the game uses its lower resolution shadow map, and soft sun shadows, light shafts and haze won't work. |
+| Ambient Occlusion | **GTAO** | Lightwarden puts its own AO in its place. |
+| Depth of Field | **on** | Lightwarden reads its focus from it. The blur isn't doubled. |
+| Screen Mode | **Borderless Windowed** | Only for HDR and frame generation. |
 
-Start the game with XIVLauncher, and always through it from now on. ReShade shows a banner at the top.
+**Want upscaling?** That's also what Ray Reconstruction needs.
 
-The first start takes longer while the shaders compile: Lightwarden compiles its shaders and ReShade compiles its effects. If the screen goes black or seems to hang, that's normal. (If it takes something like an hour, that's not normal.) Lightwarden starts compiling them in the background from the title screen on, so waiting at the title screen for a minute or two helps. It keeps them in a cache in %LOCALAPPDATA%\Lightwarden, so later starts are quicker, but each start will still take a while versus vanilla. After an update, only shaders that changed compile again.
+- **NVIDIA RTX cards:** set **Graphics Upscaling** to **NVIDIA DLSS**, with **Enable dynamic resolution** on (it might be greyed out, no problem) and the frame rate threshold at **Always**.
+- **Any other card:** set **Graphics Upscaling** to **AMD FSR**, with **Anti-aliasing** at **TSCMAA + Camera Jitter**. FSR 4 needs an RX 6000 or newer; FSR 3 runs on anything.
 
-Once you're in, open ReShade's overlay with the Home key (or whatever you've set it as). You can skip its tutorial, and you don't need to tick any effects: Lightwarden does that itself in step 7.
-
-**Needed for the depth of field:** Dawntrail stores its depth in reverse.
-
-- a. Make sure **Performance Mode**, at the bottom of the ReShade Home tab, is off. The button in the next step only shows when it is.
-- b. Click **Edit global preprocessor definitions**, the blue bar between the effect list and the effect settings.
-- c. Set `RESHADE_DEPTH_INPUT_IS_REVERSED` to `1`. If it isn't in the list, click **+**, paste the name in and set it to `1`.
-- d. Click outside the box to close it. ReShade compiles its effects again, which takes a moment.
-
-`RESHADE_DEPTH_INPUT_IS_UPSIDE_DOWN` and `RESHADE_DEPTH_INPUT_IS_LOGARITHMIC` stay at `0`.
-
-Also leave **Generic Depth** on in ReShade's **Add-ons** tab (it is by default). Lightwarden builds on it (its depth of field and the soft hair edges in the depth use it). **Effect Runtime Sync** doesn't matter either way.
-
-That's it for ReShade.
-
-## 5. Change the game's graphics settings
-
-Open System Configuration, and in the graphics settings change these:
-
-- **Real-Time Reflections: on.** Lightwarden's water mirror needs it.
-- **Shadow Softening: Weak or Strong.** Avoid Strongest, FFXIV for some reason uses a lower resolution shadow map at this setting: Lightwarden doesn't replace the game's shadows at that setting, so stuff like soft sun shadows, light shafts, and haze in fog won't work.
-- **Ambient Occlusion: GTAO.** Lightwarden replaces the game's GTAO with its own visibility-bitmask AO, but there's a slider to mix some of the game's GTAO back in for certain scenes. (Mixing two AO passes usually over-darkens crevices, so leave it at 0 unless a specific scene really calls for it.)
-- **Depth of Field: on.** Don't worry, the depth of field won't be doubled. Lightwarden needs the game's own depth of field switched on so it can read its focus and FoV values.
-- **Graphics Upscaling: NVIDIA DLSS, with Enable dynamic resolution on** (NVIDIA RTX cards, optional): only if you want Lightwarden's **Render size** (step 8). The game only draws at a smaller size with its dynamic resolution on. After setting it to DLSS, control from within the Lightwarden plugin window.
-- **Graphics Upscaling: AMD FSR, with Anti-aliasing at TSCMAA + Camera Jitter** (any card, optional; FSR 4 requires RX 6000 and above): only if you want Lightwarden's AMD FSR. After setting it to FSR, control from within the Lightwarden plugin window.
+The rest is set in Lightwarden's window.
 
 <!-- Screenshot: the graphics settings -->
 
-## 6. Install the Dalamud plugin
+## 5. Install the plugin
 
-1. Open Dalamud's settings (hover over the Dalamud icon at the top left of the screen and click **Dalamud Settings**, or type `/xlsettings`) and go to **Experimental**.
-2. Paste Lightwarden's repository URL below, under custom plugin repositories, and make sure its box is ticked:
+1. Open Dalamud's settings (`/xlsettings`) and go to **Experimental**.
+2. Under custom plugin repositories, paste this and make sure its box is ticked:
 ```
 https://raw.githubusercontent.com/hbyunjoe/FFXIV-Lightwarden/main/repo.json
 ```
-3. Scroll down in the same settings, set **ReShade handling** to **ReShade Addon (reshade_overlay)**. Dalamud then draws its windows (Lightwarden's included) after ReShade's effects, so the depth of field and the other effects never blur or tint them. Then save.
-4. Open the plugin installer (the Dalamud icon again, then **Plugin Installer**, or `/xlplugins`), search for **Lightwarden** and install it.
-
+3. Further down on the same page, set **ReShade handling** to **ReShade Addon (reshade_overlay)**. Dalamud then draws its windows after ReShade's effects, so the depth of field never blurs them. Save.
+4. Open the plugin installer (`/xlplugins`), search for **Lightwarden** and install it.
 
 <!-- Screenshot: the custom repository setting -->
 
-## 7. Open Lightwarden, and put its effects in order
+## 6. Press "Install now"
 
-Once in-game, type `/lightwarden` (or `/lw`, if no other plugin has taken it) in the chat box. The first time, it loads the shipped look (**Default**, my own settings, along with my per-zone light edits: the floating lights I dimmed or turned off, and a few zones' own sun, moon and ambient light) and switches its effects on in ReShade by itself. It saves them through ReShade's Auto Save (on unless you turned it off; if you did, save your preset with the button that is at the bottom of each page [only appears after an edit]).
+1. Type `/lw` in the chat box (or `/lightwarden`, if another plugin has taken `/lw`).
+2. At the top, press **Install now**. It fetches the ReShade add-on, its ready-made shaders and its effects from the release here on GitHub (about 22 MB), checks every file, and puts them in `%LOCALAPPDATA%\Lightwarden\versions`. Nothing is copied into your game folder.
+3. When it says it's ready, **restart the game**.
+4. Open `/lw` again. If it says that ReShade reads the depth the wrong way round, press **Set it right**.
 
-The ReShade effects should turn on by themselves on first start. If they don't, pick either **Default (Shipped)** preset again in Lightwarden's window or the "back to the shipped look" button. If that still doesn't do it, manually tick these in ReShade's Home tab and drag them into this order:
+<!-- Screenshot: Install now -->
+
+That's it. The first time, it loads the shipped look (**Default**: my own settings, along with my light edits for each zone) and ticks its effects in ReShade by itself. On an RTX card it also picks NVIDIA DLSS at 67% (Quality).
+
+Give the first start a minute. Most shaders come ready-made, but some still have to be compiled for your card.
+
+### If the effects didn't tick themselves
+
+Press **Back to the shipped look** at the foot of the Simple page. If that still doesn't do it, tick these in ReShade's Home tab and drag them into this order:
 
 1. Lightwarden Light
 2. Lightwarden Convolution Bloom (pre-tonemap)
@@ -121,69 +121,84 @@ The ReShade effects should turn on by themselves on first start. If they don't, 
 10. Lightwarden Grade
 11. Lightwarden Finish
 
-Leave every other Lightwarden entry unticked.
+Leave every other Lightwarden entry unticked. If one is in the list twice, the greyed or unticked one is an old copy beside the game.
 
-The first five, the order doesn't matter but just follow this list if you get lost (or use the button on the Dalamud plugin to auto-sort the load order).
+**Other people's effects** go between Lightwarden DoF and Lightwarden Finish. Anything that changes colour goes above Lightwarden Grade.
 
-**Third-party effects:** put them between Lightwarden DoF and Lightwarden Finish. Anything that changes colour goes above Lightwarden Grade.
+## 7. Set your quality (or tinker away)
 
-**If you use Upscaling:** restart the game once after the first start.
+The window opens on the **Simple** page:
 
-## 8. Set your quality (or tinker away)
+- **Overall quality:** Very Low to Ultra. Ultra is the look as I made it; each level down turns things off and runs faster. There's a row for each part (reflections, water, GI, shadows, fog, clouds and so on) if you'd rather choose what you pay for.
+- **Upscaler** and **render size:** NVIDIA DLSS, AMD FSR or the game's own. If the game's own setting doesn't match, a line there says what to change.
+- **Lightwarden in:** its own quality, or Off, for cities, the open world, duties, PvP, cutscenes and GPose, with a box each for path tracing and ReShade's effects.
+- **Choices:** picture style, motion blur, lens flare, foot IK and so on. **If flashing light is a problem for you, tick *Reduced flashes* before you play.**
 
-Lightwarden's window opens on the **Simple** tab:
+Want to dive deeper? The other tabs give almost every feature its own switch, and [FEATURES.md](FEATURES.md) goes through them. Want only the simple page? Untick **Show all settings**.
 
-- **Overall quality:** Low to Ultra. Ultra is the look as I made it; each level down turns off options and runs faster. There's a row for each part (reflections, water, GI, shadows, fog, clouds and so on) if you'd rather choose what you pay for.
-- **Render size:** Upscaling;
-  1. In the game's System Configuration > Graphics Settings, set **Graphics Upscaling** to the appropriate one:
-  - **DLSS** with **Enable dynamic resolution (might be greyed it, no problem)**
-  - **FSR** with **Anti-aliasing** set to **TSCMAA + Camera Jitter**
-  2. Lightwarden may need to probe the swap before the upscaling takes affect so if you haven't restarted once,     do so.
-  3. In Lightwarden's Dalamud plugin, pick the matching upscaling mode, and change the settings as needed.
-- **Picture style:** a different grade on the finished picture, without touching anything else.
+### Path tracing, Ray Reconstruction and frame generation
 
-Or deep dive if you want: the other tabs give almost every feature its own switch (untick **Show all settings** to keep only the simple page). [FEATURES.md](FEATURES.md) goes through them all (mostly).
+All off until you switch them on, on the Simple page or the **Path tracing** tab.
 
-Presets are small files in `%AppData%\XIVLauncher\pluginConfigs\Lightwarden\presets`, and the Presets page can export and import them for sharing. Loading one changes the look and leaves your quality levels as you set them.
+- **Path tracing:** Low, Medium, High or Ultra. It needs a card with hardware ray tracing, and a strong one. The first time, its shaders are made for a few minutes while you play.
+- **Ray Reconstruction** (RTX cards) needs NVIDIA DLSS as the upscaler.
+- **Frame generation:** NVIDIA's on RTX 40 and 50 cards, AMD's FSR on any card. It needs the game in Borderless Windowed, and NVIDIA's needs *Hardware-accelerated GPU scheduling* on in Windows.
+
+### Get NVIDIA's, AMD's and Intel's files (optional)
+
+These don't come with Lightwarden. Each has a **Get** button that shows up once you tick its feature. It fetches the files from the maker's own page on GitHub, after showing you their licence, and puts them in `%LOCALAPPDATA%\Lightwarden`.
+
+| For | Files from | Who can use it | Where the button is |
+|---|---|---|---|
+| Ray Reconstruction | NVIDIA | RTX cards, with DLSS as the upscaler | Path tracing tab: turn on path tracing, then tick *Ray Reconstruction* |
+| Frame generation | NVIDIA or AMD | NVIDIA's on RTX 40 and 50, AMD's on any card | Path tracing tab: tick *Frame Generation* |
+| AMD FSR upscaling | AMD | any card | Simple page, or Tools > Upscaling: pick *AMD FSR* as the upscaler |
+| Denoise, for path-traced pictures | Intel | any card | Camera tab, under Pictures: with path tracing on, tick *Denoise* |
+
+**Restart the game once** after getting NVIDIA's. You only need the ones you want, and only once.
 
 ## Updating
 
-- **The add-on:** close the game first, then replace `Lightwarden.addon64`. It's in use while the game runs and cannot be reloaded by clicking Reload in ReShade.
-- **The effects:** the `.fx` files and the LUT and lens dirt textures can be replaced any time; reload ReShade's effects afterwards by clicking the Reload button at the bottom.
-- **The plugin:** updates through Dalamud like any other plugin.
+- **From 1.208 or older:** update the plugin in Dalamud, open `/lw`, press **Update now** and restart the game once. Your presets and settings stay. The old copies in your game folder aren't used any more; the window offers to move them into the Recycle Bin, or you can leave them, they do no harm. Then get [NVIDIA's, AMD's and Intel's files](#get-nvidias-amds-and-intels-files-optional) if you want them.
+- **From 2.0.0 on:** there's nothing to do. Dalamud updates the plugin, the plugin gets the files that go with it, and they're used from the next start of the game. If a new version breaks two starts in a row, it stays out and the last one that worked comes back.
+- **ReShade older than 6.7.0?** Install a newer one over it first, as in step 2. It keeps your settings and presets.
+
+### By hand
+
+If you'd rather copy the files yourself: download `Lightwarden-<version>.zip` from the release (not `latest.zip`, that's the plugin), and with the game closed copy everything inside its `game folder` into yours (the one with `ffxiv_dx11.exe`). ReShade's **Standard effects** package has to be installed for that. You'll have to do it again for each update.
 
 ## Uninstalling
 
 Shouldst thou wish to return to the vanilla light of the crystal:
 
-1. Remove the plugin in Dalamud's plugin installer.
-2. With the game closed, delete Lightwarden.addon64 from the game folder and the %LOCALAPPDATA%\Lightwarden folder (the shader cache). Also delete any other files in the game folder starting with Lightwarden- (Lightwarden-backbuffer.txt, Lightwarden-dlss-probe.txt, Lightwarden-hex-textures.txt, any Lightwarden-*-errors.txt, and from versions before 1.205.4, the Lightwarden-shader-cache folder and Lightwarden-shader-cache.bin).
-3. Delete the `Lightwarden_*.fx` files from `reshade-shaders\Shaders`, and `Lightwarden_LUT.png` and `Lightwarden_LensDirt.png` from `reshade-shaders\Textures`.
+1. In Lightwarden's window, on **Tools > Diagnostics**, press **Back to files beside the game**. Then remove the plugin in Dalamud's plugin installer.
+2. With the game closed, delete the `%LOCALAPPDATA%\Lightwarden` folder.
+3. If you ever copied files by hand (every version before 2.0.0): delete everything in the game folder that starts with `Lightwarden`, the `Lightwarden_*.fx` files in `reshade-shaders\Shaders`, and `Lightwarden_LUT.png` and `Lightwarden_LensDirt.png` in `reshade-shaders\Textures`.
 4. Optionally, delete your settings and presets in `%AppData%\XIVLauncher\pluginConfigs\Lightwarden`.
 
 ## If something goes wrong (WHERE ARE THE HEALS!?)
 
-- **The depth of field blurs the wrong things (or everything):** check that `RESHADE_DEPTH_INPUT_IS_REVERSED` is `1` and that Generic Depth is on in ReShade's Add-ons tab, as in step 4.
-- **Black screen or hang on launch or zone load:** everyone's favorite shaders compiling! This is normal on the first launch, or after an update, and hitches will also happen after newly loading into a zone while Lightwarden bakes its lamps and scenery. Give it a minute.
-- **The game won't start:** close it, then rename or remove `Lightwarden.addon64` and start again. If the game starts, the add-on was the cause.
-- **The game freezes when you open Lightwarden's window** (usually on top of an older ReShade setup): update to 1.208.0 or later, and remove `ReshadeEffectShaderToggler.addon64` (REST) from the game folder.
-- **Nothing seems to change:** open ReShade's overlay; its **Add-ons** tab should list Lightwarden. If it doesn't, check that `Lightwarden.addon64` is next to `ffxiv_dx11.exe` and that ReShade is the full add-on version.
-- **Lightwarden's effects aren't ticked in ReShade** (after reinstalling ReShade or starting a new ReShade preset): click **Back to the shipped look** on the simple page. It sets them in ReShade again.
-- **Some effects are missing:** check the graphics settings in step 5.
-- **Render size does nothing:** check NVIDIA DLSS and its dynamic resolution in step 5, and restart the game once after the first start.
-- **Dalamud's windows are blurred by the depth of field, or tinted by the effects:** set Dalamud's ReShade handling to ReShade Addon (reshade_overlay), as in step 6.
-- ReShade writes `ReShade.log` next to `ffxiv_dx11.exe`, and Lightwarden's add-on writes its own lines there.
+**Look at the top of Lightwarden's window first.** It says what's missing, and often has the button that fixes it.
 
-As the README says, support may be limited, so this is mostly a guide to helping yourself.
+- **The game won't start:** try it a second time: a version that breaks two starts in a row stays out by itself. If that doesn't help, close the game, delete the folders in `%LOCALAPPDATA%\Lightwarden\versions` and start again (and rename `Lightwarden.addon64` in the game folder if there is one). If the game starts then, the add-on was the cause.
+- **Black screen or a long hang at the start or in a new zone:** everyone's favorite shaders compiling, or Lightwarden baking the zone's lamps. Normal the first time and after an update. Give it a minute.
+- **Nothing seems to change:** ReShade's **Add-ons** tab should list Lightwarden. If it doesn't, check that ReShade is the version with full add-on support.
+- **The depth of field blurs the wrong things:** press **Set it right** at the top of the window. By hand: in ReShade's Home tab (Performance Mode off), click **Edit global preprocessor definitions** and set `RESHADE_DEPTH_INPUT_IS_REVERSED` to `1`. Generic Depth has to be on.
+- **Lightwarden's effects aren't ticked** (after reinstalling ReShade, or with a new ReShade preset): press **Back to the shipped look** on the Simple page.
+- **Some effects are missing:** check the graphics settings in step 4.
+- **Path tracing, Ray Reconstruction or frame generation do nothing:** the line under each says why. The most common reason is the one restart they need.
+- **Render size does nothing:** check the upscaling settings in step 4, and restart the game once.
+- **Dalamud's windows are blurred or tinted:** set its ReShade handling as in step 5.
+- **The game freezes when you open Lightwarden's window:** remove `ReshadeEffectShaderToggler.addon64` (REST) from the game folder.
+
+**Still stuck?** Tick Tools > ReShade > *Write every detail to ReShade's log*, make it happen again, and send me `ReShade.log` (it's beside `ffxiv_dx11.exe`). Support may be limited, as the README says, but I do read them.
 
 ## Optional: HDR output
 
-HDR will not work if you are in exclusive fullscreen, change to borderless windowed.
-HDR output is built into Lightwarden's add-on, so nothing else is needed:
+HDR is built in, so nothing else is needed. It needs the game in Borderless Windowed.
 
-1. Turn on HDR in Windows, and turn off RTX HDR and Windows Auto HDR for the game.
-2. Make sure Lightwarden Tonemap is ticked in ReShade (it is on by default).
-3. On the simple page, under **Screen**, open **HDR output**, tick **HDR output** and the box that lets Lightwarden show HDR itself, then restart the game.
-4. Set **Peak** to the brightest your screen shows (if you're unsure, Windows HDR Calibration tool roughly shows this) and **Paper white** to taste.
+1. Turn on HDR in Windows, and turn off RTX HDR and Auto HDR for the game.
+2. On the Simple page, under **Screen**, tick **HDR**, then restart the game.
+3. Set **Peak (nits)** to the brightest your screen shows (the Windows HDR Calibration app gives you the number) and **Paper white (nits)** to taste; about 200 is a good start.
 
-The line under the sliders says whether it's on. The game's UI and Dalamud's windows keep to the UI brightness you set there.
+The line under the sliders says whether it's on.
