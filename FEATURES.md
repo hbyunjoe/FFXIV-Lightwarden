@@ -4,13 +4,13 @@
 
 <!-- Add video overview link here -->
 
-<p align="center"><a href="#the-simple-page">The simple page</a> · <a href="#camera">Camera</a> · <a href="#light--shadow">Light &amp; Shadow</a> · <a href="#sky--weather">Sky &amp; Weather</a> · <a href="#fog">Fog</a> · <a href="#water--surfaces">Water &amp; Surfaces</a> · <a href="#characters">Characters</a> · <a href="#picture">Picture</a> · <a href="#tools">Tools</a></p>
+<p align="center"><a href="#the-simple-page">The simple page</a> · <a href="#path-tracing">Path tracing</a> · <a href="#camera">Camera</a> · <a href="#light--shadow">Light &amp; Shadow</a> · <a href="#sky--weather">Sky &amp; Weather</a> · <a href="#fog">Fog</a> · <a href="#water--surfaces">Water &amp; Surfaces</a> · <a href="#characters">Characters</a> · <a href="#picture">Picture</a> · <a href="#tools">Tools</a></p>
 
 This page goes through the plugin's window the way you'll meet it: tab by tab, page by page, with what the main options do. Almost every feature has its own switch, and hovering over any option in the plugin shows its tooltip, with its performance cost. The shipped look switches most of them on for you, and the simple page covers the choices most people need, so this is for when you want to know what you're looking at, or to turn things off to win back frame rate.
 
 A few things hold across the whole window:
 
-- **Experimental options** are hidden until you tick *Show experimental options* at the foot of a page. They're marked *(experimental)* below.
+- **Finer and experimental options** are hidden until you tick *Show every option* at the foot of a page (it says how many there are). The experimental ones are marked *(experimental)* below. The search finds all of them.
 - **Compare switches** split the screen, with the option on one half and off on the other. They're hidden until you tick *Show compare switches* on the Diagnostics page.
 - **The preset bar** sits above the tabs on every page.
 - **Small refinements** (the switches that only fine-tune how a feature works, such as *even soft edges* under soft sun shadows) have no box of their own: they follow the loaded look, and the shipped *Default* sets them the way I use them.
@@ -20,14 +20,40 @@ A few things hold across the whole window:
 
 The default page, which is akin to regular game settings menus.
 
-- **Overall quality:** Low, Medium, High or Ultra. Ultra is the look as it was made; each level down leaves more out and runs faster.
+- **Overall quality:** Very Low, Low, Medium, High or Ultra. Ultra is the look as it was made; each level down leaves more out and runs faster. *Very Low* keeps the soft sun shadows, a few lamps' shadows, the shading in corners, water, skin, eyes and hair, and leaves the rest to the game.
 - **A quality level for each part:** reflections, water reflections, water detail, global illumination, sun shadows, lamp shadows, ambient occlusion, fog and light shafts, clouds, and characters. Each can go back to the game's own, or off.
+- **Lightwarden in:** a quality of its own, or Off, for cities, the open world, duties, PvP, cutscenes and GPose. Each has a box for path tracing and one for ReShade's effects.
 - **Render size:** the size the game draws at before DLSS makes the full picture (see [Upscaling](#upscaling)).
-- **Choices:** cloud shapes, picture style, motion blur, lens flare, lens dirt and foot IK.
+- **Path tracing** and **Frame generation** (see [Path tracing](#path-tracing)).
+- **Choices:** cloud shapes, picture style, motion blur, lens flare, lens dirt, foot IK, Forgiven Curiosity and reduced flashes.
 - **Screen:** HDR output.
-- **Back to the shipped look** loads *Default* again, and shows what will change first.
+- **Back to the shipped look** loads *Default* again, and shows what will change first. The look and its light edits have a tick each, so you can take only the one.
 
 Your quality settings belong to your PC, not to a preset. Loading a different preset changes the look but leaves your quality settings as you set them.
+
+## Path tracing
+
+Off as it comes. It needs a card with hardware ray tracing. Lightwarden builds a copy of the zone in DirectX 12, with everything in it, on screen or not: scenery, trees leaf by leaf, grass, and people in their own hair and clothes, moving as they move. The game still draws the picture itself. The rays then replace its light.
+
+- **Path tracing:** Off, Low, Medium, High or Ultra. Ultra is what I use.
+- **Shadows:** from the sun, the moon, every lamp and every spell, as soft as each light is large.
+- **Reflections** and **Water:** floors, metal, glass, gear, puddles and the sea mirror what is really there, behind you too.
+- **Bounced light:** light from walls, ground, leaves, lamps and the open sky, and the shade where it can't get to. It replaces the screen-space GI and the ambient occlusion.
+- **Mist on the real ground:** the ground mist lies on the zone's true floors, stairs and ledges, and takes the light of its place.
+- **Ray Reconstruction** (RTX cards): NVIDIA's network cleans up the rays' light and makes the full picture in one go, in DLSS's place. Without it, NVIDIA's NRD filters and Lightwarden's own do the cleaning.
+- **To your taste:** a handful of sliders, such as the bounced light's strength, the sky's light, and how much of the game's own soft light stays in rooms.
+- **Less work for the processor:** the rays make the sun's shadow maps, so the game no longer prepares its thousands of pieces of scenery for them. It helps most in towns.
+- **Measure path tracing here:** tries every quality and every part where you stand, and saves a table of what each costs.
+- In the chat, or a macro: `/lw pt` switches path tracing on and off, and `/lw pt shadows`, `reflections`, `water` or `light` one part of it.
+
+### Frame generation
+
+One made frame between every two of the game's. It works with and without path tracing.
+
+- **NVIDIA's** DLSS Frame Generation on RTX 40 and 50 cards, **AMD's** FSR on any card. The files come with one click from NVIDIA's and AMD's own pages.
+- **The UI stays still:** what's under a window moves, the window doesn't. Falling snow and blown sand bring their own motion.
+- **Less delay: the driver's low latency mode,** on as it comes.
+- **Limit frame rate to just under the refresh rate,** on as it comes, so a G-SYNC or FreeSync screen stays in step.
 
 ## Camera
 
@@ -40,7 +66,11 @@ A "physical" camera with an autofocus that switches mode by what you're doing.
   - **Cinema** (cutscenes): the autofocus picks the focus and the f-stop shot by shot, the exposure rides through a shot the way a camera operator would, and settles at each cut.
   - **Manual** (GPose): aperture, shutter and ISO like a photo camera, with a meter. Long exposures blur with the shutter, and ISO adds a digital sensor's noise.
 - **GPose focus:** Lightwarden DoF's focus in GPose. The face autofocus picks the best face and focuses on its nearer eye, or use your middle-mouse button (press down on your scroll wheel) click the picture to focus on a point (or use your pointer and press Ctrl+Shift+F10).
-- **Export EXR:** exports the current frame as a 16-bit .exr file for editing in Photoshop, etc. However, because it is pre-tonemap there are no post-effects like Depth-of-Field, lens, grade, etc.
+- **Focus peaking (GPose):** the edges of what is in focus are drawn in red, green, blue or white, as on a mirrorless camera, for focusing by hand. Off as it comes, and never in a picture, an EXR or a stack.
+- **Take picture:** saves the finished picture without the UI as PNG, JPG or BMP. With HDR output on, also as an HDR picture (HDR10 PNG, or JXR as Windows' own HDR screenshots).
+- **Export EXR:** saves the light before the tonemap as a 16-bit float .exr for grading in Photoshop, etc. Bloom, diffusion and halation are in it; the tonemap, lens and grade aren't.
+- **Larger than your screen:** in GPose both go up to 4x your screen's size each way, by adding up many frames that are each a fraction of a pixel apart. The window keeps its size, so ReShade has nothing to compile. Needs NVIDIA DLSS as the upscaler. With path tracing on, the added frames are its full render, with no filters.
+- **Denoise:** at 4x every pixel gets only a sixteenth of the frames, so a path-traced picture keeps some grain. Tick this and Intel's Open Image Denoise, a denoiser made for finished renders, takes it out at the end. It goes by what the frames themselves say is grain, so fine textures stay. Runs on the processor, so on any card. A button gets it from Intel's page (54 MB).
 - **Stacked depth of field (GPose):** for stills only, and please freeze all motion if possible. Similar concept to IRL focus stacking, the camera moves across the lens and adds the frames up: reduces haloing and a more realistic falloff. Hotkey is Ctrl+Shift+F11.
 
 ### Depth of field
@@ -88,6 +118,15 @@ A cutscene autofocus that works like a focus puller.
 - **What lights this place:** lists the game's placed lights round you, with a strength per light kept per zone, and tests that switch one kind of light off at a time, so you can find where a light comes from.
 - **Better noise (FAST):** blue noise for Lightwarden's samples, for less grain in reflections, shadows and AO.
 
+### Light editor
+
+- **The game's placed lights:** pick one in the picture or from the list, then dim, tint, switch off or move it. Kept for each zone.
+- **Your own lights:** place point and spotlights, with their falloff and soft edge.
+
+### Forgiven Curiosity
+
+- **A companion that lights your way:** a small winged being floats beside you and carries a light. Only you see it. It's there always, or after dark and indoors, or by a hotkey, with sliders for its light, its size, and where it keeps to. Off as it comes.
+
 ### Sun shadows
 
 - **Lightwarden sizes the shadow maps:** sharper sun shadows, with a budget that keeps within your video memory.
@@ -129,11 +168,21 @@ A cutscene autofocus that works like a focus puller.
 - **Sun on the ground following the breaks**
 - **God rays out of the above**
 - **The sun and moon through gaps in the clouds**
+- **Sky colours from the sun's height and the weather:** the game's sky is painted by hand for each hour. This works its colours out from how air, haze and ozone scatter the sun's light: deep blue at noon, gold and pink at a low sun, and the blue hour after it.
 
 ### Weather
 
 - **Weather changes on one ramp:** everything Lightwarden does by the weather changes together.
 - **Overcast light:** under cloud, hard sun shadows give way to soft shade: softer sun shadows, the sun's light into the sky, broad sky occlusion, darker shade under roofs and trees, fainter shafts in the fog, and slightly broader reflections. How overcast it is comes from a value per weather (or *(experimental)* from Lightwarden's cloud cover), with the moon too at night.
+- **Weather effects,** each with its own switch, and *Try one now* to see any of them right away:
+  - **Thunder and Thunderstorms:** lightning inside the clouds.
+  - **Dust Storms:** they come as a front, a wall of dust that rolls over everything, with its own sound.
+  - **Blizzards:** the air fills with driven snow over half a minute, until you see about as far as in a dust storm.
+  - **Umbral Wind:** smoke that falls from the sky, ribbons and motes, and racing clouds.
+  - **Gloom:** an aurora.
+  - **Umbral Static** and **Astromagnetic Storms:** two skies each to choose from.
+  - **Moon Dust:** a comet and meteors.
+  - **Reduced flashes:** lightning is one slow, faint swell. Off as it comes, and never more than three strokes in a second then. Please tick it if flashing light is a problem for you (it's on the simple page too).
 - **The weather's layers round you:** lists the effects the game draws round the player in some weathers, and hides the ones you tick.
 
 ### Rain
@@ -186,15 +235,20 @@ A cutscene autofocus that works like a focus puller.
 
 - **Lightwarden water reflections:** hybrid planar, pixel-projected reflections, screen-space reflections on water, with the real sky where the screen has nothing to reflect, and remembered sky for what's off screen.
 
-### Waves
+### Water
 
-- **Lightwarden's own water shaders:** waves on seas, lakes and rivers by the weather and the wind.
-- **Simulated sea:** seas and lakes worked out from thousands of wind waves (after Tessendorf, with a JONSWAP spectrum), with foam on breaking crests, light through the crests toward a low sun, and a surface that really rises and falls.
-- **Rivers flow round rocks and banks.**
-- **Foam carried on the flow.**
-- **Caustics** from the real waves, above and below the surface, refraction to the real depth and absorption along the path.
-- **Cinematic water:** light shafts under water, sparkle on the surface, fine detail on the waves, clearer, richer colour and crisper caustics.
-- **Water parallax:** the finer waves get depth at low angles.
+New in 2.0.0: one water for all 420 kinds of it in the game, with none of the game's own water pictures left in it. The game says where water is, what colour it has and which way it flows; everything else comes from one simulated sea.
+
+- **Waves** worked out from thousands of wind waves (after Tessendorf, with a JONSWAP spectrum), by the weather and the wind, out to the horizon. They really raise and lower the surface.
+- **Foam** where waves break, where water runs up a beach and stays behind on the sand, and behind the rocks of a river. It opens into holes and is drawn into streaks, as wet foam is.
+- **Light on the floor** and **the sun's glitter** from the same waves: a narrow path of sun on calm water, a wide one in wind.
+- **Rivers** flow round rocks and banks.
+- **Rain and steps ripple it.**
+- Sliders for the height, the choppiness, the foam, how clear it is, its colour and its glitter.
+
+### Under water
+
+- **Caustics from the real waves,** **light shafts,** and a round window overhead with the sky in it. Past its edge the surface mirrors the floor.
 
 ### Reflections
 
@@ -216,6 +270,7 @@ A cutscene autofocus that works like a focus puller.
 
 - **Foot IK:** your feet and optionally those of characters nearest you will land on stairs, slopes, and ledges. Works for both standing and movement, and in standing emotes too (leaning, reading, a bard playing). Stairs in FFXIV are often just slopes if you look at the collision, so Lightwarden finds the steps in the zone's own models round the characters (so a skirt, a crowd or the camera's angle doesn't hide them), and from the picture where the models have nothing (that part is screen-space, so the camera has to see the ground there). Feet also tilt sideways to lie on a slope, and a leg reaching down eases out at full stretch instead of snapping straight. Optional in cutscenes.
 - **Smooth steps:** when stepping onto a chair or a ledge, the body eases up or down instead of snapping.
+- **Movement:** weight and momentum for your own character on foot: firmer steps, leaning into turns, hips and shoulders that turn with each stride, weighted stops, knees that lift on stairs, heavier landings. It only changes how it looks, never your speed or controls.
 - **Characters drawn in full:** a budget that keeps Lightwarden's full treatment to the characters nearest you, for crowds (this will save a lot of performance in heavy areas).
 
 ### Skin and eyes
@@ -256,7 +311,9 @@ The ReShade effects' own settings, without opening ReShade's overlay.
 - **DLSS upscaling support:** overrides the game's own DLSS. Keep in mind Lightwarden's look is still tuned at full resolution (DLAA) so there may be some edge-case visual bugs while upscaling.
 - **DLSS controls:** Lightwarden can pick which DLSS model runs and the size the game renders at.
 - **Steady small lights in the distance** and **longer history at a smaller render size,** try and combat the small distant lights flickering (has some severe ghosting and trailing so best for still/slow shots).
-- Frame generation and DLSS neural rendering aren't part of Lightwarden.
+- **Frame generation:** see [above](#frame-generation).
+- **GPose keeps your render size** (on as it comes): the game draws GPose at full size whatever you play at, so *Quality* turns into DLAA there: sharper, but 2.25 times the pixels. With this GPose stays as fast as play. *Take picture* and *Export EXR* still go to full size by themselves.
+- DLSS neural rendering isn't part of Lightwarden.
 - **AMD FSR 3 and 4:** runs AMD's newer FSR in place of the game's FSR 1, on any card. FSR 3 is tested; FSR 4 needs testers.
 
 ### HDR
@@ -268,11 +325,12 @@ The ReShade effects' own settings, without opening ReShade's overlay.
 
 - **Presets:** a preset is one small file with a complete look. Lightwarden ships with *Default*. For a higher frame rate, lower the quality on [the simple page](#the-simple-page) or tweak the individual settings deeper rather than changing preset.
 - **Picture styles:** a style holds only how the finished picture is graded (colour, contrast, grain, bloom, diffusion and halation), so you can change the grade and keep everything else. Save one from *Save as* by ticking *A picture style*.
-- **Saving and sharing:** save your own, export them as files or as text to paste, and import other people's. A preset can hold the look but stuff like map sizes and budgets, HDR, hotkeys, folders come along only if you tick them.
+- **Saving and sharing:** save your own, export them as files or as text to paste, and import other people's. A preset can hold the look and your light edits, and whoever loads it can take both or only one. Stuff like map sizes and budgets, HDR, hotkeys, folders come along only if you tick them.
 - **Undo** puts back what a load or a reset changed.
 
 ### Diagnostics
 
+- **Lightwarden's files:** which version of the ReShade add-on and effects is in use, *Go back to* the one before, or back to files beside the game.
 - **Per-feature benchmark** (*Measure what each option costs here*): switches every option off and on in turn and measures what each costs on your machine, in the place you're standing, so you know exactly which cloud or puddle is eating your frame rate.
 - **GPU and CPU meters:** the GPU time of each of Lightwarden's features every frame, and the CPU time of its own code.
 - **Show compare switches.**
