@@ -18,4 +18,12 @@ These finish the picture the way a camera would: exposure and tonemapping, bloom
 
 ### 3. The Dalamud plugin: the control panel and the eyes on the game
 
-The plugin holds every setting for the other two parts. It also reads what the game is doing (the camera, the weather, the time of day, the zone, where lights and characters are) and passes that along, so the lighting and atmosphere follow the game rather than guess from the picture. A few features live entirely in the plugin because they aren't rendering at all: foot inverse kinematics, the autofocus, and baking lamps to scenery.
+The plugin holds every setting for the other two parts. It also reads what the game is doing (the camera, the weather, the time of day, the zone, where lights and characters are) and passes that along, so the lighting and atmosphere follow the game rather than guess from the picture. A few features live entirely in the plugin because they aren't rendering at all: foot inverse kinematics, the autofocus, and baking lamps to scenery. Since 2.0.0 it also looks after the other two parts: it gets the add-on and the effects that go with it, checks them, and has ReShade load them.
+
+### And with path tracing on: a second copy of the world
+
+The game draws with DirectX 11, which can't trace rays. So the plugin reads the zone's own models, and the add-on builds a second copy of the world from them in DirectX 12: every wall, tree, lamp and character, on screen or not, moving as they move in the game.
+
+The game still draws the picture. For each pixel it tells Lightwarden what is there: how far away, which way it faces, its colour, how shiny it is. From there the rays set out through the copy and bring the light back: from the sun and every lamp for the shadows, off mirrors and water for the reflections, and off everything else for the bounced light. NVIDIA's Ray Reconstruction, or NRD and Lightwarden's own filters, take the grain out. The result goes back into the game's own frame, before the fog, the effects and the UI.
+
+The two worlds have to wait for each other a few times a frame. That's a good part of why it's heavy, and where most of the work on making it faster goes.
