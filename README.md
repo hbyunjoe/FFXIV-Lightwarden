@@ -68,7 +68,7 @@ Fair warning: FFXIV is an open world MMO, I daren't touch the game's .exe so it 
 </p>
 <p align="center"><sub>▶ Watch the showcase on YouTube</sub></p>
 
-- **Path tracing:** shadows, reflections, water and bounced light from rays through the whole zone, not just what's on screen: scenery, trees leaf by leaf, grass, and people with their hair and clothes. One choice from Low to Ultra, off until you pick one.
+- **Path tracing:** RT shadows, reflections, water, and multi bounce, linked-cells, cache-assisted global illumination.
 - **Ray Reconstruction and frame generation:** NVIDIA's Ray Reconstruction on RTX cards. Frame generation by NVIDIA on RTX 40 and 50 cards, or by AMD's FSR on any card. The UI stays still.
 - **Improved lighting:** shadows cast from where the sun really is and other various improvements to the accuracy and immersion of shadows from sun shadows, characters, to scenery.
 - **Nights and lights:** moonlight, and lamps, lanterns and windows that light the world.
