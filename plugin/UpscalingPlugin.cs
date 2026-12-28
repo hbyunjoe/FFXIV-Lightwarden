@@ -14,7 +14,8 @@ public sealed partial class Plugin
     internal uint FsrCtlWord()
     {
         var c = config;
-        var inFrame = c.Enabled && c.FsrOn && AddonMinorNow >= FsrAddon;
+        var inFrame = c.Enabled && c.FsrOn && AddonMinorNow >= FsrAddon
+            && !(extras is { } x && Environment.TickCount64 - x.Came < 700);
         var sharp = (uint)Math.Clamp(MathF.Round((float.IsFinite(c.FsrSharpness) ? c.FsrSharpness : 0.2f) * 255f), 0f, 255f) << 16
                     | FsrKBits() << 8;
         return inFrame ? 1u | 2u | sharp : 0u;
@@ -109,6 +110,25 @@ public sealed partial class Plugin
                : used ? "followed by the passes listed" : "the switch is on, but no pass that follows ran last frame");
     }
 
+    private uint playScene;
+    private void NotePlayScene()
+    {
+        var st = bridge?.SceneSeen ?? 0u;
+        if (state == "Gameplay" && st != 0u) playScene = (st & (1u << 26)) != 0u ? st & 0x3FFFFFFu : 0u;
+    }
+    /// <summary>What GPose does to the render size, while it does ("" nothing to say).</summary>
+    internal string GposeSizeNote()
+    {
+        if (state != "GPose" || playScene == 0u || AddonMinorNow < SceneSizeAddonMinor) return "";
+        var st = bridge?.SceneSeen ?? 0u;
+        uint h = st & 0x1FFFu, w = (st >> 13) & 0x1FFFu, ph = playScene & 0x1FFFu, pw = (playScene >> 13) & 0x1FFFu;
+        if ((st & (1u << 26)) != 0u || w == 0u || h == 0u || pw == 0u || ph == 0u) return "";
+        var more = w * (float)h / (pw * (float)ph);
+        return more < 1.05f || picStep != PicStep.None ? "" : $"In GPose the game draws at full size: {w} x {h} now, {pw} x {ph} while you play. That is "
+            + more.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " times the pixels, so fewer frames a second. \"GPose keeps your render size\" "
+            + "(Tools > Upscaling) changes that.";
+    }
+
     internal static string LongerHistoryText(Plugin p)
     {
         if (p.AddonMinorNow < 238) return "needs the ReShade add-on 1.138";
@@ -148,7 +168,11 @@ public sealed partial class Plugin
         var need = GameUpscalerNote(p, c, up);
         if (need.Length > 0) NoteText(need);
         if (up == 1) changed |= DrawDlssControls(p, c);
-        else if (up == 2) changed |= DrawFsrControls(p, c);
+        else if (up == 2) { BridgeWindow.DrawExtra(p, ExtraSet.Fsr, "ups"); changed |= DrawFsrControls(p, c); }
+        changed |= Ui.Checkbox("GPose keeps your render size##gposesize", ref c.GposeKeepSize);
+        if (ImGui.IsItemHovered()) Ui.Tip("GPose goes on at the render size you play at, with its upscaler. \"Take picture\" and \"Export EXR\" (Camera page) go to full size by themselves; "
+            + "a screenshot by any other program gets what the screen shows.\nCost: none; without it GPose draws every pixel, and is as much slower.");
+        BridgeWindow.DrawMadeFrames(p);
         ImGui.Separator();
         ImGui.BeginDisabled(p.AddonMinorNow < SceneSizeAddonMinor);
         changed |= Ui.Checkbox("Follow the game's render size##upscaling", ref c.FollowSceneSize);
@@ -244,6 +268,7 @@ public sealed partial class Plugin
         if (ImGui.IsItemHovered())
             Ui.Tip("The size the game renders at; FSR makes the full picture from it. This is the game's own 3D Resolution Scaling. "
                 + "At 100 % the game turns FSR off, so Native AA is 99 %.\nCost: smaller is faster and softer.");
+        if (p.GposeSizeNote() is { Length: > 0 } gpose) NoteText(gpose);
         ImGui.SetNextItemWidth(220f);
         changed |= Ui.SliderFloat("Sharpness##fsr", ref c.FsrSharpness, 0f, 1f, "%.2f");
         if (ImGui.IsItemHovered()) Ui.Tip("FSR's own sharpening. 0 is none.\nCost: none you'd see.");
@@ -256,7 +281,7 @@ public sealed partial class Plugin
     {
         if (!p.atmos.TryReadCamera(out var rd)) return "the add-on isn't answering yet";
         var fs = rd.FsrStatus;
-        if ((fs & 64u) != 0) return "AMD's files aren't there. Copy the Lightwarden-FSR folder from the release's zip into the game folder";
+        if ((fs & 64u) != 0) return "AMD's files aren't there yet";
         if ((fs & 32u) != 0) return "it couldn't start (ReShade.log says why, under \"FSR\")";
         if ((fs & (1u << 18)) != 0) return "a frame failed, so the game's own FSR runs (ReShade.log says why, under \"FSR:\")";
         var ver = (fs >> 8) & 0xFFu;
@@ -281,12 +306,26 @@ public sealed partial class Plugin
     private static readonly int[] DlssSizeValues = { 0, 100, 77, 67, 58, 50, 33 };
 
     /// <summary>The camera region's word for the add-on.</summary>
-    internal static uint DlssCtlWord(Configuration c, uint addonMinor)
+    internal static uint DlssCtlWord(Configuration c, uint addonMinor, bool needed = false)
     {
-        if (addonMinor < DlssCtlAddonMinor || !c.DlssControls) return 0u;
+        if (addonMinor < DlssCtlAddonMinor) return 0u;
+        if (!c.DlssControls) return needed ? 1u | (c.DlssOnLight ? 1u << 24 : 0u) | (c.LightAfter ? 1u << 25 : 0u) : 0u;
         var preset = c.DlssPreset is >= 0 and <= 31 ? (uint)c.DlssPreset : 0u;
         var size = c.DlssSize is >= 33 and <= 100 ? (uint)c.DlssSize : 0u;
-        return 1u | (preset << 8) | (size << 16);
+        return 1u | (preset << 8) | (size << 16) | (c.DlssOnLight ? 1u << 24 : 0u) | (c.LightAfter ? 1u << 25 : 0u);
+    }
+
+    /// <summary>(Dec 15) DLSS on the scene's light in words.</summary>
+    internal static string DlssOnLightText(Plugin p)
+    {
+        if (!p.atmos.TryReadCamera(out var rd)) return "the add-on isn't answering yet";
+        return ((rd.DlssStatus >> 6) & 3u) switch
+        {
+            1u => "on: DLSS works on the light, Lightwarden's tonemap comes after it",
+            2u => "waiting. It needs DLAA, the DLSS controls in since the game started, and Lightwarden's tonemap on (ReShade.log says which)",
+            3u => "stopped after a failure (ReShade.log says why). Untick and tick it to try again",
+            _ => "waiting for Lightwarden's tonemap to draw (or the add-on is older than this test)",
+        };
     }
 
     private static bool DrawDlssControls(Plugin p, Configuration c)
@@ -317,7 +356,8 @@ public sealed partial class Plugin
             }
             if (ImGui.IsItemHovered())
                 Ui.Tip("The size the game renders at; DLSS makes the full picture from it. Counts from the next game start, or about a "
-                    + "second after picking with the box below ticked. The game's dynamic resolution no longer moves it.\nCost: smaller is faster and softer.");
+                    + "second after picking with the box below ticked.\nCost: smaller is faster and softer.");
+            if (p.GposeSizeNote() is { Length: > 0 } gpose) NoteText(gpose);
             if (c.DlssSizeCustom)
             {
                 var v = Math.Clamp(c.DlssSize, 33, 100);
@@ -339,6 +379,22 @@ public sealed partial class Plugin
             Ui.Tip("Test: makes the camera's jitter match what DLSS is told below 100 %. Look for a sharper, steadier picture, or "
                 + "shimmer.\nCost: none.");
         ImGui.TextWrapped("Jitter now: " + p.DlssJitterText() + ".");
+        }
+        if (c.DlssControls)
+        {
+            changed |= Ui.Checkbox("DLSS on the scene's light##dlssctl", ref c.DlssOnLight);
+            if (ImGui.IsItemHovered())
+                Ui.Tip("DLSS works on the scene's light, and Lightwarden's tonemap comes after it instead of before, at any render size: steadier bright edges and lamps. "
+                    + "It needs Lightwarden's tonemap on. The game's colour filter is left out while it's on.\nCost: about the GPU time of DLSS "
+                    + "now, more GPU memory, and a short hitch when ticked.");
+            if (c.DlssOnLight) ImGui.TextWrapped("DLSS on the light: " + DlssOnLightText(p) + ".");
+            changed |= Ui.Checkbox("The effects on the light after it##dlssctl", ref c.LightAfter);
+            if (ImGui.IsItemHovered())
+                Ui.Tip("Depth of field, motion blur and the glows are drawn on the light once DLSS or ray reconstruction has made the picture, "
+                    + "before the tonemap. A lamp keeps its whole brightness in its bokeh, its trail and its glow. It works with the box above, or "
+                    + "with ray reconstruction (the Path tracing page).\nCost: the glows at the screen's size, not the render's; the rest as before.");
+            if (c.LightAfter && !c.DlssOnLight && !(p.rtRr && p.RtWantsWorld))
+                ImGui.TextDisabled("(waiting for \"DLSS on the scene's light\" or Ray Reconstruction)");
         }
         ImGui.TextWrapped("Now: " + DlssControlsText(p) + ".");
         if (c.DlssControls && p.atmos.TryReadCamera(out var rd2) && (rd2.DlssStatus & 1u) != 0)

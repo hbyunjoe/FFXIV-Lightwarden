@@ -11,8 +11,8 @@ public sealed partial class Plugin
         private sealed record PageDef(string Top, string Sub, string Page, Func<Plugin, Configuration, bool> Draw, bool Paged = true, bool Indexed = true);
 
         private static readonly string[] TopTabs = PublicBuild
-            ? new[] { "Simple", "Camera", "Light & Shadow", "Sky & Weather", "Fog", "Water & Surfaces", "Characters", "Picture", "Tools" }
-            : new[] { "Camera", "Light & Shadow", "Sky & Weather", "Fog", "Water & Surfaces", "Characters", "Picture", "Tools", "Simple" };
+            ? new[] { "Simple", "Path tracing", "Camera", "Light & Shadow", "Sky & Weather", "Fog", "Water & Surfaces", "Characters", "Picture", "Tools" }
+            : new[] { "Camera", "Light & Shadow", "Path tracing", "Sky & Weather", "Fog", "Water & Surfaces", "Characters", "Picture", "Tools", "Simple" };
         private static readonly Dictionary<string, string> TopBarIds = new()
         {
             ["Camera"] = "lwcam", ["Light & Shadow"] = "lwlight", ["Sky & Weather"] = "lwsky", ["Fog"] = "lwfog",
@@ -21,6 +21,7 @@ public sealed partial class Plugin
 
         private static readonly PageDef[] Pages =
         {
+            new("Path tracing", "", "", DrawRtPage, Paged: false),
             new("Camera", "Camera", "", DrawCamera),
             new("Camera", "Depth of field", "dof", DrawDepthOfField),
             new("Camera", "Autofocus", "af", DrawDepthOfField),
@@ -33,6 +34,7 @@ public sealed partial class Plugin
             new("Light & Shadow", "AO", "ao", DrawShadows),
             new("Light & Shadow", "GI", "gi", DrawGi),
             new("Light & Shadow", "GI lamps", "gilamps", DrawGi),
+            new("Light & Shadow", "Forgiven Curiosity", "", (p, c) => p.DrawMate(c)),
             new("Sky & Weather", "Sky", "sky", DrawSkyWeather),
             new("Sky & Weather", "Weather", "weather", DrawSkyWeather),
             new("Sky & Weather", "Rain", "rain", DrawRainPage),
@@ -43,8 +45,8 @@ public sealed partial class Plugin
             new("Fog", "Lights in fog", "foglights", DrawAtmosphere),
             new("Fog", "Mist", "mist", DrawAtmosphere),
             new("Water & Surfaces", "Water reflections", "waterrefl", DrawWaterTab),
-            new("Water & Surfaces", "Water", "water", DrawWaterTab),
-            new("Water & Surfaces", "Waves", "waves", DrawWaterTab),
+            new("Water & Surfaces", "Water", "", (p, c) => p.DrawOneWater(c)),
+            new("Water & Surfaces", "Under water", "", DrawUnderWater),
             new("Water & Surfaces", "Mirror", "mirror", DrawWaterTab),
             new("Water & Surfaces", "Reflections", "", DrawReflections),
             new("Water & Surfaces", "Materials", "materials", DrawSurfacesRest),
@@ -65,7 +67,7 @@ public sealed partial class Plugin
                 + "the camera."), Paged: false),
             new("Picture", "Diffusion", "", (p, c) => DrawFxSingleTab(p, FxDiffusion, "diffusion", "Lightwarden Diffusion", ""), Paged: false),
             new("Tools", "ReShade", "", (p, c) => DrawReShade(p, c, p.bridge), Paged: false),
-            new("Tools", "Upscaling", "", DrawUpscaling, Paged: false),
+            new("Tools", "Upscaling", "", DrawUpscaling),
             new("Tools", "Presets", "", (p, c) => { DrawPresetsPage(p, c); return false; }, Paged: false, Indexed: false),
             new("Tools", "Diagnostics", "", DrawPublicDiagnostics, Paged: false, Indexed: false),
         };
@@ -91,7 +93,7 @@ public sealed partial class Plugin
             if (seekMissedAt != 0 && Environment.TickCount64 - seekMissedAt < 6000)
             {
                 ImGui.SameLine();
-                ImGui.TextDisabled($"\"{seekLabel}\" isn't shown now: tick the box it's under, or \"Show experimental options\" at the page's foot.");
+                ImGui.TextDisabled($"\"{seekLabel}\" isn't shown now: tick the box it's under, or \"Show every option\" at the page's foot.");
             }
             var q = searchText.Trim();
             if (q.Length == 0) return false;

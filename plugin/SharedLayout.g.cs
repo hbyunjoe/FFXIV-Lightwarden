@@ -511,7 +511,7 @@ internal static class AtmosLayout
         public const int FsrCtl = 624;
         public const int FsrReach = 628;
         public const int FxCeil = 632;
-        public const int ReservedP = 636;
+        public const int FocusPeak = 636;
         public const int ASeq = 640;
         public const int Status = 644;
         public const int Readings = 648;

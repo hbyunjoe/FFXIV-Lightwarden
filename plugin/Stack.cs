@@ -31,6 +31,7 @@ internal sealed unsafe class LensStack : IDisposable
         public double KOverWidth;
         public float Focus;
         public float Width;
+        public float SubX, SubY;
         public int Even;
         public volatile uint Renewed;
     }
@@ -50,6 +51,7 @@ internal sealed unsafe class LensStack : IDisposable
     private SceneCamera* shiftedSc;
     private nint shiftedRc;
     private readonly float[] shiftedRot = new float[9];
+    private float subAx, subAy;
     private bool havePoint;
     private float pointAx, pointAy;
     private nint pointCam;
@@ -71,9 +73,15 @@ internal sealed unsafe class LensStack : IDisposable
     public int Frames { get; private set; }
     public float Share { get; private set; }
     public bool Even { get; private set; }
+    public bool Render { get; private set; }
+    public bool LensClosed { get; private set; }
+    public bool Photo { get; private set; }
+    public bool Plain { get; private set; }
+    private uint renderSent;
+    private int readyTicks;
     public float Focus { get; private set; }
     public double ApertureMm { get; private set; }
-    public long Done => Now == Phase.Run || Now == Phase.Tail || Now == Phase.Hold ? Math.Min(Applied - runFrom, Frames) : 0;
+    public long Done => Now != Phase.Run && Now != Phase.Tail && Now != Phase.Hold ? 0 : Render ? Math.Min(renderSent, Frames) : Math.Min(Applied - runFrom, Frames);
     public string HookStatus { get; private set; } = "not installed (it's installed the first time the stack is on in GPose)";
     public string HookError => hookError;
     public bool HookReady => hook != null && hookError.Length == 0 && !disposed;
@@ -89,7 +97,7 @@ internal sealed unsafe class LensStack : IDisposable
     public long OtherCalls => Interlocked.Read(ref otherCalls);
 
     private long beginApplied, runFrom, tailFrom, lastSeenApplied, notPerspectiveAtBegin;
-    private int stillTicks, waitTicks, ticksWithout;
+    private int stillTicks, waitTicks, ticksWithout, renderWhole;
     private uint readingsAtTake;
     private Vector3 lastPos, lastLook, beginPos, beginLook;
     private float lastFov, beginFov;
@@ -242,6 +250,8 @@ internal sealed unsafe class LensStack : IDisposable
                 Interlocked.Increment(ref applied);
             }
             else Interlocked.Increment(ref sameFrameCalls);
+            subAx = p.SubX * ((float)((0.5 + index * 0.7548776662466927) % 1.0) - 0.5f);
+            subAy = p.SubY * ((float)((0.5 + index * 0.5698402909980532) % 1.0) - 0.5f);
             p.Aperture.Point(index, p.Even, out var bx, out var by);
             var radius = StackLens.ApertureRadius(p.KOverWidth, p.Focus, proj[0]);
             StackLens.Offset(bx, by, radius, p.Aperture.Anamorphic, out ax, out ay);
@@ -269,6 +279,11 @@ internal sealed unsafe class LensStack : IDisposable
         }
         StackLens.ShiftProjection(proj, ax, ay, p.Focus);
         if (StackLens.Perspective(proj2)) StackLens.ShiftProjection(proj2, ax, ay, p.Focus);
+        if (p.SubX > 0f)
+        {
+            proj[8] += subAx; proj[9] += subAy;
+            if (StackLens.Perspective(proj2)) { proj2[8] += subAx; proj2[9] += subAy; }
+        }
         LastAx = ax; LastAy = ay;
         wroteM31 = proj[8];
         wroteM41 = v[12];
@@ -289,6 +304,9 @@ internal sealed unsafe class LensStack : IDisposable
         public int FramesIndex;
         public float Smoothing;
         public bool Even;
+        public bool Render;
+        public bool Closed;
+        public int PicFrames; public bool PicPlain; public float ScreenW, ScreenH;
     }
 
     public static string Unready(in AtmosBridge.StackReading r, bool have, uint addonMinor, bool cameraNoDof)
@@ -351,12 +369,18 @@ internal sealed unsafe class LensStack : IDisposable
         else if (take && !busy && HookReady)
         {
             var why = Unready(i.Reading, i.HaveReading, i.AddonMinor, i.CameraNoDof);
+            var photo = i.PicFrames > 0;
+            var render = i.Render || photo;
+            var closed = render && (i.Closed || why.Length > 0);
+            if (render) why = i.HaveReading ? "" : "waiting for the add-on to answer";
             if (why.Length > 0) Message = "can't take: " + why;
             else if (!haveNow) Message = "can't take: the camera isn't readable";
             else
             {
                 plan = null;
-                Frames = FrameCounts[Math.Clamp(i.FramesIndex, 0, FrameCounts.Length - 1)];
+                Photo = photo; Plain = photo && i.PicPlain; Render = render; LensClosed = closed;
+                renderSent = 0u; readyTicks = 0;
+                Frames = Photo ? i.PicFrames : FrameCounts[Math.Clamp(i.FramesIndex, 0, FrameCounts.Length - 1)];
                 Even = i.Even;
                 Share = Even ? StackLens.ShareEven(i.Smoothing, Frames) : StackLens.Share(i.Smoothing, Frames);
                 readingsAtTake = i.Reading.Readings;
@@ -371,12 +395,13 @@ internal sealed unsafe class LensStack : IDisposable
             case Phase.Waiting:
             {
                 stillTicks = moving ? 0 : stillTicks + 1;
-                var fresh = i.HaveReading && i.Reading.Readings >= readingsAtTake + 6u;
+                var fresh = LensClosed || (i.HaveReading && i.Reading.Readings >= readingsAtTake + 6u);
                 if (stillTicks >= StillFrames && fresh)
                 {
-                    var why = Unready(i.Reading, i.HaveReading, i.AddonMinor, i.CameraNoDof);
+                    var why = LensClosed ? "" : Unready(i.Reading, i.HaveReading, i.AddonMinor, i.CameraNoDof);
                     if (why.Length > 0) { Stop("can't take: " + why); break; }
                     var r = i.Reading;
+                    if (LensClosed) { r.Focus = 10f; r.K = 0f; r.Width = float.IsFinite(r.Width) && r.Width > 0f ? r.Width : 1920f; r.Anamorphic = 1f; }
                     Focus = r.Focus;
                     unchecked { Epoch = (Epoch + 1) & 0xFFFFFFu; }
                     if (Epoch == 0) Epoch = 1;
@@ -399,6 +424,7 @@ internal sealed unsafe class LensStack : IDisposable
                         Focus = r.Focus,
                         Width = r.Width,
                         Even = Even ? Frames : 0,
+                        SubX = Photo && LensClosed && i.ScreenW > 100f ? 2f / i.ScreenW : 0f, SubY = Photo && LensClosed && i.ScreenH > 100f ? 2f / i.ScreenH : 0f,
                         Renewed = frame,
                     };
                     Now = Phase.WarmUp;
@@ -419,6 +445,31 @@ internal sealed unsafe class LensStack : IDisposable
                 }
                 else ticksWithout = 0;
                 lastSeenApplied = a;
+                if (Render)
+                {
+                    var whole = i.HaveReading && (i.Reading.Status & 256u) != 0;
+                    if (i.HaveReading && (i.Reading.Status & 512u) != 0) { Stop("stopped: the render couldn't be made (ReShade.log says why)"); break; }
+                    if (Now == Phase.WarmUp)
+                    {
+                        renderWhole = whole ? renderWhole + 1 : 0;
+                        if (a - beginApplied >= WarmUpFrames && renderWhole >= WarmUpFrames)
+                        {
+                            Now = Phase.Run; runFrom = a; readyTicks = 0; renderSent = 0u;
+                            break;
+                        }
+                        if (Plain && readyTicks > 300) { Stop("stopped: " + NoFrames); break; }
+                        if (++readyTicks > 1800) Stop("stopped: the rays didn't get ready for it (the Path tracing page says what was missing)");
+                        break;
+                    }
+                    if (Now == Phase.Run)
+                    {
+                        if (i.HaveReading && i.Reading.StateSent == 1u && i.Reading.FramesSent != renderSent) { renderSent = i.Reading.FramesSent; readyTicks = 0; }
+                        if (renderSent >= (uint)Frames) { Now = Phase.Tail; tailFrom = a; }
+                        else if (Plain && readyTicks > 300) Stop("stopped: " + NoFrames);
+                        else if (++readyTicks > 600) Stop("stopped: no frame of the render came through any more (the Path tracing page says what was missing)");
+                        break;
+                    }
+                }
                 if (Now == Phase.WarmUp && a - beginApplied >= WarmUpFrames) { Now = Phase.Run; runFrom = a; }
                 else if (Now == Phase.Run && a - runFrom >= Frames) { Now = Phase.Tail; tailFrom = a; }
                 else if (Now == Phase.Tail && a - tailFrom >= TailFrames) { Now = Phase.Hold; plan = null; }
@@ -428,8 +479,10 @@ internal sealed unsafe class LensStack : IDisposable
                 if (moving) Stop("");
                 break;
         }
-        return Now == Phase.Run ? 1u : Now == Phase.Tail || Now == Phase.Hold ? 2u : 0u;
+        return Now == Phase.Run ? 1u : Now == Phase.Tail || Now == Phase.Hold ? 2u : Now == Phase.WarmUp && Render ? 3u : 0u;
     }
+
+    private const string NoFrames = "no frame of it came through. NVIDIA DLSS has to be running in the game, and Lightwarden Tonemap in place of the game's.";
 
     private void Stop(string why)
     {

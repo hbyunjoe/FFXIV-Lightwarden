@@ -18,11 +18,29 @@ public sealed partial class Plugin
         nameof(Configuration.SnowNotUnderWater), nameof(Configuration.WetNotUnderWater),
         nameof(Configuration.HouseShade), nameof(Configuration.HouseShadeStrength),
     };
+    private static readonly string[] Added200 =
+    {
+        nameof(Configuration.LeavesAmount), nameof(Configuration.WxThunder), nameof(Configuration.WxDust), nameof(Configuration.WxWind),
+        nameof(Configuration.WxGloom), nameof(Configuration.WxStatic), nameof(Configuration.WxNebula), nameof(Configuration.WxCalm),
+        nameof(Configuration.WxSky), nameof(Configuration.WxAir), nameof(Configuration.WxParts), nameof(Configuration.WxWindClouds),
+        nameof(Configuration.WxWindRace), nameof(Configuration.WxStaticKind), nameof(Configuration.WxNebulaKind), nameof(Configuration.WxStaticSun),
+        nameof(Configuration.WxComet), nameof(Configuration.WxBlizzard), nameof(Configuration.WxCometWay), nameof(Configuration.WxCometUp), nameof(Configuration.WxMeteors),
+        nameof(Configuration.SkyAir), nameof(Configuration.SkyAirAmount), nameof(Configuration.SkyAirHaze), nameof(Configuration.Mate),
+        nameof(Configuration.MateScenes), nameof(Configuration.MatePeople), nameof(Configuration.MateScenery), nameof(Configuration.MateBody),
+        nameof(Configuration.MateRing), nameof(Configuration.MateRobe), nameof(Configuration.MateWhen), nameof(Configuration.MateMount),
+        nameof(Configuration.MateR), nameof(Configuration.MateG), nameof(Configuration.MateB), nameof(Configuration.MateBright),
+        nameof(Configuration.MateRange), nameof(Configuration.MateSize), nameof(Configuration.MateGlow), nameof(Configuration.MateSide),
+        nameof(Configuration.MateOver), nameof(Configuration.MateWander), nameof(Configuration.WaterOne), nameof(Configuration.WaterOneMoves),
+        nameof(Configuration.WaterOneRipples), nameof(Configuration.WaterOneFoam), nameof(Configuration.WaterOneFoamAmount),
+        nameof(Configuration.WaterOneShore), nameof(Configuration.WaterOneCrest), nameof(Configuration.WaterOneClear),
+        nameof(Configuration.WaterOneRich), nameof(Configuration.WaterOneLight), nameof(Configuration.WaterOneGlitter),
+        nameof(Configuration.WaterOneFlow), nameof(Configuration.WaterOneRiverFoam), nameof(Configuration.WaterNoTiles),
+    };
     private static readonly string[] ShineEyeAdded = new[] { nameof(Configuration.ShineFollow), nameof(Configuration.Shine),
-        nameof(Configuration.EyeEmissiveFollow), nameof(Configuration.EyeEmissive) }.Concat(Added12088).Concat(Added12089).ToArray();
+        nameof(Configuration.EyeEmissiveFollow), nameof(Configuration.EyeEmissive) }.Concat(Added12088).Concat(Added12089).Concat(Added200).ToArray();
     private static readonly string[] ShineEyeAddedOlder = new[] { nameof(Configuration.ReflOlderOneDraw),
         nameof(Configuration.ShineFollow), nameof(Configuration.Shine), nameof(Configuration.EyeEmissiveFollow),
-        nameof(Configuration.EyeEmissive) }.Concat(Added12088).Concat(Added12089).ToArray();
+        nameof(Configuration.EyeEmissive) }.Concat(Added12088).Concat(Added12089).Concat(Added200).ToArray();
     internal static bool ShowCompares;
 
     private static bool CompareBox(string label, ref bool v)
@@ -56,6 +74,8 @@ public sealed partial class Plugin
 
     internal static void RetireOptions(Configuration c)
     {
+        if (!c.Look200 && c.LeavesAmount == 0.33f && float.IsFinite(c.LeavesStrength) && MathF.Abs(c.LeavesStrength - LeavesFull) > 0.005f && MathF.Abs(c.LeavesStrength - 0.48f) > 0.005f)
+            c.LeavesAmount = Math.Clamp(c.LeavesStrength / LeavesFull, 0f, 3f);
         if (!c.Retired1105)
         {
             c.AfClipFixes = true; c.AfHintFixes = true; c.AfCalm = true; c.MapZoneInReplays = true; c.SkyInCopies = true;
@@ -112,7 +132,7 @@ public sealed partial class Plugin
             var same = false;
             try
             {
-                same = !string.IsNullOrEmpty(c.PresetLoadedHash) && PresetCore.LookHash(c, c.QualityLook, Added12089) == c.PresetLoadedHash;
+                same = !string.IsNullOrEmpty(c.PresetLoadedHash) && PresetCore.LookHash(c, c.QualityLook, Added12089.Concat(Added200).ToArray()) == c.PresetLoadedHash;
             }
             catch {   }
             c.Look12089 = true;
@@ -128,6 +148,15 @@ public sealed partial class Plugin
             }
             catch {   }
             c.Look12089b = true;
+            if (same) { try { c.PresetLoadedHash = PresetCore.LookHash(c, c.QualityLook); } catch {   } }
+        }
+        if (!c.Look200)
+        {
+            var same = false;
+            try { same = !string.IsNullOrEmpty(c.PresetLoadedHash) && PresetCore.LookHash(c, c.QualityLook, Added200) == c.PresetLoadedHash; }
+            catch {   }
+            c.Look200 = true;
+            c.DefaultIsNew = c.Waves200 = c.FirstLook == 0;
             if (same) { try { c.PresetLoadedHash = PresetCore.LookHash(c, c.QualityLook); } catch {   } }
         }
         if (!c.SmokeLitOff12088)

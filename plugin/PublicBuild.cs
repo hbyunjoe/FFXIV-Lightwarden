@@ -5,6 +5,9 @@ using Dalamud.Bindings.ImGui;
 
 namespace Lightwarden;
 
+/// <summary>(Package 215) What ray tracing does in the place of older options, which are grey then (RtGrey.cs).</summary>
+internal enum RaysPart { Gi, Sun, SunSmooth, SunContact, SunAndLamps, Lamps, LampsSemi, Refl, ReflSearch, WaterMirror, WaterFirst, Ao, AoSkin, Micro }
+
 public sealed partial class Plugin
 {
     internal const bool PublicBuild = true;
@@ -21,8 +24,14 @@ public sealed partial class Plugin
         /// <summary>The public build's Diagnostics tab.</summary>
         private static bool DrawPublicDiagnostics(Plugin p, Configuration c)
         {
+            var changed = DrawHomeSection(p, c);
             DrawCostSweep(p);
-            var changed = DrawGpuMeter(p, c);
+            if (p.rtMaster || p.rtMade)
+            {
+                if (ImGui.Button("Copy path tracing's numbers##rtcopy")) { var there = p.RtRead(out var r); ImGui.SetClipboardText(p.RtReport(r, there) + "\nFrame generation: " + p.MadeText(out _)); }
+                if (ImGui.IsItemHovered()) Ui.Tip("Its state, its settings and what each part takes, as text: for a report when something is wrong with it.");
+            }
+            changed |= DrawGpuMeter(p, c);
             changed |= DrawCpuMeter(p, c);
             changed |= DrawCompareSwitch(p, c);
             changed |= DrawPatchStatus(p, c);

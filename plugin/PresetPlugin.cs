@@ -647,6 +647,39 @@ public sealed partial class Plugin
         if (ImGui.IsItemHovered()) Ui.Tip("I mean these values: don't show this again.");
     }
 
+    private string defaultNews = "";
+
+    /// <summary>For a player who comes from an older version, once the add-on that belongs to this one runs.</summary>
+    private static void DrawDefaultIsNew(Plugin p, Configuration c)
+    {
+        if (!c.DefaultIsNew || c.FirstLook != 0 || c.PictureNoticeOwed || p.AddonMinorNow < MadeForAddon) return;
+        var e = p.PresetFind("Default", true);
+        if (e == null || e.Error.Length > 0) return;
+        if (p.defaultNews.Length == 0)
+        {
+            p.defaultNews = "The Default look is new.";
+            try
+            {
+                PresetPlan plan;
+                lock (p.settingsLock) plan = PresetCore.Plan(p.PresetRead(e, false), c, Defaults);
+                if (plan.ZoneNew > 0) p.defaultNews = $"The Default look is new, with {plan.ZoneNew:N0} light edits you don't have yet.";
+            }
+            catch (Exception ex) { Log.Warning($"Lightwarden: the shipped look's light edits couldn't be counted ({ex.GetType().Name})."); }
+        }
+        ImGui.TextUnformatted(p.defaultNews);
+        ImGui.SameLine();
+        if (ImGui.SmallButton("See what changes##lwnews"))
+        {
+            var mine = !c.PresetLoadedShipped || !string.Equals(c.PresetLoaded, "Default", StringComparison.Ordinal) || p.PresetChanged(c);
+            try { p.PresetBeginLoad(p.PresetRead(e, true), shipped: true); if (mine && p.presetPlan != null) p.presetPlan.LookTick = false; }
+            catch (PresetException ex) { p.PresetSay("Not loaded: " + ex.Message, true); }
+        }
+        if (ImGui.IsItemHovered()) Ui.Tip("Shows it first, with a tick for the look and one for the light edits: take both, or only the one. Undo puts yours back.");
+        ImGui.SameLine();
+        if (ImGui.SmallButton("Hide##lwnews")) { c.DefaultIsNew = false; p.MarkConfigChanged(); }
+        if (ImGui.IsItemHovered()) Ui.Tip("Yours stays as it is. \"Back to the shipped look\" on the Simple page opens the same.");
+    }
+
     private static string TexturesDir
     {
         get
@@ -654,7 +687,8 @@ public sealed partial class Plugin
             var game = FxDefaults.GameDir;
             var own = Path.Combine(game, "reshade-shaders", "Textures");
             if (Directory.Exists(own)) return own;
-            foreach (var (dir, _) in TextureSearchPaths()) if (Directory.Exists(dir)) return dir;
+            if (FxDefaults.Own.Length > 0) return Path.Combine(LwData.Folder, "textures");
+            foreach (var (dir, _) in TextureSearchPaths()) if (Directory.Exists(dir) && !HomeStore.Ours(dir + "\\")) return dir;
             return own;
         }
     }
@@ -766,11 +800,13 @@ public sealed partial class Plugin
     {
         presetPlanShipped = shipped;
         if (SweepRunning) { PresetSay("Not while the cost sweep is running.", true); return; }
+        ActivityOff();
         if (kind == "load" && p.PictureOnly) { StyleApply(p); return; }
         try
         {
             lock (settingsLock) presetPlan = kind == "undo" ? null : PresetCore.Plan(p, config, Defaults);
             if (kind == "undo") presetPlan = new PresetPlan { Preset = p };
+            else presetPlan!.ZonesTick = shipped && presetPlan.ZoneNew + presetPlan.ZoneOther > 0;
         }
         catch (Exception ex) { PresetSay("The preset couldn't be worked out (" + ex.GetType().Name + ").", true); return; }
         if (kind == "load" && p.Reshade?["machine"] is JObject fm && PresetFxReady)
@@ -813,6 +849,7 @@ public sealed partial class Plugin
     private void PresetWriteUndo(string what)
     {
         JObject copy;
+        ActivityOff();
         lock (settingsLock) copy = PresetCore.UndoCopy(config);
         var o = new JObject
         {
@@ -841,6 +878,7 @@ public sealed partial class Plugin
     {
         var plan = presetPlan;
         if (plan == null) return;
+        ActivityOff();
         var p = plan.Preset;
         var notes = new List<string>();
         try
@@ -862,13 +900,17 @@ public sealed partial class Plugin
             }
             else
             {
-                presetFxPending = null; presetFxPendingTicks = null; presetFxAgain = null;
-                PictureDrop();
-                PresetWriteUndo(presetPlanKind == "reset" ? "the reset to defaults" : "loading \"" + p.Name + "\"");
+                var look = plan.LookTick;
+                if (look)
+                {
+                    presetFxPending = null; presetFxPendingTicks = null; presetFxAgain = null;
+                    PictureDrop();
+                }
+                PresetWriteUndo(presetPlanKind == "reset" ? "the reset to defaults" : (look ? "loading \"" : "taking the light edits of \"") + p.Name + "\"");
                 var copied = 0;
                 foreach (var (pic, state, dest) in presetPlanPics)
                 {
-                    if (state != "copy" || pic.Data == null) continue;
+                    if (!look || state != "copy" || pic.Data == null) continue;
                     try { Directory.CreateDirectory(Path.GetDirectoryName(dest)!); File.WriteAllBytes(dest, pic.Data); copied++; }
                     catch (Exception ex) { notes.Add("The picture \"" + pic.Name + "\" couldn't be copied in (" + ex.GetType().Name + ")."); }
                 }
@@ -876,26 +918,39 @@ public sealed partial class Plugin
                 {
                     notes.AddRange(PresetCore.Apply(plan, config, Defaults)); PresetAfter(config);
                     var wroteMachine = new HashSet<string>(plan.Machine.Where(m => m.Tick).Select(m => m.Name), StringComparer.Ordinal);
-                    Quality.AfterLook(config, config.QualityPicked, config.QualityLook, presetPlanKind == "load" && p.Performance,
-                        f => PresetFields.Of(f) == PresetFields.Kind.Look || wroteMachine.Contains(f));
+                    if (look || wroteMachine.Count > 0)
+                        Quality.AfterLook(config, config.QualityPicked, config.QualityLook, look && presetPlanKind == "load" && p.Performance,
+                            f => look && PresetFields.Of(f) == PresetFields.Kind.Look || wroteMachine.Contains(f));
                 }
-                config.PictureStyle = ""; config.PictureStyleOwn = ""; config.PictureStyleStrength = 1f;
+                if (look) { config.PictureStyle = ""; config.PictureStyleOwn = ""; config.PictureStyleStrength = 1f; }
                 var fxTicks = new HashSet<string>(plan.Machine.Where(m => m.Tick && m.Name.StartsWith("fx:", StringComparison.Ordinal)).Select(m => m.Name));
-                if (p.Reshade != null) PresetFxQueue(p.Reshade, false, notes, fxTicks);
+                if (p.Reshade != null && look) PresetFxQueue(p.Reshade, false, notes, fxTicks);
+                else if (p.Reshade?["machine"] is JObject mine && fxTicks.Count > 0)
+                {
+                    var only = new JObject();
+                    foreach (var pf in mine.Properties())
+                        if (pf.Value is JObject names)
+                            foreach (var pn in names.Properties())
+                                if (fxTicks.Contains(FxMachineKey(pf.Name, pn.Name))) ((JObject)(only[pf.Name] ??= new JObject()))[pn.Name] = pn.Value.DeepClone();
+                    PresetFxQueue(new JObject { ["values"] = only, ["fxDefaults"] = FxShift.PartVersion }, true, notes);
+                }
                 else if (presetPlanKind == "reset") PresetFxQueue(new JObject { ["fxDefaults"] = FxShift.PartVersion }, false, notes);
-                if (p.Reshade != null && presetPlanShipped && presetPlanKind == "load") config.EffectOrderOwed = true;
+                if (look && p.Reshade != null && presetPlanShipped && presetPlanKind == "load") config.EffectOrderOwed = true;
+                if (presetPlanShipped && presetPlanKind == "load" && string.Equals(p.Name, "Default", StringComparison.Ordinal)) config.DefaultIsNew = false;
                 if (presetPlanKind == "reset") { config.PresetLoaded = ""; config.PresetLoadedHash = ""; config.PresetLoadedShipped = false; }
-                else
+                else if (look)
                 {
                     config.PresetLoaded = p.Name;
                     config.PresetLoadedShipped = presetPlanShipped;
                     lock (settingsLock) config.PresetLoadedHash = PresetCore.LookHash(config, config.QualityLook);
                 }
                 var ticked = plan.Machine.Count(m => m.Tick);
-                PresetSay((presetPlanKind == "reset" ? "The look is back at its defaults: " : "Loaded \"" + p.Name + "\": ")
-                    + plan.LookChanges + " setting(s) changed"
-                    + (ticked > 0 ? ", " + ticked + " of this machine's" : "")
-                    + (plan.ZonesTick && plan.HasZones ? ", zone edits added" : "")
+                PresetSay((presetPlanKind == "reset" ? "The look is back at its defaults: " : (look ? "Loaded \"" : "From \"") + p.Name + "\": ")
+                    + string.Join(", ", new[]
+                    {
+                        look ? plan.LookChanges + " setting(s) changed" : "", ticked > 0 ? ticked + " of this machine's" : "",
+                        plan.ZonesTick && plan.HasZones ? $"light edits added ({plan.ZoneNew:N0} new, {plan.ZoneOther:N0} changed)" : "",
+                    }.Where(x => x.Length > 0))
                     + (copied > 0 ? ", " + copied + " picture(s) copied in (ReShade reads a new picture when its effects are next reloaded)" : "")
                     + ". Undo puts it all back." + Tail(notes));
             }
@@ -951,6 +1006,7 @@ public sealed partial class Plugin
     private Preset PresetCaptureNow(string name, string description, bool performance, bool zones, List<string> notes)
     {
         Preset p;
+        ActivityOff();
         lock (settingsLock)
         {
             var lifted = Quality.Lift(config, config.QualityPicked, config.QualityLook);
@@ -1151,6 +1207,7 @@ public sealed partial class Plugin
             ImGui.PopTextWrapPos();
         }
         DrawPictureRepair(p, c);
+        DrawDefaultIsNew(p, c);
         DrawEffectOrder(p, c);
         DrawPictureNotice(p, c);
         DrawPresetPopups(p, c);
@@ -1187,7 +1244,7 @@ public sealed partial class Plugin
             for (var i = 0; i < p.presetList.Count; i++)
             {
                 var e = p.presetList[i];
-                var label = e.Label + (e.Performance ? "  [performance]" : "") + (e.HasZones ? "  [zone edits]" : "") + (e.Error.Length > 0 ? "  (damaged)" : "");
+                var label = e.Label + (e.Performance ? "  [performance]" : "") + (e.HasZones ? "  [light edits]" : "") + (e.Error.Length > 0 ? "  (damaged)" : "");
                 if (ImGui.Selectable(label + "##lwpl" + i, p.presetPick == i)) p.presetPick = i;
                 if (ImGui.IsItemHovered()) Ui.Tip(e.Error.Length > 0 ? e.Error : (e.Description.Length > 0 ? e.Description + "\n" : "")
                     + (e.WrittenBy.Length > 0 ? "Written by " + e.WrittenBy + ". " : "") + (e.Pictures > 0 ? e.Pictures + " picture(s). " : "")
@@ -1278,7 +1335,7 @@ public sealed partial class Plugin
             p.PresetBeginLoad(d, "reset");
         }
         if (ImGui.IsItemHovered()) Ui.Tip("The look back to Lightwarden's defaults, the plugin's settings and its ReShade effects' values. This machine's "
-            + "settings and your zone edits stay. A summary first, and Undo puts it back.");
+            + "settings and your light edits stay. A summary first, and Undo puts it back.");
         ImGui.BeginDisabled(sel == null || sel.Shipped);
         ImGui.SameLine();
         if (ImGui.Button("Show file##lwpresets") && sel != null)
@@ -1305,7 +1362,7 @@ public sealed partial class Plugin
                 if (p.presetPlanKind == "undo")
                 {
                     ImGui.TextUnformatted("Undo: back to before " + q.Name + ".");
-                    ImGui.TextDisabled("Every setting goes back to what it was then, this machine's and your zone edits included"
+                    ImGui.TextDisabled("Every setting goes back to what it was then, this machine's and your light edits included"
                         + (p.presetPlanUndo?["reshade"] is JObject ? ", and Lightwarden's ReShade effects with them." : ". (ReShade's side wasn't kept: it wasn't answering then.)"));
                 }
                 else
@@ -1314,10 +1371,29 @@ public sealed partial class Plugin
                     if (q.Description.Length > 0) ImGui.TextDisabled(q.Description);
                     if (q.WrittenBy.Length > 0) ImGui.TextDisabled("Written by " + q.WrittenBy + (q.Performance ? ". A performance preset." : "."));
                     ImGui.Separator();
+                    if (plan.HasZones)
+                    {
+                        Ui.Checkbox("The look##lwplook", ref plan.LookTick);
+                        if (ImGui.IsItemHovered()) Ui.Tip("Everything that shapes the picture. Unticked, yours stays as it is: for the light edits alone.");
+                        ImGui.Indent();
+                    }
+                    ImGui.BeginDisabled(!plan.LookTick);
                     ImGui.TextUnformatted(plan.LookChanges + " of Lightwarden's settings change"
                         + (p.presetPlanFx > 0 ? ", and " + p.presetPlanFx + " of its ReShade effects' values." : p.presetPlanFx == 0 ? "; its ReShade effects' values are already the same."
                            : q.Reshade != null || p.presetPlanKind == "reset" ? ". ReShade isn't answering now: its side is set when it does." : ". The preset has no ReShade part."));
+                    ImGui.EndDisabled();
                     if (plan.LookChanges > 0 && ImGui.IsItemHovered()) Ui.Tip(string.Join(", ", plan.LookNames.Take(60)) + (plan.LookNames.Count > 60 ? ", ..." : ""));
+                    if (plan.HasZones)
+                    {
+                        ImGui.Unindent();
+                        Ui.Checkbox("Its light edits##lwpz", ref plan.ZonesTick);
+                        if (ImGui.IsItemHovered()) Ui.Tip("The game's lights as its maker set them, place by place: turned down, turned off or moved, and lights added. They are "
+                            + "added to yours. Where both have the same light, this one's counts.");
+                        ImGui.Indent();
+                        ImGui.TextDisabled(plan.ZoneNew + plan.ZoneOther == 0 ? $"You have all {plan.ZoneEntries:N0} of them already."
+                            : $"{plan.ZoneEntries:N0} in {plan.ZonePlaces} places. New to you: {plan.ZoneNew:N0}." + (plan.ZoneOther > 0 ? $" Different from yours: {plan.ZoneOther:N0}." : ""));
+                        ImGui.Unindent();
+                    }
 
                     if (plan.Machine.Count > 0)
                     {
@@ -1345,12 +1421,6 @@ public sealed partial class Plugin
                         if (boxed) ImGui.EndChild();
                     }
                     else if (q.Machine.Count > 0) ImGui.TextDisabled("This machine's settings in the preset are already as yours.");
-
-                    if (plan.HasZones)
-                    {
-                        ImGui.Separator();
-                        Ui.Checkbox("Its zone edits too (" + plan.ZoneEntries + " entries: added to yours; one for the same zone or light replaces yours)##lwpz", ref plan.ZonesTick);
-                    }
                 }
                 if (p.presetPlanPics.Count > 0)
                 {
@@ -1370,7 +1440,10 @@ public sealed partial class Plugin
                 foreach (var n in plan.Notes) ImGui.TextDisabled(n);
                 ImGui.PopTextWrapPos();
                 ImGui.Separator();
-                if (ImGui.Button(p.presetPlanKind == "undo" ? "Undo##lwpgo" : p.presetPlanKind == "reset" ? "Reset##lwpgo" : "Load##lwpgo", new Vector2(120f, 0f)))
+                ImGui.BeginDisabled(p.presetPlanKind == "load" && !plan.LookTick && !(plan.HasZones && plan.ZonesTick) && !plan.Machine.Any(m => m.Tick));
+                var go = ImGui.Button(p.presetPlanKind == "undo" ? "Undo##lwpgo" : p.presetPlanKind == "reset" ? "Reset##lwpgo" : "Load##lwpgo", new Vector2(120f, 0f));
+                ImGui.EndDisabled();
+                if (go)
                 {
                     p.PresetCommit();
                     ImGui.CloseCurrentPopup();
@@ -1399,8 +1472,8 @@ public sealed partial class Plugin
             Ui.Checkbox("A performance preset##lwps", ref p.presetSavePerf);
             if (ImGui.IsItemHovered()) Ui.Tip("When someone loads it, its shadow map sizes, budgets and caps are ticked by default in the summary (they can untick "
                 + "them). HDR, the screen, recording, hotkeys and test views are never ticked by default.");
-            Ui.Checkbox("Include my zone edits##lwps", ref p.presetSaveZones);
-            if (ImGui.IsItemHovered()) Ui.Tip("Your per-zone settings and per-light edits go into the file as their own part. Loading it offers them with a tick, off by default.");
+            Ui.Checkbox("Include my light edits##lwps", ref p.presetSaveZones);
+            if (ImGui.IsItemHovered()) Ui.Tip("What you set light by light and place by place goes into the file as its own part. Whoever loads it can take the look, the light edits, or both.");
             ImGui.EndDisabled();
             var name = PresetCore.FileNameFor(p.presetSaveName);
             var taken = p.PresetNameTaken(name, out var shipped);

@@ -35,7 +35,8 @@ internal sealed unsafe class ShadowMapSizes : IDisposable
     private bool disposed;
 
     /// <summary>The sizes asked for.</summary>
-    internal readonly record struct Sizes(int Sun, int Lamps, int Scenery);
+    internal readonly record struct Sizes(int Sun, int Lamps, int Scenery, int Atlas = 0);
+    private static int AtlasOf(Sizes s) => s.Atlas > 0 ? Math.Min(s.Atlas, s.Sun) : s.Sun;
     /// <summary>The game's maps' counts and shape.</summary>
     internal readonly record struct Counts(int Ring, int Far, int Strips, bool Strongest);
 
@@ -58,6 +59,7 @@ internal sealed unsafe class ShadowMapSizes : IDisposable
     public string FitNote => planner.FitNote;
     public bool Waiting => planner.Waiting;
     private int gameStrips = 5;
+    private volatile int charWidth;
 
     public string Status { get; private set; } = "";
     public string Error { get; private set; } = "";
@@ -170,7 +172,8 @@ internal sealed unsafe class ShadowMapSizes : IDisposable
         }
     }
 
-    internal static string Describe(Sizes s) => $"sun {s.Sun}, lamps {s.Lamps}, scenery {s.Scenery}";
+    internal static string Describe(Sizes s)
+        => $"sun {s.Sun}{(s.Atlas > 0 ? $" (its atlas {AtlasOf(s)}: the rays fill it)" : "")}, lamps {s.Lamps}, scenery {s.Scenery}";
 
     /// <summary>A size from the settings.</summary>
     internal static int MapSize(int v, int min)
@@ -193,9 +196,10 @@ internal sealed unsafe class ShadowMapSizes : IDisposable
     /// <summary>The D16 maps' memory (MB) for the given sizes and counts.</summary>
     internal static long Mb(Sizes s, Counts c)
     {
-        var (sw, sh) = SunDims(s.Sun, c.Strips, c.Strongest);
+        var (sw, sh) = SunDims(AtlasOf(s), c.Strips, c.Strongest);
+        var cw = SunDims(s.Sun, c.Strips, c.Strongest).W;
         var (dw, dh) = DistDims(s.Scenery);
-        long bytes = 2L * ((long)sw * sh + (long)sw * sw)
+        long bytes = 2L * ((long)sw * sh + (long)cw * cw)
                    + 2L * c.Ring * ((long)s.Scenery * s.Scenery + (long)dw * dh)
                    + 2L * c.Far * ((long)s.Lamps * s.Lamps);
         return bytes >> 20;
@@ -251,7 +255,8 @@ internal sealed unsafe class ShadowMapSizes : IDisposable
         long b = 0;
         int gw = *(int*)(rtm + GlobalSize), gh = *(int*)(rtm + GlobalSize + 4);
         if (*(nint*)(rtm + GlobalSlots + 8) != 0) b += 2L * gw * gh;
-        if (*(nint*)(rtm + GlobalSlots + 24) != 0) b += 2L * gw * gw;
+        var cw = charWidth > 0 ? charWidth : gw;
+        if (*(nint*)(rtm + GlobalSlots + 24) != 0) b += 2L * cw * cw;
         b += 2L * c.Ring * ((long)*(int*)(rtm + NearSize) * *(int*)(rtm + NearSize + 4) + (long)*(int*)(rtm + DistSize) * *(int*)(rtm + DistSize + 4));
         b += 2L * c.Far * ((long)*(int*)(rtm + FarSize) * *(int*)(rtm + FarSize + 4));
         return b >> 20;
@@ -292,14 +297,14 @@ internal sealed unsafe class ShadowMapSizes : IDisposable
     internal delegate void ReleaseFn(nint texture);
 
     /// <summary>The sun's group at + 0x120.</summary>
-    internal static int ReplaceSun(byte* r, int w, int h, MakeFn make, ReleaseFn release)
+    internal static int ReplaceSun(byte* r, int w, int h, int c, MakeFn make, ReleaseFn release)
     {
-        if (*(int*)(r + GlobalSize) == w && *(int*)(r + GlobalSize + 4) == h) return 0;
+        if (*(int*)(r + GlobalSize) == w && *(int*)(r + GlobalSize + 4) == h && c == w) return 0;
         var made = new nint[4];
         made[0] = make(w, h, NullTarget, FlagRt);
         made[1] = make(w, h, Depth16, FlagDs);
-        made[2] = make(w, w, NullTarget, FlagRt);
-        made[3] = make(w, w, Depth16, FlagDs);
+        made[2] = make(c, c, NullTarget, FlagRt);
+        made[3] = make(c, c, Depth16, FlagDs);
         if (made[0] == 0 || made[1] == 0 || made[2] == 0 || made[3] == 0)
         {
             foreach (var t in made) if (t != 0) release(t);
@@ -352,6 +357,11 @@ internal sealed unsafe class ShadowMapSizes : IDisposable
     }
     private static void ReleaseTexture(nint t) { if (t != 0) ((Texture*)t)->DecRef(); }
 
+    private (int W, int H) RuleDims(byte* rtm, Sizes s, bool strongest)
+    {
+        var now = (W: *(int*)(rtm + GlobalSize), H: *(int*)(rtm + GlobalSize + 4));
+        return s.Atlas > 0 && now == SunDims(AtlasOf(s), gameStrips, strongest) ? SunDims(s.Sun, gameStrips, strongest) : now;
+    }
     private void Cascade(nint sm, float zoom)
     {
         lastSm = sm;
@@ -366,12 +376,13 @@ internal sealed unsafe class ShadowMapSizes : IDisposable
             *(byte*)(sm + ResetFlag) = 1;
         }
         var rtm = (byte*)RenderTargetManager.Instance();
-        if (on && p.Cascades == 1 && rtm != null) zoom /= ZoomDivisor(*(int*)(rtm + GlobalSize));
+        if (on && p.Cascades == 1 && rtm != null) zoom /= ZoomDivisor(RuleDims(rtm, p.Size, strongest).W);
         hookCascade!.Original(sm, zoom);
         if (!on || sm == 0 || rtm == null) { LastRatio = 0f; return; }
         try
         {
-            var k = CascadeFactor(*(int*)(rtm + GlobalSize), *(int*)(rtm + GlobalSize + 4), p.Cascades, p.Reach, out var blending);
+            var (gw, gh) = RuleDims(rtm, p.Size, strongest);
+            var k = CascadeFactor(gw, gh, p.Cascades, p.Reach, out var blending);
             if (float.IsFinite(blending)) *(float*)(sm + Blending) = blending;
             if (k != 1f)
                 for (var i = 0; i < 5; i++) *(float*)(sm + CascadeDistances + 4 * i) *= k;
@@ -385,6 +396,7 @@ internal sealed unsafe class ShadowMapSizes : IDisposable
         var ok = hookGlobal!.Original(rtm, size);
         Remakes++;
         if (ok != 0 && size != null && size[0] > 0) gameStrips = Math.Clamp(size[1] / size[0], 1, 8);
+        charWidth = 0;
         var p = Volatile.Read(ref plan);
         if (ok == 0 || !p.Active || rtm == 0 || size == null) return ok;
         Error = "";
@@ -393,8 +405,11 @@ internal sealed unsafe class ShadowMapSizes : IDisposable
             var strips = gameStrips;
             var sm = lastSm;
             var strongest = sm != 0 && *(int*)(sm + Softening) == 3;
-            var (w, h) = SunDims(p.Size.Sun, strips, strongest);
-            Count(ReplaceSun((byte*)rtm, w, h, GameMake, GameRelease), $"the sun's maps at {w} x {h}");
+            var (w, h) = SunDims(AtlasOf(p.Size), strips, strongest);
+            var c = SunDims(p.Size.Sun, strips, strongest).W;
+            var done = ReplaceSun((byte*)rtm, w, h, c, GameMake, GameRelease);
+            if (done > 0) charWidth = c;
+            Count(done, $"the sun's maps at {w} x {h}");
         }
         catch (Exception ex) { Error = "sun maps: " + ex.Message; }
         return ok;

@@ -59,6 +59,9 @@ internal sealed unsafe class SunAngle
     private long hookCalls, writes;
     private Vector3 gameLight;
     private volatile bool haveGameLight;
+    private long gameTick;
+    /// <summary>(package 223) The way toward the light as the game itself last had it, before any of ours changed it; none.</summary>
+    public Vector3 GameToward => haveGameLight && Environment.TickCount64 - Volatile.Read(ref gameTick) < 500 ? Vector3.Normalize(-gameLight) : default;
     private volatile bool wroteLast;
     private long seenCalls;
     private int applyWithoutCalls;
@@ -177,6 +180,7 @@ internal sealed unsafe class SunAngle
         if (s.Smooth && glideWrote && haveGameLight && game == lastWrite && lastWrite != gameLight) game = gameLight;
         gameLight = game;
         haveGameLight = true;
+        Volatile.Write(ref gameTick, Environment.TickCount64);
         var gameToward = Vector3.Normalize(-game);
         GameElevation = Elevation(gameToward);
         var dayTime = *(float*)(env + DayTimeOffset);

@@ -53,7 +53,11 @@ internal sealed unsafe class SceneLights
         public bool CastsShadows => (Flags & (LightFlags.CharacterShadows | LightFlags.ObjectShadows)) != 0;
         public bool HasTint, UserShadows;
         /// <summary>Any edit of yours on it.</summary>
-        public bool HasUserEdit => MathF.Abs(Strength - 1f) >= 0.005f || AsPoint || HasTint || RangeScale < 0.995f || UserShadows;
+        public bool HasUserEdit => MathF.Abs(Strength - 1f) >= 0.005f || AsPoint || HasTint || RangeScale < 0.995f || UserShadows || Move != Vector3.Zero;
+        public Vector3 Move, GamePos, WrittenPos;
+        public bool MoveWritten, MoveRefused;
+        public LightFlags MoveFlags;
+        public int MoveBack;
         public Vector3 Tint = Vector3.One;
         public float RangeScale = 1f;
         public Vector3 GameColor, WrittenColor;
@@ -95,6 +99,13 @@ internal sealed unsafe class SceneLights
     private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, byte> switched = new();
     public bool IsSwitched(nint light) => switched.ContainsKey(light);
     private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, (float Written, float Game)> heldGame = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, (Vector3 At, Vector3 Game)> movedNow = new();
+    public bool GamePlace(nint light, Vector3 now, out Vector3 game)
+    {
+        if (movedNow.TryGetValue(light, out var m) && SameBits(m.At, now)) { game = m.Game; return true; }
+        game = now;
+        return false;
+    }
     public bool GameIntensityHeld(nint light, float now, out float game)
     {
         game = now;
@@ -115,7 +126,7 @@ internal sealed unsafe class SceneLights
     }
     private static bool HoldsWritten(Entry e)
         => e.ShapeWritten || e.ColorWritten || !float.IsNaN(e.WrittenRange) || !float.IsNaN(e.Written) || HoldsFlags(e);
-    private static bool HoldsFlags(Entry e) => e.ShadowApplied || e.DarkApplied || e.SpecApplied;
+    private static bool HoldsFlags(Entry e) => e.ShadowApplied || e.DarkApplied || e.SpecApplied || e.MoveWritten || e.MoveFlags != 0;
     private void LeaveShape(Entry e)
     {
         if (!HoldsWritten(e)) return;
@@ -125,12 +136,15 @@ internal sealed unsafe class SceneLights
     private void ShapeBackIfSame(Entry e)
     {
         if (!e.ShapeWritten && !e.ColorWritten && float.IsNaN(e.WrittenRange) && !HoldsFlags(e)) return;
+        if (e.MoveWritten && *(nint*)e.Light == e.VTable && SameBits(((SceneObject*)e.Light)->Position, e.WrittenPos)) LeaveShape(e);
         if (*(nint*)e.Light != e.VTable || (nint)((SceneLight*)e.Light)->RenderLight != e.Render)
         {
             if (e.ShapeWritten) switched.TryRemove(e.Light, out _);
             return;
         }
         var r = (RenderLight*)e.Render;
+        GiveFlagsBack(e, r);
+        if (e.MoveWritten && !SameBits(((SceneObject*)e.Light)->Position, e.WrittenPos)) PutBackOnce(e);
         if (e.ShapeWritten)
         {
             if (r->LightShape == LightShape.PointLight) r->LightShape = e.Shape;
@@ -151,12 +165,14 @@ internal sealed unsafe class SceneLights
     public static bool IsSpot(Entry e) => e.Shape == LightShape.SpotLight;
     public const string TintSuffixR = "|cr", TintSuffixG = "|cg", TintSuffixB = "|cb";
     public const string RangeSuffix = "|range", ShadowsSuffix = "|shadows";
+    public const string MoveSuffixX = "|mx", MoveSuffixY = "|my", MoveSuffixZ = "|mz";
+    public const float MoveMax = 50f;
     public const float RangeScaleMin = 0.25f;
     public struct Edit
     {
         public bool HasStrength, HasTint, AsPoint, Shadows;
         public float Strength, Range;
-        public Vector3 Tint;
+        public Vector3 Tint, Move;
         public static readonly Edit None = new() { Strength = 1f, Range = 1f };
         /// <summary>A saved entry put in.</summary>
         public void Take(ReadOnlySpan<char> suffix, float v)
@@ -168,6 +184,10 @@ internal sealed unsafe class SceneLights
             else if (suffix.SequenceEqual(TintSuffixB)) Tint.Z = v;
             else if (suffix.SequenceEqual(RangeSuffix)) Range = v;
             else if (suffix.SequenceEqual(ShadowsSuffix)) Shadows = true;
+            else if (!float.IsFinite(v)) { }
+            else if (suffix.SequenceEqual(MoveSuffixX)) Move.X = Math.Clamp(v, -MoveMax, MoveMax);
+            else if (suffix.SequenceEqual(MoveSuffixY)) Move.Y = Math.Clamp(v, -MoveMax, MoveMax);
+            else if (suffix.SequenceEqual(MoveSuffixZ)) Move.Z = Math.Clamp(v, -MoveMax, MoveMax);
         }
     }
     public volatile Action<Dictionary<string, Edit>>? EditsOf;
@@ -238,7 +258,9 @@ internal sealed unsafe class SceneLights
                 }
                 byLight.Clear(); all.Clear(); forgotten.Clear();
                 foreach (var k in heldGame.Keys) if (!shapeLeft.ContainsKey(k)) heldGame.TryRemove(k, out _);
+                foreach (var k in movedNow.Keys) if (!shapeLeft.ContainsKey(k)) movedNow.TryRemove(k, out _);
                 fixtures.Clear();
+                putBack.Clear();
                 NearList = Array.Empty<Entry>();
                 FoundList = Array.Empty<Entry>();
                 Total = 0;
@@ -249,6 +271,7 @@ internal sealed unsafe class SceneLights
                 lastScan = 0;
                 if (!inWorld) return;
             }
+            if (!RaysWant)
             if (!listShown && !zoneHasSettings && !AllOffTest && !SpecOffTest && !AutoOn && !AnyWritten()) return;
             var now = Environment.TickCount64;
             if (lastScan != 0 && now - lastScan < (listShown || AllOffTest || SpecOffTest ? 500 : AutoOn ? 1000 : 2000)) return;
@@ -260,7 +283,7 @@ internal sealed unsafe class SceneLights
     private bool AnyWritten()
     {
         foreach (var e in all)
-            if (!float.IsNaN(e.Written) || e.SpecApplied || e.ShadowApplied || e.ShapeWritten || e.DarkApplied || e.ColorWritten
+            if (!float.IsNaN(e.Written) || e.SpecApplied || e.ShadowApplied || e.ShapeWritten || e.DarkApplied || e.ColorWritten || e.MoveWritten || e.MoveFlags != 0
                 || !float.IsNaN(e.WrittenRange)) return true;
         return shapeLeft.Count > 0;
     }
@@ -422,12 +445,14 @@ internal sealed unsafe class SceneLights
         Vector3 pos = ((SceneObject*)light)->Position;
         var vt = *(nint*)light;
         if (!byLight.TryGetValue((nint)light, out var e) || e.Render != (nint)r || e.VTable != vt || ShapeNow(e) != r->LightShape
-            || (e.ShapeWritten && e.Missed > 1 && Vector3.DistanceSquared(e.Position, pos) > 1e-4f))
+            || (e.ShapeWritten && e.Missed > 1 && Vector3.DistanceSquared(e.Position, pos) > 1e-4f
+                && !(e.MoveWritten && Vector3.DistanceSquared(e.GamePos, pos) <= 1e-4f)))
         {
+            var before = e;
             if (e != null) { all.Remove(e); if (e.ShapeWritten) switched.TryRemove(e.Light, out _); }
             e = new Entry
             {
-                Light = (nint)light, Render = (nint)r, VTable = vt, Shape = r->LightShape, Position = pos,
+                Light = (nint)light, Render = (nint)r, VTable = vt, Shape = r->LightShape, Position = pos, GamePos = pos,
                 GameIntensity = r->Intensity, GameColor = r->Color, GameRange = r->Range,
             };
             Entry? old = null;
@@ -455,26 +480,41 @@ internal sealed unsafe class SceneLights
                     e.OrigCharRange = old.OrigCharRange; e.AppliedNear = old.AppliedNear; e.OwnFlags = old.OwnFlags;
                 }
                 if (old.DarkApplied && (r->LightFlags & ShadowBits) == 0) { e.DarkApplied = true; e.DarkFlags = old.DarkFlags; }
+                if (old.MoveWritten && SameBits(pos, old.WrittenPos)) { e.GamePos = old.GamePos; e.WrittenPos = pos; e.MoveWritten = true; }
+                if (old.MoveFlags != 0 && (r->LightFlags & ShadowBits) == 0) { e.MoveBack = 1; e.MoveFlags = old.MoveFlags; }
                 if (old.SpecApplied && (r->LightFlags & LightFlags.SpecularHighlights) == 0)
                 {
                     e.SpecApplied = true; e.OrigSpec = old.OrigSpec;
                 }
-                if (old.ShapeWritten && old.LeftZone == zone && Vector3.DistanceSquared(old.Position, pos) <= 1e-4f) { e.Shape = old.Shape; MarkShape(e, true); }
+                if (old.ShapeWritten && old.LeftZone == zone && (Vector3.DistanceSquared(old.Position, pos) <= 1e-4f
+                    || (old.MoveWritten && Vector3.DistanceSquared(old.GamePos, pos) <= 1e-4f))) { e.Shape = old.Shape; MarkShape(e, true); }
                 else if (old.ShapeWritten) switched.TryRemove(e.Light, out _);
             }
             else if (old != null && old.ShapeWritten) switched.TryRemove(e.Light, out _);
+            if (!e.MoveWritten && (old ?? before) is { MoveWritten: true } o1 && o1.VTable == vt && SameBits(pos, o1.WrittenPos))
+            {
+                e.GamePos = o1.GamePos; e.WrittenPos = pos; e.MoveWritten = true;
+            }
+            if (e.MoveWritten) movedNow[e.Light] = (pos, e.GamePos); else movedNow.TryRemove(e.Light, out _);
             NoteWritten(e);
             byLight[(nint)light] = e;
             all.Add(e);
         }
-        else if (Vector3.DistanceSquared(e.Position, pos) > 1e-4f)
+        else
         {
-            e.Moving = true;
-            e.Position = pos;
+            SeePutBack(e, pos);
+            if (Vector3.DistanceSquared(e.Position, pos) > 1e-4f)
+            {
+                e.Moving = true;
+                e.Position = pos;
+                e.MoveWritten = false;
+                movedNow.TryRemove(e.Light, out _);
+            }
+            if (!e.MoveWritten) e.GamePos = pos;
         }
         e.Missed = 0;
-        e.Flags = r->LightFlags;
-        e.OwnFlags = e.ShadowApplied ? e.OrigFlags : r->LightFlags;
+        e.Flags = r->LightFlags | e.MoveFlags;
+        e.OwnFlags = e.ShadowApplied ? e.OrigFlags : e.Flags;
         if (e.ColorWritten && !SameBits(r->Color, e.WrittenColor)) e.ColorWritten = false;
         if (!e.ColorWritten) e.GameColor = r->Color;
         if (!float.IsNaN(e.WrittenRange) && !SameBits(r->Range, e.WrittenRange)) e.WrittenRange = float.NaN;
@@ -483,10 +523,11 @@ internal sealed unsafe class SceneLights
         e.Range = e.GameRange;
         e.Visible = ((SceneDrawObject*)light)->IsVisible;
         if (float.IsNaN(e.Written)) e.GameIntensity = r->Intensity;
-        if (e.BaseKey.Length == 0 || e.KeyPos != pos || e.KeyShape != e.Shape)
+        var at = e.GamePos;
+        if (e.BaseKey.Length == 0 || e.KeyPos != at || e.KeyShape != e.Shape)
         {
-            e.BaseKey = string.Format(CultureInfo.InvariantCulture, "{0}:{1:0.0},{2:0.0},{3:0.0}", (uint)e.Shape, pos.X, pos.Y, pos.Z);
-            e.KeyPos = pos; e.KeyShape = e.Shape;
+            e.BaseKey = string.Format(CultureInfo.InvariantCulture, "{0}:{1:0.0},{2:0.0},{3:0.0}", (uint)e.Shape, at.X, at.Y, at.Z);
+            e.KeyPos = at; e.KeyShape = e.Shape;
         }
         var key = e.BaseKey;
         if (!keys.Add(key))
@@ -503,6 +544,8 @@ internal sealed unsafe class SceneLights
         if (ed.HasTint) e.Tint = ed.Tint;
         e.RangeScale = Math.Clamp(ed.Range, RangeScaleMin, 1f);
         e.UserShadows = ed.Shadows;
+        e.Move = ed.Move;
+        e.MoveRefused = putBack.TryGetValue(key, out var pb) && pb.Times >= MostPutBack;
         e.Range = e.GameRange * e.RangeScale;
         var dimOf = DimOf;
         e.DimTarget = e.Moving || dimOf == null ? 1f : Math.Clamp(dimOf(key, ed.HasStrength), 0f, 1f);
@@ -517,6 +560,22 @@ internal sealed unsafe class SceneLights
             e.Near = e.Range > 0f && d < e.Range;
             var f = e.Near ? 1f - d / e.Range : 0f;
             e.Reach = bright * f * f;
+        }
+    }
+
+    public volatile bool RaysWant;
+    public void EachForRays(Action<nint, nint> see)
+    {
+        lock (sync)
+        {
+            foreach (var e in all)
+            {
+                if (e.Missed > 0 || e.Shape == LightShape.WorldLight) continue;
+                if (!RtLamps.Held(e.Light, sizeof(SceneLight)) || *(nint*)e.Light != e.VTable) continue;
+                if ((nint)((SceneLight*)e.Light)->RenderLight != e.Render || !RtLamps.Held(e.Render, sizeof(RenderLight))) continue;
+                if (((RenderLight*)e.Render)->LightShape != ShapeNow(e)) continue;
+                see(e.Light, e.Render);
+            }
         }
     }
 
@@ -602,9 +661,12 @@ internal sealed unsafe class SceneLights
                 var asPoint = enabled && !e.Moving && e.AsPoint && e.Shape == LightShape.SpotLight;
                 var tintOn = enabled && !e.Moving && e.HasTint;
                 var rangeOn = enabled && !e.Moving && e.RangeScale < 1f;
+                var moveOn = enabled && !e.Moving && !e.MoveRefused && e.Move != Vector3.Zero;
                 if (s == 1f && float.IsNaN(e.Written) && shadow == 0 && !e.ShadowApplied && !spec && !e.SpecApplied && !e.DarkApplied
-                    && !asPoint && !e.ShapeWritten && !tintOn && !e.ColorWritten && !rangeOn && float.IsNaN(e.WrittenRange)) continue;
+                    && !asPoint && !e.ShapeWritten && !tintOn && !e.ColorWritten && !rangeOn && float.IsNaN(e.WrittenRange)
+                    && !moveOn && !e.MoveWritten && e.MoveBack == 0) continue;
                 if (e.Missed > 0) continue;
+                if (e.MoveWritten && *(nint*)e.Light == e.VTable) SeePutBack(e, ((SceneObject*)e.Light)->Position);
                 if (!Valid(e))
                 {
                     ShapeBackIfSame(e);
@@ -614,6 +676,12 @@ internal sealed unsafe class SceneLights
                     continue;
                 }
                 var r = (RenderLight*)e.Render;
+                GiveFlagsBack(e, r);
+                if (!beforeScene)
+                {
+                    if (e.MoveBack > 0) e.MoveBack--;
+                    if (ApplyMove(e, moveOn)) e.MoveBack = 2;
+                }
                 if (asPoint != e.ShapeWritten)
                 {
                     r->LightShape = asPoint ? LightShape.PointLight : e.Shape;
@@ -633,6 +701,7 @@ internal sealed unsafe class SceneLights
                 if (dark) ApplyDark(e, r, true);
                 ApplySpecTest(e, r, spec);
                 ApplyColorRange(e, r, tintOn, rangeOn);
+                if (e.MoveBack > 0) { e.MoveFlags = r->LightFlags & ShadowBits; r->LightFlags &= ~ShadowBits; }
                 if (s == 1f && float.IsNaN(e.Written)) continue;
                 var cur = r->Intensity;
                 if (float.IsNaN(e.Written) || BitConverter.SingleToInt32Bits(cur) != BitConverter.SingleToInt32Bits(e.Written))
@@ -770,6 +839,68 @@ internal sealed unsafe class SceneLights
         }
     }
 
+    private readonly Dictionary<string, (int Times, long At)> putBack = new(StringComparer.Ordinal);
+    private const int MostPutBack = 5;
+    private void SeePutBack(Entry e, Vector3 pos)
+    {
+        if (!e.MoveWritten || SameBits(pos, e.WrittenPos) || Vector3.DistanceSquared(pos, e.GamePos) > 1e-4f) return;
+        e.Position = pos;
+        PutBackOnce(e);
+    }
+    private void PutBackOnce(Entry e)
+    {
+        e.MoveWritten = false;
+        movedNow.TryRemove(e.Light, out _);
+        var now = Environment.TickCount64;
+        var had = putBack.GetValueOrDefault(e.Key);
+        var n = now - had.At < 10000 ? had.Times + 1 : 1;
+        putBack[e.Key] = (n, now);
+        if (n >= MostPutBack) e.MoveRefused = true;
+    }
+    private bool ApplyMove(Entry e, bool on)
+    {
+        if (!on && !e.MoveWritten) return false;
+        var to = on ? e.GamePos + Vector3.Clamp(e.Move, new Vector3(-MoveMax), new Vector3(MoveMax)) : e.GamePos;
+        if (on && e.MoveWritten && SameBits(to, e.WrittenPos)) return false;
+        ((SceneObject*)e.Light)->Position = to;
+        ((SceneLight*)e.Light)->UpdateRender();
+        ((SceneLight*)e.Light)->UpdateCulling();
+        e.Position = e.WrittenPos = to;
+        e.MoveWritten = on;
+        if (on) movedNow[e.Light] = (to, e.GamePos); else movedNow.TryRemove(e.Light, out _);
+        return true;
+    }
+    private static void GiveFlagsBack(Entry e, RenderLight* r)
+    {
+        if (e.MoveFlags != 0) r->LightFlags |= e.MoveFlags;
+        e.MoveFlags = 0;
+    }
+    /// <summary>Before the plugin unloads, on the game's thread.</summary>
+    public bool MovesBack(bool dark)
+    {
+        var some = false;
+        lock (sync)
+            foreach (var e in all)
+            {
+                if (!e.MoveWritten || e.Missed > 0) continue;
+                if (*(nint*)e.Light == e.VTable) SeePutBack(e, ((SceneObject*)e.Light)->Position);
+                if (!e.MoveWritten || !Valid(e)) continue;
+                var r = (RenderLight*)e.Render;
+                GiveFlagsBack(e, r);
+                ApplyMove(e, false);
+                if (!dark || (r->LightFlags & ShadowBits) == 0) continue;
+                e.MoveFlags = r->LightFlags & ShadowBits; r->LightFlags &= ~ShadowBits;
+                some = true;
+            }
+        return some;
+    }
+    public void MoveFlagsBack()
+    {
+        lock (sync)
+            foreach (var e in all)
+                if (e.MoveFlags != 0 && e.Missed == 0 && Valid(e)) GiveFlagsBack(e, (RenderLight*)e.Render);
+    }
+
     /// <summary>Plugin unloading.</summary>
     public void RestoreAll()
     {
@@ -778,8 +909,10 @@ internal sealed unsafe class SceneLights
             foreach (var e in all)
             {
                 if ((float.IsNaN(e.Written) && !e.ShadowApplied && !e.SpecApplied && !e.DarkApplied && !e.ShapeWritten
-                     && !e.ColorWritten && float.IsNaN(e.WrittenRange)) || e.Missed > 0) continue;
+                     && !e.ColorWritten && float.IsNaN(e.WrittenRange) && e.MoveFlags == 0) || e.Missed > 0) continue;
+                if (e.MoveWritten && *(nint*)e.Light == e.VTable) SeePutBack(e, ((SceneObject*)e.Light)->Position);
                 if (!Valid(e)) { ShapeBackIfSame(e); continue; }
+                GiveFlagsBack(e, (RenderLight*)e.Render);
                 var r = (RenderLight*)e.Render;
                 if (e.ShapeWritten) { r->LightShape = e.Shape; MarkShape(e, false); }
                 ApplyShadows(e, r, 0, 0f);
@@ -790,7 +923,7 @@ internal sealed unsafe class SceneLights
                 if (BitConverter.SingleToInt32Bits(r->Intensity) == BitConverter.SingleToInt32Bits(e.Written)) r->Intensity = e.GameIntensity;
                 e.Written = float.NaN;
             }
-            heldGame.Clear();
+            heldGame.Clear(); movedNow.Clear();
             byLight.Clear(); all.Clear(); forgotten.Clear(); shapeLeft.Clear(); switched.Clear();
             NearList = Array.Empty<Entry>();
             FoundList = Array.Empty<Entry>();

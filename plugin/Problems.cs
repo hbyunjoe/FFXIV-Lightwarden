@@ -32,6 +32,7 @@ public sealed partial class Plugin
         public string AddonWhy = "";
     }
 
+    private const uint DepthRightAddon = 220;
     private InstallLook installLook = new();
     private long installLookAt;
     private int installLookBusy;
@@ -57,7 +58,8 @@ public sealed partial class Plugin
     }
     private readonly List<string> installLines = new();
     private readonly List<string> installNotes = new();
-    private string fxTonemapAt = "", fxhAt = "";
+    private string fxTonemapAt = "", fxhAt = "", fxOwnWas = "";
+    private bool homeSpoke;
     private long fxLookedAt;
     private string strayAddon = "";
     private long strayLookedAt;
@@ -143,23 +145,26 @@ public sealed partial class Plugin
         lines.Clear();
         var notes = installNotes;
         notes.Clear();
-        if (!alive && !addonRanSeen && s.AddonWhy.Length > 0) lines.Add(s.AddonWhy);
+        if (!alive && !addonRanSeen && s.AddonWhy.Length > 0 && !homeSpoke) lines.Add(s.AddonWhy);
         if (c.Enabled && c.HdrOwn && GameFullScreen()) lines.Add(HdrFullScreenText);
         if (s.Rest)
             lines.Add("REST (ReshadeEffectShaderToggler.addon64) is loaded. While it is, Lightwarden steps aside: it doesn't draw ReShade's "
                 + "effects before the UI, or its light effects and tonemap. Quit the game and rename or delete that file in the game "
                 + "folder. Switching REST off inside another tool, such as XIVRender, can leave it loaded.");
-        if (s.IniThere && s.EffectsMissing && !dofLinked)
+        var home = homeSpoke || c.HomeOn;
+        if (s.IniThere && s.EffectsMissing && !dofLinked && !home)
             lines.Add("Lightwarden's ReShade effects aren't installed: Lightwarden_Tonemap.fx isn't in ReShade's effect folders. Copy "
                 + "everything inside the release zip's game folder into the game folder (the effects go in reshade-shaders\\Shaders), "
                 + "then restart the game.");
-        if (s.IniThere && s.FxhMissing && !dofLinked)
+        if (s.IniThere && s.FxhMissing && !dofLinked && !home)
             lines.Add("ReShade's Standard effects aren't installed, and Lightwarden's effects need their ReShade.fxh. Run the ReShade "
                 + "installer again for ffxiv_dx11.exe and tick Standard effects.");
         if (s.GenericDepthOff)
             lines.Add("ReShade's Generic Depth add-on is unticked. Lightwarden's depth of field and the soft hair edges in the depth need "
                 + "it. Tick it in ReShade's Add-ons tab, then restart the game.");
-        if (s.DepthWrong.Length > 0 && (s.DofTicked || dofLinked))
+        var depthWrong = s.DepthWrong.Length > 0 && (s.DofTicked || dofLinked);
+        var depthHere = depthWrong && fx.Open && fx.AddonSeen >= DepthRightAddon && alive;
+        if (depthWrong && !depthHere)
             lines.Add($"ReShade reads the depth the wrong way round (RESHADE_DEPTH_INPUT_IS_REVERSED is {s.DepthWrong}), so the depth of "
                 + "field blurs the wrong things. " + s.DepthFrom switch
                 {
@@ -203,6 +208,12 @@ public sealed partial class Plugin
                     + "NVIDIA DLSS there (System Configuration > Graphics Settings; it needs an NVIDIA RTX card), or set the render "
                     + "size back to the game's own.");
         }
+        if (depthHere)
+        {
+            WarnText($"ReShade reads the depth the wrong way round (RESHADE_DEPTH_INPUT_IS_REVERSED is {s.DepthWrong}), so the depth of field blurs the wrong things.");
+            if (ImGui.SmallButton("Set it right##depthright")) fx.SetDefine(s.DepthFrom switch { 1 => "PRESET", 2 => "Lightwarden_DoF.fx", _ => "GLOBAL" }, "RESHADE_DEPTH_INPUT_IS_REVERSED", "1");
+            if (ImGui.IsItemHovered()) Ui.Tip("Sets it to 1 in ReShade" + (s.DepthFrom switch { 1 => ", in your preset", 2 => ", for Lightwarden DoF", _ => ", for every effect: they all read this game's depth that way" }) + ". ReShade makes its effects anew then, which takes a moment.");
+        }
         foreach (var line in lines) WarnText(line);
         foreach (var line in notes) NoteText(line);
         if (waterCard && !c.WaterCardNoteHidden)
@@ -245,6 +256,7 @@ public sealed partial class Plugin
             }
             s.KeepUi = string.Join(", ", keep);
             var now = Environment.TickCount64;
+            if (fxOwnWas != FxDefaults.Own) { fxOwnWas = FxDefaults.Own; fxTonemapAt = fxhAt = ""; fxLookedAt = 0; }
             if ((fxTonemapAt.Length == 0 || fxhAt.Length == 0) && (fxLookedAt == 0 || now - fxLookedAt >= 15000))
             {
                 fxLookedAt = now;
@@ -332,6 +344,7 @@ public sealed partial class Plugin
         if (log.Limited)
             return NoAddon + "this is the standard ReShade, which can't load add-ons. Install ReShade with full add-on support from "
                 + "reshade.me (for ffxiv_dx11.exe, as before), then restart the game.";
+        if (config.HomeOn && Volatile.Read(ref homeLook) is { IniHas: true }) return "";
         var addonDir = bas;
         var ap = IniList(ini, "ADDON", "AddonPath").FirstOrDefault() ?? "";
         if (ap.Length > 0) { try { addonDir = FullFrom(bas, ap); } catch {   } }
@@ -360,14 +373,7 @@ public sealed partial class Plugin
             return NoAddon + $"Lightwarden.addon64 isn't {where} ({addonDir}). Copy it there from the release's zip (its game folder), "
                 + "then restart the game.";
         }
-        foreach (var e in IniList(ini, "ADDON", "DisabledAddons"))
-        {
-            var at = e.IndexOf('@');
-            var name = at >= 0 ? e[..at] : e;
-            var dllName = at >= 0 ? e[(at + 1)..] : "";
-            if (name == "Lightwarden" || (name.Length == 0 && dllName.StartsWith("Lightwarden", StringComparison.OrdinalIgnoreCase)))
-                return NoAddon + "it's unticked in ReShade's Add-ons tab. Tick Lightwarden there, then restart the game.";
-        }
+        if (AddonUnticked(ini)) return NoAddon + "it's unticked in ReShade's Add-ons tab. Tick Lightwarden there, then restart the game.";
         if (log.ApiOld)
             return NoAddon + "this ReShade is too old for it. Install the current ReShade with full add-on support (reshade.me), then "
                 + "restart the game.";
@@ -462,10 +468,11 @@ public sealed partial class Plugin
     private static List<(string Dir, bool Deep)> EffectFolders(string bas, Dictionary<string, Dictionary<string, List<string>>>? ini)
     {
         var list = new List<(string, bool)>();
+        if (FxDefaults.Own.Length > 0) list.Add((FxDefaults.Own, false));
         foreach (var raw in IniList(ini, "GENERAL", "EffectSearchPaths"))
         {
             var part = raw.Trim().Trim('"');
-            if (part.Length == 0) continue;
+            if (part.Length == 0 || HomeStore.Ours(part + "\\")) continue;
             var deep = part.EndsWith("**", StringComparison.Ordinal);
             part = part.TrimEnd('*').TrimEnd('\\', '/');
             try { list.Add((FullFrom(bas, part.Length > 0 ? part : "."), deep)); }
@@ -530,6 +537,18 @@ public sealed partial class Plugin
         if (found.Length > 0) return found;
         var up = Path.GetDirectoryName(gameDir);
         return up != null && up.Length > 3 ? Walk(up, 0, 3, gameDir) : "";
+    }
+
+    private static bool AddonUnticked(Dictionary<string, Dictionary<string, List<string>>>? ini)
+    {
+        foreach (var e in IniList(ini, "ADDON", "DisabledAddons"))
+        {
+            var at = e.IndexOf('@');
+            var name = at >= 0 ? e[..at] : e;
+            var dllName = at >= 0 ? e[(at + 1)..] : "";
+            if (name == "Lightwarden" || (name.Length == 0 && dllName.StartsWith("Lightwarden", StringComparison.OrdinalIgnoreCase))) return true;
+        }
+        return false;
     }
 
     private static bool SamePath(string a, string b)

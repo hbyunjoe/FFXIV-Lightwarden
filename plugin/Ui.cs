@@ -21,12 +21,27 @@ internal static class Ui
     {
         if (ExpSeen == 0) return false;
         ImGui.Separator();
-        var label = show || ExpHidden == 0 ? "Show experimental options###lwexp"
-                                           : $"Show experimental options ({ExpHidden} hidden on this page)###lwexp";
+        var label = show || ExpHidden == 0 ? "Show every option###lwexp"
+                                           : $"Show every option ({ExpHidden} hidden on this page)###lwexp";
         var ch = Checkbox(label, ref show);
-        if (ImGui.IsItemHovered()) Tip("Options marked \"(experimental)\" are hidden while they are off. Tick this to show them all, in place, on every page.");
+        if (ImGui.IsItemHovered()) Tip("The finer adjustments, the test views and what is marked \"(experimental)\", in their places on every page. The search above finds them all the same.");
         if (ch) ShowExp = show;
         return ch;
+    }
+
+    private static readonly HashSet<string> pinned = new();
+    /// <summary>One of the finer options, not to be drawn now.</summary>
+    private static bool Skip(string label)
+    {
+        if (ShowExp || Indexing || !UiFine.Labels.Contains(label) || pinned.Contains(label)) return false;
+        if (Here(label)) { pinned.Add(label); return false; }
+        ExpSeen++;
+        ExpHidden++;
+        var at = ImGui.GetCursorScreenPos();
+        var beside = at.Y < ImGui.GetItemRectMax().Y - 1f && at.X > ImGui.GetItemRectMin().X;
+        ImGui.Dummy(Vector2.Zero);
+        if (!beside) ImGui.SetCursorScreenPos(at);
+        return true;
     }
 
     public static void Tip(string text)
@@ -126,6 +141,7 @@ internal static class Ui
 
     public static bool Checkbox(string label, ref bool v)
     {
+        if (Skip(label)) return false;
         Note(label, "box");
         var r = ImGui.Checkbox(label, ref v);
         if (Indexing) { var s = Shown(label); if (s.Length > 1) lastBox = s; }
@@ -135,6 +151,7 @@ internal static class Ui
 
     public static bool SliderFloat(string label, ref float v, float vMin, float vMax, string? format = null, ImGuiSliderFlags flags = ImGuiSliderFlags.None)
     {
+        if (Skip(label)) return false;
         Note(label, "slider");
         var r = format == null ? ImGui.SliderFloat(label, ref v, vMin, vMax, flags: flags) : ImGui.SliderFloat(label, ref v, vMin, vMax, format, flags);
         After(label);
@@ -143,6 +160,7 @@ internal static class Ui
 
     public static bool SliderInt(string label, ref int v, int vMin, int vMax, string? format = null, ImGuiSliderFlags flags = ImGuiSliderFlags.None)
     {
+        if (Skip(label)) return false;
         Note(label, "slider");
         var r = format == null ? ImGui.SliderInt(label, ref v, vMin, vMax, flags: flags) : ImGui.SliderInt(label, ref v, vMin, vMax, format, flags);
         After(label);
@@ -151,6 +169,7 @@ internal static class Ui
 
     public static bool Combo(string label, ref int current, string[] items, int popupMaxHeightInItems = -1)
     {
+        if (Skip(label)) return false;
         Note(label, "list");
         var r = ImGui.Combo(label, ref current, items, popupMaxHeightInItems);
         After(label);
@@ -159,6 +178,7 @@ internal static class Ui
 
     public static bool Combo(string label, ref int current, string itemsSeparatedByZeros, int popupMaxHeightInItems = -1)
     {
+        if (Skip(label)) return false;
         Note(label, "list");
         var r = ImGui.Combo(label, ref current, itemsSeparatedByZeros, popupMaxHeightInItems);
         After(label);
@@ -167,6 +187,7 @@ internal static class Ui
 
     public static bool BeginCombo(string label, string previewValue, ImGuiComboFlags flags = ImGuiComboFlags.None)
     {
+        if (Skip(label)) return false;
         Note(label, "list");
         var r = ImGui.BeginCombo(label, previewValue, flags);
         if (!r) After(label);
@@ -176,6 +197,7 @@ internal static class Ui
     public static bool CollapsingHeader(string label, ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags.None)
     {
         path.Clear(); treeOpen.Clear();
+        if (Skip(label)) return false;
         Note(label, "section");
         OpenIfNeeded(label);
         var r = ImGui.CollapsingHeader(label, flags);
@@ -186,6 +208,7 @@ internal static class Ui
 
     public static bool TreeNode(string label)
     {
+        if (Skip(label)) return false;
         Note(label, "section");
         OpenIfNeeded(label);
         var r = ImGui.TreeNode(label);
@@ -227,6 +250,7 @@ internal static class Ui
     /// <summary>A heading line between groups of a page, in place of nesting them.</summary>
     public static void Heading(string text, string? tip = null)
     {
+        if (Skip(text)) return;
         ImGui.Spacing();
         Note(text, "section");
         ImGui.TextColored(new Vector4(0.95f, 0.8f, 0.45f, 1f), Shown(text));

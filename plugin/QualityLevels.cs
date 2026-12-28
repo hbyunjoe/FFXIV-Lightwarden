@@ -7,8 +7,12 @@ namespace Lightwarden;
 
 internal static class Quality
 {
-    public const int Off = 0, Low = 1, Medium = 2, High = 3, Ultra = 4, Custom = 5;
-    public static readonly string[] LevelNames = { "Off", "Low", "Medium", "High", "Ultra", "Custom" };
+    public const int Off = 0, Low = 1, Medium = 2, High = 3, Ultra = 4, Custom = 5, VeryLow = 6;
+    public static readonly string[] LevelNames = { "Off", "Low", "Medium", "High", "Ultra", "Custom", "Very Low" };
+    /// <summary>The levels the overall quality can be set to, in the page's order.</summary>
+    public static readonly int[] OverallLevels = { VeryLow, Low, Medium, High, Ultra };
+    /// <summary>(package 217) The rows that go to Off at Very Low.</summary>
+    private static readonly HashSet<string> OffAtVeryLow = new(StringComparer.Ordinal) { "refl", "waterrefl", "gi", "fog", "clouds", "glows" };
 
     public readonly record struct Ov(string Field, double Value, bool AtMost, bool ZeroIsAll = false);
 
@@ -52,19 +56,19 @@ internal static class Quality
             (new[] { S("Planar", false) }, "Only what's on screen is reflected: no mirror, so nothing off screen shows in the water."),
             (new[] { S("PlanarFull", false), S("PlanarMemory", false) }, "The mirror at half resolution, without its memory of scenery out of view."),
             (new[] { S("PlanarFull", false) }, "The mirror at half resolution.")),
-        Make("water", "Water detail", "Game's", "How the water itself looks: refraction, caustics, surface depth and light shafts under water.\nCost: Low to Medium, only with water in view.",
-            (new[] { S("WaterOwn", false) }, "The game's own water."),
-            (new[] { S("WaterOwnRefract", false), S("WaterOwnCaustics", false), S("WaterOwnDiveCaustics", false), S("WaterParallax", false), S("WaterCineShafts", false) },
-                "No refraction, caustics, surface depth or light shafts under water."),
-            (new[] { S("WaterOwnCaustics", false), S("WaterOwnDiveCaustics", false), S("WaterParallax", false) }, "No caustics and no depth effect on the water's surface."),
-            (new[] { S("WaterParallax", false) }, "No depth effect on the water's surface.")),
+        Make("water", "Water detail", "Game's", "The water itself: its waves and foam, its colour, the light on its floor and the light shafts under it.\nCost: Low to Medium, only with water in view.",
+            (new[] { S("WaterOwn", false), S("WaterOne", false) }, "The game's own water."),
+            (new[] { S("WaterOneMoves", false), Max("WaterOneLight", 0), S("WaterOwnRefract", false), S("WaterOwnCaustics", false), S("WaterOwnDiveCaustics", false), S("WaterParallax", false), S("WaterCineShafts", false) },
+                "A flat surface that is only shaded as waves, no pattern of light on the floor, and no light shafts under water."),
+            (new[] { Max("WaterOneLight", 0), S("WaterOwnCaustics", false), S("WaterOwnDiveCaustics", false), S("WaterParallax", false) }, "No pattern of light on the floor."),
+            Plugin.PublicBuild ? (null, "") : (new[] { S("WaterParallax", false) }, "No depth effect on the older water's surface.")),
         Make("gi", "Global illumination", "Off", "Light that bounces off the ground and walls, and the glow of spells, glowing things and lamps lighting their surroundings.\nCost: Heavy.",
             (new[] { S("Gi", false), S("GiLamps", false) }, "No bounced light, and lamps' glow doesn't light the room."),
             (new[] { Max("GiQuality", 0), S("GiThisFrame", false), S("GiLamps", false) },
                 "The coarsest bounced light, and lamps' glow doesn't light the room."),
-            (new[] { Max("GiQuality", 1), S("GiLampsChara", false) },
-                "Coarser bounced light, and characters cast no shadows in lamps' glow."),
-            (new[] { Max("GiLampsCharaMapLamps", 1) }, "Characters' shadows in lamps' glow come from one lamp only.")),
+            (new[] { Max("GiQuality", 1), S("GiLampsChara", false), S("GiLampsHalf", true) },
+                "Coarser bounced light and lamps' glow, and characters cast no shadows in that glow."),
+            (new[] { Max("GiLampsCharaMapLamps", 1), S("GiLampsHalf", true) }, "Lamps' glow a little coarser, and characters' shadows in it from one lamp only.")),
         Make("sun", "Sun shadows", "Game's", "Soft shadows from the sun and moon, and how sharp they are.\nCost: Heavy.",
             (new[] { S("SoftShadows", false), S("SunContactShadows", false) }, "The game's own sun shadows."),
             (new[] { S("SoftShadowRays", false), Max("ShadowMapSun", 2048), S("SoftShadowDenoise", false) },
@@ -94,6 +98,10 @@ internal static class Quality
             (new[] { S("CloudsEvery", false), Max("CloudsSteps", 32), S("CloudsLightInside", false) }, "Clouds updated a quarter at a time, with the least detail and no light inside them."),
             (new[] { S("CloudsEvery", false), Max("CloudsSteps", 48), S("CloudsLightInside", false) }, "Clouds updated a quarter at a time, with less detail and no light inside them."),
             (new[] { S("CloudsEvery", false) }, "Clouds updated a quarter at a time.")),
+        Make("glows", "Bloom and glow", "Off", "The glow round bright things that Lightwarden's ReShade effects add: bloom, diffusion and halation, "
+            + "where your ReShade preset has them on.\nCost: Low to Medium.",
+            (new[] { S("FxGlowsRest", true) }, "No bloom, diffusion or halation. They stay ticked in ReShade."),
+            (null, ""), (null, ""), (null, "")),
         Make("chara", "Characters", "", "Skin, eyes and hair, and how many nearby characters get gear reflections, older gear's metal and shadows in "
             + "lamps' glow (outside cutscenes and GPose). With \"Leave the others out of the water's mirror too\" on, the "
             + "rest also leave the water's mirror.\nCost: Low on your own; Heavy in crowds.",
@@ -107,11 +115,33 @@ internal static class Quality
                 "Light through thin skin from 6 lights at most; the extra character work for you and the 7 nearest at most.")),
     };
 
+    /// <summary>At a start: a setting a row has gained since its level was picked (an update's) takes that level too; the rest stays as it is.</summary>
+    public static int TakeNew(object cfg, IDictionary<string, int> picked, IDictionary<string, double> look)
+    {
+        var n = 0;
+        foreach (var r in Rows)
+        {
+            if (!picked.TryGetValue(r.Key, out var level) || !r.Has(level) || level == Ultra || !r.Fields.Any(look.ContainsKey)) continue;
+            foreach (var f in r.Fields)
+            {
+                if (look.ContainsKey(f) || !TryGet(cfg, f, out var now)) continue;
+                look[f] = now;
+                if (Wanted(r, level, cfg, new Dictionary<string, double>(look, StringComparer.Ordinal)).TryGetValue(f, out var v)) { TrySet(cfg, f, v); n++; }
+            }
+        }
+        return n;
+    }
+
     public static Row? Find(string key) => Rows.FirstOrDefault(r => r.Key == key);
 
     /// <summary>The level a row takes when the overall quality is set to (1 Low .. 4 Ultra).</summary>
     public static int ForOverall(Row r, int level)
     {
+        if (level == VeryLow)
+        {
+            if (OffAtVeryLow.Contains(r.Key) && r.Levels[Off] != null) return Off;
+            level = Low;
+        }
         for (var l = Math.Clamp(level, Low, Ultra); l < Ultra; l++) if (r.Levels[l] != null) return l;
         return Ultra;
     }
@@ -257,7 +287,7 @@ internal static class Quality
     public static int Overall(object cfg, IReadOnlyDictionary<string, int> picked, IReadOnlyDictionary<string, double> look)
     {
         var shown = Rows.Select(r => Shown(r, cfg, picked, look)).ToArray();
-        for (var l = Ultra; l >= Low; l--)
+        foreach (var l in OverallLevels.Reverse())
         {
             var all = true;
             for (var i = 0; i < Rows.Length && all; i++) all = shown[i] == ForOverall(Rows[i], l);

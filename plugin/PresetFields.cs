@@ -20,7 +20,7 @@ internal static class PresetFields
         Kind.Debug => "Compare, test and debug views",
         Kind.Input => "Hotkeys",
         Kind.Path => "Folders on this PC",
-        Kind.Zone => "Zone edits",
+        Kind.Zone => "Light edits",
         Kind.State => "Lightwarden's own state",
         _ => "The look",
     };
@@ -40,7 +40,7 @@ internal static class PresetFields
             "HdrPaperNits", "HdrPeakNits", "HdrUiBrightness", "HdrUiPaper");
         Add(Kind.Screen,
             "DepthFollowMargin", "DepthFollowPicture", "DepthNoJitter", "DepthNoJitterAmount", "DlssControls", "DlssJitterMatch", "DlssPreset", "DlssSize", "DlssSizeCustom", "DlssSizeLive", "FollowSceneSize", "FsrOn", "FsrSharpness", "HdrDeepBackBuffer", "HdrFinerDark", "HdrOutput", "HdrOwn", "LongerHistory", "LongerHistoryStrength", "PostBeforeUi",
-            "PostHandOff", "PostKeepAlpha", "PostMotion", "PostScene", "SteadyLights", "SteadyLightsFrom", "SteadyLightsStrength");
+            "PostHandOff", "PostKeepAlpha", "PostMotion", "PostScene", "FxGlowsRest", "SteadyLights", "SteadyLightsFrom", "SteadyLightsStrength");
         Add(Kind.Debug,
             "BetterNoiseByHand", "BetterNoiseCompare", "BetterNoisePasses", "CapsuleOnly", "CapsuleShow",
             "CloudsCirrusCompare", "CloudsMidCompare", "CloudsTowersSkyCompare", "CpuMeter", "FogCompare", "FogDebug",
@@ -63,6 +63,7 @@ internal static class PresetFields
         Add(Kind.Zone,
             "AreaLights", "GlowLampStrength", "LampBakeOverride", "LightStrength", "OutdoorAirZones",
             "OwnLights");
+        Add(Kind.Zone, "SkyAirNot");
         Add(Kind.State,
             "Enabled", "OvercastLearned", "PresetLoaded", "PresetLoadedHash", "PresetLoadedShipped", "Retired1105", "CharaMapsOff1207",
             "CharaMapsOn12073",
@@ -72,19 +73,26 @@ internal static class PresetFields
             "ShineEye12088",
             "Look12089",
             "Look12089b",
+            "Look200", "DefaultIsNew", "Waves200",
             "SmokeLitOff12088",
             "WheelStep4",
             "RunInCutscenes", "RunInDuties", "RunInGpose", "RunInWorld",
             "ShowCompareSwitches", "ShowExperimental", "Version",
+            "PicSize", "PicFrames", "PicFormat", "PicFormatHdr", "PicQuality", "PicHdr", "PicHotkey", "GposeKeepSize", "PicClean", "PicCleanHow", "GposePeak", "GposePeakColour", "GposePeakSense",
             "ExrFolder", "ExrLayers",
             "ShowAllSettings", "QualityPicked", "QualityLook", "PictureStyle", "PictureStyleOwn",
+            "ActivityQuality", "ActivityHome", "ActivityNoFx",
             "PictureStyleStrength",
             "LogDetails",
             "FirstLook",
             "PictureNoticeOwed", "FirstLookStarts", "PictureRepairHidden",
             "LensDirtNudgeOwed",
             "EffectOrderOwed",
-            "WaterCardNoteHidden");
+            "WaterCardNoteHidden",
+            "HomeOn", "HomeAuto", "HomeSkip", "HomeOldLeft", "HomeSaid", "HomeSetAt", "DlssHook", "DlssRanWith");
+        Add(Kind.Debug, "DlssOnLight", "LightAfter");
+        Add(Kind.Input, "MateKeyOn", "MateKeyOnMods", "MateKeyWhen", "MateKeyWhenMods");
+        Add(Kind.State, "WxSound", "WxSoundLoud");
         return m;
     }
 
@@ -184,6 +192,7 @@ internal static class PresetFields
             ["PostKeepAlpha"] = "Keep the picture's alpha",
             ["PostMotion"] = "Hand the game's motion to ReShade (Lightwarden Motion Blur)",
             ["PostScene"] = "Draw light effects before the game's tonemap",
+            ["FxGlowsRest"] = "Leave out bloom, diffusion and halation",
             ["ReflFixesCompare"] = "Compare (left half: without)",
             ["SceneryFxCompare"] = "Compare (left half the game's)",
             ["SceneryFxView"] = "Show them (tinted)",
@@ -211,6 +220,8 @@ internal static class PresetFields
             ["WaterSkyMemory"] = "Remember the sky",
             ["WaterSourceView"] = "Show where reflections come from",
             ["WorldGiCompare"] = "Compare (left half: as before)",
+            ["DlssOnLight"] = "DLSS on the scene's light",
+            ["LightAfter"] = "The effects on the light after it",
     };
 
     public static string Title(string name)

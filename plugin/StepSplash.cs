@@ -115,9 +115,14 @@ internal sealed unsafe class StepSplash
         }
     }
 
+    internal string? ShuffleDry, ShuffleWet;
+    private (nint Slot, double At) recent, previous;
+    internal bool StartedHere(nint slot, double now) =>
+        (recent.Slot == slot && now - recent.At is >= 0 and < .55) ||
+        (previous.Slot == slot && now - previous.At is >= 0 and < .55);
     private byte[]? PathBytes(byte race, byte sex, bool rain, IDataManager data)
     {
-        var path = PathOf(race, sex, rain);
+        var path = (rain ? ShuffleWet : ShuffleDry) ?? PathOf(race, sex, rain);
         if (paths.TryGetValue(path, out var known)) return known;
         byte[]? bytes = null;
         if (data.FileExists(path))
@@ -137,6 +142,11 @@ internal sealed unsafe class StepSplash
     public bool Play(float x, float y, float z, bool running, byte race, byte sex, bool rain, float volume, double now, IDataManager data)
     {
         if (Broken) return false;
+        if (ShuffleDry != null)
+        {
+            if (now - lastPlay < .06 && now >= lastPlay) return false;
+        }
+        else
         if (now - lastPlay < MinGap && now >= lastPlay) return false;
         if (!float.IsFinite(x) || !float.IsFinite(y) || !float.IsFinite(z) || !(volume > 0f)) return false;
         if (!FunctionOk()) { Broken = true; return false; }
@@ -151,6 +161,7 @@ internal sealed unsafe class StepSplash
         var path = PathBytes(race, sex, rain, data) ?? PathBytes(race, sex, !rain, data);
         if (path == null)
         {
+            if (ShuffleDry != null) { Status = "This footstep is unavailable. Choose another surface."; return false; }
             Status = "Off: the game's data has no such sound (" + PathOf(race, sex, rain) + ").";
             Broken = true;
             return false;
@@ -162,6 +173,12 @@ internal sealed unsafe class StepSplash
             sound = sm->PlaySound((CStringPointer)p, Math.Clamp(volume, 0f, 1f), 0u, x, y, z, SpeedOf(race, sex), 0, running ? 0u : 1u, true,
                 SoundVolumeCategory.Player, false, -1, false, false, true, false);
         }
+        if (sound != null)
+        {
+            previous = recent;
+            recent = ((nint)sound, now);
+        }
+        if (sound != null && ShuffleDry != null) { Status = $"Shuffle steps played   {++Played}"; return true; }
         if (sound != null) { Played++; Status = "Splashes played: " + Played + (Refused > 0 ? " (" + Refused + " the game let go)." : "."); }
         else { Refused++; Status = "The game's sound call played nothing for the last step (" + Refused + " so far; " + Played + " played)."; }
         return sound != null;

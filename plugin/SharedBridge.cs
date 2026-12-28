@@ -147,7 +147,7 @@ internal sealed unsafe class SharedBridge : IDisposable
         *(float*)(shadowPtr + MainLayout.Settings.GiThickness) = R(giThickness, 0.02f, 10f, 0.5f);
         *(uint*)(shadowPtr + MainLayout.Settings.GiQuality) = (uint)Math.Clamp(giQuality, 0, 3);
         *(uint*)(shadowPtr + MainLayout.Settings.GiDebug) = giDebug <= 2 ? giDebug : 0u;
-        *(uint*)(shadowPtr + MainLayout.Settings.AoFlags) = aoFlags & 0xFFFFFF7Eu;
+        *(uint*)(shadowPtr + MainLayout.Settings.AoFlags) = aoFlags & 0xFFFFFF7Fu;
         *(float*)(shadowPtr + MainLayout.Settings.GiBounce) = R(giBounce, 0f, 1f, 0.5f);
         *(uint*)(shadowPtr + MainLayout.Settings.ReflEnabled) = refl ? 1u : 0u;
         *(float*)(shadowPtr + MainLayout.Settings.ReflIntensity) = R(reflIntensity, 0f, 4f, 1f);
@@ -262,7 +262,7 @@ internal sealed unsafe class SharedBridge : IDisposable
         *(float*)(shadowPtr + MainLayout.Settings.FpSun) = R(FpSun, 0f, 1.0e7f, 0f);
         *(float*)(shadowPtr + MainLayout.Settings.FpSunR) = R(FpSunR, 0f, 4f, 1f);
         *(float*)(shadowPtr + MainLayout.Settings.FpSunB) = R(FpSunB, 0f, 4f, 1f);
-        *(uint*)(shadowPtr + MainLayout.Settings.PostFlags) = postFlags & 31u;
+        *(uint*)(shadowPtr + MainLayout.Settings.PostFlags) = postFlags & 63u;
         *(uint*)(shadowPtr + MainLayout.Settings.ShadowFlags2) = shadowFlags2;
         *(uint*)(shadowPtr + MainLayout.Settings.ShadowRays) = (uint)Math.Clamp(shadowRays, 1, 32) | ((uint)Math.Clamp(shadowRaySteps, 2, 32) << 8);
         *(float*)(shadowPtr + MainLayout.Settings.MicroStrength) = R(microStrength, 0f, 1f, 0.35f);
