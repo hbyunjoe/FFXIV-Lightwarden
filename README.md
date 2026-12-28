@@ -12,7 +12,7 @@ Video guide here: [Installing Lightwarden from scratch](https://www.youtube.com/
 
 0. Lightwarden is 3 parts: the Dalamud plugin, the ReShade addon, and the ReShade shaders. As of 2.0.0 you only install the plugin: it gets the other two itself with one click, and keeps them up to date from then on. **Coming from 1.208 or older? Update the plugin, open `/lw`, press "Update now", and restart the game once.**
 1. I cannot possibly account for everyone's unique setups, but remove/rename REST (Reshade Effect Shader Toggler) and rename/backup your existing Reshade.ini and Reshade preset before starting.
-2. Install [XIVLauncher](https://goatcorp.github.io/) (with Dalamud) and ReShade **6.7.0 or newer, with full add-on support**. You don't need any of its effect packages, and don't enable any effects yet.
+2. Install [XIVLauncher](https://goatcorp.github.io/) (with Dalamud) and ReShade **6.8.0 or newer, with full add-on support**. You don't need any of its effect packages, and don't enable any effects yet.
 3. In the game's graphics settings:
 
    - Real-Time Reflections **on**
