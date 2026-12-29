@@ -181,6 +181,7 @@ internal sealed class FootPlan
     {
         public bool Eligible;
         public float SpeedWeight;
+        public float ContactMotion;
         public float Moving;
         public float GRoot;
         public float Roll;
@@ -227,7 +228,8 @@ internal sealed class FootPlan
         W = LegIk.Approach(W, wTarget, dt / WeightTime);
         var omegaL0 = 4.74f / (LevelSettle + (LevelSettleMoving - LevelSettle) * mv);
         var omegaP = 4.74f / (PitchSettle + (PitchSettleMoving - PitchSettle) * mv);
-        var plantTime = PlantTime + (PlantTimeMoving - PlantTime) * mv;
+        var contact = float.IsFinite(inp.ContactMotion) ? Math.Clamp(inp.ContactMotion, mv, 1f) : mv;
+        var plantTime = PlantTime + (PlantTimeMoving - PlantTime) * contact;
         var dRoot = float.IsFinite(RootRaw) && float.IsFinite(inp.GRoot) ? inp.GRoot - RootRaw : 0f;
         if (float.IsFinite(inp.GRoot)) RootRaw = inp.GRoot;
         Span<float> raise = stackalloc float[2];
@@ -246,7 +248,7 @@ internal sealed class FootPlan
                 var stand = (1f - LegIk.SmoothStep(0.10f, 0.18f, ft.Up)) * (1f - LegIk.SmoothStep(0.10f, 0.18f, -ft.Up));
                 var walk = (float.IsFinite(ft.Speed) ? 1f - LegIk.SmoothStep(StanceSlow, StanceFast, ft.Speed) : stand)
                            * (1f - LegIk.SmoothStep(0.25f, 0.4f, MathF.Abs(ft.Up)));
-                plantedTarget = stand + (walk - stand) * mv;
+                plantedTarget = stand + (walk - stand) * contact;
                 followTarget = stand + (1f - stand) * mv;
                 var rel = (Started[f] ? Level[f] - inp.GRoot : raise[f]) - inp.X;
                 if (rel > inp.MaxLift || rel < -1.5f * inp.MaxDrop) { plantedTarget = 0f; followTarget = 0f; }

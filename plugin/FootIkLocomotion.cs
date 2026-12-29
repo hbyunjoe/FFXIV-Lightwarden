@@ -11,6 +11,11 @@ internal sealed unsafe partial class FootIk
     private readonly record struct Torso(int Center, int Hips, int Lower, int Upper, int Neck, int ArmL, int ArmR);
     private Torso torso;
     private MotionTuning tuning;
+    private MotionTuning effective;
+    private MotionInputs inputs;
+    private MotionResponse response;
+    private LandingTrack forecastL, forecastR;
+    private FootOffset stepL, stepR;
     private MotionDrive drive;
     private MotionPose motion;
     private MotionPlant leftPlant, rightPlant;
@@ -53,6 +58,13 @@ internal sealed unsafe partial class FootIk
         {
             if (motionReason != "Active") return motionReason;
             var result = $"Active   Lean {motion.Bank:0.0}°   Pitch {motion.Pitch:0.0}°   Hips {motion.Hip:0.0}°   Dip {motion.Compression:P0}   Foot hold {lastHold:0.0} cm";
+            if (inputs.Options.Probe)
+                result += $"\nFitted landings   Left {forecastL.Landings}   Right {forecastR.Landings}";
+            if (inputs.Restricted || response.Gain < .999f)
+                result += $"\nMovement strength   {response.Gain:P0}" + (inputs.Ability ? "   Ability playing" : "");
+            if (inputs.Options.Wind > 0) result += $"\nWind lean   {response.Breeze.Length():0.0} deg";
+            if (inputs.Options.ReadSurface)
+                result += "\nLast moving step   " + (inputs.Surface < 0 ? "Waiting for a match" : ShuffleSounds.Label(inputs.Surface));
             if (tuning.Push > 0 && pushFoot >= 0)
                 result += $"\nLast start   {(pushFoot == 0 ? "Left" : "Right")} foot   Extra heel lift {peakHeel:0.0} cm";
             if (tuning.Pivot > 0)
@@ -93,7 +105,7 @@ internal sealed unsafe partial class FootIk
         }
     }
 
-    internal void ConfigureMotion(nint actor, uint zone, MotionTuning settings, string pause)
+    internal void ConfigureMotion(nint actor, uint zone, MotionTuning settings, string pause, MotionInputs context = default)
     {
         lock (gate)
         {
@@ -101,6 +113,7 @@ internal sealed unsafe partial class FootIk
                 ResetMotion(actor == 0 ? pause : "Waiting for the local pose");
             motionActor = actor;
             motionZone = zone;
+            inputs = context;
             if (settings.Push <= 0 && tuning.Push > 0) ClearPush();
             if (settings.Pivot <= 0 && tuning.Pivot > 0) ClearPivot();
             if (settings.Head <= 0) peakLead = 0;
@@ -122,6 +135,13 @@ internal sealed unsafe partial class FootIk
         }
     }
 
+    internal void SetMotionSurface(uint entity, int surface)
+    {
+        lock (gate)
+            if (motionActor != 0 && motionEntity == entity && motionFrame == frame)
+                inputs = inputs with { Surface = surface };
+    }
+
     internal bool TakeShuffleStep(uint entity, out ShuffleCue cue)
     {
         lock (gate)
@@ -135,7 +155,7 @@ internal sealed unsafe partial class FootIk
     {
         lock (gate)
         {
-            if (motionFrame != frame || motionActor == 0 || motionEntity != entity || !tuning.Sound)
+            if (motionFrame != frame || motionActor == 0 || motionEntity != entity || (!tuning.Sound && !inputs.Options.ReadSurface))
                 return (drive.Epoch, false, false);
             bool braking = motion.Stop.Phase > 0 && motion.Stop.Fade >= 1;
             return (drive.Epoch, motion.Travel > 0 && !braking, braking);
@@ -144,6 +164,9 @@ internal sealed unsafe partial class FootIk
 
     private void ResetMotion(string reason)
     {
+        response = default;
+        forecastL = forecastR = default;
+        stepL = stepR = default;
         drive.Reset();
         ResetSteps();
         motion = default;
@@ -199,7 +222,9 @@ internal sealed unsafe partial class FootIk
     private void ObserveMotion(GameObject* o, Chara c)
     {
         if (motionActor == 0 || o != player) return;
-        if ((nint)o != motionActor || !walking || playerAloft || ((Character*)o)->Mode != CharacterModes.Normal)
+        if ((nint)o != motionActor || (!walking && inputs.Options.Independent <= 0) || playerAloft ||
+            (((Character*)o)->Mode != CharacterModes.Normal &&
+                !(inputs.AnimationLock && ((Character*)o)->Mode == CharacterModes.AnimLock)))
         {
             ResetMotion("Paused for this character state");
             return;
@@ -216,7 +241,23 @@ internal sealed unsafe partial class FootIk
         }
 
         int epoch = drive.Epoch;
-        motion = drive.Step(N(o->Position), frameDt, jumping, c.Plan.Planted[0] - c.Plan.Planted[1], tuning);
+        effective = response.Step(inputs, tuning, walking, frameDt, drive.Speed);
+        if (inputs.Restricted)
+        {
+            shuffleContacts = default;
+            shuffle = default;
+            push = default;
+            pivot = default;
+            standing = default;
+            footwork = default;
+            gait = default;
+        }
+        motion = drive.Step(N(o->Position), frameDt, jumping, c.Plan.Planted[0] - c.Plan.Planted[1], effective);
+        if (drive.Epoch != epoch || jumping)
+        {
+            forecastL = forecastR = default;
+            stepL = stepR = default;
+        }
         if (drive.Epoch != epoch || jumping || (motion.Travel == 0 && motion.Stop.Brace == 0))
             leftPlant = rightPlant = default;
         if (drive.Epoch != epoch)
@@ -346,6 +387,16 @@ internal sealed unsafe partial class FootIk
         wroteBody = false;
         wroteNeck = wroteArms = false;
         motionReason = "Active";
+        var tuning = effective;
+        float gain = response.Gain;
+        if (gain <= 0) { leftPlant = rightPlant = default; gait = default; return false; }
+        var leftRaw = footRot[0];
+        var rightRaw = footRot[1];
+        var wind = response.Lean(Vector3.Transform(map.Forward, rotation));
+        float anticipate = Math.Clamp(stepL.Pelvis + stepR.Pelvis, -.018f, .018f);
+        float fit = Math.Clamp(MathF.Max(stepL.Mix, stepR.Mix), 0, 1);
+        bool fitted = fit > 0;
+        if (fitted) tuning = tuning with { Stairs = tuning.Stairs * (1 - fit), Roll = tuning.Roll * (1 - fit), Stride = tuning.Stride * (1 - fit) };
         Span<float> stance = stackalloc float[2];
         for (int f = 0; f < 2; f++)
         {
@@ -433,6 +484,24 @@ internal sealed unsafe partial class FootIk
                 hillPeak = MathF.Max(hillPeak, hill.Lift * map.LegLength * scale.Y * 100);
             }
         }
+        for (int f = 0; f < 2; f++)
+        {
+            var adjustment = f == 0 ? stepL : stepR;
+            if (adjustment != default)
+            {
+                var shift = adjustment.Shift;
+                extra[f] += Vector3.Transform(new Vector3(shift.X, 0, shift.Y), Quaternion.Inverse(rotation)) / scale;
+                if (adjustment.Lift > 0) extra[f].Y = MathF.Max(extra[f].Y, adjustment.Lift / scale.Y);
+                if (adjustment.ToeDown > 0)
+                    footRot[f] = Quaternion.CreateFromAxisAngle(Vector3.Cross(Vector3.UnitY, map.Forward),
+                        adjustment.ToeDown) * footRot[f];
+            }
+            if (gain < 1)
+            {
+                extra[f] *= gain;
+                footRot[f] = Quaternion.Slerp(f == 0 ? leftRaw : rightRaw, footRot[f], gain);
+            }
+        }
         var impact = drive.Impact;
         if (impact.Down > 0)
             landingPeak = MathF.Max(landingPeak, impact.Down * map.LegLength * scale.Y * 100);
@@ -450,9 +519,11 @@ internal sealed unsafe partial class FootIk
             blend = gait.Step(raw, drive.Speed, drive.Reverse, frameDt, tuning.Blend);
         }
         else gait = default;
-        bool neck = tuning.Head > 0 && torso.Neck >= 0 && UnitRotation(Q(mp[torso.Neck].Rotation));
+        if (gain < 1 && blend != GaitPose.Identity) blend = blend.Fade(gain);
+        bool neck = (tuning.Head > 0 || wind != default) && torso.Neck >= 0 && UnitRotation(Q(mp[torso.Neck].Rotation));
         var originalNeck = neck ? Q(mp[torso.Neck].Rotation) : default;
-        if (!motion.HasBody && transfer == 0 && launch == default && cut == default && step == default &&
+        if (!motion.HasBody && wind == default && MathF.Abs(anticipate) < .0001f &&
+            transfer == 0 && launch == default && cut == default && step == default &&
             hill == default && !stride.Body && blend == GaitPose.Identity && impact.Pitch == 0 &&
             !(neck && MathF.Abs(drive.HeadYaw) > .025f)) return false;
         var lateral = h[0] - h[1];
@@ -462,6 +533,10 @@ internal sealed unsafe partial class FootIk
         var offset = map.LegLength * (Vector3.Normalize(lateral) * lateralShift -
             Vector3.UnitY * (motion.Compression + launch.Down + cut.Down + step.Down + hill.Down + stride.Down)
             + map.Forward * (launch.Forward - motion.Stop.Setback - impact.Back - hill.Back));
+        offset.Y += anticipate / scale.Y;
+        if (wind != default)
+            offset += .008f * map.LegLength * (map.Forward * wind.Y + Vector3.Cross(Vector3.UnitY, map.Forward) * wind.X);
+        offset *= gain;
         if (offset.LengthSquared() > 1e-10f)
         {
             var center = pose->AccessBoneModelSpace(torso.Center, hkaPose.PropagateOrNot.Propagate);
@@ -470,11 +545,14 @@ internal sealed unsafe partial class FootIk
             center->Translation.Y += offset.Y;
             center->Translation.Z += offset.Z;
         }
-        float yaw = Math.Clamp(motion.Hip + cut.Yaw + step.Yaw + stride.Hip, -24f, 24f);
+        float yaw = gain * Math.Clamp(motion.Hip + cut.Yaw + step.Yaw + stride.Hip, -24f, 24f);
         if (MathF.Abs(yaw) > .001f || blend.Hips != Quaternion.Identity)
             RotatePart(pose, torso.Hips, Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw * (MathF.PI / 180f)) * blend.Hips);
-        var torsoPose = motion with { Pitch = MathF.Min(20, motion.Pitch + launch.Pitch + impact.Pitch),
-            Chest = motion.Chest + stride.Chest };
+        var pitch = motion.Pitch + launch.Pitch + impact.Pitch;
+        var torsoPose = motion with {
+            Pitch = gain * (wind == default ? MathF.Min(20, pitch) : Math.Clamp(pitch + wind.Y, -20, 20)),
+            Bank = gain * (wind == default ? motion.Bank : Math.Clamp(motion.Bank + wind.X, -24, 24)),
+            Chest = gain * (motion.Chest + stride.Chest) };
         var lowRotation = torsoPose.Upper(map.Forward, .55f);
         var highRotation = torsoPose.Upper(map.Forward, .45f);
         if (arms && blend != GaitPose.Identity)
@@ -487,8 +565,12 @@ internal sealed unsafe partial class FootIk
         RotatePart(pose, torso.Upper, highRotation);
         if (neck)
         {
-            RotatePart(pose, torso.Neck, RunningTurn.Neck(torsoPose, map.Forward,
-                highRotation * lowRotation, tuning.Head, drive.HeadYaw));
+            var head = tuning.Head > 0 ? RunningTurn.Neck(torsoPose, map.Forward,
+                highRotation * lowRotation, tuning.Head * gain, drive.HeadYaw * gain) : Quaternion.Identity;
+            if (wind != default)
+                head = Quaternion.CreateFromAxisAngle(Vector3.Cross(Vector3.UnitY, map.Forward),
+                    wind.Length() * .012f * gain) * head;
+            RotatePart(pose, torso.Neck, head);
             peakLead = MathF.Max(peakLead, MathF.Abs(drive.HeadYaw));
         }
         var after = pose->GetSyncedPoseModelSpace();
@@ -527,7 +609,7 @@ internal sealed unsafe partial class FootIk
             toe[f] = V(after->Data[map.Toe[f]].Translation);
             float weight = stance[f];
             if ((motion.Compression > 0 || launch != default || cut != default || step != default ||
-                hill != default || stride.Down > 0) && contact[f].Valid)
+                hill != default || stride.Down > 0 || fitted || wind != default) && contact[f].Valid)
                 weight = MathF.Max(weight, 1 - LegIk.SmoothStep(.10f, .18f, MathF.Abs(contact[f].Up)));
             if (shuffle.Active) weight = MathF.Max(weight, motion.Stop.Fade);
             if (stride.RollAngle > 0 && stance[f] > .02f)

@@ -65,7 +65,7 @@ internal sealed class PictureBridge : IDisposable
 
 public sealed unsafe partial class Plugin
 {
-    internal const uint PictureAddon = 40002, CleanAddon = 40003;
+    internal const uint PictureAddon = 40002, CleanAddon = 40003, WebpAddon = 40013;
     private enum PicStep { None, Full, Sum, Save }
     private PictureBridge? pic;
     private PicStep picStep;
@@ -73,6 +73,8 @@ public sealed unsafe partial class Plugin
     private int picScale = 1, picFrames;
     private bool picSum, picHdr, picPlain, picLens, picNear, picClean, picTake, picRelease, picKeyDown, picBegun, picStackHeld, picWriting;
     private uint picFormat;
+    private const int WebpMost = 16383;
+    private static bool PicWebpFits(int scale) { var (w, h) = ScreenSize(); return w * scale <= WebpMost && h * scale <= WebpMost; }
     private Vector2 picScreen;
     private long picAt;
     private int picStill;
@@ -88,7 +90,7 @@ public sealed unsafe partial class Plugin
 
     private static readonly int[] PicCounts = { 0, 64, 128, 256, 512, 1024, 2048, 4096 };
     private static int PicTotal(int count, int scale) => Math.Max(Math.Max(count, 64), 16 * scale * scale);
-    private static readonly string[] PicSdrKinds = { "PNG", "JPG", "BMP" }, PicHdrKinds = { "PNG (HDR10)", "JXR (Windows' own HDR pictures)" };
+    private static readonly string[] PicSdrKinds = { "PNG", "JPG", "BMP", "WebP" }, PicHdrKinds = { "PNG (HDR10)", "JXR (Windows' own HDR pictures)" };
 
     private static (int W, int H) ScreenSize()
     {
@@ -141,7 +143,7 @@ public sealed unsafe partial class Plugin
         picLens = held && !lensStack.LensClosed;
         picNear = (kinds & PictureBridge.Exr) != 0 && c.ExrLayers;
         picHdr = c.PicHdr && pic.Live().Hdr;
-        picFormat = picHdr ? c.PicFormatHdr == 1 ? 3u : 0u : (uint)Math.Clamp(c.PicFormat, 0, 2);
+        picFormat = picHdr ? c.PicFormatHdr == 1 ? 3u : 0u : c.PicFormat != 3 ? (uint)Math.Clamp(c.PicFormat, 0, 2) : AddonMinorNow >= WebpAddon && PicWebpFits(picScale) ? 4u : 0u;
         var (w, h) = ScreenSize();
         picScreen = new Vector2(w, h);
         picDest = ExrFolderNow();
@@ -264,7 +266,7 @@ public sealed unsafe partial class Plugin
         PicEnd("Moving it to its folder...", false);
         var folder = Path.Combine(Environment.GetEnvironmentVariable("LOCALAPPDATA") ?? "", "Lightwarden", "exr");
         var exr = (wrote & 2u) != 0u;
-        var ending = exr ? ".exr" : picFormat switch { 1u => ".jpg", 2u => ".bmp", 3u => ".jxr", _ => ".png" };
+        var ending = exr ? ".exr" : picFormat switch { 1u => ".jpg", 2u => ".bmp", 3u => ".jxr", 4u => ".webp", _ => ".png" };
         var src = Path.Combine(folder, "pic-" + req + ending);
         var (dir, name, scale) = (picDest, picName, picScale);
         var more = ((wrote & 4u) != 0u ? ", HDR" : (wrote & 24u) == 24u ? ", with depth and normals" : "") + (grain == 1u ? ", denoised" : "");
@@ -375,12 +377,16 @@ public sealed unsafe partial class Plugin
         if (asHdr) changed |= Ui.Combo("File##pichdr", ref c.PicFormatHdr, PicHdrKinds); else changed |= Ui.Combo("File##pic", ref c.PicFormat, PicSdrKinds);
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
             Ui.Tip(asHdr ? "PNG (HDR10): 16 bits, for browsers, Photoshop and Lightroom. JXR: what Windows' own HDR screenshots are, for its Photos app."
-                : "PNG: nothing lost. JPG: much smaller. BMP: nothing lost and not packed at all, for programs that take nothing else.");
-        if (!asHdr && c.PicFormat == 1)
+                : "PNG: nothing lost. JPG: much smaller. WebP: smaller still for the same look, or nothing lost at quality 100. BMP: nothing lost and not packed at all, for programs that "
+                    + "take nothing else.");
+        if (!asHdr && c.PicFormat is 1 or 3)
         {
             ImGui.SetNextItemWidth(260);
-            changed |= Ui.SliderInt("JPG quality##pic", ref c.PicQuality, 50, 100);
+            changed |= Ui.SliderInt((c.PicFormat == 3 ? "WebP" : "JPG") + " quality##pic", ref c.PicQuality, 50, 100);
+            if (c.PicFormat == 3 && ImGui.IsItemHovered()) Ui.Tip("100: nothing is lost, and the file is usually smaller than a PNG.\nCost: some seconds and about 2 GB of memory for a 4x picture at 100.");
         }
+        if (!asHdr && c.PicFormat == 3 && AddonMinorNow < WebpAddon) ImGui.TextDisabled(NeedsAddon + " Until then it is a PNG.");
+        else if (!asHdr && c.PicFormat == 3 && !PicWebpFits(state == "GPose" ? size : 1)) ImGui.TextDisabled($"(WebP ends at {WebpMost} pixels a side: at this size it will be a PNG)");
         changed |= Ui.Checkbox("Ctrl+Shift+F8 takes a picture##pic", ref c.PicHotkey);
         ImGui.EndDisabled();
         changed |= Ui.Checkbox("Depth and normals in the EXR too##exr", ref c.ExrLayers);

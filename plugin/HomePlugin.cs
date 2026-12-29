@@ -99,6 +99,8 @@ public sealed partial class Plugin
         public bool Gone;
         public string WhyNot = "";
         public bool Beside;
+        public bool BesideOut;
+        public uint BesideNumber;
         public readonly List<string> Old = new();
     }
 
@@ -113,6 +115,7 @@ public sealed partial class Plugin
     private string homeError = "", homeChecked = "", homeOldSaid = "";
     private bool homeLeave, homeFailed, homeTidied, homeOldBusy;
     private volatile bool homeUnticked;
+    private bool homeBesideAgain;
     private string? homeTold;
     private readonly Dictionary<string, (long Size, DateTime At, string Sha)> homePics = new();
     private readonly CancellationTokenSource homeStop = new();
@@ -148,6 +151,8 @@ public sealed partial class Plugin
         {
             if (HomeRoot.Length == 0) { homeFailed = true; return; }
             homeStore = new HomeStore(HomeRoot, !PublicBuild);
+            Framework.Update += WorldUpdate;
+            homeStop.Token.Register(() => { Framework.Update -= WorldUpdate; WorldEnds(true); });
         }
         var open = now - windowDrawTick < 1000;
         if (Volatile.Read(ref homeLookBusy) == 0 && (homeLookAt == 0 || now - homeLookAt >= (open ? 4000 : 20000)))
@@ -186,6 +191,56 @@ public sealed partial class Plugin
             var keep = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { to, s.Good, s.List?.Label ?? to };
             var store = homeStore;
             Task.Run(() => store.Tidy(keep));
+        }
+    }
+
+    private const long WorldMs = 60_000;
+    private readonly object worldLock = new();
+    private string worldFile = "";
+    private int worldBefore;
+    private long worldSince;
+    private volatile bool worldDone;
+
+    private void WorldUpdate(Dalamud.Plugin.Services.IFramework _)
+    {
+        if (worldDone) return;
+        try { WorldGuard(Environment.TickCount64); }
+        catch (Exception ex) { worldDone = true; Log.Warning(ex, "Lightwarden: the way into the world isn't counted this time."); }
+    }
+
+    private void WorldGuard(long now)
+    {
+        var there = Client.IsLoggedIn;
+        if (!there && worldSince != 0) { WorldEnds(false); return; }
+        lock (worldLock)
+        {
+            if (worldDone) return;
+            if (worldFile.Length == 0)
+            {
+                var running = Volatile.Read(ref homeLook).Running;
+                if (running.Length == 0 || homeStore is not { } store) return;
+                var file = Path.Combine(store.CountsOf(running), "worlds.txt");
+                worldBefore = HomeStore.Count(file);
+                worldSince = 0;
+                if (HomeStore.Count(file, worldBefore + 1)) worldFile = file; else worldDone = true;
+                return;
+            }
+            if (worldSince == 0) { if (there && state is not ("Loading" or "Not logged in")) worldSince = now; return; }
+            if (now - worldSince < WorldMs) return;
+            worldDone = true;
+            var good = worldFile;
+            worldFile = "";
+            Task.Run(() => HomeStore.Again(Path.GetDirectoryName(good) ?? ""));
+        }
+    }
+    private void WorldEnds(bool last)
+    {
+        lock (worldLock)
+        {
+            if (last) worldDone = true;
+            if (worldFile.Length > 0 && HomeStore.Count(worldFile) > worldBefore) HomeStore.Count(worldFile, worldBefore);
+            worldFile = "";
+            worldSince = 0;
         }
     }
 
@@ -271,9 +326,9 @@ public sealed partial class Plugin
             if (s.Whole) homeChecked = l.Label;
             else if (full && bad.Length > 0 && Directory.Exists(store.FolderOf(l.Label))) Log.Warning($"Lightwarden: {l.Shown}: {bad} isn't there, or isn't the file it should be.");
             s.KeptOut = s.Whole && s.RunningLabel != l.Label && store.KeptOut(l.Label);
-            s.Good = store.LastGood(l.Label);
+            s.Good = store.LastGood(l.Label, s.RunningLabel);
         }
-        else s.Good = store.LastGood("");
+        else s.Good = store.LastGood("", s.RunningLabel);
         var game = GameDir.Folder;
         var bas = ReShadeBase(game, ReShadeLink.File.Length > 0 ? Path.GetDirectoryName(ReShadeLink.File) ?? game : game);
         var ini = ReadReShadeIni(Path.Combine(bas, "ReShade.ini"));
@@ -291,6 +346,8 @@ public sealed partial class Plugin
         var ap = IniList(ini, "ADDON", "AddonPath").FirstOrDefault() ?? "";
         if (ap.Length > 0) { try { addons = FullFrom(bas, ap); } catch {   } }
         s.Beside = File.Exists(Path.Combine(addons, HomeStore.AddonFile));
+        s.BesideOut = s.Beside && s.Running.Length == 0 && HomeStore.Broke(store.Beside);
+        s.BesideNumber = s.BesideOut ? store.BesideNumber() : 0;
         if (on && s.RunningLabel.Length > 0)
         {
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -366,7 +423,8 @@ public sealed partial class Plugin
         if (now - homeCalmSince < 8000 || s.List is not { } l || homeLookAt == 0 || ReShadeLink.File.Length == 0) return;
         string kind, text;
         var addon = AddonMinorNow;
-        if (!config.HomeOn)
+        if (addon == 0 && s.BesideOut && !config.HomeOn) { kind = "out"; text = "The game crashed twice in a row with Lightwarden's add-on, so that stays out for now. Lightwarden's window says more."; }
+        else if (!config.HomeOn)
         {
             if (addon >= l.Addon || addon == 0 && s.Beside) return;
             kind = ReShadeLink.CanLoad ? "offer" : "reshade";
@@ -374,7 +432,7 @@ public sealed partial class Plugin
                 + (ReShadeLink.CanLoad ? "Press \"" + (addon == 0 ? "Install now" : "Update now") + "\" in its window."
                     : $"It can get them itself with ReShade 6.7.0 or newer with full add-on support (reshade.me); yours is {ReShadeLink.VersionText}.");
         }
-        else if (s.KeptOut) { kind = "out"; text = $"{l.Shown} didn't get the game to its first pictures twice in a row, so it stays out. Its window says more."; }
+        else if (s.KeptOut) { kind = "out"; text = $"The game crashed twice in a row with {l.Shown}, so it stays out for now. Lightwarden's window says more."; }
         else if (s.Whole && s.IniLabel == l.Label && s.RunningLabel != l.Label && s.WhyNot.Length == 0) { kind = "ready"; text = $"{l.Shown} is ready. It is used from the game's next start on."; }
         else return;
         var said = kind + " " + l.Label;
@@ -401,6 +459,16 @@ public sealed partial class Plugin
         {
             if (s.List is not { } o || (addonNow != 0 && addonNow >= o.Addon) || (addonNow == 0 && Environment.TickCount64 - installSince < 15000)) return false;
             if (ReShadeLink.File.Length == 0) return false;
+            if (addonNow == 0 && homeBesideAgain) { NoteText("Restart the game: Lightwarden's add-on is tried again then."); return true; }
+            if (addonNow == 0 && s.BesideOut)
+            {
+                var newer = o.Addon > s.BesideNumber;
+                WarnText("The game crashed twice in a row with the Lightwarden.addon64 beside it (while starting, or within a minute of logging in), so that stays out and Lightwarden's graphics are off."
+                    + (!newer ? "" : ReShadeLink.CanLoad ? " This plugin has a newer one:" : $" This plugin goes with a newer one: {NewFilesHow}. With ReShade 6.7.0 or newer the plugin could get it itself."));
+                if (newer && ReShadeLink.CanLoad) HomeOffer(o, false);
+                if (HomeAgain(homeStore.Beside)) homeBesideAgain = true;
+                return true;
+            }
             if (addonNow == 0 && s.Beside) return false;
             if (!ReShadeLink.CanLoad)
             {
@@ -423,12 +491,9 @@ public sealed partial class Plugin
         if (HomeBusy) { ImGui.TextDisabled($"Getting Lightwarden's files {l.Shown}: {homeGot * 100f:0} %. What you have goes on until the next start."); return addonNow < l.Addon; }
         if (s.KeptOut)
         {
-            WarnText($"{l.Shown} didn't get the game to its first pictures twice in a row, so " + (s.Good.Length > 0 ? $"{s.Good} is used again" + (s.RunningLabel == s.Good ? "." : " from the next start.")
+            WarnText($"The game crashed twice in a row with {l.Shown} (while starting, or within a minute of logging in), so " + (s.Good.Length > 0 ? $"{s.Good} is used again" + (s.RunningLabel == s.Good ? "." : " from the next start.")
                 : s.Running.Length > 0 ? "it stays out, and the add-on beside the game runs instead." : "it stays out, and Lightwarden's graphics are off."));
-            if (ImGui.SmallButton("Try it again##homeagain") && homeStore.Again(l.Label)) { c.HomeSkip = ""; c.HomeSetAt = DateTime.UtcNow.Ticks; SaveConfigNow(); homeLookAt = 0; }
-            if (ImGui.IsItemHovered()) Ui.Tip("From the next start. If it wasn't Lightwarden that broke those two (another plugin, a closed launcher), this is all it takes.");
-            ImGui.SameLine();
-            ImGui.TextDisabled($"If it is Lightwarden: {ReportThis}, with ReShade.log.");
+            HomeAgain(homeStore.FolderOf(l.Label));
             return true;
         }
         if (c.HomeSkip == l.Label && s.Good.Length > 0)
@@ -471,6 +536,16 @@ public sealed partial class Plugin
             return s.List is { } l && s.Whole && s.WhyNot.Length == 0 && s.IniLabel == l.Label && s.RunningLabel != l.Label && l.Addon >= MadeForAddon
                 ? "Restart the game once: the new ReShade add-on is ready." : "Needs the ReShade add-on that came with this plugin.";
         }
+    }
+
+    private bool HomeAgain(string counts)
+    {
+        var pressed = ImGui.SmallButton("Try it again##homeagain") && HomeStore.Again(counts);
+        if (pressed) { config.HomeSkip = ""; config.HomeSetAt = DateTime.UtcNow.Ticks; SaveConfigNow(); homeLookAt = 0; }
+        if (ImGui.IsItemHovered()) Ui.Tip("From the next start. If it wasn't Lightwarden that broke those two (another plugin, a closed launcher), this is all it takes.");
+        ImGui.SameLine();
+        ImGui.TextDisabled($"If it is Lightwarden: {ReportThis}, with ReShade.log.");
+        return pressed;
     }
 
     private void HomeOffer(HomeList o, bool none)

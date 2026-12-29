@@ -10,7 +10,7 @@ public sealed partial class Plugin
 
     /// <summary>The clouds' flags bits 22 (light inside) and 23 (shapes), while the add-on knows them.</summary>
     internal uint CloudsHnFlags() => !CloudsHnOk ? 0u
-        : (config.CloudsLightInside ? 1u << 22 : 0u) | (config.CloudsShapesNubis ? 1u << 23 : 0u);
+        : (config.CloudsLightInside ? 1u << 22 : 0u) | (config.CloudsShapesNubis || CloudsReal ? 1u << 23 : 0u);
 
     /// <summary>The two strengths, in bits 22-31 of the god rays' word (the rays use 0-21).</summary>
     internal static uint CloudsHnStrengthBits(float light, float shapes)
@@ -19,8 +19,30 @@ public sealed partial class Plugin
         var s = float.IsFinite(shapes) ? Math.Clamp(shapes, 0f, 1f) : 1f;
         return ((uint)Math.Clamp(MathF.Round(l * 16f), 0f, 31f) << 22) | ((uint)Math.Clamp(MathF.Round(s * 31f), 0f, 31f) << 27);
     }
-    internal uint CloudsHnWord() => !CloudsHnOk || !(config.CloudsLightInside || config.CloudsShapesNubis) ? 0u
+    internal uint CloudsHnWord() => !CloudsHnOk || !(config.CloudsLightInside || config.CloudsShapesNubis || CloudsReal) ? 0u
         : CloudsHnStrengthBits(config.CloudsLightInsideStrength, config.CloudsShapesNubisStrength);
+
+    internal const uint CloudsRealAddon = 40024;
+    internal bool CloudsReal => config.CloudsShapesReal && AddonMinorNow >= CloudsRealAddon;
+    internal static uint CloudsRealBits(bool on, float storms)
+        => !on ? 0u : 1u << 9 | (uint)Math.Clamp(MathF.Round((float.IsFinite(storms) ? storms : 0f) * 63f), 0f, 63f) << 10;
+
+    /// <summary>Classic, Nubis or Realistic.</summary>
+    private static bool DrawCloudShapes(Plugin p, Configuration c, string id, float width)
+    {
+        var shapes = c.CloudsShapesReal ? 2 : c.CloudsShapesNubis ? 1 : 0;
+        ImGui.SetNextItemWidth(width);
+        var changed = Ui.Combo("Cloud shapes##" + id, ref shapes, CloudShapeNames, CloudShapeNames.Length);
+        if (changed) { c.CloudsShapesNubis = shapes == 1; c.CloudsShapesReal = shapes == 2; }
+        if (ImGui.IsItemHovered())
+            Ui.Tip("Classic is the original look; Nubis builds rounder, taller clouds. Realistic grows whole clouds for each weather: heaps that swell and fade, layers, "
+                + "thunder towers with their anvils. They grow in over a few seconds.\nCost: Classic and Nubis about the same. Realistic about 1 ms on an RTX 4090, and about 250 MB of "
+                + "graphics memory.");
+        if (c.CloudsShapesReal && p.AddonMinorNow < CloudsRealAddon)
+            ImGui.TextDisabled("(Realistic needs Lightwarden's newest files: " + NewFilesHow + ")");
+        return changed;
+    }
+    private static readonly string[] CloudShapeNames = { "Classic", "Nubis", "Realistic" };
 
     public const uint CloudsDimAddonMinor = 283;
     internal static uint CloudsDimBits(bool on, float strength)
@@ -44,8 +66,8 @@ public sealed partial class Plugin
             if (old) ImGui.BeginDisabled();
             changed |= Ui.Checkbox("Light inside the clouds##cloudshn", ref c.CloudsLightInside);
             if (old) ImGui.EndDisabled();
-            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Light spreads through the clouds' bodies: softer, brighter insides and glowing thin edges. Switching it rebuilds "
-                + "the clouds (a short pause).\nCost: about 2 to 4 times the clouds' own (estimated).");
+            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Light spreads through the clouds' bodies: softer, brighter insides and glowing thin edges. For Classic and Nubis: "
+                + "Realistic clouds always have their own. Switching it rebuilds the clouds (a short pause).\nCost: about 2 to 4 times the clouds' own (estimated).");
             if (c.CloudsLightInside)
             {
                 ImGui.Indent();
@@ -76,14 +98,9 @@ public sealed partial class Plugin
                 ImGui.Unindent();
             }
         }
-        if (Ui.Exp(c.CloudsShapesNubis))
+        if (!old)
         {
-            if (old) ImGui.BeginDisabled();
-            changed |= Ui.Checkbox("Cloud shapes (experimental)##cloudshn", ref c.CloudsShapesNubis);
-            if (old) ImGui.EndDisabled();
-            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Nubis-style shapes: flat bases, taller billowing crowns on "
-                + "dense clouds, wisps on thin edges, a little denser. Switching it rebuilds the clouds (a moment's pause). Needs add-on "
-                + "1.153.\nCost: next to nothing (estimated).");
+            changed |= DrawCloudShapes(p, c, "cloudshn", 160f);
             if (c.CloudsShapesNubis)
             {
                 ImGui.Indent();

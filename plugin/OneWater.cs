@@ -10,8 +10,8 @@ internal sealed unsafe class OneWater : IDisposable
     private const string MappingName = @"Local\Lightwarden.Water.v1";
     private const int Size = 4096, OutAt = 128;
     private const uint Magic = 0x4157574Cu;
-    internal const uint On = 1u, Moves = 2u, Ripples = 4u, OwnWind = 8u;
-    internal const uint Knows = 1u, Drawn = 4u, Failed = 8u, Made = 16u, Surface = 32u, Light = 64u, Ice = 128u, NoSea = 256u, Rays = 512u;
+    internal const uint On = 1u, Moves = 2u, Ripples = 4u, OwnWind = 8u, Tells = 16u, Round = 32u, Bends = 64u;
+    internal const uint Knows = 1u, Drawn = 4u, Failed = 8u, Made = 16u, Surface = 32u, Light = 64u, Ice = 128u, NoSea = 256u, Rays = 512u, Flows = 1024u, Bent = 2048u;
 
     private MemoryMappedFile? file;
     private MemoryMappedViewAccessor? view;
@@ -44,7 +44,7 @@ internal sealed unsafe class OneWater : IDisposable
         Thread.MemoryBarrier();
         *(uint*)ptr = Magic; *(uint*)(ptr + 4) = 1u; *(uint*)(ptr + 12) = flags;
         *(ulong*)(ptr + 16) = (ulong)Environment.TickCount64;
-        for (var i = 0; i < 16; i++) ((float*)(ptr + 24))[i] = i < v.Length && float.IsFinite(v[i]) ? v[i] : 0f;
+        for (var i = 0; i < 24; i++) ((float*)(ptr + 24))[i] = i < v.Length && float.IsFinite(v[i]) ? v[i] : 0f;
         Thread.MemoryBarrier();
         Volatile.Write(ref *seqPtr, seq + 2);
     }
@@ -70,10 +70,14 @@ internal sealed unsafe class OneWater : IDisposable
 public sealed partial class Plugin
 {
     internal const uint OneWaterAddon = 30946;
+    internal const uint WaterRoundAddon = 40017;
     internal readonly OneWater oneWater = new();
     private bool oneWaterBroken;
     /// <summary>The new water is asked for, and there is an add-on that has it.</summary>
-    internal bool OneWaterOn => LwOn && (PublicBuild ? config.WaterOwn : config.WaterOne) && AddonMinorNow >= OneWaterAddon && !oneWaterBroken;
+    internal bool OneWaterOn => LwOn && (PublicBuild ? config.WaterOwn : config.WaterOne) && AddonMinorNow >= OneWaterAddon && !oneWaterBroken && !InHouse;
+
+    /// <summary>(package 247) The simulation of the water round the player is asked for.</summary>
+    private bool WaterRoundOn => OneWaterOn && config.WaterOneRound && AddonMinorNow >= WaterRoundAddon && capsules != null && !capsulesBroken && Gm(GameFeature.Characters);
 
     private void OneWaterFrame()
     {
@@ -82,12 +86,14 @@ public sealed partial class Plugin
         {
             var c = config;
             if (c.Waves200 && OneWaterOn) WavesOf200(c);
-            var flags = !OneWaterOn ? 0u : OneWater.On | (c.WaterOneMoves ? OneWater.Moves : 0u) | (c.WaterOneRipples ? OneWater.Ripples : 0u) | (c.FogOwnWind ? OneWater.OwnWind : 0u);
-            Span<float> v = stackalloc float[16];
+            var flags = !OneWaterOn ? 0u : OneWater.On | (c.WaterOneMoves ? OneWater.Moves : 0u) | (c.WaterOneRipples ? OneWater.Ripples : 0u) | (c.FogOwnWind ? OneWater.OwnWind : 0u)
+                | OneWater.Tells | (c.WaterOneRound ? OneWater.Round : 0u) | (c.WaterOneBend ? OneWater.Bends : 0u);
+            Span<float> v = stackalloc float[24];
             v[0] = waterWaves.Level; v[1] = Lim(c.WaterWavesHeight, 0f, 3f); v[2] = Lim(c.WaterWavesChop, 0f, 1f); v[3] = Lim(c.FogWindDir, -720f, 720f);
             v[4] = Lim(c.WaterOneFoam, 0f, 3f); v[5] = Lim(c.WaterOneFoamAmount, 0f, 1f); v[6] = Lim(c.WaterOneShore, 0f, 3f); v[7] = Lim(c.WaterOneCrest, 0f, 3f);
             v[8] = Lim(c.WaterOneClear, 0.1f, 10f); v[9] = Lim(c.WaterOneRich, 0f, 2f); v[10] = Lim(c.WaterOneLight, 0f, 3f); v[11] = Lim(c.WaterOneGlitter, 0f, 8f);
             v[12] = Lim(c.WaterOneFlow, 0f, 3f); v[13] = Lim(c.WaterOneRiverFoam, 0f, 3f); v[14] = Lim(c.WaterRiverSize, 0.03f, 3.9f); v[15] = 1f;
+            v[16] = Lim(c.WaterOnePeople, 0f, 2f); v[17] = Lim(c.WaterOneWaves, 0f, 2f); v[18] = Lim(c.WaterOneLasts, 0.25f, 3f);
             oneWater.Publish(flags, v);
         }
         catch (Exception ex)
@@ -141,12 +147,31 @@ public sealed partial class Plugin
         Slider("Foam##one", ref c.WaterOneFoam, 0f, 2f, "How white all foam is: on crests, at the shore, in rivers. 0: none.");
         Slider("How soon waves break##one", ref c.WaterOneFoamAmount, 0f, 1f, "0: only the sharpest crests turn white. 1: most do.");
         Slider("At the shore##one", ref c.WaterOneShore, 0f, 2f, "The foam where the water runs up a beach and round what stands in it.");
+        if (AddonMinorNow >= WaterRoundAddon)
+        {
+            Ui.Heading("Round you##one");
+            changed |= Ui.Checkbox("The water flows round you##one", ref c.WaterOneRound);
+            if (ImGui.IsItemHovered()) Ui.Tip("Within 20 m of you the water really flows: foam is carried along, curls up behind rocks and runs back down the beach, and people wading through push it "
+                + "aside. Off: foam stays where it is made.\nCost: Low near a shore, a river or people in the water; almost free elsewhere.");
+            if (c.WaterOneRound)
+            {
+                Slider("Waves people make##one", ref c.WaterOneWaves, 0f, 2f, "How high the waves are round whoever runs, swims or jumps in. 1: up to about 10 cm. They come back from rocks and walls. Needs \"Rain and steps ripple it\" above.");
+                Slider("Foam people make##one", ref c.WaterOnePeople, 0f, 2f, "How much foam is left behind somebody who runs or splashes. 0: none.");
+                Slider("Foam lasts##one", ref c.WaterOneLasts, 0.25f, 3f, "How long foam stays on the water before its last threads are gone.");
+            }
+        }
         Ui.Heading("Colour and light##one");
         Slider("Clearness##one", ref c.WaterOneClear, 0.25f, 4f, "How far you see into the water. 1: as clear as the zone's own water.");
         Slider("Richer colour##one", ref c.WaterOneRich, 0f, 2f, "Deeper, more saturated colours at the same brightness. 0: the zone's own.");
         Slider("Light on the floor##one", ref c.WaterOneLight, 0f, 3f, "The moving pattern of sunlight on the floor under water. It comes from the waves you see. 0: none.");
         Slider("The sun's glitter##one", ref c.WaterOneGlitter, 0f, 4f, "How bright the sun's and the moon's path on the water is.");
         Slider("Light through crests##one", ref c.WaterOneCrest, 0f, 3f, "Toward a low sun, high waves glow with the water's colour. 0: off.");
+        if (AddonMinorNow >= WaterRoundAddon)
+        {
+            changed |= Ui.Checkbox("Rays for what lies under it##one", ref c.WaterOneBend);
+            if (ImGui.IsItemHovered()) Ui.Tip("With path tracing on: at the picture's edge and behind rocks, where the screen doesn't show what lies under the water, a ray finds it. Off: what the screen has "
+                + "is stretched over those places.\nCost: Almost free, a ray only where one is needed.");
+        }
         Ui.Heading("Rivers##one");
         Slider("Flow##one", ref c.WaterOneFlow, 0f, 2f, "How much a river slows in the shallows and turns round rocks and banks. 0: the game's one speed everywhere.");
         Slider("Foam behind rocks##one", ref c.WaterOneRiverFoam, 0f, 2f, "The foam a river stirs up where something stands in it, and carries along.");
@@ -158,6 +183,7 @@ public sealed partial class Plugin
             c.WaterOneMoves = d.WaterOneMoves; c.WaterOneRipples = d.WaterOneRipples; c.WaterOneFoam = d.WaterOneFoam; c.WaterOneFoamAmount = d.WaterOneFoamAmount;
             c.WaterOneShore = d.WaterOneShore; c.WaterOneCrest = d.WaterOneCrest; c.WaterOneClear = d.WaterOneClear; c.WaterOneRich = d.WaterOneRich;
             c.WaterOneLight = d.WaterOneLight; c.WaterOneGlitter = d.WaterOneGlitter; c.WaterOneFlow = d.WaterOneFlow; c.WaterOneRiverFoam = d.WaterOneRiverFoam;
+            c.WaterOneRound = d.WaterOneRound; c.WaterOneBend = d.WaterOneBend; c.WaterOnePeople = d.WaterOnePeople; c.WaterOneWaves = d.WaterOneWaves; c.WaterOneLasts = d.WaterOneLasts;
             changed = true;
         }
         if (ImGui.IsItemHovered()) Ui.Tip(PublicBuild ? "Everything on this page but the waves' height, how sharp they are and the rivers' size." : "Everything on this page but the sliders it shares with the older water.");
@@ -198,6 +224,7 @@ public sealed partial class Plugin
     private string OneWaterText()
     {
         if (oneWaterBroken) return "It failed; off until the plugin loads again (the log has why).";
+        if (InHouse) return "Inside a house the game's own water stays, so aquariums are clear.";
         if (oneWater.Error.Length > 0) return "Its settings can't reach the add-on: " + oneWater.Error;
         var (s, drawn, left, height) = oneWater.Told();
         if ((s & OneWater.Knows) == 0u) return "Waiting for the add-on.";
@@ -207,6 +234,8 @@ public sealed partial class Plugin
         if ((s & OneWater.NoSea) != 0u) t += " The simulated sea couldn't be made (ReShade.log has why).";
         if ((s & OneWater.Ice) != 0u) t += " Frozen rivers stay the game's.";
         if (drawn != 0u && (s & OneWater.Rays) != 0u) t += " Its reflections go by its waves.";
+        if (drawn != 0u && (s & OneWater.Flows) != 0u) t += " It flows round you.";
+        if (drawn != 0u && (s & OneWater.Bent) != 0u) t += " Rays go down into it.";
         return drawn != 0u ? t + string.Format(System.Globalization.CultureInfo.InvariantCulture, " The sea's waves are {0:0.00} m high.", height) : t;
     }
 }

@@ -111,26 +111,48 @@ internal sealed class HomeStore
         catch { return new List<string>(); }
     }
 
-    /// <summary>How many of its last starts in a row didn't get to their first pictures (the add-on's count, home.hpp).</summary>
-    public int Starts(string label)
+    public const int Tries = 2;
+    /// <summary>One of the counts.</summary>
+    public static int Count(string file)
     {
-        try { return int.TryParse(FxText(Path.Combine(FolderOf(label), "starts.txt")).Trim(), out var n) ? n : 0; }
+        try { return int.TryParse(FxText(file).Trim(), out var n) ? n : 0; }
         catch { return 0; }
     }
-    public const int Tries = 2;
-    public bool KeptOut(string label) => Starts(label) >= Tries;
+    public static bool Count(string file, int n)
+    {
+        try { File.WriteAllText(file, FormattableString.Invariant($"{n}\r\n")); return true; }
+        catch { return false; }
+    }
+    /// <summary>Whether the add-on whose counts lie there broke down so often in a row that it stays out.</summary>
+    public static bool Broke(string counts) => Count(Path.Combine(counts, "starts.txt")) >= Tries || Count(Path.Combine(counts, "worlds.txt")) >= Tries;
+    /// <summary>Where the counts of an add-on beside the game lie (home.hpp keep_at), and the number of that add-on (0: not known).</summary>
+    public string Beside => Path.Combine(Path.GetDirectoryName(Root) ?? Root, "beside");
+    public uint BesideNumber()
+    {
+        try { return uint.TryParse(FxText(Path.Combine(Beside, "which.txt")).Split(' ')[0], out var n) ? n : 0; }
+        catch { return 0; }
+    }
+    /// <summary>... and those of the add-on that runs from this file.</summary>
+    public string CountsOf(string running) => Ours(running) ? Path.GetDirectoryName(running) ?? "" : Beside;
+    public bool KeptOut(string label) => Broke(FolderOf(label));
     /// <summary>It once got the game to its first pictures.</summary>
     public bool Good(string label) { try { return File.Exists(Path.Combine(FolderOf(label), "good.txt")); } catch { return false; } }
     /// <summary>It may try again.</summary>
-    public bool Again(string label)
-    {
-        try { File.WriteAllText(Path.Combine(FolderOf(label), "starts.txt"), "0\r\n"); return true; }
-        catch { return false; }
-    }
+    public static bool Again(string counts)
+        => Count(Path.Combine(counts, "starts.txt"), 0) && (!File.Exists(Path.Combine(counts, "worlds.txt")) || Count(Path.Combine(counts, "worlds.txt"), 0));
     /// <summary>The player went back from it.</summary>
     public void Left(string label) { try { File.Delete(Path.Combine(FolderOf(label), "good.txt")); } catch {   } }
     /// <summary>The newest version that has worked, but for that one ("" none).</summary>
-    public string LastGood(string butNot) => Labels().FirstOrDefault(x => x != butNot && Mine(x) && Good(x) && !KeptOut(x)) ?? "";
+    public string LastGood(string butNot, string running = "")
+    {
+        var good = Labels().Where(x => x != butNot && Mine(x) && Good(x) && (x == running || !KeptOut(x))).ToList();
+        return good.FirstOrDefault(x => !Rehearsal(x)) ?? good.FirstOrDefault() ?? "";
+    }
+    public static bool Rehearsal(string label)
+    {
+        var r = label.LastIndexOf('r');
+        return r > 0 && r < label.Length - 1 && label[(r + 1)..].All(char.IsAsciiDigit) && label[..r].All(c => char.IsAsciiDigit(c) || c == '.');
+    }
 
     /// <summary>Every version's folder but those goes, and what a broken fetch left.</summary>
     public void Tidy(ICollection<string> keep)
@@ -169,7 +191,8 @@ internal sealed class HomeStore
         "If the game does not start and you think it is Lightwarden:\r\n\r\n" +
         "1. Close the game and the launcher.\r\n" +
         "2. Delete the folders beside this text (each is one version of Lightwarden's ReShade files).\r\n" +
-        "3. Start the game. ReShade finds nothing here and goes on without Lightwarden.\r\n\r\n" +
+        "3. If there is a Lightwarden.addon64 in the game folder, rename it.\r\n" +
+        "4. Start the game. ReShade finds nothing of ours and goes on without Lightwarden.\r\n\r\n" +
         "Your settings and presets are elsewhere and stay. Lightwarden doesn't get the files again by itself then: its window\r\n" +
         "in the game (/lightwarden) has a button for it.\r\n\r\n" +
         "For good: in that window, Tools > Diagnostics, press \"Back to files beside the game\".\r\n";

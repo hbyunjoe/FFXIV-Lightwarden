@@ -6,6 +6,18 @@ namespace Lightwarden;
 public sealed class LocomotionSettings
 {
     public bool Enabled = true;
+    public bool IndependentMotion, PredictStairs, WeaponMotion, WindMotion, SnowMotion, WadeMotion;
+    public float IndependentSize = 1, PredictionSize = 1, WeaponSize = .65f, CombatSize = .45f;
+    public float WindSize = 1, SnowSize = 1, WadeSize = 1;
+    public bool AdaptiveFeet;
+    public float AdaptiveSize = 1;
+    internal MotionOptions Options(bool walk) => new(
+        !walk && IndependentMotion ? Limit(IndependentSize, 1) : 0,
+        walk && PredictStairs ? Limit(PredictionSize, 1) : 0,
+        WeaponMotion ? Limit(WeaponSize, 1) : 0, WeaponMotion ? Limit(CombatSize, 1) : 0,
+        WindMotion ? Limit(WindSize, 1.4f) : 0, SnowMotion ? Limit(SnowSize, 1.4f) : 0,
+        WadeMotion ? Limit(WadeSize, 1.4f) : 0,
+        walk && AdaptiveFeet ? Limit(AdaptiveSize, 1) : 0);
     public bool PushOff = true;
     public float PushSize = 1.35f;
     public bool SmoothShuffle = true, PlantTurns = true, SteadyHead = true;

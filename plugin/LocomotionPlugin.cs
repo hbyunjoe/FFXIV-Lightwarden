@@ -1,6 +1,7 @@
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Objects.Enums;
+using System.Numerics;
 using CharacterStruct = FFXIVClientStructs.FFXIV.Client.Game.Character.Character;
 using CharacterModes = FFXIVClientStructs.FFXIV.Client.Game.Character.CharacterModes;
 
@@ -34,40 +35,98 @@ public sealed partial class Plugin
         }
     }
 
-    private void ConfigureLocomotion(bool feetOn, bool aloft, LocomotionSettings s)
+    private bool MovementWantsRooms => config.Enabled && config.FootIk && !motionUnavailable &&
+        config.Locomotion is { Enabled: true, WindMotion: true, WindSize: > 0 } &&
+        ovReadOk && ovWeather is 6 or 11 or 12 or 16 && indoorUse is not (2 or 14 or uint.MaxValue);
+
+    private Vector2 MovementWind(Vector3 root)
     {
-        if (!feetOn || !config.FootIkWalk || Client.IsGPosing ||
+        if (!MovementWantsRooms || indoorZone != ZoneNow || IndoorKeep(0) <= 0) return default;
+        float exposure = shelter.MovementExposure(ZoneNow, root + Vector3.UnitY) * IndoorKeep(0);
+        var a = float.IsFinite(config.FogWindDir) ? config.FogWindDir * (MathF.PI / 180f) : 0;
+        var level = float.IsFinite(waterWaves.Level) ? Math.Clamp(waterWaves.Level, 0f, 1f) : .3f;
+        return new Vector2(MathF.Sin(a), -MathF.Cos(a)) * ((1.5f + 10 * level) * exposure);
+    }
+
+    private Task<HashSet<ushort>>? motionRows;
+
+    private static Task<HashSet<ushort>> LearnAbilityAnimations()
+    {
+        var data = Data;
+        return Task.Run(() =>
+        {
+            var actions = new HashSet<ushort>(8192);
+            foreach (var row in data.GetExcelSheet<Lumina.Excel.Sheets.Action>())
+            {
+                var id = row.AnimationEnd.RowId;
+                if (id is > 0 and < ushort.MaxValue) actions.Add((ushort)id);
+            }
+            return actions;
+        });
+    }
+
+    private unsafe void ConfigureLocomotion(bool feetOn, bool aloft, LocomotionSettings s)
+    {
+        var options = s.Options(config.FootIkWalk);
+        if (!feetOn || (!config.FootIkWalk && options.Independent <= 0) || Client.IsGPosing ||
             Conditions[ConditionFlag.BetweenAreas] || Conditions[ConditionFlag.BetweenAreas51] ||
             Conditions[ConditionFlag.WatchingCutscene] || Conditions[ConditionFlag.WatchingCutscene78] ||
             Conditions[ConditionFlag.OccupiedInCutSceneEvent])
         {
-            feet.ConfigureMotion(0, 0, default, "Waiting for gameplay and walking Foot IK");
+            feet.ConfigureMotion(0, 0, default, "Waiting for gameplay and Foot IK");
             shuffleWatch.Reset();
             return;
         }
 
-        const StatusFlags blocked = StatusFlags.WeaponOut | StatusFlags.OffhandOut | StatusFlags.IsCasting | StatusFlags.InCombat;
+        const StatusFlags drawnFlags = StatusFlags.WeaponOut | StatusFlags.OffhandOut;
         if (aloft || Conditions[ConditionFlag.Mounted] || Conditions[ConditionFlag.RidingPillion] ||
-            Conditions[ConditionFlag.InCombat] || Conditions[ConditionFlag.Casting] ||
-            Objects.LocalPlayer is not { } me || me.IsDead || (me.StatusFlags & blocked) != 0)
+            Objects.LocalPlayer is not { } me || me.IsDead || me.Address == 0)
+        {
+            feet.ConfigureMotion(0, 0, default, "Waiting for your character on foot");
+            shuffleWatch.Reset();
+            return;
+        }
+        var flags = me.StatusFlags;
+        bool drawn = (flags & drawnFlags) != 0;
+        bool combat = Conditions[ConditionFlag.InCombat] || (flags & StatusFlags.InCombat) != 0;
+        bool ability = Conditions[ConditionFlag.Casting] || (flags & StatusFlags.IsCasting) != 0;
+        bool allowWeapon = s.WeaponMotion && selfTest.Error.Length == 0 && (selfTest.VerifiedBuild || selfTest.AllowUnverified);
+        bool animLock = false;
+        if (allowWeapon)
+        {
+            motionRows ??= LearnAbilityAnimations();
+            if (motionRows.IsFaulted) throw motionRows.Exception!;
+            var abilityAnimations = motionRows.IsCompletedSuccessfully ? motionRows.Result : null;
+            var actor = (CharacterStruct*)me.Address;
+            animLock = actor->Mode == CharacterModes.AnimLock;
+            var seq = &actor->Timeline.TimelineSequencer;
+            var slots = seq->TimelineIds;
+            ability |= animLock || (abilityAnimations == null || slots.Length < 2
+                ? drawn || combat : abilityAnimations.Contains(slots[0]) || abilityAnimations.Contains(slots[1]));
+        }
+        if (!allowWeapon && (drawn || combat || ability))
         {
             feet.ConfigureMotion(0, 0, default, "Paused. Walk on foot with your weapon sheathed and out of combat.");
             shuffleWatch.Reset();
             return;
         }
         var settings = s.Read();
-        feet.ConfigureMotion(me.Address, (uint)Client.TerritoryType, settings, "");
-        if (settings.Sound && !shufflePlayer.Broken)
-            PlayShuffleStep(me.Address, me.EntityId, me.Position, s);
+        var context = new MotionInputs(options, drawn, combat, ability,
+            options.Wind > 0 ? MovementWind(me.Position) : default, -1, animLock);
+        feet.ConfigureMotion(me.Address, (uint)Client.TerritoryType, settings, "", context);
+        if (!context.Restricted && ((settings.Sound && !shufflePlayer.Broken) || options.ReadSurface))
+            PlayShuffleStep(me.Address, me.EntityId, me.Position, s, options.ReadSurface);
         else shuffleWatch.Reset();
+        if (options.ReadSurface && !context.Restricted && shuffleWatch.Recent is { } matched)
+            feet.SetMotionSurface(me.EntityId, matched.Surface);
     }
 
-    private unsafe void PlayShuffleStep(nint address, uint entity, System.Numerics.Vector3 root, LocomotionSettings s)
+    private unsafe void PlayShuffleStep(nint address, uint entity, Vector3 root, LocomotionSettings s, bool surface)
     {
         try
         {
             bool contact = feet.TakeShuffleStep(entity, out var step);
-            bool auto = s.MatchShuffleSound && SoundReadAllowed && !shuffleWatch.Failed;
+            bool auto = (s.MatchShuffleSound || surface) && SoundReadAllowed && !shuffleWatch.Failed;
             if (!auto) shuffleWatch.Reset();
             if (address == 0 || (!auto && !contact)) return;
             var actor = (CharacterStruct*)address;
@@ -89,7 +148,8 @@ public sealed partial class Plugin
                     Log.Error(ex, "Lightwarden: could not match a footstep. Using the shuffle fallback.");
                 }
             }
-            if (!contact) return;
+            if (!contact || shufflePlayer.Broken) return;
+            if (!s.MatchShuffleSound) matched = null;
             var bank = matched ?? new StepBank(s.ShuffleSurface, s.ShuffleBoots, wetWeather is 7 or 8 or 10);
             shufflePlayer.ShuffleDry = ShuffleSounds.Path(bank.Surface, bank.Boots, looks.Race, looks.Sex, false);
             shufflePlayer.ShuffleWet = ShuffleSounds.Path(bank.Surface, bank.Boots, looks.Race, looks.Sex, true);
@@ -109,12 +169,47 @@ public sealed partial class Plugin
         var s = c.Locomotion ??= new();
         Ui.Heading("Movement");
         var changed = Ui.Checkbox("Weight and momentum##lwMoveEnabled", ref s.Enabled);
-        if (ImGui.IsItemHovered()) Ui.Tip("Your own character on foot, out of combat with weapons sheathed. Uses the current walk and run animations. Leaves the controls, camera and movement speed alone.");
+        if (ImGui.IsItemHovered()) Ui.Tip("Adjusts your own character's pose on foot. Leaves speed, controls and the camera alone. Weapons and combat are optional.");
         if (!s.Enabled && !Ui.Indexing) return changed;
-        string? warning = !c.FootIk || !c.FootIkWalk ? "Enable Foot IK and Walking too above." :
+        string? warning = !c.FootIk ? "Enable Foot IK above." :
+            !c.FootIkWalk && s.Options(false).Independent <= 0 ? "Enable Walking too or Keep movement without walking Foot IK." :
             p.motionUnavailable ? "Movement paused for this session. See the plugin log." :
             p.feet.Failed ? "Foot IK is unavailable." : null;
         if (warning != null) Ui.Warn(warning);
+        changed |= Ui.Checkbox("Keep movement without walking Foot IK##lwMoveIndependent", ref s.IndependentMotion);
+            if (ImGui.IsItemHovered()) Ui.Tip("When Walking too is off, keep weight, turns and stops. Standing feet still follow the ground.");
+        if (s.IndependentMotion || Ui.Indexing)
+            changed |= Ui.SliderFloat("Movement with Walking too off##lwMoveIndependentSize", ref s.IndependentSize, 0, 1, "%.2f x");
+        if (Ui.TreeNode("Weapons and combat##lwMoveArmed"))
+        {
+            changed |= Ui.Checkbox("Move with a weapon drawn##lwMoveWeapon", ref s.WeaponMotion);
+            if (ImGui.IsItemHovered()) Ui.Tip("Keep lean, braking, foot hold and landing weight. Give way to spells and abilities. Shuffle steps and arm blending stay out of combat.");
+            if (s.WeaponMotion || Ui.Indexing)
+            {
+                changed |= Ui.SliderFloat("Weapon drawn##lwMoveWeaponSize", ref s.WeaponSize, 0, 1, "%.2f x");
+                changed |= Ui.SliderFloat("In combat##lwMoveCombatSize", ref s.CombatSize, 0, 1, "%.2f x");
+                if (!p.SoundReadAllowed) ImGui.TextDisabled("Timeline checks unavailable on this game build.");
+            }
+            Ui.TreePop();
+        }
+        if (Ui.TreeNode("Wind, snow and water##lwMoveWeather"))
+        {
+            changed |= Ui.Checkbox("Lean against storm winds##lwMoveWind", ref s.WindMotion);
+            if (ImGui.IsItemHovered()) Ui.Tip("Brace outdoors in gales, dust storms, sandstorms and blizzards. Waits for the shelter map.");
+            if (s.WindMotion || Ui.Indexing)
+                changed |= Ui.SliderFloat("Wind response##lwMoveWindSize", ref s.WindSize, 0, 1.4f, "%.2f x");
+            changed |= Ui.Checkbox("Step through snow##lwMoveSnow", ref s.SnowMotion);
+            if (ImGui.IsItemHovered()) Ui.Tip("Lift the knees and settle more slowly after a snow footstep. Uses the game's sounds even with shuffle footsteps off.");
+            if (s.SnowMotion || Ui.Indexing)
+                changed |= Ui.SliderFloat("Snow steps##lwMoveSnowSize", ref s.SnowSize, 0, 1.4f, "%.2f x");
+            changed |= Ui.Checkbox("Wade through shallow water##lwMoveWater", ref s.WadeMotion);
+            if (ImGui.IsItemHovered()) Ui.Tip("Raise each foot after a water footstep. Wet streets alone do not count.");
+            if (s.WadeMotion || Ui.Indexing)
+                changed |= Ui.SliderFloat("Wading steps##lwMoveWaterSize", ref s.WadeSize, 0, 1.4f, "%.2f x");
+            if ((s.SnowMotion || s.WadeMotion) && (!p.SoundReadAllowed || p.shuffleWatch.Failed))
+                ImGui.TextDisabled("Footstep matching is unavailable.");
+            Ui.TreePop();
+        }
 
         if (Ui.TreeNode("Walking and balance##lwMoveGroupWalking"))
         {
@@ -190,15 +285,28 @@ public sealed partial class Plugin
         }
         if (Ui.TreeNode("Stairs, slopes and landings##lwMoveGroupTerrain"))
         {
+            if (!c.FootIkWalk) ImGui.TextDisabled("Enable Walking too for foot placement and slope strides.");
+            ImGui.BeginDisabled(!c.FootIkWalk && !Ui.Indexing);
+            changed |= Ui.Checkbox("Plan landings on stairs##lwMovePredict", ref s.PredictStairs);
+            if (ImGui.IsItemHovered()) Ui.Tip("Learn your stride and look ahead for a tread that fits your foot. Falls back to the usual lift on uncertain steps.");
+            if (s.PredictStairs || Ui.Indexing)
+                changed |= Ui.SliderFloat("Stair placement##lwMovePredictionSize", ref s.PredictionSize, 0, 1, "%.2f x");
+            changed |= Ui.Checkbox("Adaptive foot planting##lwMoveAdaptive", ref s.AdaptiveFeet);
+            if (ImGui.IsItemHovered()) Ui.Tip("When one side of a shoe hangs over an edge, try a few centimetres to either side. Requires firm ground under the whole sole.");
+            if (s.AdaptiveFeet || Ui.Indexing)
+                changed |= Ui.SliderFloat("Adaptive placement##lwMoveAdaptiveSize", ref s.AdaptiveSize, 0, 1, "%.2f x");
+            if ((s.PredictStairs || s.AdaptiveFeet) && !c.FootIkWorld && !Ui.Indexing)
+                ImGui.TextWrapped("These landing options read nearby models for your character, using up to about 200 MB. The screen fills gaps when available.");
             changed |= Ui.Checkbox("Lift knees on stairs##lwMoveStairSteps", ref s.StairSteps);
             if (ImGui.IsItemHovered()) Ui.Tip("Clear the next tread while shifting weight toward the supporting leg. Uses the steps Foot IK can see. A smooth ramp retains the slope treatment.");
             if (s.StairSteps || Ui.Indexing)
                 changed |= Ui.SliderFloat("Stair movement##lwMoveStairSize", ref s.StairSize, 0, 1.4f, "%.2f x");
-            changed |= Ui.SliderFloat("Slope lean##lwMoveGrade", ref s.Grade, 0, 10, "%.1f deg");
             changed |= Ui.Checkbox("Adjust strides on slopes##lwMoveTerrainSteps", ref s.TerrainSteps);
             if (ImGui.IsItemHovered()) Ui.Tip("Lift the swinging foot uphill. Shorten the stride and soften the knees downhill. Foot IK still handles the ground.");
             if (s.TerrainSteps || Ui.Indexing)
                 changed |= Ui.SliderFloat("Slope stride strength##lwMoveTerrainWeight", ref s.TerrainWeight, 0, 1.4f, "%.2f x");
+            ImGui.EndDisabled();
+            changed |= Ui.SliderFloat("Slope lean##lwMoveGrade", ref s.Grade, 0, 10, "%.1f deg");
             changed |= Ui.Checkbox("Heavier landings##lwMoveHeavyLandings", ref s.HeavyLandings);
             if (ImGui.IsItemHovered()) Ui.Tip("After a jump, flex the knees, sit back and let the chest follow. Longer drops take longer to recover. Uses Landing dip below.");
             if (s.HeavyLandings || Ui.Indexing)

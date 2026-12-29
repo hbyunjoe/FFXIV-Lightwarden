@@ -7,6 +7,7 @@ namespace Lightwarden;
 public sealed unsafe partial class Plugin
 {
     private int dlssSizeWant = int.MinValue, dlssSizeTries;
+    private bool sizeWasHeld;
     private long dlssSizeSince, dlssSizeTriedAt, dlssSizeFollowUntil;
     /// <summary>The last thing the size change did or found, for the page (empty: nothing to say).</summary>
     internal string DlssSizeLiveNote = "";
@@ -65,11 +66,12 @@ public sealed unsafe partial class Plugin
     private void DlssSizeLiveTick()
     {
         var c = config;
-        if (!c.DlssControls || !c.DlssSizeLive || AddonMinorNow < DlssCtlAddonMinor) { dlssSizeWant = int.MinValue; DlssSizeLiveNote = ""; return; }
+        if (SizeHeld || !c.DlssControls && !sizeWasHeld && atmos.TryReadCamera(out var left) && (left.DlssStatus & 9u) == 9u) sizeWasHeld = true;
+        if (!(c.DlssControls && c.DlssSizeLive) && !sizeWasHeld || AddonMinorNow < DlssCtlAddonMinor) { dlssSizeWant = int.MinValue; DlssSizeLiveNote = ""; return; }
         if (!atmos.TryReadCamera(out var rd)) return;
         var st = rd.DlssStatus;
         if ((st & 1u) == 0 || (st & 2u) == 0 || (st & 16u) == 0) return;
-        var want = c.DlssSize is >= 33 and <= 100 ? c.DlssSize : 0;
+        var want = SizeAsked;
         var now = (st & 8u) != 0 ? (int)((st >> 24) & 0xFFu) : 0;
         var t = Environment.TickCount64;
         if (want != dlssSizeWant) { dlssSizeWant = want; dlssSizeSince = t; dlssSizeTries = 0; }
@@ -95,6 +97,7 @@ public sealed unsafe partial class Plugin
                     dlssSizeTries = 0;
                 }
                 DlssSizeSettle(gc, d, rtm, t);
+                if (!SizeHeld && dlssMarkSince == 0) sizeWasHeld = false;
                 return;
             }
             if (t - dlssSizeSince < 1000 || dlssSizeTries >= 3 || (dlssSizeTries > 0 && t - dlssSizeTriedAt < 3000)) return;

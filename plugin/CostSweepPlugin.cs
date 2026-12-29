@@ -135,7 +135,7 @@ public sealed partial class Plugin
         if (config.CpuMeter && b.AddonMinor >= 70)
         {
             var st = b.CpuStatus;
-            var fresh = (st & 128u) == 0;
+            var fresh = (st & 128u) == 0 && (st & 256u) == 0;
             if ((st & 64u) != 0 && fresh)
             {
                 r.CpuMs = b.CpuMs;

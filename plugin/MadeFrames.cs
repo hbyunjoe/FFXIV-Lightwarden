@@ -1,5 +1,7 @@
 using System;
 using System.IO.MemoryMappedFiles;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using Dalamud.Bindings.ImGui;
@@ -14,6 +16,7 @@ internal sealed unsafe class MadeFramesLink : IDisposable
     private const int OutAt = 512, TextMost = 1500;
     private const uint Magic = 0x464D574Cu, Version = 1u;
     internal const uint On = 1u, Low = 2u, Through = 4u, Layer = 8u, Movers = 16u, Free = 32u;
+    internal const uint Kept = 64u, Try = 128u;
 
     private MemoryMappedFile? file;
     private MemoryMappedViewAccessor? view;
@@ -81,11 +84,89 @@ internal sealed unsafe class MadeFramesLink : IDisposable
     }
 }
 
+/// <summary>(package 248) Dalamud's windows in the made frames.</summary>
+internal static unsafe class MadeOverlay
+{
+    private static bool wanted;
+    private static nint module, after, begins;
+    private static uint hook;
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)] private static extern nint GetModuleHandleW(string name);
+
+    /// <summary>The game begins a frame (Framework.Update), on.</summary>
+    internal static void FrameBegins(bool on)
+    {
+        if (on)
+        {
+            var m = GetModuleHandleW("Lightwarden.addon64");
+            if (m != module)
+            {
+                module = m; after = begins = 0;
+                if (m != 0 && NativeLibrary.TryGetExport(m, "LightwardenAfterOverlay", out var a) && NativeLibrary.TryGetExport(m, "LightwardenFrameBegins", out var b)) { after = a; begins = b; }
+            }
+        }
+        wanted = on && after != 0;
+        if (wanted) ((delegate* unmanaged<void>)begins)();
+    }
+
+    /// <summary>UiBuilder.Draw.</summary>
+    internal static void Draw()
+    {
+        if (!wanted || hook != 0u) return;
+        var h = new ImGuiContextHook { Type = ImGuiContextHookType.RenderPre, Callback = (delegate* unmanaged[Cdecl]<void*, void*, void>)&BeforeRender };
+        hook = ImGuiP.AddContextHook(ImGui.GetCurrentContext(), ref h);
+    }
+
+    /// <summary>On the game's main thread.</summary>
+    internal static void Remove()
+    {
+        wanted = false;
+        if (hook == 0u) return;
+        ImGuiP.RemoveContextHook(ImGui.GetCurrentContext(), hook);
+        hook = 0u;
+    }
+
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static void BeforeRender(void* context, void* which)
+    {
+        try
+        {
+            if (wanted) ImGui.AddCallback(ImGui.GetForegroundDrawList(ImGui.GetMainViewport()), (delegate*<ImDrawListPtr, ImDrawCmdPtr, void>)after, null);
+        }
+        catch { }
+    }
+}
+
+/// <summary>(package 241) The game runs on Linux or a Steam Deck, in Wine or Proton.</summary>
+internal static class Host
+{
+    internal static readonly bool Linux = Ask();
+    private static bool Ask()
+    {
+        try { return Util.GetHostPlatform() == System.Runtime.InteropServices.OSPlatform.Linux; }
+        catch { return false; }
+    }
+
+    /// <summary>(GitHub #75) Why the game is told of no HDR screen there, by what it was started with.</summary>
+    internal static string NoHdr()
+    {
+        static bool Is(string name) => Environment.GetEnvironmentVariable(name) == "1";
+        var asked = Is("PROTON_ENABLE_HDR") || Is("PROTON_USE_HDR") || Is("PROTON_FORCE_HDR");
+        if (asked && !Is("DXVK_HDR")) return "PROTON_ENABLE_HDR=1 is set, but this Wine or Proton doesn't know it. GE-Proton does, and XIVLauncher-RB can run it";
+        if (!asked || !(Is("PROTON_ENABLE_WAYLAND") || Is("PROTON_USE_WAYLAND")))
+            return "It needs GE-Proton, with PROTON_ENABLE_WAYLAND=1 and PROTON_ENABLE_HDR=1 set for the game";
+        return "Proton says that this screen is in SDR. Switch HDR on in your desktop's display settings, with the SDR brightness below the screen's highest, or set "
+            + "PROTON_FORCE_HDR=1";
+    }
+}
+
 public sealed partial class Plugin
 {
     internal const int MadeFramesAddon = 30941;
     internal readonly MadeFramesLink madeLink = new();
     internal int rtMadeKind = -1;
+    internal bool rtMadeKept;
+    private long madeTryAt = -100000;
     internal int MadeKindNow => rtMadeKind is 0 or 1 ? rtMadeKind : Card.MakesFrames || Card.Vendor == 0u ? 0 : 1;
     internal ExtraSet MadeFiles => MadeKindNow == 1 ? ExtraSet.FsrFg : ExtraSet.Fg;
     private uint madePresents;
@@ -119,9 +200,11 @@ public sealed partial class Plugin
     private void MadeFrame()
     {
         var on = rtMade && LwOn && AddonMinorNow >= MadeFramesAddon && (!SweepRunning || rtMadeTried) && !(extras is { } x && Environment.TickCount64 - x.Came < 700);
+        MadeOverlay.FrameBegins(on);
         if (!on && !madeLink.There) return;
         madeLink.Publish((on ? MadeFramesLink.On : 0u) | (rtMadeLow ? MadeFramesLink.Low : 0u) | (rtMadeThrough ? MadeFramesLink.Through : 0u)
-            | (rtMadeThrough && rtMadeLayer ? MadeFramesLink.Layer : 0u) | (rtMovers ? MadeFramesLink.Movers : 0u) | (rtMadeHeld ? 0u : MadeFramesLink.Free),
+            | (rtMadeThrough && rtMadeLayer ? MadeFramesLink.Layer : 0u) | (rtMovers ? MadeFramesLink.Movers : 0u) | (rtMadeHeld ? 0u : MadeFramesLink.Free)
+            | (rtMadeKept ? MadeFramesLink.Kept : 0u) | (Environment.TickCount64 - madeTryAt < 3000 ? MadeFramesLink.Try : 0u),
             MadeKindNow == 1 ? 1u : 0u);
     }
     private string MadeText(out uint state)
@@ -142,15 +225,17 @@ public sealed partial class Plugin
             ImGui.Separator();
             var old = p.AddonMinorNow < MadeFramesAddon;
             ImGui.BeginDisabled(p.AddonMinorNow < RtMadeAddon);
-            Ui.Checkbox("Frame Generation##made", ref p.rtMade);
+            if (Ui.Checkbox("Frame Generation##made", ref p.rtMade) && p.rtMade) p.DlssAgain();
             if (ImGui.IsItemHovered(RtGreyedToo)) Ui.Tip("One more frame is made between each two of the game's, and Lightwarden shows both evenly on a layer over the game's "
-                + "window. It looks smoother, but the game answers no faster, and what you see is about half a frame older. It needs Borderless Windowed.\nCost: "
+                + "window. It looks smoother, but the game answers no faster, and what you see is about half a frame older. It needs Borderless Windowed; \"/lw fg\" in the chat "
+                + "switches it on and off as well.\nCost: "
                 + "NVIDIA's on an RTX 4090 at 3440 x 1440 about 5 ms of each of the game's own frames, 3 of them the frame itself, and 0.7 GB of video memory. "
                 + "AMD's isn't measured yet.");
             if (p.madeHeldBack && !p.rtMade) WarnText("It starts off this time: the last game with it on ended badly, before it had run for a minute, or lost the "
                 + "graphics card. Tick it to go on; the other switches are as they were.");
             if (p.rtMade)
             {
+                if (!old) DrawMadeTrial(p, "##made");
                 ImGui.Indent();
                 ImGui.BeginDisabled(old);
                 var kind = p.rtMadeKind is 0 or 1 ? p.rtMadeKind + 1 : 0;
@@ -191,6 +276,22 @@ public sealed partial class Plugin
             if (p.madeLink.Error.Length > 0) WarnText("The memory shared with the add-on couldn't be made: " + p.madeLink.Error);
             var text = p.MadeText(out _);
             if (p.rtMade && text.Length > 0) ImGui.TextWrapped("Now: " + text);
+        }
+
+        private static void DrawMadeTrial(Plugin p, string id)
+        {
+            p.MadeText(out var state);
+            if ((state & 16u) != 0u && !p.rtMadeKept)
+            {
+                WarnText($"Does the game move as it should? Then keep it. If not, it goes off by itself in {state >> 8 & 255u} seconds.");
+                if (ImGui.Button("Keep it" + id)) p.rtMadeKept = true;
+            }
+            else if ((state & 8u) != 0u && !p.rtMadeKept)
+            {
+                WarnText("On Linux and the Steam Deck the frames are shown in another way than on Windows, and hardly anybody has tried it yet. If the picture goes "
+                    + "black or stands still, wait: it goes off by itself after 15 seconds unless you keep it.");
+                if (ImGui.Button("Try it for 15 seconds" + id)) p.madeTryAt = Environment.TickCount64;
+            }
         }
     }
 }

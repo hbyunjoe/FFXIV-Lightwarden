@@ -501,9 +501,15 @@ internal sealed unsafe partial class FootIk : IDisposable
                         chars[key] = c;
                     }
                     Prepare(o, c, steps);
-                    if (o == player && motionActor != 0) ObserveMotion(o, c);
+                    if (o == player && motionActor != 0)
+                    {
+                        ObserveMotion(o, c);
+                        ReadLanding(ref forecastL, c);
+                        ReadLanding(ref forecastR, c);
+                    }
                     Vector3 at = o->Position;
-                    if (float.IsFinite(at.X + at.Y + at.Z)) GroundPoints.Add(at);
+                    if ((WorldOn || o == player || !PredictionWorld) && float.IsFinite(at.X + at.Y + at.Z))
+                        GroundPoints.Add(at);
                 }
                 Characters = chars.Count;
                 if (screenOn) SendQueries();
@@ -775,6 +781,11 @@ internal sealed unsafe partial class FootIk : IDisposable
                 HipDy = hw.Y - aw.Y, HipDh = Horizontal(aw - hw), LegLen = (Vector3.Distance(H[f], K[f]) + Vector3.Distance(K[f], A[f])) * sy,
                 Side = RollStrength > 0f ? SideOf(heelNormal, tw - aw) : 0f,
             };
+            if (dt > 0 && motionActor != 0 && o == player && (nint)o == motionActor &&
+                motionEntity == c.EntityId && Environment.CurrentManagedThreadId == frameThread &&
+                (inputs.Options.Probe || inputs.Options.ReadSurface || response.StepHeight > 0 ||
+                 forecastL.Active || forecastR.Active || stepL != default || stepR != default))
+                PredictFoot(f, aw, tw, c, legW, dt, ref feetIn[f]);
         }
         var rootSeen = float.NaN;
         if ((screenOn || (WorldOn && World != null && World.Ready)) && c.RayDone[0] && float.IsFinite(c.Ground[0]))
@@ -783,6 +794,8 @@ internal sealed unsafe partial class FootIk : IDisposable
         {
             Eligible = c.Eligible && c.HaveRays,
             SpeedWeight = c.SpeedWeight,
+            ContactMotion = !walking && o == player && motionActor != 0 && inputs.Options.Independent > 0
+                ? 1 - c.SpeedWeight : 0,
             Moving = mv,
             GRoot = c.Ground[0],
             GRootSeen = rootSeen,
