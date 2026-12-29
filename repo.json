@@ -3,7 +3,7 @@
     "Author": "hbyunjoe",
     "Name": "Lightwarden",
     "InternalName": "Lightwarden",
-    "AssemblyVersion": "2.0.0",
+    "AssemblyVersion": "2.1.0",
     "Punchline": "One brings shadow, this one also brings the light?",
     "Description": "Modern Graphics for FFXIV. Use /lightwarden or /lw.",
     "RepoUrl": "https://github.com/hbyunjoe/FFXIV-Lightwarden",
@@ -19,9 +19,9 @@
     "LoadRequiredState": 0,
     "LoadSync": false,
     "AcceptsFeedback": false,
-    "DownloadLinkInstall": "https://github.com/hbyunjoe/FFXIV-Lightwarden/releases/download/v2.0.0/latest.zip",
-    "DownloadLinkUpdate": "https://github.com/hbyunjoe/FFXIV-Lightwarden/releases/download/v2.0.0/latest.zip",
-    "DownloadLinkTesting": "https://github.com/hbyunjoe/FFXIV-Lightwarden/releases/download/v2.0.0/latest.zip",
-    "LastUpdate": 1798420672
+    "DownloadLinkInstall": "https://github.com/hbyunjoe/FFXIV-Lightwarden/releases/download/v2.1.0/latest.zip",
+    "DownloadLinkUpdate": "https://github.com/hbyunjoe/FFXIV-Lightwarden/releases/download/v2.1.0/latest.zip",
+    "DownloadLinkTesting": "https://github.com/hbyunjoe/FFXIV-Lightwarden/releases/download/v2.1.0/latest.zip",
+    "LastUpdate": 1798513418
   }
 ]
