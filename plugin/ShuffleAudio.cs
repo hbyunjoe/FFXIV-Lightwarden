@@ -100,6 +100,7 @@ internal struct StepMatch
     private bool tracking, locked;
     public StepBank? Selected { get; private set; }
     public readonly bool Tracking => tracking;
+    public readonly StepBank? Recent => tracking && !locked ? candidate : null;
     public bool Fresh { get; private set; }
 
     public bool Begin(int currentEpoch, bool moving, bool braking, double now, Vector3 root)

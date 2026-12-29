@@ -50,6 +50,7 @@ public sealed partial class Plugin
         "rtTells", "rtAoAlone", "rtBlades", "rtBladesGi",
         "rtBehind", "rtMovers",
         "rtMadeKind",
+        "rtMadeKept",
         "rtActivityOff",
         "rtLevel",
         "rtRrCalm",
@@ -213,10 +214,10 @@ public sealed partial class Plugin
     internal void RtAllBack()
     {
         rtAllOn = false;
-        var own = (rtActivityOff, rtMovers, rtMade, rtMadeLow, rtMadeThrough, rtMadeLayer, rtMadeKind, rtMadeHeld);
+        var own = (rtActivityOff, rtMovers, rtMade, rtMadeLow, rtMadeThrough, rtMadeLayer, rtMadeKind, rtMadeHeld, rtMadeKept);
         try { if (File.Exists(RtMinePath())) RtSaveTake(File.ReadAllText(RtMinePath())); }
         catch (Exception ex) { Log.Warning(ex, "Lightwarden: the Path tracing tab's own switches couldn't be read (raytracing-mine.json)."); }
-        (rtActivityOff, rtMovers, rtMade, rtMadeLow, rtMadeThrough, rtMadeLayer, rtMadeKind, rtMadeHeld) = own;
+        (rtActivityOff, rtMovers, rtMade, rtMadeLow, rtMadeThrough, rtMadeLayer, rtMadeKind, rtMadeHeld, rtMadeKept) = own;
         rtAllOn = false;
     }
 }

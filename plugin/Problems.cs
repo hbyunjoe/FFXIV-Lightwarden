@@ -110,7 +110,7 @@ public sealed partial class Plugin
         if (now - gameSettingsAt >= 1000)
         {
             gameSettingsAt = now;
-            gameDofOff = gameReflOff = gameNotDlss = gameNotFsr = false;
+            gameDofOff = gameReflOff = gameNotDlss = gameNotFsr = gameSizeMoves = false;
             if (inGame)
             {
                 try
@@ -126,8 +126,10 @@ public sealed partial class Plugin
                 try
                 {
                     var gc = FFXIVClientStructs.FFXIV.Client.Graphics.Render.GraphicsConfig.Instance();
+                    if (gc != null) gameOnDlss = gc->GraphicsRezoUpscaleType == 2;
                     gameNotDlss = gc != null && gc->GraphicsRezoUpscaleType != 2;
                     gameNotFsr = gc != null && gc->GraphicsRezoUpscaleType == 2;
+                    gameSizeMoves = gc != null && gc->GraphicsRezoUpscaleType != 2 && gc->DynamicRezoEnable != 0;
                 }
                 catch {   }
             }
@@ -264,8 +266,11 @@ public sealed partial class Plugin
                 if (fxTonemapAt.Length == 0) fxTonemapAt = FindInEffectFolders(paths, "Lightwarden_Tonemap.fx");
                 if (fxhAt.Length == 0 && fxTonemapAt.Length > 0)
                 {
-                    var beside = Path.Combine(Path.GetDirectoryName(fxTonemapAt) ?? "", "ReShade.fxh");
-                    if (File.Exists(beside)) fxhAt = beside;
+                    foreach (var n in new[] { "Lightwarden_ReShade.fxh", "ReShade.fxh" })
+                    {
+                        var beside = Path.Combine(Path.GetDirectoryName(fxTonemapAt) ?? "", n);
+                        if (fxhAt.Length == 0 && File.Exists(beside)) fxhAt = beside;
+                    }
                 }
                 if (fxhAt.Length == 0) fxhAt = FindInEffectFolders(paths, "ReShade.fxh");
             }

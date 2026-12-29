@@ -673,6 +673,8 @@ public sealed class Configuration : IPluginConfiguration
     public bool WaterOne = false, WaterOneMoves = true, WaterOneRipples = true;
     public float WaterOneFoam = 0.81f, WaterOneFoamAmount = 0.35f, WaterOneShore = 1f, WaterOneCrest = 0.62f, WaterOneClear = 0.69f, WaterOneRich = 0.33f;
     public float WaterOneLight = 1f, WaterOneGlitter = 1.25f, WaterOneFlow = 1f, WaterOneRiverFoam = 0.69f;
+    public bool WaterOneRound = true, WaterOneBend = true;
+    public float WaterOnePeople = 1f, WaterOneWaves = 1f, WaterOneLasts = 1f;
     public bool WeatherOneRamp = true;
     public int CharaBudget = 0;
     public bool ShowAllSettings = true;
@@ -771,6 +773,7 @@ public sealed class Configuration : IPluginConfiguration
     public float CloudsLightDimStrength = 0.5f;
     public bool CloudsShapesNubis = false;
     public float CloudsShapesNubisStrength = 1f;
+    public bool CloudsShapesReal = false;
     public bool GodRays = false;
     public float GodRaysBright = 3f;
     public float GodRaysDark = 0.6f;
@@ -1606,8 +1609,8 @@ public sealed partial class Plugin : IDalamudPlugin
         : minor >= 200 ? $"1.{minor - 100}" : minor >= 100 ? $"{minor / 100}.{minor % 100}" : $"0.{minor}";
     internal const uint FullVersionFrom = 10000, CountedFrom = 40000;
     internal static volatile string addonRelease = "";
-    private const string AddonRelease = "2.0.0";
-    internal const uint MadeForAddon = 40005;
+    private const string AddonRelease = "2.1.0";
+    internal const uint MadeForAddon = 40027;
     internal const uint GiFilter2Addon = 30801;
     internal const uint GiFastClampAddon = 30803;
     internal const uint FogClothAddon = PublicBuild ? 30808u : 30830u;
@@ -1752,6 +1755,7 @@ public sealed partial class Plugin : IDalamudPlugin
         window = new BridgeWindow(this);
         windows.AddWindow(window);
         PluginInterface.UiBuilder.Draw += HomeDraw;
+        PluginInterface.UiBuilder.Draw += MadeOverlay.Draw;
         PluginInterface.UiBuilder.Draw += windows.Draw;
         PluginInterface.UiBuilder.Draw += DrawCapsuleOverlay;
         PluginInterface.UiBuilder.Draw += DrawFeetOverlay;
@@ -1760,10 +1764,10 @@ public sealed partial class Plugin : IDalamudPlugin
         PluginInterface.UiBuilder.Draw += DrawGposeFocusOverlay;
         PluginInterface.UiBuilder.OpenMainUi += Open;
         PluginInterface.UiBuilder.OpenConfigUi += Open;
-        Commands.AddHandler(Command, new CommandInfo(OnCommand) { HelpMessage = "Lightwarden: open settings. '/lightwarden on' or 'off' turns everything on or off, '/lightwarden toggle' switches between the two, '/lightwarden pt' switches path tracing on and off." });
+        Commands.AddHandler(Command, new CommandInfo(OnCommand) { HelpMessage = "Lightwarden: open settings. '/lightwarden on' or 'off' turns everything on or off, '/lightwarden toggle' switches between the two, '/lightwarden pt' switches path tracing on and off, '/lightwarden fg' frame generation." });
         try
         {
-            commandShortAdded = Commands.AddHandler(CommandShort, new CommandInfo(OnCommand) { HelpMessage = "Lightwarden: open settings (the same as /lightwarden; '/lw on', 'off' or 'toggle' for everything)." });
+            commandShortAdded = Commands.AddHandler(CommandShort, new CommandInfo(OnCommand) { HelpMessage = "Lightwarden: open settings (the same as /lightwarden; '/lw on', 'off' or 'toggle' for everything, '/lw pt' for path tracing, '/lw fg' for frame generation)." });
             if (!commandShortAdded) Log.Warning("Lightwarden: /lw is taken by another plugin: use /lightwarden.");
         }
         catch (Exception ex) { commandShortAdded = false; Log.Warning($"Lightwarden: couldn't add /lw ({ex.Message}): use /lightwarden."); }
@@ -1830,7 +1834,7 @@ public sealed partial class Plugin : IDalamudPlugin
         try
         {
             var inWorld = state != "Not logged in" && state != "Loading";
-            capsules.Publish((CapsulesOn || RipplesOn) && inWorld, fromScene, Math.Clamp(config.CapsuleSize, 0.5f, 2f), config.CapsuleShow);
+            capsules.Publish((CapsulesOn || RipplesOn || WaterRoundOn) && inWorld, fromScene, Math.Clamp(config.CapsuleSize, 0.5f, 2f), config.CapsuleShow);
             capsules.PublishOwners(inWorld && LwOn && config.Fog && config.FogEffects && (config.SceneryFxLit || config.FogSmokeLit));
         }
         catch (Exception ex) { capsulesBroken = true; Log.Error(ex, "Lightwarden: capsule shadows failed; turned off."); }
@@ -2461,6 +2465,7 @@ public sealed partial class Plugin : IDalamudPlugin
             case "on": StopSweep("a command changed a setting"); config.Enabled = true; SaveConfigNow(); break;
             case "off": StopSweep("a command changed a setting"); config.Enabled = false; SaveConfigNow(); break;
             case "toggle": StopSweep("a command changed a setting"); config.Enabled = !config.Enabled; SaveConfigNow(); break;
+            case "fg": StopSweep("a command changed a setting"); rtMade = !rtMade; if (rtMade) DlssAgain(); break;
             default: Open(); break;
         }
     }
@@ -2645,6 +2650,8 @@ public sealed partial class Plugin : IDalamudPlugin
             config.StepSettle, config.StepLargest, (float)framework.UpdateDelta.TotalSeconds, aloftNow);
         var worldGroundOn = config.Enabled && config.FootIkWorld && Gm(GameFeature.FootIk) && Gm(GameFeature.LampBake) && (config.FootIk || config.FootIkCut);
         feet.World = worldGround; feet.WorldOn = worldGroundOn;
+        feet.PredictionWorld = feetOn && config.FootIkWalk && config.Locomotion is { Enabled: true } move &&
+            move.Options(true).Probe && Gm(GameFeature.LampBake);
         feet.RollStrength = config.FootIkRoll ? Math.Clamp(float.IsFinite(config.FootIkRollStrength) ? config.FootIkRollStrength : 1f, 0f, 1f) : 0f;
         feet.SoftKnee = config.FootIkSoftKnee;
         feet.Emotes = config.FootIkEmotes;
@@ -2658,7 +2665,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 : "Waiting: only in cutscenes (not in gameplay, GPose or loading screens).",
             cutCounter, haveSnapshot && current.HasLens, current.CameraOrigin, current.CameraLookAt, current.FoV, current.AspectRatio,
             config.FootIkCutChars, config.FootIkCutMax, config.FootIkCutResetAtCuts);
-        worldGround.Frame(worldGroundOn && (feetOn || cutFeetOn), state != "Not logged in" && state != "Loading" && !fadeHeld, ZoneNow, feet.GroundPoints, Data);
+        worldGround.Frame((worldGroundOn && (feetOn || cutFeetOn)) || feet.PredictionWorld, state != "Not logged in" && state != "Loading" && !fadeHeld, ZoneNow, feet.GroundPoints, Data);
         sun.BuildVerified = Gm(GameFeature.SunRead);
         sunAngle.BuildVerified = Gm(GameFeature.SunRead);
         sunAngle.Enabled = LwOn && config.TrueSunAngle && !sunAngleBroken && state != "Not logged in" && state != "Loading";
@@ -2806,7 +2813,7 @@ public sealed partial class Plugin : IDalamudPlugin
         var afPub = (Valid: director.Valid, Focus: director.Focus, F: director.FNumber, Uv: afUv, Shot: (uint)director.Shot);
         FlarePhysToBridge();
         if (bridge != null)
-            bridge.SceneFlags = (LwOn && config.FollowSceneSize ? 1u : 0u)
+            bridge.SceneFlags = (LwOn && (config.FollowSceneSize || SizeHeld) ? 1u : 0u)
                               | (GameOwnNow || FxRests ? 8u : 0u)
                               | (LwOn && config.SteadyLights ? 2u : 0u)
                               | ((uint)Math.Clamp((int)MathF.Round(Math.Clamp(config.SteadyLightsStrength, 0f, 1f) * 255f), 0, 255) << 8)
@@ -3046,6 +3053,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 var tick = Environment.TickCount64;
                 var world = haveSnapshot && Client.IsLoggedIn && state != "Loading" && state != "Not logged in";
                 uint want = 0u, now = 0u;
+                if (MovementWantsRooms) { want |= Shelter.UseRooms; now |= Shelter.UseRooms; }
                 if (LwOn)
                 {
                     if (config.Snow && config.SnowRoofs && config.SnowRoofKnown) want |= Shelter.UseRoofs;
@@ -3118,7 +3126,8 @@ public sealed partial class Plugin : IDalamudPlugin
             atmos.HdrOwn = config.HdrOwn && AddonMinorNow >= HdrOwnAddonMinor && !GameFullScreen();
             Card.Look();
             if ((rtMaster && rtRr || rtMade && MadeKindNow == 0) && Card.Rtx && !config.DlssHook) { config.DlssHook = true; MarkConfigChanged(); }
-            atmos.DlssCtl = DlssCtlWord(config, AddonMinorNow, config.DlssHook && !config.FsrOn && Card.Rtx && AddonMinorNow >= CountedFrom);
+            if (Environment.TickCount64 < dlssAgainUntil) atmos.DlssCtl = 0u;
+            else atmos.DlssCtl = DlssCtlWord(config, AddonMinorNow, config.DlssHook && !config.FsrOn && Card.Rtx && AddonMinorNow >= CountedFrom, SizeHeld);
             atmos.FsrCtl = FsrCtlWord();
             atmos.FxCeil = FxCeilWord(config, LwOn);
             atmos.FocusPeak = FocusPeakWord(config, FocusPeakNow);
@@ -3251,12 +3260,12 @@ public sealed partial class Plugin : IDalamudPlugin
         try { SnowFrame(); } catch (Exception ex) { if (!snowBroken) Log.Error(ex, "Lightwarden: falling snow failed; off for this session."); snowBroken = true; }
         try { DustFrame(); }
         catch (Exception ex) { if (!dustBroken) Log.Error(ex, "Lightwarden: sand and snow on the wind failed; off for this session."); dustBroken = true; }
-        atmos.PublishWaterOwn(LwOn && config.WaterOwn, config.WaterOwnRipples, config.WaterOwnRippleStrength, config.WaterOwnGlint,
+        atmos.PublishWaterOwn(LwOn && config.WaterOwn && !InHouse, config.WaterOwnRipples, config.WaterOwnRippleStrength, config.WaterOwnGlint,
             config.WaterOwnGlintStrength, config.WaterOwnSunDeg, config.WaterOwnRefract, config.WaterOwnDepthMax, config.WaterOwnAbsorb,
             config.WaterOwnClarity, config.WaterOwnCompare, config.WaterOwnCaustics, config.WaterOwnCausticsStrength, config.WaterOwnCausticsDepth,
             config.WaterOwnDiveCaustics, config.WaterOwnDiveStrength, waveBits);
         {
-            var cineOn = LwOn && config.WaterOwn && AddonMinorNow >= WaterCineAddonMinor;
+            var cineOn = LwOn && config.WaterOwn && !InHouse && AddonMinorNow >= WaterCineAddonMinor;
             var cf = !cineOn ? 0u : (config.WaterCineShafts ? 1u : 0u) | (config.WaterCineSparkle ? 2u : 0u) | (config.WaterCineDetail ? 4u : 0u)
                 | (config.WaterCineColour ? 8u : 0u) | (config.WaterCineCrisp ? 16u : 0u);
             if (cineOn && AddonMinorNow >= UnderwaterAddonMinor)
@@ -3505,7 +3514,7 @@ public sealed partial class Plugin : IDalamudPlugin
         changed |= DrawCloudsHn(p, c);
         changed |= DrawCloudsK(p, c);
         changed |= DrawCloudsS(p, c);
-        var typesOn = c.CloudsTypes && p.AddonMinorNow >= CloudsKAddonMinor;
+        var typesOn = (c.CloudsTypes || p.CloudsReal) && p.AddonMinorNow >= CloudsKAddonMinor;
         ImGui.BeginDisabled(typesOn);
         ImGui.SetNextItemWidth(220);
         changed |= Ui.SliderFloat("Height of the base (m)##clouds", ref c.CloudsHeight, 200f, 6000f, "%.0f");
@@ -3517,7 +3526,7 @@ public sealed partial class Plugin : IDalamudPlugin
         changed |= Ui.SliderFloat("Wind speed (m/s)##clouds", ref c.CloudsSpeed, 0f, 60f, "%.1f");
         if (ImGui.IsItemHovered()) Ui.Tip("How fast they drift; their shapes also change slowly at this pace.");
         ImGui.EndDisabled();
-        if (typesOn) { ImGui.SameLine(); ImGui.TextDisabled("(base, thickness, wind: the weather's, \"Cloud types per weather\")"); }
+        if (typesOn) { ImGui.SameLine(); ImGui.TextDisabled("(base, thickness, wind: the weather's own" + (p.CloudsReal ? ")" : ", \"Cloud types per weather\")")); }
         ImGui.SetNextItemWidth(220);
         changed |= Ui.SliderFloat("Wind direction (deg)##clouds", ref c.CloudsWindDeg, 0f, 360f, "%.0f");
         ImGui.SetNextItemWidth(220);
@@ -3568,6 +3577,7 @@ public sealed partial class Plugin : IDalamudPlugin
             c.CloudsLightInside = Defaults.CloudsLightInside; c.CloudsLightInsideStrength = Defaults.CloudsLightInsideStrength;
             c.CloudsLightDim = Defaults.CloudsLightDim; c.CloudsLightDimStrength = Defaults.CloudsLightDimStrength;
             c.CloudsShapesNubis = Defaults.CloudsShapesNubis; c.CloudsShapesNubisStrength = Defaults.CloudsShapesNubisStrength;
+            c.CloudsShapesReal = Defaults.CloudsShapesReal;
             c.CloudsShadowsSteady = Defaults.CloudsShadowsSteady;
             changed = true;
         }
@@ -4486,7 +4496,7 @@ public sealed partial class Plugin : IDalamudPlugin
         var density = (cloudsTestOn ? 1f : clouds.Density) * config.CloudsDensity;
         cloudsCoverSent = cover;
         var kOk = AddonMinorNow >= CloudsKAddonMinor;
-        var types = kOk && config.CloudsTypes;
+        var types = kOk && (config.CloudsTypes || CloudsReal);
         var shape = Clouds.Trimmed(clouds.Shape, config.CloudsTowersHeight, config.CloudsRaggedness, config.CloudsCirrusAmount, config.CloudsTowersFar);
         var k = new AtmosBridge.CloudsK(types, kOk && config.CloudsCirrus, kOk && config.CloudsBanks, shape.Type, shape.Ragged, shape.Cirrus,
             config.CloudsCirrusHeight, config.CloudsBanksAmount * BanksEase(config, cover), shape.Towers);
@@ -4499,7 +4509,7 @@ public sealed partial class Plugin : IDalamudPlugin
             config.CloudsSky, config.CloudsFadeKm * 1000f, config.CloudsSteps,
             CloudCoverOn, k, sv, config.CloudsMirror, config.CloudsCirrusReal, config.CloudsCirrusCompare,
             TowersSkyNow(), config.CloudsTowersSkyCompare, MidNow(), config.CloudsMidCompare, SunMoonGapsBits() | SunBreaksBits() | CloudsHnFlags());
-        atmos.PublishCloudsX(CloudsDimWord() | GodRaysFogWord() | CloudsOwnBits(ovReadOk && ovZoneOn && CloudsWeatherOn, ovWeather, night));
+        atmos.PublishCloudsX(CloudsDimWord() | GodRaysFogWord() | CloudsRealBits(CloudsReal, shape.Towers) | CloudsOwnBits(ovReadOk && ovZoneOn && CloudsWeatherOn, ovWeather, night));
     }
 
     private uint cloudsStatusLast = 0xFFFFFFFFu;
@@ -5266,6 +5276,7 @@ public sealed partial class Plugin : IDalamudPlugin
         UnloadStep("the window", () =>
         {
             PluginInterface.UiBuilder.Draw -= HomeDraw;
+            PluginInterface.UiBuilder.Draw -= MadeOverlay.Draw;
             try { homeStop.Cancel(); } catch {   }
             PluginInterface.UiBuilder.Draw -= windows.Draw;
             PluginInterface.UiBuilder.Draw -= DrawCapsuleOverlay;
@@ -5288,6 +5299,11 @@ public sealed partial class Plugin : IDalamudPlugin
         UnloadStep("the lamp bake's reading and writing", () => lampBake.Stop());
         UnloadStep("the fog's settings", () => atmos.Dispose());
         UnloadStep("the frame update", () => { Framework.Update -= Update; });
+        UnloadStep("the call at the end of Dalamud's picture", () =>
+        {
+            if (Framework.IsFrameworkUnloading || Framework.IsInFrameworkUpdateThread) MadeOverlay.Remove();
+            else if (!Framework.RunOnFrameworkThread(MadeOverlay.Remove).Wait(3000)) Log.Warning("Lightwarden: the call at the end of Dalamud's picture wasn't taken away within 3 s at the unload.");
+        });
         UnloadStep("your own lights", () =>
         {
             if (Framework.IsFrameworkUnloading) return;
@@ -5973,7 +5989,7 @@ public sealed partial class Plugin : IDalamudPlugin
         Ui.Heading("Scenery: tiled textures without the repeats (hex tiling)");
         changed |= Ui.Checkbox("Hex tiling on the textures I pick##hex", ref c.HexTiling);
         if (ImGui.IsItemHovered()) Ui.Tip("The textures you pick are laid in shifted, blended hexagons, so a tiled texture doesn't visibly repeat. Suits "
-            + "irregular ground.\nCost: one to three reads instead of one, only on picked textures.");
+            + "irregular ground, and some grounds come picked already.\nCost: one to three reads instead of one, only on picked textures.");
         if (c.HexTiling)
         {
             ImGui.Indent();
@@ -6015,7 +6031,7 @@ public sealed partial class Plugin : IDalamudPlugin
     {
         if (addonMinor < HexAddonMinor || !read) return "Needs the ReShade add-on 1.43 (not seen yet).";
         if (r.HexBroken) return "The add-on couldn't set up its look at the textures, so nothing is hex-tiled (" + ReportThis + ").";
-        var s = $"{r.HexPicks} picks saved. Scenery textures drawn here lately: {r.HexHereYes} hex-tiled, {r.HexHereNo} as the game lays them"
+        var s = $"{r.HexPicks} picks, with those that come with Lightwarden. Scenery textures drawn here lately: {r.HexHereYes} hex-tiled, {r.HexHereNo} as the game lays them"
             + (r.HexWaiting > 0 ? $", {r.HexWaiting} still waiting to be judged" : "") + $" ({r.HexJudged} looked at since the game started)";
         if (r.Failed > 0) s += $"; {r.Failed} shaders couldn't be patched (code 0x{r.FirstHr:X8}: " + ReportThis + "; those stay the game's)";
         return s + (on ? $". {r.HexDraws} draws were hex-tiled last frame." : ". Off: the game's own shaders are drawn.");
@@ -10862,7 +10878,9 @@ public sealed partial class Plugin : IDalamudPlugin
             if ((s & (1u << 12)) != 0) return "its HDR10 pass couldn't be made or a frame failed, so the picture is SDR until the next start " + (PublicBuild ? "(see ReShade.log)" : "(send ReShade.log)");
             if ((s & (1u << 4)) == 0) return "asked for at this start, but the game's picture didn't come out 10-bit and flip-model, so it stays SDR " + (PublicBuild ? "(see ReShade.log)" : "(send ReShade.log)");
             if ((s & (1u << 5)) == 0) return "the display wasn't found in Windows' list, so the picture stays SDR (Windows 10 1803 or newer is needed)";
-            if ((s & (1u << 6)) == 0) return "Windows HDR is off for this display, so the picture is SDR (switch it on: it follows without a restart)";
+            if ((s & (1u << 6)) == 0)
+                return Host.Linux ? "the game sees no HDR screen, so the picture is SDR. " + Host.NoHdr() : "Windows HDR is off for this display, so the picture is SDR (switch it on: it "
+                    + "follows without a restart)";
             if ((s & (1u << 11)) != 0) return "the swap chain refused the HDR10 colour space; trying again every 5 seconds " + (PublicBuild ? "(see ReShade.log)" : "(send ReShade.log)");
             return "ready";
         }

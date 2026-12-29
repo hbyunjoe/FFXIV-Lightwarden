@@ -94,11 +94,7 @@ public sealed partial class Plugin
             changed |= DrawActivityQuality(p, c);
 
             Ui.Heading("Choices");
-            var shapes = c.CloudsShapesNubis ? 1 : 0;
-            ImGui.SetNextItemWidth(SimpleWidth);
-            if (Ui.Combo("Cloud shapes##simple", ref shapes, new[] { "Classic", "Nubis" }, 2)) { c.CloudsShapesNubis = shapes == 1; changed = true; }
-            if (ImGui.IsItemHovered())
-                Ui.Tip("The shape of Lightwarden's clouds. Classic is the original look; Nubis builds rounder, taller clouds.\nCost: about the same either way.");
+            changed |= DrawCloudShapes(p, c, "simple", SimpleWidth);
             DrawStylePicker(p, c, "simplestyle", SimpleWidth, false);
             SimpleFxSwitch(p, FxMotion, "Motion blur", "Fast movement blurs the way it does on film.\nCost: Low (one pass over the picture).");
             SimpleFxSwitch(p, FxLensFlare, "Lens flare", "Bright lights leave flares and ghost reflections, as in a real camera lens.\nCost: Low.");
@@ -152,7 +148,7 @@ public sealed partial class Plugin
             else if ((own & 8u) != 0) why = "A RenoDX add-on is loaded: it makes the picture HDR itself.";
             else if (p.GameFullScreen()) why = HdrFullScreenText;
             else if (looked && (own & (1u << 6)) == 0)
-                why = "Windows HDR is off for this screen: switch it on in Windows' display settings (or Win+Alt+B).";
+                why = Host.Linux ? "The game sees no HDR screen. " + Host.NoHdr() + "." : "Windows HDR is off for this screen: switch it on in Windows' display settings (or Win+Alt+B).";
             var on = c.HdrOutput;
             ImGui.BeginDisabled(why.Length > 0 && !on);
             if (Ui.Checkbox("HDR##simplehdr", ref on))
@@ -222,6 +218,7 @@ public sealed partial class Plugin
             if (Ui.Combo("Upscaler##simple", ref up, UpscalerNames, UpscalerNames.Length))
             {
                 c.DlssControls = up == 1;
+                if (up == 1) p.DlssAgain();
                 c.FsrOn = up == 2;
                 if (up != 0) c.FollowSceneSize = true;
                 changed = true;
@@ -232,6 +229,7 @@ public sealed partial class Plugin
                     + "Cost: depends on the render size below.");
             var need = GameUpscalerNote(p, c, up);
             if (need.Length > 0) NoteText(need);
+            DrawSizeNote(p);
             if (up == 0) return changed;
             if (c.FsrOn)
             {

@@ -390,9 +390,11 @@ public sealed partial class Plugin
         _ => $"reason {why}",
     };
 
-    private static string RtWorldWhyText(uint why) => why switch
+    private static string RtWorldWhyText(uint why, uint error) => why switch
     {
-        RtBridge.WorldWhyBridge => "the hand-off couldn't start (its own reason is under the hand-off test)",
+        RtBridge.WorldWhyBridge when error == 0x887E0003u => "Direct3D 12 couldn't be started, for another program has switched the game to Direct3D 12 files that aren't there. "
+            + "OptiScaler does that on Windows 10: take it out of the game's folder, or set FsrAgilitySDKUpgrade=false in OptiScaler.ini",
+        RtBridge.WorldWhyBridge => $"Direct3D 12 couldn't be started on this card (0x{error:X8}; ReShade.log says more)" + (PublicBuild ? "" : ", its own reason is under the hand-off test"),
         RtBridge.WorldWhyNoRT => "this card or its driver can't trace rays this way (it needs DXR tier 1.1)",
         RtBridge.WorldWhyShaders => "a shader or a pipeline failed",
         RtBridge.WorldWhyMemory => "a buffer or a ray tracing structure couldn't be made",
@@ -556,7 +558,7 @@ public sealed partial class Plugin
         var why = (st >> 8) & 255u;
         var lines = new List<string> { $"State: {RtStateText(state)}" + ((st & 64u) != 0u ? ", building." : ".") };
         if (state == 3u || why != 0u)
-            lines.Add($"Stopped: {RtWorldWhyText(why)} (error 0x{r.WorldError:X8}). ReShade.log (next to the game) may say more.");
+            lines.Add($"Stopped: {RtWorldWhyText(why, r.WorldError)} (error 0x{r.WorldError:X8}). ReShade.log (next to the game) may say more.");
         if ((st & 32u) != 0u) lines.Add(RtWantsZone ? NoZoneHint : NoWorldHint);
         lines.Add($"The baked world: {RtN(r.Blas)} models, {RtN(r.Instances)} instances, {RtN(r.Triangles)} triangles, "
             + $"{RtN(r.Masks)} masks, {RtN(r.MemMb)} MB (built {RtN(r.SceneSerial)} times so far).");

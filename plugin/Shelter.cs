@@ -188,6 +188,24 @@ internal sealed unsafe class Shelter : IDisposable
         *(float*)(ptr + 44) = weather; *(float*)(ptr + 56) = ground; *(float*)(ptr + 60) = haze;
     }
 
+    internal float MovementExposure(uint territory, Vector3 p)
+    {
+        if (failed || !ready || zone != territory || !Monitor.TryEnter(sendLock)) return 0;
+        try
+        {
+            if (ptr == null || sentTx == int.MinValue || (sentUses & AnyRooms) == 0 ||
+                *(uint*)(ptr + 32) != territory || !float.IsFinite(p.X+p.Y+p.Z)) return 0;
+            var tile = ShelterMath.Cell * ShelterMath.TileN;
+            float x = p.X - sentTx * tile, z = p.Z - sentTz * tile;
+            const float edge = ShelterRooms.W * .5f - .5f;
+            if (x < .5f || z < .5f || x > edge || z > edge) return 0;
+            var room = ShelterRooms.Read(new ReadOnlySpan<ushort>(ptr + Header + RoofBytes + WaterBytes, RoomBytes / 2),
+                x, z, p.Y);
+            return 1 - LegIk.SmoothStep(.05f, .55f, room);
+        }
+        finally { Monitor.Exit(sendLock); }
+    }
+
     /// <summary>(package 134) How far indoors a place is by the window sent last (0 outdoors .. 1; for the box's status).</summary>
     public float IndoorsAt(Vector3 p)
     {

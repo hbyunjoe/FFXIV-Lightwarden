@@ -55,7 +55,7 @@ public sealed partial class Plugin
         if (!answers) return "Waiting for the ReShade add-on.";
         var st = r.WorldStatus;
         var why = (st >> 8) & 255u;
-        if ((st & 15u) == 3u || why != 0u) { warn = true; return "It stopped: " + RtWorldWhyText(why) + ". It stays stopped until the game restarts."; }
+        if ((st & 15u) == 3u || why != 0u) { warn = true; return "It stopped: " + RtWorldWhyText(why, r.WorldError) + ". It stays stopped until the game restarts."; }
         if (!config.Gi || !config.Ao) { warn = rtGi; if (rtGi) return "The bounced light needs \"Global illumination\" and \"Ambient occlusion\" on (Simple page): " + (config.Gi ? "the second is off." : config.Ao ? "the first is off." : "both are off."); }
         if ((st & 32u) != 0u) return "Getting this place ready: its models are being read. The game's own shadows show until then.";
         var being = RtLightLines().Any(l => l.Contains(": being made", StringComparison.Ordinal));
@@ -123,7 +123,7 @@ public sealed partial class Plugin
             var (name, why) = RtNetwork();
             ImGui.BeginDisabled(!p.rtMaster || why.Length > 0);
             var on = p.rtRr && why.Length == 0;
-            if (Ui.Checkbox(name + id, ref on)) p.rtRr = on;
+            if (Ui.Checkbox(name + id, ref on)) { p.rtRr = on; if (on) p.DlssAgain(); }
             ImGui.EndDisabled();
             if (ImGui.IsItemHovered(RtGreyedToo)) Ui.Tip("NVIDIA's trained network takes the noise out of the rays' light and brings the picture to your screen's size in one go, in DLSS's place. "
                 + "It needs NVIDIA DLSS as the upscaler, here and in the game's settings.\nCost: about as much as our own filters and DLSS together.");
@@ -156,6 +156,7 @@ public sealed partial class Plugin
                 + "ambient occlusion, which stay on for it.");
             Ui.Heading("The picture##rt2");
             DrawRtNetwork(p, "##rt2");
+            DrawSizeNote(p);
             ImGui.BeginDisabled(!p.rtRr);
             ImGui.SetNextItemWidth(w);
             Ui.SliderFloat("Calmer where it is dim##rt2", ref p.rtRrCalm, 0f, 1f, p.rtRrCalm > 0f ? "%.2f" : "off", kept);
@@ -209,18 +210,28 @@ public sealed partial class Plugin
             return false;
         }
 
+        /// <summary>What Lightwarden does about the render size while path tracing or frame generation is on.</summary>
+        internal static void DrawSizeNote(Plugin p)
+        {
+            if (p.SizeMovesText() is { Length: > 0 } moves) NoteText(moves);
+            if (p.SizeHeldText() is not { Length: > 0 } held) return;
+            ImGui.PushTextWrapPos(0f); ImGui.TextDisabled(held); ImGui.PopTextWrapPos();
+        }
+
         /// <summary>Frame generation in one box, on the Ray tracing page and the Simple page (the rest: Tools > Upscaling).</summary>
         internal static void DrawMadeRow(Plugin p, string id, float width)
         {
             var old = p.AddonMinorNow < MadeForAddon;
             ImGui.BeginDisabled(old);
-            Ui.Checkbox("Frame Generation" + id, ref p.rtMade);
+            if (Ui.Checkbox("Frame Generation" + id, ref p.rtMade) && p.rtMade) p.DlssAgain();
             ImGui.EndDisabled();
             if (ImGui.IsItemHovered(RtGreyedToo)) Ui.Tip("One more frame is made between every two of the game's. It looks smoother, but the game answers no faster. It needs Borderless Windowed; its other "
                 + "settings, and who makes the frames, are under Tools > Upscaling.\nCost: on an RTX 4090 at 3440 x 1440 about 3 ms for each made frame.");
             if (old) { if (p.AddonMinorNow != 0) ImGui.TextDisabled(p.NeedsAddon); return; }
             if (p.madeHeldBack && !p.rtMade) WarnText("It starts off this time: the last game with it on ended badly, before it had run for a minute. Tick it to go on.");
-            if (!p.rtMade || !DrawExtra(p, p.MadeFiles, id)) return;
+            if (!p.rtMade) return;
+            if (!DrawExtra(p, p.MadeFiles, id)) return;
+            DrawMadeTrial(p, id);
             var text = p.MadeText(out _);
             if (text.Length > 0) { ImGui.PushTextWrapPos(0f); ImGui.TextDisabled(text); ImGui.PopTextWrapPos(); }
         }

@@ -215,7 +215,8 @@ public sealed partial class Plugin
         if (ImGui.IsItemHovered()) Ui.Tip("Where \"Snow settles\" lays snow (it needs that option on, and snow lying).");
         changed |= Ui.Checkbox("On the textures I mark##spark", ref c.SparkleOnPicked);
         if (ImGui.IsItemHovered()) Ui.Tip("On the ground textures you mark in the picker below (sand, snowy ground, frost). A mark is kept by "
-            + "the texture's picture, beside the hex tiling's picks, so it holds after a restart and wherever the game uses it.");
+            + "the texture's picture, beside the hex tiling's picks, so it holds after a restart and wherever the game uses it. "
+            + "Some grounds come marked already.");
         if (c.SparkleOnPicked && Ui.TreeNode("Mark textures to sparkle##sparkpick"))
         {
             p.atmos.TryReadPom(out var pr);

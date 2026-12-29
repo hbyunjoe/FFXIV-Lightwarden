@@ -51,6 +51,9 @@ internal sealed unsafe partial class LampBake
     public const long ZoneFirstMs = 2500, ZonePartialMs = 6000, ZoneListEveryMs = 400, ZoneRewriteMs = 10000, ZoneListWaitMs = 4000;
     public const long ZoneRetryMs = 5000;
     public const long ZoneLackMs = 3000, ZoneResolveMs = 200;
+    /// <summary>(package 251) While all that the file lacks stands farther away than this, it is written again only so much later (from the visit's third on).</summary>
+    public const float ZoneFarM = 100f;
+    public const long ZoneFarMs = 14000;
     public const float ZoneFar = 1e6f, ZoneScaleMost = 1e4f;
     public const int ZoneMasksMost = 2048;
     public const ulong ZonePlateKey = 0xFFFE000000000000UL;
@@ -435,6 +438,7 @@ internal sealed unsafe partial class LampBake
     private void ZoneRecount()
     {
         int placed = 0, movers = 0, fixtures = 0, lacking = 0;
+        zoneLackNearest = float.MaxValue;
         foreach (var z in zoneParts.Values) ZoneCount(z, ref placed, ref movers, ref fixtures, ref lacking);
         foreach (var z in zonePlates) ZoneCount(z, ref placed, ref movers, ref fixtures, ref lacking);
         ZoneParts = zoneParts.Count; ZonePlates = zonePlates.Count; ZonePlaced = placed; ZoneMovers = movers; ZoneFixtures = fixtures;
@@ -449,8 +453,13 @@ internal sealed unsafe partial class LampBake
         placed++;
         if (z.Moving) movers++;
         if (z.Fixture) fixtures++;
-        if (ZoneSeq != 0 && ZoneRangeOf(z) < 0) lacking++;
+        if (ZoneSeq != 0 && ZoneRangeOf(z) < 0)
+        {
+            lacking++;
+            zoneLackNearest = MathF.Min(zoneLackNearest, Vector3.Distance(z.Pos, zoneCamera) - MathF.Max(z.Model.Radius, z.Model.AllRadius) * ZoneMaxScale(z.Scale));
+        }
     }
+    private Vector3 zoneCamera; private float zoneLackNearest = float.MaxValue;
 
     private int ZoneRangeOf(ZPart z)
     {
@@ -502,6 +511,7 @@ internal sealed unsafe partial class LampBake
     private void ZoneFrame(Vector3 camera)
     {
         var now = Environment.TickCount64;
+        zoneCamera = camera;
         if (ZoneTraced != zoneTracedSeen) { zoneTracedSeen = ZoneTraced; zoneTracedAt = now; }
         ZoneTakeWrite(now);
         ZoneLampsFrame(now);
@@ -576,8 +586,9 @@ internal sealed unsafe partial class LampBake
             if (!zoneForceFile) { zoneForceFile = true; ZoneForced++; }
         }
         var farMoved = ZoneMovers > ZoneDynMost && Vector3.DistanceSquared(camera, zoneListCam) > 20f * 20f;
+        var farOnly = ZoneFiles >= 2 && zoneNewModels > 0 && zoneLackNearest > ZoneFarM && now - zoneLastFileAt < ZonePartialMs + ZoneFarMs;
         var what = ZoneDecide(now, ZoneSeq != 0, ZonePlaced, ZoneReads, zoneStartAt, zoneLastFileAt,
-                              zoneNewModels, zoneLackAt, zoneForceFile, ZoneLists, zoneChangeNo != zoneListedNo, farMoved,
+                              farOnly ? 0 : zoneNewModels, zoneLackAt, zoneForceFile, ZoneLists, zoneChangeNo != zoneListedNo, farMoved,
                               zoneListOwed || (zoneGlowOwed && now - zoneLastListAt >= ZoneGlowEveryMs),
                               zoneLastListAt);
         if (what == 1) ZoneWriteFile(camera, now);

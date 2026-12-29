@@ -11,6 +11,7 @@ internal sealed unsafe class ShuffleWatch
     private readonly record struct Entry(nint Handle, Vector3 At, uint Number, bool Player, bool Local, bool Positional, bool AutoRelease);
     private readonly Entry[] known = new Entry[Slots];
     private StepMatch match;
+    internal StepBank? Recent => match.Recent;
     private bool baseline;
     private double nextPoll;
     private nint nameOffset;

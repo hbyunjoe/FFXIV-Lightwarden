@@ -58,13 +58,12 @@ public sealed partial class Plugin
 
     private long gameUpAt;
     private uint gameUpType = 99u, gameUpScale;
-    private uint gameUpThreshold = 99u;
     internal (uint Type, uint Scale) GameUpscaling()
     {
         var now = Environment.TickCount64;
         if (now - gameUpAt < 1000 && gameUpAt != 0) return (gameUpType, gameUpScale);
         gameUpAt = now;
-        gameUpType = 99u; gameUpScale = 0u; gameUpThreshold = 99u;
+        gameUpType = 99u; gameUpScale = 0u;
         try
         {
             var gs = GameSettings;
@@ -72,7 +71,6 @@ public sealed partial class Plugin
             {
                 if (gs.TryGet(Dalamud.Game.Config.SystemConfigOption.GraphicsRezoUpscaleType, out uint u)) gameUpType = u;
                 if (gs.TryGet(Dalamud.Game.Config.SystemConfigOption.GraphicsRezoScale, out uint sc)) gameUpScale = sc;
-                if (gs.TryGet(Dalamud.Game.Config.SystemConfigOption.DynamicRezoThreshold, out uint th)) gameUpThreshold = th;
             }
         }
         catch {   }
@@ -146,6 +144,26 @@ public sealed partial class Plugin
             + MathF.Round(24f * k).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " frames; AO: " + MathF.Round(12f * k).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + ")";
     }
 
+    internal const int SizeHeldAt = 67;
+    internal bool SizeHeld => config.Enabled && (rtMaster && rtWorld && RtCanBe || rtMade) && !config.FsrOn && !SizePicked && Card.Rtx && gameOnDlss && AddonMinorNow >= CountedFrom;
+    private bool gameOnDlss = true;
+    private bool SizePicked => config.DlssControls && config.DlssSize is >= 33 and <= 100;
+    /// <summary>The render size asked of the add-on.</summary>
+    private int SizeAsked => SizePicked ? config.DlssSize : SizeHeld ? SizeHeldAt : 0;
+    /// <summary>What to say of the render size where path tracing or frame generation is switched on ("" nothing).</summary>
+    internal string SizeHeldText()
+    {
+        if (!SizeHeld) return "";
+        return "Render size: held at Quality (67 %)" + (atmos.TryReadCamera(out var rd) && (rd.DlssStatus & 1u) == 0u ? " from the next game start on" : "")
+            + ". The game's own keeps changing, and path tracing and frame generation would start over each time. To pick another one: "
+            + (config.DlssControls ? "\"Render size\"" : "\"Upscaler\" to NVIDIA DLSS, then \"Render size\"") + " (Simple page).";
+    }
+    /// <summary>... and with AMD FSR, whose size is the game's own to set.</summary>
+    internal string SizeMovesText() => gameSizeMoves && config.Enabled && (rtMaster && rtWorld && RtCanBe || rtMade)
+        ? "The game's dynamic resolution is on, and path tracing and frame generation start over each time it changes the render size. Untick \"Enable dynamic resolution\" in the "
+          + "game's Graphics Settings." : "";
+    private bool gameSizeMoves;
+
     private static readonly string[] UpscalerNames = { "The game's own", "NVIDIA DLSS", "AMD FSR" };
 
     private static bool DrawUpscaling(Plugin p, Configuration c)
@@ -158,6 +176,7 @@ public sealed partial class Plugin
         if (Ui.Combo("Upscaler##ups", ref up, UpscalerNames, UpscalerNames.Length))
         {
             c.DlssControls = up == 1;
+            if (up == 1) p.DlssAgain();
             c.FsrOn = up == 2;
             if (up != 0) c.FollowSceneSize = true;
             changed = true;
@@ -167,6 +186,7 @@ public sealed partial class Plugin
                 + "The game's own: left alone.");
         var need = GameUpscalerNote(p, c, up);
         if (need.Length > 0) NoteText(need);
+        BridgeWindow.DrawSizeNote(p);
         if (up == 1) changed |= DrawDlssControls(p, c);
         else if (up == 2) { BridgeWindow.DrawExtra(p, ExtraSet.Fsr, "ups"); changed |= DrawFsrControls(p, c); }
         changed |= Ui.Checkbox("GPose keeps your render size##gposesize", ref c.GposeKeepSize);
@@ -224,11 +244,7 @@ public sealed partial class Plugin
         if (type == 99u) return "";
         if (up == 1 && type != 1u)
             return "Set the game's Graphics Upscaling to NVIDIA DLSS too (System Configuration > Graphics Settings).";
-        if (up == 1)
-            return c.DlssSize is > 0 and < 100 && p.gameUpThreshold is > 0u and < 99u
-                ? "Set the game's Frame Rate Threshold to Always, or the render size counts only below that frame rate "
-                  + "(System Configuration > Graphics Settings)."
-                : "";
+        if (up == 1) return "";
         if (up != 2) return "";
         if (type != 0u)
             return "Set the game's Graphics Upscaling to AMD FSR too, with Anti-aliasing at TSCMAA + Camera Jitter "
@@ -306,13 +322,21 @@ public sealed partial class Plugin
     private static readonly int[] DlssSizeValues = { 0, 100, 77, 67, 58, 50, 33 };
 
     /// <summary>The camera region's word for the add-on.</summary>
-    internal static uint DlssCtlWord(Configuration c, uint addonMinor, bool needed = false)
+    internal void DlssAgain()
+    {
+        if (atmos.TryReadCamera(out var rd) && (rd.HdrBbStatus & (1u << 26)) != 0u) dlssAgainUntil = Environment.TickCount64 + 700;
+    }
+    private long dlssAgainUntil;
+
+    /// <summary>Held: no size is picked and it has to stand still (SizeHeld).</summary>
+    internal static uint DlssCtlWord(Configuration c, uint addonMinor, bool needed = false, bool held = false)
     {
         if (addonMinor < DlssCtlAddonMinor) return 0u;
-        if (!c.DlssControls) return needed ? 1u | (c.DlssOnLight ? 1u << 24 : 0u) | (c.LightAfter ? 1u << 25 : 0u) : 0u;
+        var still = held ? (uint)SizeHeldAt << 16 : 0u;
+        if (!c.DlssControls) return needed || held ? 1u | still | (c.DlssOnLight ? 1u << 24 : 0u) | (c.LightAfter ? 1u << 25 : 0u) : 0u;
         var preset = c.DlssPreset is >= 0 and <= 31 ? (uint)c.DlssPreset : 0u;
-        var size = c.DlssSize is >= 33 and <= 100 ? (uint)c.DlssSize : 0u;
-        return 1u | (preset << 8) | (size << 16) | (c.DlssOnLight ? 1u << 24 : 0u) | (c.LightAfter ? 1u << 25 : 0u);
+        var size = c.DlssSize is >= 33 and <= 100 ? (uint)c.DlssSize << 16 : still;
+        return 1u | (preset << 8) | size | (c.DlssOnLight ? 1u << 24 : 0u) | (c.LightAfter ? 1u << 25 : 0u);
     }
 
     /// <summary>(Dec 15) DLSS on the scene's light in words.</summary>
@@ -402,9 +426,8 @@ public sealed partial class Plugin
             var st2 = rd2.DlssStatus;
             var sizeNow = (st2 & 8u) != 0 ? (int)((st2 >> 24) & 0xFFu) : 0;
             var presetNow = (st2 & 4u) != 0 ? (int)((st2 >> 8) & 0xFFu) : 0;
-            var want = c.DlssSize is >= 33 and <= 100 ? c.DlssSize : 0;
-            if (want != sizeNow)
-                NoteText(c.DlssSizeLive
+            if (p.SizeAsked != sizeNow)
+                NoteText(c.DlssSizeLive || p.SizeHeld
                     ? "The render size you picked isn't in force yet. It changes about a second after you pick it"
                       + (p.DlssSizeLiveNote.Length > 0 ? " (" + p.DlssSizeLiveNote + ")" : "") + "; if this line stays, " + (PublicBuild ? "see dalamud.log." : "send dalamud.log.")
                     : "The render size you picked isn't in force yet: the game reads it once, at its start. Restart the game, or tick "
@@ -435,7 +458,7 @@ public sealed partial class Plugin
         {
             if (!c.DlssControls) return "off";
             if (noImport) return "not installed: the game's exe has no import of GetProcAddress (" + Plugin.ReportThis + ")";
-            if (tripped) return "held off: a start with it never reached its first frames. Set Upscaler to the game's own and back to NVIDIA DLSS to try again";
+            if (tripped) return "held off: two starts in a row with it never reached their first frames. Set Upscaler to the game's own and back to NVIDIA DLSS to try again";
             return inFile ? "asked for: on from the next game start" : "asked for: being written for the next game start";
         }
         var inv = System.Globalization.CultureInfo.InvariantCulture;
@@ -451,15 +474,15 @@ public sealed partial class Plugin
         if (presetSet && preset is >= 1 and <= 26) s += $"; model preset {(char)('A' + preset - 1)} asked for";
         else if (c.DlssPreset != 0) s += "; the model picked counts from the next time the game sets DLSS up (its next start for certain)";
         else s += "; the game's own model hints";
-        if (c.DlssSize != 0)
+        if (p.SizeAsked != 0)
         {
             if (sizeGiven) s += $"; render size given: {(st >> 24) & 0xFFu} %"
-                + (((st >> 24) & 0xFFu) != (uint)c.DlssSize ? " (the new size counts from the game's next question)" : "");
+                + (((st >> 24) & 0xFFu) != (uint)p.SizeAsked ? " (the new size counts from the game's next question)" : "");
             else if (asked) s += "; the game asked for a size and got DLSS's own (yours counts from its next question)";
             else if (!sizeHook) s += "; the size question couldn't be reached (" + Plugin.ReportThisLine + ")";
             else s += "; the game hasn't asked DLSS for a size: it asks only with its own \"Enable dynamic resolution\" on, and renders "
                 + "at full size (DLAA) without";
-            if (c.DlssSize < 100 && p.state == "Not logged in") s += "; the title and character screens are always at full size";
+            if (p.SizeAsked < 100 && p.state == "Not logged in") s += "; the title and character screens are always at full size";
         }
         return s;
     }

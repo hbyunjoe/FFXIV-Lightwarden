@@ -153,7 +153,7 @@ internal sealed unsafe class StepSplash
         var sm = SoundManager.Instance();
         if (sm == null) { Status = "The game's sound manager isn't there (yet)."; return false; }
         if (sm->Disabled) { Status = "The game's sound is off."; return false; }
-        if ((byte*)&sm->PlaySoundsWhenWindowInactive - (byte*)sm == WindowBytesOffset && *((byte*)sm + StepsOnOffset) == 0)
+        if ((byte*)&sm->MuteSoundsWhenWindowInactive - (byte*)sm == WindowBytesOffset && *((byte*)sm + StepsOnOffset) == 0)
         {
             Status = "The game isn't playing step sounds now (its own switch).";
             return false;

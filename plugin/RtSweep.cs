@@ -364,10 +364,16 @@ public sealed partial class Plugin
     private void RtTriesRead()
     {
         if (rtTries == null || rtTriesNow.Length == 0 || rtTriesReadAt == rtTriesTick) return;
+        var frames = rtTriesTick - rtTriesReadAt;
         rtTriesReadAt = rtTriesTick;
+        var before = rtTriesWords.Count - 1;
         rtTriesWords.Add("-- " + rtTriesNow);
         foreach (var l in RtLightLines())
-            if (l.Contains(" ms", StringComparison.Ordinal) || l.StartsWith("Bounced light", StringComparison.Ordinal)
+        {
+            var counted = l.StartsWith("One wait for the lamps", StringComparison.Ordinal) || l.StartsWith("The rays' light picked up late", StringComparison.Ordinal)
+                || l.StartsWith("One hand-off for the lamps' pass", StringComparison.Ordinal) || l.Contains("own work goes behind the hand-offs", StringComparison.Ordinal);
+            if (counted || l.Contains("why, on scenery", StringComparison.Ordinal)
+                || l.Contains(" ms", StringComparison.Ordinal) || l.StartsWith("Bounced light", StringComparison.Ordinal)
                 || l.StartsWith("Ray reconstruction", StringComparison.Ordinal) || l.Contains("passed on to", StringComparison.Ordinal)
                 || l.StartsWith("The game's own AO", StringComparison.Ordinal)
                 || l.Contains("sent one", StringComparison.Ordinal)
@@ -375,6 +381,26 @@ public sealed partial class Plugin
                 || l.Contains("in the mirrors", StringComparison.Ordinal) || l.Contains("mirror sees what glows", StringComparison.Ordinal)
                 || l.Contains("looks for what glows", StringComparison.Ordinal)
                 || l.Contains("  cells ", StringComparison.Ordinal)) rtTriesWords.Add("   " + l);
+            if (!counted || before < 0) continue;
+            var key = "   " + l.Split(':')[0] + ":";
+            var last = rtTriesWords.FindLastIndex(before, w => w.StartsWith(key, StringComparison.Ordinal));
+            if (last < 0) continue;
+            var was = Counts(rtTriesWords[last]);
+            var now = Counts(l);
+            var added = "";
+            for (var i = 0; i < now.Count && i < was.Count; i++)
+                added += (i > 0 ? ", " : "") + (now[i].N < was[i].N ? "begun anew, " + now[i].N : "+" + (now[i].N - was[i].N)) + " " + now[i].What;
+            if (added.Length > 0) rtTriesWords.Add("      since the last reading (" + frames + " frames): " + added);
+        }
+
+        static List<(long N, string What)> Counts(string line)
+        {
+            var words = line.Split(new[] { ' ', '(', ')', ';', ',' }, StringSplitOptions.RemoveEmptyEntries);
+            var found = new List<(long N, string What)>();
+            for (var i = 0; i + 1 < words.Length; i++)
+                if (words[i + 1] is "times" or "frames" && long.TryParse(words[i], out var n)) found.Add((n, words[i + 1]));
+            return found;
+        }
     }
 
     internal bool RtShots = true;

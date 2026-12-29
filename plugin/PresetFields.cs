@@ -74,6 +74,7 @@ internal static class PresetFields
             "Look12089",
             "Look12089b",
             "Look200", "DefaultIsNew", "Waves200",
+            "WaterOneRound", "WaterOneBend", "WaterOnePeople", "WaterOneWaves", "WaterOneLasts",
             "SmokeLitOff12088",
             "WheelStep4",
             "RunInCutscenes", "RunInDuties", "RunInGpose", "RunInWorld",
