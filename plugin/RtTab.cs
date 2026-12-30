@@ -81,13 +81,14 @@ public sealed partial class Plugin
     private const int RtCharaAutoEvery = 15, RtCharaAutoWaitMin = 20, RtCharaAutoWaitMax = 320;
     private float RtCharaRoomTris => AddonMinorNow >= LampBake.FineAddonMinor ? 1396736f : 262144f;
     private float RtCharaHairRoomTris => AddonMinorNow >= LampBake.FineAddonMinor ? 524288f : 65536f;
+    internal const int RtCharaReachAddon = 40053;
     /// <summary>The number for the rays in use.</summary>
     internal int RtCharaNumber => rtCharaNearest > 0 ? rtCharaNearest : rtCharaAuto;
 
     /// <summary>Every RtCharaAutoEvery frame updates.</summary>
     private void RtCharaAutoTick()
     {
-        if (!(rtChara && rtCharaNearest == 0 && RtWantsWorld && CharaBudgetLimits)) { rtCharaAuto = 0; rtCharaAutoWait = RtCharaAutoWaitMin; return; }
+        if (!(rtChara && rtCharaNearest == 0 && RtWantsWorld && CharaBudgetLimits) || AddonMinorNow >= RtCharaReachAddon) { rtCharaAuto = 0; rtCharaAutoWait = RtCharaAutoWaitMin; return; }
         if (CharaBudgetSuspended) return;
         if (!rt.TryRead(out var r) || r.Empty || r.Presents == rtCharaAutoPresents) return;
         rtCharaAutoPresents = r.Presents;
@@ -246,6 +247,8 @@ public sealed partial class Plugin
         PartTimes.At("JointsFrame, CardLimitFrame");
         JointsFrame();
         CardLimitFrame();
+        PartTimes.At("HelpersFrame");
+        HelpersFrame();
         PartTimes.At("rt.Publish");
         try
         {
@@ -733,10 +736,12 @@ public sealed partial class Plugin
                    : r.CharaLate != 0u ? " You: none taken from the main pass yet." : "");
             lines.Add($"Characters: {RtN(r.CharaDraws)} draw(s), {RtN(r.CharaTris)} triangles taken last frame; left out: "
                 + (rtCharaHair ? "" : $"{RtN(r.CharaCut)} hair draw(s) (its switch is off), ") + $"{RtN(r.CharaFull)} for room, "
+                + (r.CharaReach > 0f ? $"{RtN(r.CharaFar)} of people more than {r.CharaReach:0} m away (no room for more), " : "")
                 + (RtCharaNumber > 0 ? $"{RtN(r.CharaBudget)} beyond the nearest, " : "")
-                + $"{RtN(r.CharaOther)} other. Their structure built {RtN(r.CharaBuilds)} time(s) in full, updated {RtN(r.CharaRefits)} time(s).");
+                + $"{RtN(r.CharaOther)} other. Their structures (a few people in each) built {RtN(r.CharaBuilds)} time(s) in full, updated {RtN(r.CharaRefits)} time(s).");
             if (rtCharaHair)
-                lines.Add($"  Hair: {RtN(r.CharaHairDraws)} draw(s), {RtN(r.CharaHairTris)} triangles taken last frame; {RtN(r.CharaHairFull)} left out for room.");
+                lines.Add($"  Hair: {RtN(r.CharaHairDraws)} draw(s), {RtN(r.CharaHairTris)} triangles taken last frame; {RtN(r.CharaHairFull)} left out for room"
+                    + (r.CharaHairReach > 0f ? $", {RtN(r.CharaHairFar)} of people more than {r.CharaHairReach:0} m away (their bodies go in without)." : "."));
             if (rtCapsCuts)
                 lines.Add($"  Cut by their textures: hair above, and {RtN(r.CutDraws)} draw(s) of lace, fur and torn cloth; {RtN(r.CutTiles)} "
                     + "textures kept" + (r.CutBare != 0u ? $"; {RtN(r.CutBare)} part(s) waiting for theirs (solid until then)." : "."));
@@ -746,8 +751,7 @@ public sealed partial class Plugin
                     : $"  Their own colours: {RtN(r.CharaColHave)} of {RtN(r.CharaColSeen)} draw(s) have them; the rest are grey "
                         + "(not seen by the camera yet, or two people in the same gear it can't tell apart).");
             if (rtCharaAuto > 0 && rtCharaNearest == 0 && !CharaBudgetSuspended)
-                lines.Add($"  Everyone didn't fit in the rays' room: you and the {rtCharaAuto - 1} nearest go in whole, the others keep the "
-                    + "game's shadows. Everyone again when they would fit."
+                lines.Add($"  Everyone didn't fit in the rays' room: only you and the {rtCharaAuto - 1} nearest go in. Everyone again when they would fit."
                     + (r.CharaFull + r.CharaHairFull != 0u ? " (Some draws are still left out for room.)" : ""));
             if (rtCharaNearest > 0 && !CharaBudgetLimits)
                 lines.Add("  The nearest-first number needs the ReShade add-on 1.104 or later: everyone goes in.");

@@ -291,7 +291,10 @@ internal sealed unsafe class RtBridge : IDisposable
         public const int CmpSigChange = 740;
         public const int CmpSigFlicker = 744;
         public const int CmpSigMb = 748;
-        public const int Reserved = 752;
+        public const int CharaFar = 752;
+        public const int CharaHairFar = 756;
+        public const int CharaReach = 760;
+        public const int CharaHairReach = 764;
     }
     /// <summary>(package 116) The add-on's second area, after Dyn (rt_abi.hpp's Out2), written with Out under its counter.</summary>
     public static class Out2
@@ -373,6 +376,7 @@ internal sealed unsafe class RtBridge : IDisposable
         public uint CharaMain;
         public uint CharaBudget;
         public uint CharaHairDraws, CharaHairTris, CharaHairFull;
+        public uint CharaFar, CharaHairFar; public float CharaReach, CharaHairReach;
         public float CharaCapMs, CharaBuildMs;
         public uint WcFrames, WcSoft, WcBatches, WcTraced, WcWaited, WcDropped, WcLatMax, WcUpdated, WcDynHits, WcHits, WcStale;
         public uint WcSunTraced, WcSunSkipped, WcKb;
@@ -646,6 +650,8 @@ internal sealed unsafe class RtBridge : IDisposable
                 r.CharaBudget = U(copy, Out.CharaBudget);
                 r.CharaHairDraws = U(copy, Out.CharaHairDraws); r.CharaHairTris = U(copy, Out.CharaHairTris);
                 r.CharaHairFull = U(copy, Out.CharaHairFull);
+                r.CharaFar = U(copy, Out.CharaFar); r.CharaHairFar = U(copy, Out.CharaHairFar);
+                r.CharaReach = F(copy, Out.CharaReach); r.CharaHairReach = F(copy, Out.CharaHairReach);
                 r.OwnTrips = U(copy, Out.OwnTrips);
                 r.WcFrames = U(copy, Out.WcFrames); r.WcSoft = U(copy, Out.WcSoft); r.WcBatches = U(copy, Out.WcBatches);
                 r.WcTraced = U(copy, Out.WcTraced); r.WcWaited = U(copy, Out.WcWaited); r.WcDropped = U(copy, Out.WcDropped);

@@ -11,8 +11,8 @@ internal static class RtLevels
     public static readonly string[] Names = { "Low", "Medium", "High", "Ultra", "Your own" };
     public static readonly string[] What =
     {
-        "Rays at half size, sharp reflections alone, and only the eight people nearest to you in them. Plants cast no shadows, and lit signs and windows give no light of their own.",
-        "Rays at three quarters, reflections on smooth surfaces, 24 people. What a mirror shows is lit more simply, and a mirrored sky is the game's own picture of it.",
+        "Rays at half size, sharp reflections alone, and only the eight people nearest to you in them: the others cast no shadow of the sun. Plants cast no shadows, and lit signs and windows give no light of their own.",
+        "Rays at three quarters, reflections on smooth surfaces, and the 12 people nearest to you in them: the others cast no shadow of the sun. What a mirror shows is lit more simply, and a mirrored sky is the game's own picture of it.",
         "Everything, but for the search for far lamps in every mirror and the dullest reflections.",
         "Everything, with nothing left out.",
     };

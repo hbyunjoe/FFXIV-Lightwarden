@@ -272,6 +272,7 @@ internal static class UiFine
         "Leave out whose shadow can't be seen##sunreach",
         "Prepare the next frame ahead##ahead",
         "The main drawing pass too##aheadpass",
+        "And the pass that lights people##aheadlit",
         "Skip resources with nothing to do##idle",
         "People's joints keep their memory##joints",
         "People's joints in one place##jointsplace",

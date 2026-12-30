@@ -236,7 +236,7 @@ public sealed partial class Plugin
         return changed;
     }
 
-    private static long fsrNotSeenSince;
+    private static long fsrNotSeenSince, fsrStillSince;
     private static string GameUpscalerNote(Plugin p, Configuration c, int up)
     {
         if (up == 0) return "";
@@ -251,6 +251,11 @@ public sealed partial class Plugin
                 + "(System Configuration > Graphics Settings).";
         var fs = p.atmos.TryReadCamera(out var rd) ? rd.FsrStatus : 0u;
         var now = Environment.TickCount64;
+        if ((fs & (1u << 16)) == 0u || p.state != "Gameplay" || (rd.FsrReach >> 20) == 0u || (rd.FsrReach & 0xFFFu) > 20u) fsrStillSince = 0;
+        else if (fsrStillSince == 0) fsrStillSince = now;
+        else if (now - fsrStillSince > 6000)
+            return "The game doesn't move its camera by parts of a pixel, and without that FSR can neither smooth edges nor add detail. Set Anti-aliasing to TSCMAA + Camera "
+                + "Jitter (System Configuration > Graphics Settings).";
         if ((fs & 16u) == 0u || (fs & (3u << 16)) != 0u || p.state is not ("Gameplay" or "Cutscene" or "GPose")) { fsrNotSeenSince = 0; return ""; }
         if (fsrNotSeenSince == 0) fsrNotSeenSince = now;
         return now - fsrNotSeenSince < 3000 ? ""

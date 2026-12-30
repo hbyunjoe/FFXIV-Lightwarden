@@ -96,7 +96,7 @@ internal static class PresetFields
         Add(Kind.Debug, "DlssOnLight", "LightAfter");
         Add(Kind.Input, "MateKeyOn", "MateKeyOnMods", "MateKeyWhen", "MateKeyWhenMods");
         Add(Kind.State, "WxSound", "WxSoundLoud");
-        Add(Kind.Perf, "FrameAhead", "FrameAheadPass", "IdleResourcesOff", "JointsKeepMemory", "JointsTogether", "PassesBeside");
+        Add(Kind.Perf, "FrameAhead", "FrameAheadPass", "FrameAheadLit", "IdleResourcesOff", "JointsKeepMemory", "JointsTogether", "PassesBeside", "HelpersFaster", "FramesEven");
         return m;
     }
 
