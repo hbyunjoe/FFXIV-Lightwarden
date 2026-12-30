@@ -806,7 +806,7 @@ public sealed partial class Plugin
         {
             lock (settingsLock) presetPlan = kind == "undo" ? null : PresetCore.Plan(p, config, Defaults);
             if (kind == "undo") presetPlan = new PresetPlan { Preset = p };
-            else presetPlan!.ZonesTick = shipped && presetPlan.ZoneNew + presetPlan.ZoneOther > 0;
+            else presetPlan!.ZonesTick = shipped && presetPlan.HasZones;
         }
         catch (Exception ex) { PresetSay("The preset couldn't be worked out (" + ex.GetType().Name + ").", true); return; }
         if (kind == "load" && p.Reshade?["machine"] is JObject fm && PresetFxReady)
@@ -858,6 +858,7 @@ public sealed partial class Plugin
             ["loaded"] = config.PresetLoaded,
             ["loadedHash"] = config.PresetLoadedHash,
             ["loadedShipped"] = config.PresetLoadedShipped,
+            ["lightsLook"] = config.LightsLookTaken,
             ["settings"] = copy,
             ["quality"] = new JObject
             {
@@ -890,6 +891,7 @@ public sealed partial class Plugin
                 config.PresetLoaded = presetPlanUndo["loaded"]?.Value<string>() ?? "";
                 config.PresetLoadedHash = presetPlanUndo["loadedHash"]?.Value<string>() ?? "";
                 config.PresetLoadedShipped = presetPlanUndo["loadedShipped"]?.Value<bool>() ?? false;
+                config.LightsLookTaken = presetPlanUndo["lightsLook"]?.Value<string>() ?? "";
                 presetFxPending = null;
                 presetFxPendingTicks = null;
                 presetFxAgain = null;
@@ -936,7 +938,11 @@ public sealed partial class Plugin
                 }
                 else if (presetPlanKind == "reset") PresetFxQueue(new JObject { ["fxDefaults"] = FxShift.PartVersion }, false, notes);
                 if (look && p.Reshade != null && presetPlanShipped && presetPlanKind == "load") config.EffectOrderOwed = true;
-                if (presetPlanShipped && presetPlanKind == "load" && string.Equals(p.Name, "Default", StringComparison.Ordinal)) config.DefaultIsNew = false;
+                if (presetPlanShipped && presetPlanKind == "load" && string.Equals(p.Name, "Default", StringComparison.Ordinal))
+                {
+                    config.DefaultIsNew = false;
+                    if (plan.ZonesTick && plan.HasZones) { config.LightsLookTaken = LightsLook; config.LightsNews = ""; }
+                }
                 if (presetPlanKind == "reset") { config.PresetLoaded = ""; config.PresetLoadedHash = ""; config.PresetLoadedShipped = false; }
                 else if (look)
                 {
@@ -1208,6 +1214,7 @@ public sealed partial class Plugin
         }
         DrawPictureRepair(p, c);
         DrawDefaultIsNew(p, c);
+        DrawLightsNews(p, c);
         DrawEffectOrder(p, c);
         DrawPictureNotice(p, c);
         DrawPresetPopups(p, c);
@@ -1344,6 +1351,7 @@ public sealed partial class Plugin
         }
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Shows the picked preset's file in Explorer (to rename or delete it there; Lightwarden deletes nothing).");
+        DrawLightsFollow(p, c);
     }
 
     private static void DrawPresetPopups(Plugin p, Configuration c)

@@ -266,5 +266,9 @@ internal static class UiFine
         "What shows through the UI's windows moves too##rtmadethrough",
         "Falling snow, blown sand and the weathers' grains move by themselves##rtmovers",
         "The UI in a layer of its own (test)##rtmadelayer",
+        "The game's next frame waits for them##rtmadealone",
+        "A lighter mix##rtmadelite",
+        "Far sun shadow maps in turns##sunturns",
+        "Leave out whose shadow can't be seen##sunreach",
     };
 }

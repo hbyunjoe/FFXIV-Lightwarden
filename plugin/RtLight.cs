@@ -55,6 +55,7 @@ internal sealed unsafe class RtLightBlock : IDisposable
     public const uint UiLayer = 1u << 5;
     public const uint SkyWay = 1u << 6, FogSeen = 1u << 7;
     public const uint Floors = 1u << 0, NoGround = 1u << 1;
+    public const uint Singly = 1u << 2;
     public const uint CanBlur = 1u, CanSight = 2u, CanGi = 4u, CanPaths = 8u;
 
     /// <summary>The numbers beside the switches, as the add-on reads them.</summary>
@@ -231,6 +232,11 @@ public sealed partial class Plugin
     internal float rtRrMost = 400f;
     internal bool rtLeaves = true, rtMadeThrough = true;
     internal bool rtMadeLayer;
+    internal bool rtMadeBeside;
+    internal bool rtMadeLite = true;
+    internal bool rtMadeAlone = true;
+    internal bool rtMadePace;
+    internal int rtMadeCopies;
     internal bool rtSettle = true;
     internal const int RtSettleAddon = 30921;
     internal bool rtLearn = true;
@@ -295,6 +301,7 @@ public sealed partial class Plugin
     internal bool rtLean = true, rtKnown = true, rtRoom = true;
     internal const int RtLeanAddon = 30902;
     internal bool rtPlaces = true, rtFarHalf = false, rtNoSearch = false, rtNoContact = false;
+    internal bool rtPeopleGo = true;
     internal const int RtPlacesAddon = 30903;
     internal bool rtSorted = false;
     internal const int RtSortedAddon = 30904;
@@ -445,7 +452,8 @@ public sealed partial class Plugin
             LampEdge = 1f + (float.IsFinite(rtLampEdge) ? Math.Clamp(rtLampEdge, 0f, 3f) : 1f),
             RrCalm = float.IsFinite(rtRrCalm) ? Math.Clamp(rtRrCalm, 0f, 1f) : 0f,
             Flags4 = (rtFloors && config.Fog && config.FogPools ? RtLightBlock.Floors : 0u)
-                | (rtGround ? 0u : RtLightBlock.NoGround),
+                | (rtGround ? 0u : RtLightBlock.NoGround)
+                | (rtPeopleGo ? 0u : RtLightBlock.Singly),
             Flags2 = !world ? 0u : (rtShared ? RtLightBlock.Shared : 0u) | (rtDirect ? RtLightBlock.Direct : 0u) | (rtRest ? RtLightBlock.Rest : 0u)
                 | (rtOwnBase ? RtLightBlock.OwnBase : 0u) | (rtRough ? RtLightBlock.Rough : 0u) | (rtJoin ? RtLightBlock.Join : 0u)
                 | (rtWaterWaves ? RtLightBlock.Waves : 0u) | (rtMirrorPaths ? RtLightBlock.MirrorPaths : 0u)

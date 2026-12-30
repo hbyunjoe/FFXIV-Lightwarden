@@ -19,6 +19,7 @@ public sealed partial class Plugin
         public bool Lean, Known, Room;
         public bool Sorted, HalfRays, CellTurns, Packed, LeftList, AimList;
         public bool Places, FarHalf, NoSearch, NoContact; public float Fine;
+        public bool PeopleGo;
         public bool Leaves;
         public bool RoomBig, FewLooks, PathPick; public float KeptPlain;
         public bool Mirrors, Semi, NoLook, Compute;
@@ -66,7 +67,7 @@ public sealed partial class Plugin
             Ground = p.rtGround,
             Behind = p.rtBehind,
             Leaves = p.rtLeaves, RoomBig = p.rtRoomBig, FewLooks = p.rtFewLooks, PathPick = p.rtPathPick, KeptPlain = p.rtRrKeptPlain,
-            AimList = p.rtAimList, LeftList = p.rtLeftList, Packed = p.rtPacked, Sorted = p.rtSorted, HalfRays = p.rtHalfRays, CellTurns = p.rtCellTurns, Places = p.rtPlaces, FarHalf = p.rtFarHalf, NoSearch = p.rtNoSearch, NoContact = p.rtNoContact, Fine = p.rtGiFine,
+            AimList = p.rtAimList, LeftList = p.rtLeftList, Packed = p.rtPacked, Sorted = p.rtSorted, HalfRays = p.rtHalfRays, CellTurns = p.rtCellTurns, Places = p.rtPlaces, PeopleGo = p.rtPeopleGo, FarHalf = p.rtFarHalf, NoSearch = p.rtNoSearch, NoContact = p.rtNoContact, Fine = p.rtGiFine,
         };
         public void Into(Plugin p)
         {
@@ -94,7 +95,7 @@ public sealed partial class Plugin
             p.rtGround = Ground;
             p.rtBehind = Behind;
             p.rtLeaves = Leaves; p.rtRoomBig = RoomBig; p.rtFewLooks = FewLooks; p.rtPathPick = PathPick; p.rtRrKeptPlain = KeptPlain;
-            p.rtAimList = AimList; p.rtLeftList = LeftList; p.rtPacked = Packed; p.rtSorted = Sorted; p.rtHalfRays = HalfRays; p.rtCellTurns = CellTurns; p.rtPlaces = Places; p.rtFarHalf = FarHalf; p.rtNoSearch = NoSearch; p.rtNoContact = NoContact; p.rtGiFine = Fine;
+            p.rtAimList = AimList; p.rtLeftList = LeftList; p.rtPacked = Packed; p.rtSorted = Sorted; p.rtHalfRays = HalfRays; p.rtCellTurns = CellTurns; p.rtPlaces = Places; p.rtPeopleGo = PeopleGo; p.rtFarHalf = FarHalf; p.rtNoSearch = NoSearch; p.rtNoContact = NoContact; p.rtGiFine = Fine;
         }
     }
     private RtTries? rtTries;
@@ -220,6 +221,7 @@ public sealed partial class Plugin
             new("The large table of cells everywhere (test)", tab, () => gi && t.How != 1 && AddonMinorNow >= RtNeedAddon, () => t.RoomBig = !t.RoomBig,
                 () => t.RoomBig ? "on -> off" : "off -> on", cheaper: true),
             new("People are moved, not built anew", tab, () => on && t.Chara && t.Places, () => t.Places = false, () => "on -> off", cheaper: true),
+            new("People's triangles in one go", tab, () => on && t.Chara && t.PeopleGo && AddonMinorNow >= 40034, () => t.PeopleGo = false, () => "on -> off", cheaper: true),
             new("Far people who stand still every second frame", tab, () => on && t.Chara && t.Places, () => t.FarHalf = !t.FarHalf,
                 () => t.FarHalf ? "on -> off" : "off -> on", cheaper: true),
             new("No search of the screen where a mirrored ray finds nothing", tab, () => refl && t.M2, () => t.NoSearch = !t.NoSearch,

@@ -159,6 +159,23 @@ public sealed partial class Plugin
             c.DefaultIsNew = c.Waves200 = c.FirstLook == 0;
             if (same) { try { c.PresetLoadedHash = PresetCore.LookHash(c, c.QualityLook); } catch {   } }
         }
+        if (!c.Look220)
+        {
+            const string real = nameof(Configuration.CloudsShapesReal);
+            var same = false;
+            try
+            {
+                same = c.FirstLook == 0 && !c.DefaultIsNew && c.PresetLoadedShipped && c.PresetLoaded == "Default" && !string.IsNullOrEmpty(c.PresetLoadedHash)
+                    && (PresetCore.LookHash(c, c.QualityLook) == c.PresetLoadedHash || PresetCore.LookHash(c, c.QualityLook, real) == c.PresetLoadedHash);
+            }
+            catch {   }
+            c.Look220 = true;
+            if (same)
+            {
+                c.CloudsShapesReal = true; c.CloudsShapesNubis = false;
+                try { c.PresetLoadedHash = PresetCore.LookHash(c, c.QualityLook); } catch {   }
+            }
+        }
         if (!c.SmokeLitOff12088)
         {
             var same = false;

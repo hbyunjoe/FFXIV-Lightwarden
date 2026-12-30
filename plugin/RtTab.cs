@@ -232,9 +232,14 @@ public sealed partial class Plugin
     private void RtFrame()
     {
         Card.Look();
+        PartTimes.At("RtSaveTick");
         RtSaveTick();
         RtTriesFrame();
+        PartTimes.At("SunLeftFrame");
         SunLeftFrame();
+        PartTimes.At("SunTurnsFrame");
+        SunTurnsFrame();
+        PartTimes.At("rt.Publish");
         try
         {
             rt.Publish(RtFlagsNow(), (uint)Math.Clamp(rtView, 0, (int)RtBridge.ViewCount - 1), rtOpacity, rtBiasCm, rtAoReach,
@@ -795,7 +800,7 @@ public sealed partial class Plugin
             + $"{(rtGiLinks == 1 ? 64 : 36)}, short ray {F(rtGiReach)} m, at most {rtGiRays} thousand links, glow {rtGiGlow}, filter {rtGiFilter}, reference "
             + $"{rtGiStill}, view {rtGiView}); paths {rtPaths} ({rtPathBounces} bounces, {rtPathsAPixel} a pixel, at most {F(rtPathClamp)}); ray reconstruction {rtRr} (rays {rtRrRays}, {F(rtRrPlain)}; "
             + $"kept {rtRrKept}, {F(rtRrKeptPlain)}, a find at most {F(rtRrMost)}; leaves share {rtLeaves}; people and small things steady {rtSettle}; learning {rtLearn}; shadows raw {rtRrRaw}; calmer where it is dim {F(rtRrCalm)}); "
-            + $"made frames {rtMade} (low latency {rtMadeLow}, through the UI {rtMadeThrough}, its own layer {rtMadeLayer}, flakes and grains by themselves {rtMovers}, "
+            + $"made frames {rtMade} (low latency {rtMadeLow}, through the UI {rtMadeThrough}, its own layer {rtMadeLayer}, beside the game's drawing {rtMadeBeside}, the lighter mix {rtMadeLite}, the next frame waits {rtMadeAlone}, held by Lightwarden {rtMadePace}, the copies to the screen {rtMadeCopies}, flakes and grains by themselves {rtMovers}, "
             + $"held to the screen's rate {rtMadeHeld}); the ground's own grass {rtGround}; "
             + $"cells: twice as many always {rtRoomBig}, four looks {rtFewLooks}, further bounces by chance {rtPathPick}; "
             + $"all rays in one pass {rtOnePath} (in one go {rtOneGo}, mirrors look for what glows {rtShineAim}), a new ray for every fourth pixel {rtQuarter}; "

@@ -28,7 +28,7 @@ internal static class RtLevels
         "rtGiHits", "rtGiShine", "rtGiPass", "rtGiFilter", "rtAoAlone", "rtAoRest",
         "rtRrKept", "rtRrRaw", "rtLeaves", "rtSettle",
         "rtShared", "rtJoin", "rtLightFirst", "rtBehind", "rtDirect", "rtRest", "rtOwnBase", "rtRough", "rtLean", "rtKnown", "rtTells",
-        "rtLeafCells", "rtPlaces", "rtFarHalf", "rtUnreadRests", "rtSunLeft", "rtPacked", "rtLeftList", "rtAimList", "rtByWorth", "rtCalmTurns", "rtCellTurns", "rtNoSearch",
+        "rtLeafCells", "rtPlaces", "rtPeopleGo", "rtFarHalf", "rtUnreadRests", "rtSunLeft", "rtPacked", "rtLeftList", "rtAimList", "rtByWorth", "rtCalmTurns", "rtCellTurns", "rtNoSearch",
         "rtNoContact", "rtSkyWay", "rtFogSeen", "rtLeafHoles", "rtFaintTurns", "rtBlurryTurns", "rtOnePath", "rtOneGo", "rtPathAll", "rtPathPick", "rtSorted",
         "rtHalfRays", "rtQuarter", "rtQueueHigh",
     };

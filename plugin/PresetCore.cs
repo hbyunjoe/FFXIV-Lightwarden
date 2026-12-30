@@ -62,6 +62,15 @@ internal sealed class PresetPlan
     public readonly List<string> Notes = new();
 }
 
+/// <summary>What an update of the Default look's light edits came to (LightsFollow.cs).</summary>
+internal sealed class LightsMerge
+{
+    public string From = "";
+    public int Added, Changed, Removed;
+    public int Kept;
+    public JObject Undo = new();
+}
+
 internal static class PresetCore
 {
     public const string Extension = ".lwpreset";
@@ -535,6 +544,75 @@ internal static class PresetCore
     }
 
     /// <summary>Puts back an undo copy.</summary>
+    private static Dictionary<string, FieldInfo> ZoneFields(object cfg) =>
+        Fields(cfg).Where(f => PresetFields.Of(f.Name) == PresetFields.Kind.Zone).ToDictionary(f => f.Name, StringComparer.Ordinal);
+    private static JObject Table(FieldInfo f, JToken? t) => t != null && Norm(f, t) is JObject o ? o : new JObject();
+
+    /// <summary>The Default look's light edits as they are now ( , the release 's) brought in where the player still has them as an earlier look had them; what the player changed, added or took away stays.</summary>
+    public static LightsMerge FollowLights(object cfg, JObject now, string nowName, Func<JObject> old, string taken)
+    {
+        var m = new LightsMerge();
+        var fields = ZoneFields(cfg);
+        var mine = fields.Values.ToDictionary(f => f.Name, f => Table(f, ToToken(f.GetValue(cfg))), StringComparer.Ordinal);
+        var looks = old().Properties().Where(p => p.Value is JObject).Select(p => (name: p.Name, zones: (JObject)p.Value)).ToList();
+        looks.Add((nowName, now));
+        JObject? from = null;
+        var best = 0.5;
+        foreach (var (name, zones) in looks)
+        {
+            if (taken.Length > 0) { if (name == taken) { from = zones; m.From = name; } continue; }
+            int all = 0, same = 0;
+            foreach (var kv in zones)
+            {
+                if (!fields.TryGetValue(kv.Key, out var f)) continue;
+                foreach (var e in Table(f, kv.Value)) { all++; if (mine[kv.Key][e.Key] is { } had && Same(had, e.Value)) same++; }
+            }
+            if (all > 0 && same >= best * all) { best = (double)same / all; from = zones; m.From = name; }
+        }
+        if (from == null) return m;
+        foreach (var (name, f) in fields)
+        {
+            JObject was = Table(f, from[name]), next = Table(f, now[name]), have = mine[name];
+            var undo = new JObject();
+            foreach (var key in was.Properties().Concat(next.Properties()).Select(p => p.Name).Distinct(StringComparer.Ordinal).ToList())
+            {
+                JToken? a = was[key], b = next[key], c = have[key];
+                if (Same(a, b) || Same(c, b)) continue;
+                if (!Same(c, a)) { m.Kept++; continue; }
+                undo[key] = new JArray(c?.DeepClone() ?? JValue.CreateNull(), b?.DeepClone() ?? JValue.CreateNull());
+                if (b == null) { have.Remove(key); m.Removed++; }
+                else { have[key] = b.DeepClone(); if (c == null) m.Added++; else m.Changed++; }
+            }
+            if (undo.Count == 0) continue;
+            if (!TrySet(cfg, f, have, out var why)) throw new InvalidOperationException(name + " couldn't be set (" + why + ")");
+            m.Undo[name] = undo;
+        }
+        return m;
+    }
+
+    /// <summary>What FollowLights changed put back, but for what was changed again since.</summary>
+    public static int UnfollowLights(object cfg, JObject undo)
+    {
+        var n = 0;
+        var fields = ZoneFields(cfg);
+        foreach (var kv in undo)
+        {
+            if (!fields.TryGetValue(kv.Key, out var f) || kv.Value is not JObject lights) continue;
+            var have = Table(f, ToToken(f.GetValue(cfg)));
+            JObject Side(int i) => Table(f, new JObject(lights.Properties().Where(p => p.Value is JArray { Count: 2 } two && two[i].Type != JTokenType.Null).Select(p => new JProperty(p.Name, p.Value[i]))));
+            JObject was = Side(0), then = Side(1);
+            var set = 0;
+            foreach (var e in lights)
+            {
+                if (!Same(have[e.Key], then[e.Key])) continue;
+                if (was[e.Key] is { } w) have[e.Key] = w.DeepClone(); else have.Remove(e.Key);
+                set++;
+            }
+            if (set > 0 && TrySet(cfg, f, have, out _)) n += set;
+        }
+        return n;
+    }
+
     public static List<string> Restore(JObject copy, object cfg)
     {
         var notes = new List<string>();

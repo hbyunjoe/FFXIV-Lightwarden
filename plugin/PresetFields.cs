@@ -35,7 +35,7 @@ internal static class PresetFields
             "GiLampsCharaMapLamps", "GiLampsCharaMapSize", "GiLampsPeakCap", "GiLampsFront", "LampGameMapBudget", "LampGameMapScale",
             "LampGameMaps", "LampLiftGposeCap", "LampMapByShare", "LampMapNearest", "LampShadowCount", "LampSharperMaps",
             "LampSoftNearest", "PlanarMemory", "RainFallCap", "SnowFallCap", "SnowFallLandCap", "PlanarMemorySeconds", "PlanarMinSize", "ShadowMapFit", "ShadowMapGposeLamps",
-            "ShadowMapLamps", "ShadowMapScenery", "ShadowMapSun", "ShadowMaps", "SkinTransmissionLightsMax", "WaterSkyMemory");
+            "ShadowMapLamps", "ShadowMapScenery", "ShadowMapSun", "ShadowMaps", "SkinTransmissionLightsMax", "SunMapsInTurns", "SunMapsReach", "WaterSkyMemory");
         Add(Kind.Hdr,
             "HdrPaperNits", "HdrPeakNits", "HdrUiBrightness", "HdrUiPaper");
         Add(Kind.Screen,
@@ -74,6 +74,8 @@ internal static class PresetFields
             "Look12089",
             "Look12089b",
             "Look200", "DefaultIsNew", "Waves200",
+            "Look220",
+            "LightsFollow", "LightsLookTaken", "LightsNews",
             "WaterOneRound", "WaterOneBend", "WaterOnePeople", "WaterOneWaves", "WaterOneLasts",
             "SmokeLitOff12088",
             "WheelStep4",

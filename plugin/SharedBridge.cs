@@ -272,7 +272,7 @@ internal sealed unsafe class SharedBridge : IDisposable
         *(float*)(shadowPtr + MainLayout.Settings.ContactShare) = ContactShare > 0f ? R(ContactShare, 0.001f, 0.05f, 0f) : 0f;
         *(float*)(shadowPtr + MainLayout.Settings.LampContactShare) = LampContactShare > 0f ? R(LampContactShare, 0.001f, 0.05f, 0f) : 0f;
         *(uint*)(shadowPtr + MainLayout.Settings.NoiseFlags) = NoiseFlags & 0x00FFFF07u;
-        *(uint*)(shadowPtr + MainLayout.Settings.ProfFlags) = profFlags & 7u;
+        *(uint*)(shadowPtr + MainLayout.Settings.ProfFlags) = profFlags & 15u;
         *(uint*)(shadowPtr + MainLayout.Settings.PlanarFlags) = planarFlags;
         *(uint*)(shadowPtr + MainLayout.Settings.WaterFlags) = waterFlags & 0xFFFFFF01u;
         var nf = lampFades == null ? 0 : Math.Clamp(lampFadeCount, 0, Math.Min(16, lampFades.Length));

@@ -690,6 +690,10 @@ public sealed class Configuration : IPluginConfiguration
     public bool OlderOneDraw12085;
     public bool ShineEye12088;
     public bool Look200;
+    public bool Look220;
+    public bool LightsFollow = true;
+    public string LightsLookTaken = "";
+    public string LightsNews = "";
     public bool DefaultIsNew;
     public bool Waves200;
     public bool Look12089b;
@@ -949,6 +953,8 @@ public sealed class Configuration : IPluginConfiguration
     public bool ShadowMapFit = true;
     public bool ShadowMapGposeLamps = true;
     public int ShadowCascades = 1;
+    public bool SunMapsInTurns = true;
+    public bool SunMapsReach = true;
     public float ShadowCascadeReach = 1f;
     public bool LampBake = true;
     public float LampBakeReach = 80f;
@@ -1609,8 +1615,8 @@ public sealed partial class Plugin : IDalamudPlugin
         : minor >= 200 ? $"1.{minor - 100}" : minor >= 100 ? $"{minor / 100}.{minor % 100}" : $"0.{minor}";
     internal const uint FullVersionFrom = 10000, CountedFrom = 40000;
     internal static volatile string addonRelease = "";
-    private const string AddonRelease = "2.1.0";
-    internal const uint MadeForAddon = 40027;
+    private const string AddonRelease = "2.2.0";
+    internal const uint MadeForAddon = 40030;
     internal const uint GiFilter2Addon = 30801;
     internal const uint GiFastClampAddon = 30803;
     internal const uint FogClothAddon = PublicBuild ? 30808u : 30830u;
@@ -1731,9 +1737,12 @@ public sealed partial class Plugin : IDalamudPlugin
 
         Action beforeScene = () =>
         {
+            PartTimes.At("before the scene: PublishCapsules");
             PublishCapsules(true);
+            PartTimes.At("before the scene: LightingBeforeScene");
             Guarded(0, "true sun angle", () => sunAngle.Apply());
             Guarded(1, "lighting (before the scene)", LightingBeforeScene);
+            PartTimes.At("before the scene: sceneLights.Apply");
             if (!sceneLightsBroken)
             {
                 try { sceneLights.Apply(LwOn, true); }
@@ -2537,10 +2546,13 @@ public sealed partial class Plugin : IDalamudPlugin
         try { UpdateFrame(framework); }
         finally
         {
+            PartTimes.At("PicFrame, ExrFrame");
             if (loaded) PicFrame();
             if (loaded) ExrFrame();
             if (loaded) RtFrame();
+            PartTimes.At("MadeFrame");
             if (loaded) MadeFrame();
+            PartTimes.End();
         }
     }
 
@@ -2548,18 +2560,27 @@ public sealed partial class Plugin : IDalamudPlugin
 
     private void UpdateFrame(IFramework framework)
     {
+        PartTimes.At("FirstLookTick");
         FirstLookTick();
+        PartTimes.At("LightsFollowTick");
+        LightsFollowTick();
+        PartTimes.At("PictureNoticeTick");
         PictureNoticeTick();
+        PartTimes.At("LightingFrameStart");
         try { LightingFrameStart(); }
         catch (Exception ex) { Log.Error(ex, "Lightwarden: lighting frame start failed."); }
         state = CurrentState();
+        PartTimes.At("UpdateMapZone");
         try { UpdateMapZone(); }
         catch (Exception ex) { mapZoneBroken = true; mapZone = 0; Log.Warning($"Lightwarden: the loaded map's zone couldn't be read ({ex.Message}): the game's zone number is used."); }
+        PartTimes.At("IndoorFrame");
         try { IndoorFrame(); }
         catch (Exception ex) { Log.Warning($"Lightwarden: the indoor rule failed this frame ({ex.Message})."); }
         haveSnapshot = reader.TryRead(out current);
+        PartTimes.At("ActivityTick");
         try { ActivityTick(); }
         catch (Exception ex) { Log.Warning($"Lightwarden: the quality by what you're doing failed this frame ({ex.Message})."); }
+        PartTimes.At("SweepFrame");
         try { SweepFrame(); }
         catch (Exception ex) { Log.Error(ex, "Lightwarden: the cost sweep's frame failed."); }
 
@@ -2573,8 +2594,11 @@ public sealed partial class Plugin : IDalamudPlugin
             authored = false;
         }
         lastState = state;
+        PartTimes.At("OwnLightsFrame");
         OwnLightsFrame();
+        PartTimes.At("GameOwnUpdate");
         GameOwnUpdate();
+        PartTimes.At("FxUpdate");
         FxUpdate();
 
         var mode = ModeNone;
@@ -2586,12 +2610,15 @@ public sealed partial class Plugin : IDalamudPlugin
         publishedMode = mode;
 
         var dofOn = haveSnapshot && current.DofOn;
+        PartTimes.At("DetectCut");
         DetectCut();
         speaker.UseEyes = config.EyeFocus && Gm(GameFeature.Characters);
+        PartTimes.At("speaker.Update");
         try { speaker.Update(config.Enabled && (config.FindSpeaker || config.Autofocus) && !speakerBroken && mode == ModeCutscene); }
         catch (Exception ex) { speakerBroken = true; Log.Error(ex, "Lightwarden: speaker lookup failed; it's off for this session."); }
         const bool recOn = false;
         var afOn = config.Enabled && config.Autofocus && !afBroken && mode == ModeCutscene && current.HasLens;
+        PartTimes.At("focusScene.Update");
         try
         {
             focusScene.Raw = Gm(GameFeature.Characters);
@@ -2640,12 +2667,15 @@ public sealed partial class Plugin : IDalamudPlugin
             afLastCut = cutCounter;
         }
         catch (Exception ex) { afBroken = true; director.Reset(); Log.Error(ex, "Lightwarden: the autofocus failed; it's off for this session."); }
+        PartTimes.At("UiHideFrame");
         UiHideFrame(false);
+        PartTimes.At("GposeAfFrame");
         GposeAfFrame();
         var aloftNow = Conditions[ConditionFlag.InFlight] || Conditions[ConditionFlag.Diving] || Conditions[ConditionFlag.Swimming];
         var inGameplay = config.Enabled && state == "Gameplay";
         var smoothOn = inGameplay && config.StepSmoothing && Gm(GameFeature.Steps);
         var feetOn = inGameplay && config.FootIk && Gm(GameFeature.FootIk);
+        PartTimes.At("steps.Frame");
         steps.Frame(Interop, smoothOn || feetOn, smoothOn, config.StepOthers, (smoothOn && config.StepOthers) || (feetOn && config.FootIkOthers),
             config.StepSettle, config.StepLargest, (float)framework.UpdateDelta.TotalSeconds, aloftNow);
         var worldGroundOn = config.Enabled && config.FootIkWorld && Gm(GameFeature.FootIk) && Gm(GameFeature.LampBake) && (config.FootIk || config.FootIkCut);
@@ -2655,16 +2685,20 @@ public sealed partial class Plugin : IDalamudPlugin
         feet.RollStrength = config.FootIkRoll ? Math.Clamp(float.IsFinite(config.FootIkRollStrength) ? config.FootIkRollStrength : 1f, 0f, 1f) : 0f;
         feet.SoftKnee = config.FootIkSoftKnee;
         feet.Emotes = config.FootIkEmotes;
+        PartTimes.At("UpdateLocomotion");
         UpdateLocomotion(feetOn, aloftNow);
+        PartTimes.At("feet.Frame");
         feet.Frame(Interop, Scanner, feetOn, config.FootIkOthers, config.FootIkSkirt, (float)framework.UpdateDelta.TotalSeconds, aloftNow, steps,
             config.FootIkWalk, config.FootIkScreen);
         var cutFeetOn = config.Enabled && config.FootIkCut && state == "Cutscene" && !Conditions[ConditionFlag.BetweenAreas]
             && !Conditions[ConditionFlag.BetweenAreas51] && !Client.IsGPosing && Gm(GameFeature.FootIk);
+        PartTimes.At("feet.CutFrame");
         feet.CutFrame(Interop, Scanner, cutFeetOn,
             !(config.Enabled && config.FootIkCut) ? "Off: the cutscenes' own feet." : !Gm(GameFeature.FootIk) ? selfTest.Off(GameFeature.FootIk)
                 : "Waiting: only in cutscenes (not in gameplay, GPose or loading screens).",
             cutCounter, haveSnapshot && current.HasLens, current.CameraOrigin, current.CameraLookAt, current.FoV, current.AspectRatio,
             config.FootIkCutChars, config.FootIkCutMax, config.FootIkCutResetAtCuts);
+        PartTimes.At("worldGround.Frame");
         worldGround.Frame((worldGroundOn && (feetOn || cutFeetOn)) || feet.PredictionWorld, state != "Not logged in" && state != "Loading" && !fadeHeld, ZoneNow, feet.GroundPoints, Data);
         sun.BuildVerified = Gm(GameFeature.SunRead);
         sunAngle.BuildVerified = Gm(GameFeature.SunRead);
@@ -2677,6 +2711,7 @@ public sealed partial class Plugin : IDalamudPlugin
         sunAngle.SmoothTransitions = LwOn && config.SmoothDawnDusk && state != "Not logged in" && state != "Loading";
         sunAngle.TransitionMinutes = config.DawnDuskMinutes;
         sunAngle.Smooth = LwOn && config.SmoothSun && !sunAngleBroken && state != "Not logged in" && state != "Loading";
+        PartTimes.At("sunAngle.Apply");
         try { sunAngle.Apply(); }
         catch (Exception ex)
         {
@@ -2685,6 +2720,7 @@ public sealed partial class Plugin : IDalamudPlugin
         }
         lighting.BuildVerified = Gm(GameFeature.Lighting);
         var lightingOn = LwOn && state != "Not logged in" && state != "Loading";
+        PartTimes.At("UpdateOvercast");
         try { UpdateOvercast(lightingOn); }
         catch (Exception ex)
         {
@@ -2695,6 +2731,7 @@ public sealed partial class Plugin : IDalamudPlugin
             ovSunLift = 0f;
             ovRoofFill = ovRoofHaze = ovReflRough = 0f;
         }
+        PartTimes.At("UpdateClouds");
         try { UpdateClouds(); }
         catch (Exception ex)
         {
@@ -2702,16 +2739,20 @@ public sealed partial class Plugin : IDalamudPlugin
             cloudsBroken = true;
             try { atmos.PublishClouds(false, false, false, false, 0f, 1500f, 1500f, 0f, 0f, 1f, 1f, 1f, 30000f, 64); } catch { }
         }
+        PartTimes.At("StepWeatherFx");
         try { StepWeatherFx(lightingOn); }
         catch (Exception ex)
         {
             if (!weatherFxBroken) Log.Error(ex, "Lightwarden: the weather effects failed; off for this session.");
             weatherFxBroken = true;
         }
+        PartTimes.At("CloudCoverFrame");
         try { CloudCoverFrame(); }
         catch (Exception ex) { if (!cloudCoverBroken) Log.Error(ex, "Lightwarden: reading the game's own cloud cover failed; off for this session."); cloudCoverBroken = true; }
+        PartTimes.At("CharaBudgetFrame");
         try { CharaBudgetFrame(); }
         catch (Exception ex) { if (!charaBudgetBroken) Log.Error(ex, "Lightwarden: the character budget's frame failed."); charaBudgetBroken = true; }
+        PartTimes.At("FogFluidFrame");
         try { FogFluidFrame(); }
         catch (Exception ex)
         {
@@ -2719,6 +2760,7 @@ public sealed partial class Plugin : IDalamudPlugin
             fogFluidBroken = true;
             try { atmos.PublishFogFluid(false, false, false, false, false, 1f, 15f, 0f, System.Numerics.Vector3.Zero, ReadOnlySpan<AtmosBridge.FluidDisc>.Empty, 0u); } catch { }
         }
+        PartTimes.At("SparkleFrame");
         try { SparkleFrame(); }
         catch (Exception ex)
         {
@@ -2726,6 +2768,7 @@ public sealed partial class Plugin : IDalamudPlugin
             sparkleBroken = true;
             try { atmos.PublishSparkle(false, false, false, false, false, 1f, 0.5f, 1f, 1f, false, System.Numerics.Vector3.Zero, ReadOnlySpan<AtmosBridge.StepSent>.Empty); } catch { }
         }
+        PartTimes.At("atmos.PublishWeatherLayers");
         try
         {
             config.WeatherLayersHidden ??= new List<ulong>();
@@ -2735,8 +2778,10 @@ public sealed partial class Plugin : IDalamudPlugin
         catch { }
         lighting.Enabled = lightingOn && config.LightingTweaks;
         nightNow = config.DayNight ? sunAngle.NightAmount : 0f;
+        PartTimes.At("UpdateArea");
         UpdateArea(lightingOn);
         threeNight = nightNow;
+        PartTimes.At("ThreeNight");
         try { threeNight = ThreeNight(lightingOn); }
         catch (Exception ex) { if (!followBroken) Log.Error(ex, "Lightwarden: Follow the light failed; the sun's height for this session."); followBroken = true; }
         lighting.AmbientStrengthScale = Lerp(config.AmbientStrength, config.AmbientStrengthNight, threeNight);
@@ -2756,9 +2801,11 @@ public sealed partial class Plugin : IDalamudPlugin
         lighting.SmoothSeconds = config.SmoothLightingSeconds;
         lighting.DawnDuskScale = sunAngle.LightScale;
         lampSize.ByShare = config.LampMapByShare;
+        PartTimes.At("lampSize.Set");
         lampSize.Set(config.Enabled && config.LampGameMaps, config.LampGameMapScale, config.LampLiftGposeCap,
             config.Enabled ? config.LampMapNearest : 0, haveSnapshot ? current.CameraOrigin : Vector3.Zero,
             Math.Clamp(config.LampGameMapBudget, LampMapBudgetMin, LampMapBudgetMax));
+        PartTimes.At("UpdateShadowMaps");
         if (!shadowMapsBroken)
         {
             try { UpdateShadowMaps(); }
@@ -2773,14 +2820,17 @@ public sealed partial class Plugin : IDalamudPlugin
                  || (config.Enabled && config.Clouds && config.CloudsMoon)
                  || (config.Enabled && config.SceneryFxLit) || MotesAsked) { sun.Update(); sunReadThisUpdate = true; }
         sunReadoutShown = false;
+        PartTimes.At("UpdateSceneLights");
         UpdateSceneLights();
         var sunSent = sunReadThisUpdate;
         sunReadThisUpdate = false;
+        PartTimes.At("bridge.Publish");
         bridge?.Publish(mode, dofOn, authored, current.P.FocusDistance, current.P.FNumber, current.P.NearBlurRate,
             current.HasLens ? current.FoV : 0, current.HasLens ? current.AspectRatio : 0, current.HasLens ? current.NearPlane : 0,
             speaker.Found, speaker.ScreenUv.X, speaker.ScreenUv.Y, cutCounter, speaker.ViewDepth,
             sunSent && sun.Valid, sunSent ? sun.ViewToLight : default, sunSent && sun.Valid ? sun.WorldToLight.Y : 0f,
             sunSent ? sun.SkyView : default);
+        PartTimes.At("wfOn");
         try
         {
             var wfOn = LwOn && config.SceneryFxLit && config.Fog && config.FogEffects && state != "Not logged in" && state != "Loading";
@@ -2799,11 +2849,16 @@ public sealed partial class Plugin : IDalamudPlugin
         }
         catch (Exception ex) { Log.Error(ex, "Lightwarden: waterfalls and fountains (1.76 WF) failed this frame."); }
 
+        PartTimes.At("UpdateSkyEpoch");
         UpdateSkyEpoch();
+        PartTimes.At("UpdateTravel");
         UpdateTravel();
+        PartTimes.At("UpdateWet");
         UpdateWet();
         var (pcf, search) = SoftShadowTaps(config.SoftShadowQuality);
+        PartTimes.At("NoiseFlags");
         if (bridge != null) bridge.NoiseFlags = NoiseFlags(config);
+        PartTimes.At("ContactShareOf");
         if (bridge != null) { bridge.OvFill = ovRoofFill; bridge.OvHaze = ovRoofHaze; bridge.OvRough = ovReflRough; }
         if (bridge != null)
         {
@@ -2811,7 +2866,9 @@ public sealed partial class Plugin : IDalamudPlugin
             bridge.LampContactShare = ContactShareOf(config.LampContact, config.LampContactByDistance, config.LampContactShare);
         }
         var afPub = (Valid: director.Valid, Focus: director.Focus, F: director.FNumber, Uv: afUv, Shot: (uint)director.Shot);
+        PartTimes.At("FlarePhysToBridge");
         FlarePhysToBridge();
+        PartTimes.At("Round");
         if (bridge != null)
             bridge.SceneFlags = (LwOn && (config.FollowSceneSize || SizeHeld) ? 1u : 0u)
                               | (GameOwnNow || FxRests ? 8u : 0u)
@@ -2820,6 +2877,7 @@ public sealed partial class Plugin : IDalamudPlugin
                               | ((uint)Math.Clamp((int)MathF.Round(config.SteadyLightsFrom), 1, 255) << 16)
                               | (LwOn && config.LongerHistory ? 4u : 0u)
                               | ((uint)Math.Clamp((int)MathF.Round(Math.Clamp(config.LongerHistoryStrength, 0f, 1f) * 255f), 0, 255) << 24);
+        PartTimes.At("sceneOk");
         if (bridge != null)
         {
             var sceneOk = LwOn && envHook.Installed && !envHook.LightingFailed;
@@ -2831,6 +2889,7 @@ public sealed partial class Plugin : IDalamudPlugin
             bridge.ShineScale = ShineNow();
             bridge.EyeEmissive = EyeEmissiveNow();
         }
+        PartTimes.At("bridge.PublishShadows");
         bridge?.PublishShadows(enabled: LwOn && config.SoftShadows, softness: ovShadow != 1f ? Math.Clamp(config.SoftShadowSize * ovShadow, 0f, 10f) : config.SoftShadowSize, sharpest: config.SoftShadowSharpest,
             maxCaster: config.SoftShadowMaxDistance, pcfTaps: pcf, searchTaps: search,
             compare: config.SoftShadowCompare, temporal: config.SoftShadowTemporal, slopeBias: config.SoftShadowSlopeBias, constBiasMetres: config.SoftShadowBiasMm / 1000f,
@@ -2954,7 +3013,7 @@ public sealed partial class Plugin : IDalamudPlugin
                    : 0u),
             shadowRays: SoftShadowRayCount(config.SoftShadowQuality).Rays, shadowRaySteps: SoftShadowRayCount(config.SoftShadowQuality).Steps,
             microStrength: config.MicroShadowStrength,
-            profFlags: (config.GpuMeter ? 1u : 0u) | (config.CpuMeter ? 2u : 0u) | (config.CpuMeter && SweepRunning ? 4u : 0u),
+            profFlags: (config.GpuMeter ? 1u : 0u) | (config.CpuMeter ? 2u : 0u) | (config.CpuMeter && SweepRunning ? 4u : 0u) | (window?.IsOpen == true || SweepRunning ? 0u : 8u),
             planarFlags: (LwOn && config.ReflWater && PlanarNow
                 ? 1u | ((uint)Math.Clamp(config.PlanarDebug, 0, 3) << 1) | (config.PlanarWater ? 8u : 0u) | (config.PlanarWater && config.PlanarFirst ? 16u : 0u) | (config.PlanarFull ? 32u : 0u)
                      | (config.PlanarSky ? 0u : 128u) | (config.PlanarWater && config.PlanarGlows ? 256u : 0u) : 0u)
@@ -3023,6 +3082,7 @@ public sealed partial class Plugin : IDalamudPlugin
         fogExtra.Rolling = config.FogRolling && keepWx > 0f; fogExtra.RollStrength = config.FogRollStrength * keepWx; fogExtra.RollSize = config.FogRollSize; fogExtra.RollSpeed = config.FogRollSpeed;
         fogExtra.Pools = config.FogPools && keepG > 0f; fogExtra.PoolStrength = config.FogPoolStrength * keepG; fogExtra.PoolFill = config.FogPoolFill;
         fogExtra.PoolWater = config.FogPoolWater; fogExtra.PoolReach = config.FogPoolReach;
+        PartTimes.At("atmos.PublishFog");
         atmos.PublishFog(LwOn && config.Fog && !IndoorFogOff, config.FogCompare, config.FogDebug, config.FogQuality,
             (ovShafts != 1f && !GodRaysAsked ? Math.Clamp(config.FogShadow * ovShafts, 0f, 1f) : config.FogShadow) * keepS,
             Math.Max(Math.Clamp(config.FogHaze * fogHazeMul, 0f, 100f) * keepS, IndoorRoomHazeNow), config.FogHazeBright, config.FogHazeG, config.FogHazeAmbient, config.FogReach, config.FogHistory,
@@ -3046,6 +3106,7 @@ public sealed partial class Plugin : IDalamudPlugin
             catch (Exception) { pd = 0f; }
             atmos.PublishMistPlayer(pd);
         }
+        PartTimes.At("tick");
         if (!shelterBroken)
         {
             try
@@ -3090,6 +3151,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 Log.Error(ex, "Lightwarden: the roofs' map failed; turned off for this session.");
             }
         }
+        PartTimes.At("step");
         if (!mistTerrainBroken)
         {
             try
@@ -3114,6 +3176,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 fogLastDropTick = Environment.TickCount64;
             }
         }
+        PartTimes.At("GposeFocusNow");
         try
         {
             var gposeFocus = GposeFocusNow();
@@ -3151,6 +3214,7 @@ public sealed partial class Plugin : IDalamudPlugin
             if (!cameraBroken) Log.Error(ex, "Lightwarden: the camera failed; it's off for this session.");
             cameraBroken = true;
         }
+        PartTimes.At("take");
         try
         {
             var take = stackTake; var release = stackRelease;
@@ -3181,6 +3245,7 @@ public sealed partial class Plugin : IDalamudPlugin
             stackBroken = true;
             try { lensStack.Halt(); } catch { }
         }
+        PartTimes.At("UpdateLensCamera");
         try
         {
             if (!surfacesBroken) UpdateLensCamera();
@@ -3214,16 +3279,20 @@ public sealed partial class Plugin : IDalamudPlugin
             surfacesBroken = true;
             lensCamUp = 0f; lensCamSpeed = 0f;
         }
+        PartTimes.At("atmos.PublishLeaves");
         atmos.PublishLeaves(LwOn && config.Leaves, config.LeavesTrees, config.LeavesGrass, config.LeavesTest,
             Math.Clamp(config.LeavesAmount, 0f, 3f) * LeavesFull, config.LeavesReach, config.LeavesLobe);
+        PartTimes.At("atmos.PublishLampChara");
         atmos.PublishLampChara(LwOn && config.LampCharaOwn, Math.Clamp(config.LampCharaCaster, 0.05f, 1.5f),
             Math.Clamp(config.SoftShadowCharaLift, 0f, 5f) / 1000f);
+        PartTimes.At("atmos.PublishHairSun");
         atmos.PublishHairSun(LwOn && config.HairSoftLight, config.HairSoftLightShare, config.HairSoftLightBrightness, config.HairSoftLightShape,
             LwOn && config.HairSoftShadows, config.HairSoftShadowReach, LwOn && config.HairDepthColour, config.HairDepthColourReach,
             LwOn && config.HairSunCompare, LwOn && config.HairSoftLight && config.HairSunTest,
             LwOn && config.HairOpacity, config.HairOpacityStrength, config.HairOpacityCompare,
             LwOn && config.HairWideSoft && AddonMinorNow >= HairWideAddonMinor ? config.HairWideStart : 0f, config.HairWideDark,
             (uint)Math.Clamp((int)MathF.Round(ShowRefinements && float.IsFinite(config.HairLendRadius) ? config.HairLendRadius : 24f), 1, 48));
+        PartTimes.At("PublishFaces");
         PublishFaces();
         uint waveBits = 0u;
         {
@@ -3255,11 +3324,16 @@ public sealed partial class Plugin : IDalamudPlugin
                     config.WaterFineStrength, config.FogWindDir, config.WaterTessDensity);
             }
         }
+        PartTimes.At("OneWaterFrame");
         OneWaterFrame();
+        PartTimes.At("RainFrame");
         try { RainFrame(); } catch (Exception ex) { if (!rainBroken) Log.Error(ex, "Lightwarden: falling rain failed; off for this session."); rainBroken = true; }
+        PartTimes.At("SnowFrame");
         try { SnowFrame(); } catch (Exception ex) { if (!snowBroken) Log.Error(ex, "Lightwarden: falling snow failed; off for this session."); snowBroken = true; }
+        PartTimes.At("DustFrame");
         try { DustFrame(); }
         catch (Exception ex) { if (!dustBroken) Log.Error(ex, "Lightwarden: sand and snow on the wind failed; off for this session."); dustBroken = true; }
+        PartTimes.At("atmos.PublishWaterOwn");
         atmos.PublishWaterOwn(LwOn && config.WaterOwn && !InHouse, config.WaterOwnRipples, config.WaterOwnRippleStrength, config.WaterOwnGlint,
             config.WaterOwnGlintStrength, config.WaterOwnSunDeg, config.WaterOwnRefract, config.WaterOwnDepthMax, config.WaterOwnAbsorb,
             config.WaterOwnClarity, config.WaterOwnCompare, config.WaterOwnCaustics, config.WaterOwnCausticsStrength, config.WaterOwnCausticsDepth,
@@ -3298,7 +3372,9 @@ public sealed partial class Plugin : IDalamudPlugin
                 | (config.PlanarSliverLetGo ? (uint)Math.Clamp((int)MathF.Round((float.IsFinite(config.PlanarSliverSeconds) ? config.PlanarSliverSeconds : 3f) * 10f), 5, 255) << 24 : 0u)
                 | ((uint)Math.Clamp((int)MathF.Round((float.IsFinite(config.WaterFlowFoamStrength) ? Math.Clamp(config.WaterFlowFoamStrength, 0f, 3f) : 1f) * 32f), 1, 96) << 16));
         }
+        PartTimes.At("hexPicker.NextCommand");
         hexPicker.NextCommand(out var hexSeq, out var hexCmd);
+        PartTimes.At("atmos.PublishPerfGpu");
         atmos.PublishPerfGpu((LwOn && config.GiLamps && config.GiLampsImportance ? 1u : 0u)
             | (LwOn && config.GiEffectsHalfRate ? 4u : 0u) | (config.LogDetails ? 8u : 0u)
             | (HouseShadeOn ? 16u | (uint)MathF.Round(HouseShadeK * 255f) << 8 : 0u), config.GiLampsImportanceK, config.GiLampsImportanceFade,
@@ -3306,6 +3382,7 @@ public sealed partial class Plugin : IDalamudPlugin
             | HexFlagsOf(LwOn, config.HexTiling, config.HexTilingSharpness, config.HexTilingEase, config.HexTilingAuto, AddonMinorNow),
             hexPicker.SheetReq, hexSeq, hexCmd,
             HouseShadeOn ? LampBake.PlayerFeet() : null);
+        PartTimes.At("atmos.PublishLampBake");
         atmos.PublishLampBake(config.Enabled && (config.LampBake || config.GiLamps || lampBake.WorldRound) && !lampBakeBroken && lampBake.Published, config.LampBakeSoft,
             config.LampBakeView, config.LampBakeCompare, lampBake.Seq, lampBake.Slot, ZoneNow,
             config.LampBakeFace, LampBake.MaxCubes, config.Enabled ? config.LampSoftNearest : 0, config.LampBakeBias,
@@ -3366,8 +3443,10 @@ public sealed partial class Plugin : IDalamudPlugin
                 atmos.PublishWorldGi(giOn && config.WorldGi, config.WorldGiStrength, config.WorldGiCells, config.WorldGiReach, config.WorldGiCellPx,
                     config.WorldGiCompare, config.WorldGiView, config.WorldGiLamps && AddonMinorNow >= GiReviewAddonMinor);
         }
+        PartTimes.At("atmos.PublishFxDepth");
         atmos.PublishFxDepth(LwOn && config.DofEffectsDepth);
         var olderMetal = LwOn && config.Refl && config.ReflGear && config.OlderMetalLikeNewer;
+        PartTimes.At("atmos.PublishGear");
         atmos.PublishGear(LwOn ? Math.Clamp(config.GearPolish, 0f, 1f) : 0f,
             LwOn && config.Refl && config.ReflGear ? Math.Clamp(config.GearShine, 1f, 4f) : 1f,
             LwOn ? Math.Clamp(config.HairPolish, 0f, 1f) : 0f,
@@ -3378,6 +3457,7 @@ public sealed partial class Plugin : IDalamudPlugin
             olderMetal && config.OlderMetalSharp,
             olderMetal && config.OlderMetalLamps,
             olderMetal && config.OlderMetalCamera);
+        PartTimes.At("atmos.PublishCameraLight");
         atmos.PublishCameraLight(LwOn && config.LightingTweaks ? camLightNow : 1f, EyeScaleNow(), RimScaleNow(),
             LwOn && config.LightingTweaks && config.FaintGlows ? faintGlowNow : -1f);
 
@@ -3385,6 +3465,7 @@ public sealed partial class Plugin : IDalamudPlugin
         hiding = shaderReady && dofOn
             && ((mode == ModeCutscene && config.HideInCutscenes) || (mode == ModeGpose && config.HideInGpose));
         hider.HideRequested = hiding;
+        PartTimes.At("SaveConfigIfSettled");
         SaveConfigIfSettled();
     }
 
@@ -5320,6 +5401,7 @@ public sealed partial class Plugin : IDalamudPlugin
         UnloadStep("Export EXR's shared memory", () => { exr?.Dispose(); exr = null; });
         UnloadStep("the path tracing tab's start file", () => rtGuard?.End());
         UnloadStep("frame generation's start file", () => madeGuard?.End());
+        UnloadStep("the sun's far shadow maps' turns", SunTurnsEnd);
         UnloadStep("the sun's shadow maps' hook", SunLeftEnd);
         UnloadStep("the path tracing tab's shared memory", () => rt.Dispose());
         UnloadStep("the bounced light's shared memory", () => rtLight.Dispose());
@@ -12463,6 +12545,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 ImGui.TextDisabled(ShadowMapsMemoryText(p));
                 ImGui.Unindent();
             }
+            changed |= DrawSunTurns(p, c);
             return changed;
         }
 
@@ -13185,8 +13268,8 @@ public sealed partial class Plugin : IDalamudPlugin
             var changed = false;
             Ui.Heading("GPU time per feature");
             changed |= Ui.Checkbox("Measure##gpumeter", ref c.GpuMeter);
-            if (ImGui.IsItemHovered()) Ui.Tip("GPU timestamps round each feature's work every frame, read a few frames later (they never "
-                + "make the GPU wait). Costs next to nothing; off removes even that.");
+            if (ImGui.IsItemHovered()) Ui.Tip("GPU timestamps round each feature's work, read a few frames later. Only while this window is open"
+                + (PublicBuild ? "." : ", or while a recording runs.") + "\nCosts the processor some tenths of a millisecond a frame meanwhile, more in crowds.");
             changed |= Ui.Checkbox("The depth pass in one dispatch##gpumeter", ref c.GiDepthOnePass);
             if (ImGui.IsItemHovered()) Ui.Tip("Makes the shared depth and its pyramid in one dispatch instead of eight; same picture, less GPU time. Needs add-on "
                 + "1.26.");
