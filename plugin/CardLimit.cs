@@ -63,7 +63,7 @@ public sealed partial class Plugin
     private void CardLimitEnd() => cardLimit.End();
 
     /// <summary>Each frame update.</summary>
-    private void CardLimitFrame() => cardLimit.Frame(LwOn && config.PassesBeside, false);
+    private void CardLimitFrame() => cardLimit.Frame(LwOn && config.PassesBeside, LwOn && config.FramesEven);
 
     /// <summary>What holds the frames back, for the window.</summary>
     private string CardLimitText()
@@ -76,6 +76,15 @@ public sealed partial class Plugin
             + "On: NVIDIA's driver lets them overlap. The picture stays the same.\nSaves the card up to 0.6 ms a frame in crowds; NVIDIA cards only.");
         p.cardLimit.Read(out _, out _, out var passes, out var cannot);
         if (c.PassesBeside && Ui.ShowExp) ImGui.TextDisabled(cannot ? "Now: not with this card's driver." : $"Now: {passes:N0} of them last frame.");
+        changed |= Ui.Checkbox("Frames begin evenly (test)##even", ref c.FramesEven);
+        if (ImGui.IsItemHovered()) Ui.Tip("Where the card holds the frames back, the game begins them early and late by turns, up to 3 ms, though the card shows them evenly, and what moves jerks a little. "
+            + "On: a frame that would begin early waits until it is due, a few milliseconds at most. It rests while frames are generated, and where the processor is the limit.\nCosts nothing: the card has a "
+            + "whole frame left to draw meanwhile.");
+        if (c.FramesEven && Ui.ShowExp)
+        {
+            var e = p.cardLimit.Even;
+            ImGui.TextDisabled(e[0] < 0f || !(e[3] > 0f) ? "Now: nothing yet." : $"Now: frames of {e[3]:0.0} ms that change by {e[2]:0.0} ms from one to the next, {e[1]:0.0} without it; held {e[0]:0.0} ms a frame.");
+        }
         if (Ui.ShowExp) ImGui.TextDisabled("What holds the frames back right now: " + p.CardLimitText() + ".");
         return changed;
     }

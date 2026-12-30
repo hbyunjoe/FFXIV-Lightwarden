@@ -10,7 +10,7 @@ namespace Lightwarden;
 
 public sealed partial class Plugin
 {
-    private const string LightsLook = "2.2.0";
+    private const string LightsLook = "2.2.2";
     private bool lightsFollowDone;
     private static string LightsUndoFile => LwData.Folder.Length > 0 ? Path.Combine(LwData.Folder, "Lightwarden-lights-undo.json") : "";
 

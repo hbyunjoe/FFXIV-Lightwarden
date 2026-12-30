@@ -19,6 +19,7 @@ internal sealed class ExtraSet
     public Item Zip;
     public string Inside = "";
     public bool NextStart;
+    public Version? Current;
     public long Size => Zip.Size > 0 ? Zip.Size : Files.Sum(f => f.Size);
 
     private const string Dlss = "https://raw.githubusercontent.com/NVIDIA/DLSS/9981c6350dc58c0ce21f024fd65e31e851c31689/";
@@ -41,12 +42,14 @@ internal sealed class ExtraSet
         Key = "fsr", Maker = "AMD", What = "FSR", Folder = "amd", From = Ffx + "Kits/FidelityFX/signedbin/", Licence = Ffx + "Kits/FidelityFX/docs/license.md",
         LicenceName = "LICENSE-AMD-FSR.md", LicencePage = "https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/blob/v2.4.0/Kits/FidelityFX/docs/license.md", BesideGame = "Lightwarden-FSR",
         Files = new[] { AmdLoader, new Item("amd_fidelityfx_upscaler_dx12.dll", 57664272, "aad4fccccb29084a655f9a4f9f613bd22c8c03fb4a0f8840148cc6543b4ccace") },
+        Current = new Version(4, 1, 2),
     };
     public static readonly ExtraSet FsrFg = new()
     {
         Key = "fsrfg", Maker = "AMD", What = "FSR Frame Generation", Folder = "amd", From = Fsr.From, Licence = Fsr.Licence, LicenceName = Fsr.LicenceName, LicencePage = Fsr.LicencePage,
         BesideGame = "Lightwarden-FSR",
         Files = new[] { AmdLoader, new Item("amd_fidelityfx_framegeneration_dx12.dll", 29679376, "e6843252f58b0341a0d80f6a20bc0d840643ee95bc48c22cac08745344577bb6") },
+        Current = new Version(4, 0, 2),
     };
     public static readonly ExtraSet Oidn = new()
     {
@@ -84,21 +87,47 @@ internal sealed class Extras : IDisposable
 
     public string FolderOf(ExtraSet s) => Path.Combine(root, s.Folder);
 
-    private readonly Dictionary<string, (long At, bool Have)> seen = new();
+    private readonly Dictionary<string, (long At, bool Have, string Old)> seen = new();
+    private readonly Dictionary<string, (DateTime When, Version V)> versions = new();
+    /// <summary>The sets fetched in place of an older one in this game.</summary>
+    public readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> Renewed = new();
     /// <summary>All its files are there, beside the game or in our folder (looked at every two seconds).</summary>
-    public bool Have(ExtraSet s)
+    public bool Have(ExtraSet s) => Look(s).Have;
+    /// <summary>(package 281) The version that is there, where it is older than the current one ("" where it isn't).</summary>
+    public string Older(ExtraSet s) => Look(s).Old;
+    private (bool Have, string Old) Look(ExtraSet s)
     {
         var now = Environment.TickCount64;
-        lock (seen) if (seen.TryGetValue(s.Key, out var k) && now - k.At < 2000) return k.Have;
-        var have = false;
+        lock (seen) if (seen.TryGetValue(s.Key, out var k) && now - k.At < 2000) return (k.Have, k.Old);
+        bool ours = false, beside = false;
+        var old = "";
+        lock (seen)
+            if (!seen.ContainsKey(s.Key))
+                foreach (var f in s.Files) try { File.Delete(Path.Combine(FolderOf(s), f.Name + ".was")); } catch {   }
         try
         {
-            have = s.Files.All(f => new FileInfo(Path.Combine(FolderOf(s), f.Name)) is { Exists: true, Length: > 0 })
-                || s.Zip.Size == 0 && s.Files.All(f => File.Exists(Path.Combine(game(), s.BesideGame, f.Name)));
+            ours = s.Files.All(f => new FileInfo(Path.Combine(FolderOf(s), f.Name)) is { Exists: true, Length: > 0 });
+            beside = s.Zip.Size == 0 && s.Files.All(f => File.Exists(Path.Combine(game(), s.BesideGame, f.Name)));
+            if (s.Current is { } current && (ours || beside))
+            {
+                var a = ours ? VersionOf(Path.Combine(FolderOf(s), s.Files[^1].Name)) : null;
+                var b = beside ? VersionOf(Path.Combine(game(), s.BesideGame, s.Files[^1].Name)) : null;
+                var best = a is null || b is not null && b > a ? b : a;
+                if (best is not null && best.Major > 0 && best < current) old = best.ToString();
+            }
         }
         catch {   }
-        lock (seen) seen[s.Key] = (now, have);
-        return have;
+        lock (seen) seen[s.Key] = (now, ours || beside, old);
+        return (ours || beside, old);
+    }
+    private Version VersionOf(string path)
+    {
+        var when = File.GetLastWriteTimeUtc(path);
+        lock (versions) if (versions.TryGetValue(path, out var k) && k.When == when) return k.V;
+        var i = System.Diagnostics.FileVersionInfo.GetVersionInfo(path);
+        var v = new Version(Math.Max(i.FileMajorPart, 0), Math.Max(i.FileMinorPart, 0), Math.Max(i.FileBuildPart, 0));
+        lock (versions) versions[path] = (when, v);
+        return v;
     }
 
     /// <summary>The licence's text, to be shown before anything is fetched.</summary>
@@ -132,12 +161,14 @@ internal sealed class Extras : IDisposable
         Task.Run(async () =>
         {
             var why = "";
+            var older = Older(s).Length > 0;
             try { why = await Fetch(s, licence).ConfigureAwait(false); }
             catch (OperationCanceledException) { why = stop.IsCancellationRequested ? "stopped" : "GitHub doesn't answer"; }
             catch (UnauthorizedAccessException e) { why = "Windows won't let it be written (" + e.Message + ")"; }
             catch (HttpRequestException e) { why = "GitHub couldn't be reached (" + e.Message + ")"; }
             catch (Exception e) { why = e.Message; }
             Ended[s.Key] = why;
+            if (why.Length == 0 && older) Renewed[s.Key] = true;
             if (why.Length == 0) Came = Environment.TickCount64;
             lock (seen) seen.Clear();
             Now = "";
@@ -153,7 +184,12 @@ internal sealed class Extras : IDisposable
         string Put(string tmp, string to)
         {
             try { File.Move(tmp, to, true); return ""; }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException && File.Exists(to)) { return $"{Path.GetFileName(to)} is in use: close the game's other window, or try it after a restart"; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException && File.Exists(to)) {   }
+            var was = to + ".was";
+            try { File.Delete(was); File.Move(to, was); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return $"{Path.GetFileName(to)} is in use: close the game's other window, or try it after a restart"; }
+            try { File.Move(tmp, to); return ""; }
+            catch { File.Move(was, to); throw; }
         }
         if (s.Zip.Size > 0)
         {
@@ -251,30 +287,35 @@ public sealed partial class Plugin
         internal static bool DrawExtra(Plugin p, ExtraSet s, string id)
         {
             var x = p.ExtraFiles;
+            var older = "";
             if (x.Have(s))
             {
                 if (s.NextStart && x.Ended.TryGetValue(s.Key, out var well) && well.Length == 0) NoteText($"{s.Maker}'s file for {s.What} is there. It counts from the game's next start.");
-                return true;
+                older = x.Older(s);
+                if (older.Length == 0 && x.Renewed.ContainsKey(s.Key)) NoteText($"{s.Maker}'s current files for {s.What} are there. They count from the game's next start.");
+                if (older.Length == 0) return true;
             }
+            var usable = older.Length > 0;
             ImGui.PushID("extra" + s.Key + id);
             try
             {
-                if (x.Now == s.Key) { ImGui.TextDisabled($"Getting {s.Maker}'s files: {x.Far * 100f:0} %."); return false; }
+                if (x.Now == s.Key) { ImGui.TextDisabled($"Getting {s.Maker}'s files: {x.Far * 100f:0} %."); return usable; }
                 if (x.Ended.TryGetValue(s.Key, out var why) && why.Length > 0) WarnText($"{s.Maker}'s files couldn't be fetched: {why}.");
                 if (extraAsked != s)
                 {
-                    NoteText($"{s.What} runs in {s.Maker}'s own file{(s.Files.Length > 1 ? "s" : "")}, which {(s.Files.Length > 1 ? "aren't" : "isn't")} there yet.");
+                    NoteText(usable ? $"{s.Maker}'s files for {s.What} are an older version here ({older}). The current one is {s.Current}."
+                        : $"{s.What} runs in {s.Maker}'s own file{(s.Files.Length > 1 ? "s" : "")}, which {(s.Files.Length > 1 ? "aren't" : "isn't")} there yet.");
                     ImGui.BeginDisabled(x.Now.Length > 0);
-                    if (ImGui.Button($"Get {(s.Files.Length > 1 ? "them" : "it")} from {s.Maker} ({s.Size / 1048576f:0} MB)")) { extraAsked = s; x.AskLicence(s); }
+                    if (ImGui.Button($"Get {(usable ? "the current ones" : s.Files.Length > 1 ? "them" : "it")} from {s.Maker} ({s.Size / 1048576f:0} MB)")) { extraAsked = s; x.AskLicence(s); }
                     ImGui.EndDisabled();
                     if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip($"From {s.Maker}'s own page at GitHub, into {LwData.Shown}\\{s.Folder}. You see {s.Maker}'s licence first. The game folder isn't touched.");
-                    return false;
+                    return usable;
                 }
                 if (!x.Texts.TryGetValue(s.Licence, out var text))
                 {
-                    if (x.Now.Length > 0) { ImGui.TextDisabled($"Reading {s.Maker}'s licence..."); return false; }
+                    if (x.Now.Length > 0) { ImGui.TextDisabled($"Reading {s.Maker}'s licence..."); return usable; }
                     extraAsked = null;
-                    return false;
+                    return usable;
                 }
                 ImGui.TextUnformatted($"{s.Maker}'s licence for these files:");
                 if (ImGui.BeginChild("##licence", new Vector2(0f, ImGui.GetTextLineHeightWithSpacing() * 14f), true))
@@ -289,7 +330,7 @@ public sealed partial class Plugin
                 if (ImGui.Button("No")) extraAsked = null;
                 ImGui.SameLine();
                 if (ImGui.SmallButton("Open it in the browser")) { try { Util.OpenLink(s.LicencePage); } catch {   } }
-                return false;
+                return usable;
             }
             finally { ImGui.PopID(); }
         }

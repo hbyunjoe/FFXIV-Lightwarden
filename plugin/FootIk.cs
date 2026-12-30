@@ -111,6 +111,7 @@ internal sealed unsafe partial class FootIk : IDisposable
     private readonly Dictionary<nint, Chara> chars = new();
     private readonly Dictionary<nint, (int Count, BoneMap? Map)> maps = new();
     private readonly List<(nint Key, float D2)> pick = new();
+    private long pickedAt = long.MinValue;
     private readonly HashSet<nint> want = new();
     private readonly List<nint> gone = new();
     private float largestLift, largestDrop, gap;
@@ -467,8 +468,11 @@ internal sealed unsafe partial class FootIk : IDisposable
                 CheckKept(objects);
                 want.Clear();
                 want.Add((nint)player);
-                if (others)
+                var look = !others || frame - pickedAt is < 0 or >= 6;
+                if (others && !look) foreach (var key in chars.Keys) want.Add(key);
+                if (others && look)
                 {
+                    pickedAt = frame;
                     pick.Clear();
                     var pp = N(player->Position);
                     for (var i = 1; i < objects.Length; i++)
@@ -491,7 +495,11 @@ internal sealed unsafe partial class FootIk : IDisposable
                         gone.Add(key);
                     }
                 }
-                foreach (var k in gone) chars.Remove(k);
+                foreach (var k in gone)
+                {
+                    chars.Remove(k);
+                    if (!look && k != (nint)player) want.Remove(k);
+                }
                 foreach (var key in want)
                 {
                     var o = (GameObject*)key;

@@ -36,10 +36,10 @@ internal sealed unsafe class Ahead : IDisposable
     private delegate* unmanaged<Game*, uint> set;
     private delegate* unmanaged<uint, void> on;
     private delegate* unmanaged<uint> owed;
-    private delegate* unmanaged<uint*, uint, byte*> numbers, passNumbers;
+    private delegate* unmanaged<uint*, uint, byte*> numbers, passNumbers, litNumbers;
     private delegate* unmanaged<nint, uint, uint, uint> next;
-    private delegate* unmanaged<uint, void> pass;
-    private int passAsked = -1;
+    private delegate* unmanaged<uint, void> pass, lit;
+    private int passAsked = -1, litAsked = -1;
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)] private static extern nint GetModuleHandleW(string name);
 
@@ -48,9 +48,10 @@ internal sealed unsafe class Ahead : IDisposable
     public bool Running => running;
 
     /// <summary>Each frame update, on the game's main thread.</summary>
-    public void Frame(bool want, bool main, IGameInteropProvider interop, ISigScanner scanner)
+    public void Frame(bool want, bool main, bool people, IGameInteropProvider interop, ISigScanner scanner)
     {
         if (running && passAsked != (main ? 1 : 0)) { pass(main ? 1u : 0u); passAsked = main ? 1 : 0; }
+        if (running && lit != null && litAsked != (people ? 1 : 0)) { lit(people ? 1u : 0u); litAsked = people ? 1 : 0; }
         if (want && !tried)
         {
             tried = true;
@@ -89,6 +90,7 @@ internal sealed unsafe class Ahead : IDisposable
         next = (delegate* unmanaged<nint, uint, uint, uint>)t; pass = (delegate* unmanaged<uint, void>)p; passNumbers = (delegate* unmanaged<uint*, uint, byte*>)q;
         ask = (delegate* unmanaged<void>)k; takeUploads = (delegate* unmanaged<nint, nint, uint, uint>)u; begin = (delegate* unmanaged<nint, uint, void>)b; end = (delegate* unmanaged<void>)e;
         set = (delegate* unmanaged<Game*, uint>)s; on = (delegate* unmanaged<uint, void>)o; owed = (delegate* unmanaged<uint>)w; numbers = (delegate* unmanaged<uint*, uint, byte*>)n;
+        lit = (delegate* unmanaged<uint, void>)E("Lit"); litNumbers = (delegate* unmanaged<uint*, uint, byte*>)E("LitNumbers");
         module = m;
         return true;
     }
@@ -108,6 +110,15 @@ internal sealed unsafe class Ahead : IDisposable
         what = "";
         if (!running || passNumbers == null) return false;
         what = Marshal.PtrToStringUTF8((nint)passNumbers(into, 13u)) ?? "";
+        return true;
+    }
+
+    /// <summary>(package 279).</summary>
+    public bool ReadLit(uint* into, out string what)
+    {
+        what = "";
+        if (!running || litNumbers == null) return false;
+        what = Marshal.PtrToStringUTF8((nint)litNumbers(into, 8u)) ?? "";
         return true;
     }
 
@@ -273,7 +284,7 @@ public sealed partial class Plugin
             }
             catch (Exception ex) { Log.Debug(ex, "Lightwarden: its mark couldn't be kept."); }
         }
-        ahead.Frame(want && aheadMark != null && !aheadHeld, config.FrameAheadPass, Interop, Scanner);
+        ahead.Frame(want && aheadMark != null && !aheadHeld, config.FrameAheadPass, config.FrameAheadLit, Interop, Scanner);
         if (aheadLeft > 0.0 && ahead.Problem.Length > 0) AheadUnmark();
         var now = Environment.TickCount64;
         if (aheadLeft > 0.0 && ahead.Running && Client.IsLoggedIn && (aheadLeft -= Math.Min(now - aheadTick, 100) * 0.001) <= 0.0) AheadUnmark();
@@ -304,7 +315,8 @@ public sealed partial class Plugin
         if (v[9] == 0u) return "in a moment";
         return $"{v[2]:N0} uploads" + (v[0] + v[1] > 0u ? $" and {v[0]:N0} of the sun maps' {v[0] + v[1]:N0} draws" : "") + (stopped.Length > 0 ? $" ({stopped})" : "") + $" prepared ahead; its thread takes {(v[3] + v[4]) * 0.001:0.0} ms, the drawing thread waited "
             + $"{v[5] * 0.001:0.00} ms for it. The uploads go " + (v[12] < 6u ? AheadWays[v[12]] : "as before")
-            + ((v[13] & 1u) != 0u ? " (ways of sending them are being compared)" : (v[13] & 2u) != 0u ? ", the best of six ways compared here" : " (six ways are compared in the next crowd)");
+            + ((v[13] & 1u) != 0u ? " (ways of sending them are being compared)" : (v[13] & 2u) != 0u ? ", the best of six ways compared here" : " (six ways are compared in the next crowd)")
+            + ((v[11] & 4u) != 0u ? ". This graphics driver doesn't take prepared lists itself (Direct3D hands their calls over one by one), so it saves less here" : "");
     }
     /// <summary>... and the main drawing pass.</summary>
     private unsafe string AheadPassText()
@@ -324,6 +336,17 @@ public sealed partial class Plugin
         return $"{v[0]:N0} of the main pass's {v[0] + v[1]:N0} draws prepared ahead, in {v[2]:N0} lists; its threads take {v[6] * 0.001:0.0} ms, the game waited {v[5] * 0.001:0.00} ms for them"
             + (v[4] > 0u ? $"; {v[4]:N0} of {v[3]:N0} pieces not ready in time" : "") + worth + (v[1] > 0u && what.Length > 0 ? $". Most of the others: {what}" : "");
     }
+    /// <summary>(package 279).</summary>
+    private unsafe string AheadLitText()
+    {
+        if (!config.FrameAhead || !config.FrameAheadPass || !config.FrameAheadLit) return "off";
+        var v = stackalloc uint[8];
+        if (ahead == null || !ahead.ReadLit(v, out var what)) return "in a moment";
+        if (v[3] == 0u) return "nothing yet";
+        return $"{v[0]:N0} of that pass's {v[0] + v[1]:N0} draws prepared ahead, in {v[2]:N0} lists; its threads take {v[6] * 0.001:0.0} ms"
+            + (v[4] > 0u ? $"; {v[4]:N0} of {v[3]:N0} pieces not ready in time" : "") + ((v[7] & 2u) != 0u ? "; not used this frame, for something of Lightwarden's had just changed" : "")
+            + (v[1] > 0u && what.Length > 0 ? $". Most of the others: {what}" : "");
+    }
     private static readonly string[] AheadWays = ["recorded, one by one", "recorded, one by one, told they are free", "as recorded copies", "as recorded copies, told they are free", "as copies at once", "one by one at once"];
 
     private static bool DrawAhead(Plugin p, Configuration c)
@@ -337,7 +360,12 @@ public sealed partial class Plugin
         changed |= Ui.Checkbox("The main drawing pass too##aheadpass", ref c.FrameAheadPass);
         if (ImGui.IsItemHovered()) Ui.Tip("In a crowd the game draws people and the scenery with three thousand calls from that one thread. On: more threads record them before their turn comes. The picture stays the "
             + "same.\nSaves several milliseconds of that thread in crowds; costs two more cores' time. Now and then the frames with and without it are compared, and where they get longer it rests.");
-        if (c.FrameAheadPass && Ui.ShowExp) ImGui.TextDisabled("Now: " + p.AheadPassText() + ".");
+        if (!c.FrameAheadPass) return changed;
+        if (Ui.ShowExp) ImGui.TextDisabled("Now: " + p.AheadPassText() + ".");
+        changed |= Ui.Checkbox("And the pass that lights people##aheadlit", ref c.FrameAheadLit);
+        if (ImGui.IsItemHovered()) Ui.Tip("After the lights the game draws every person a second time, one call after the other. On: the same threads record those before their turn comes as well. The picture stays "
+            + "the same.\nSaves a few milliseconds of the game's drawing thread in crowds, and some of the graphics card's, which waits less for it.");
+        if (c.FrameAheadLit && Ui.ShowExp) ImGui.TextDisabled("Now: " + p.AheadLitText() + ".");
         return changed;
     }
 }
