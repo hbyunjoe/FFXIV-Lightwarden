@@ -4,7 +4,7 @@
 
 <p align="center"><a href="https://discord.gg/BFNKgfMNM"><img src="images/discord-white-icon.webp" alt="FFXIV Lightwarden Discord" width="150"></a></p>
 
-<p align="center"><strong>Status: 2.2.0 released with path tracing, core engine rewrites, and frame generation (NVIDIA's, or AMD's on any card). Largely feature complete. </strong> Tested for FFXIV 7.58hf1. ReShade 6.9.1 works fine but I'll still build with 6.8.0 in mind for now since 6.9.1 is so new. Any bugs and crashes and please provide as much information as possible such as your Reshade log, screenshots, etc.</p>
+<p align="center"><strong>Status: 2.2.1 released with path tracing, core engine rewrites, and frame generation (NVIDIA's, or AMD's on any card). Largely feature complete. </strong> Tested for FFXIV 7.58hf1. ReShade 6.9.1 works fine but I'll still build with 6.8.0 in mind for now since 6.9.1 is so new. Any bugs and crashes and please provide as much information as possible such as your Reshade log, screenshots, etc.</p>
 
 ## Quick start
 
@@ -49,7 +49,7 @@ For the full step-by-step guide, including updating and uninstalling, see **[INS
 
 Lightwarden is a graphics overhaul for Final Fantasy XIV featuring path tracing, traditional raster updates, and a few immersion pieces like movement and foot IK. Unlike traditional ReShade shaders and presets, it doesn't just work on the final image. It replaces and extends parts of the game's own rendering pipeline to give it a more modern look, in the spirit of what ENB did for Skyrim, without replacing any of the game's textures or models. The goal isn't to make FFXIV look like a different game, but to make the world that's already there feel more immersive.
 
-Fair warning: FFXIV is an open world MMO, I daren't touch the game's .exe so it builds upon the DX11 renderer and thus requires capable hardware, so check [Performance](#performance) before diving in.
+Fair warning: While I've made significant improvements to performance, it still requires capable hardware, so check [Performance](#performance) before diving in.
 
 <p align="center"><a href="https://www.youtube.com/watch?v=k-BZbfJ0gRQ">Showcase video</a> · <a href="#key-features">Key features</a> · <a href="FEATURES.md">Every feature</a> · <a href="#more-comparisons">Comparisons</a> · <a href="HOW-IT-WORKS.md">How it works</a> · <a href="LIMITATIONS.md">Known limitations</a> · <a href="#quick-start">Quick start</a> · <a href="INSTALL.md">Full installation guide</a></p>
 
