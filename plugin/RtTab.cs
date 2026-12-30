@@ -239,6 +239,13 @@ public sealed partial class Plugin
         SunLeftFrame();
         PartTimes.At("SunTurnsFrame");
         SunTurnsFrame();
+        PartTimes.At("AheadFrame");
+        AheadFrame();
+        PartTimes.At("IdleResourcesFrame");
+        IdleResourcesFrame();
+        PartTimes.At("JointsFrame, CardLimitFrame");
+        JointsFrame();
+        CardLimitFrame();
         PartTimes.At("rt.Publish");
         try
         {

@@ -270,5 +270,12 @@ internal static class UiFine
         "A lighter mix##rtmadelite",
         "Far sun shadow maps in turns##sunturns",
         "Leave out whose shadow can't be seen##sunreach",
+        "Prepare the next frame ahead##ahead",
+        "The main drawing pass too##aheadpass",
+        "Skip resources with nothing to do##idle",
+        "People's joints keep their memory##joints",
+        "People's joints in one place##jointsplace",
+        "Run the game's small compute passes side by side##beside",
+        "Frames begin evenly (test)##even",
     };
 }

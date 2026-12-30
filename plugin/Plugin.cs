@@ -955,6 +955,12 @@ public sealed class Configuration : IPluginConfiguration
     public int ShadowCascades = 1;
     public bool SunMapsInTurns = true;
     public bool SunMapsReach = true;
+    public bool FrameAhead = true;
+    public bool FrameAheadPass = true;
+    public bool PassesBeside = true;
+    public bool JointsKeepMemory = true;
+    public bool JointsTogether = true;
+    public bool IdleResourcesOff = true;
     public float ShadowCascadeReach = 1f;
     public bool LampBake = true;
     public float LampBakeReach = 80f;
@@ -1615,8 +1621,8 @@ public sealed partial class Plugin : IDalamudPlugin
         : minor >= 200 ? $"1.{minor - 100}" : minor >= 100 ? $"{minor / 100}.{minor % 100}" : $"0.{minor}";
     internal const uint FullVersionFrom = 10000, CountedFrom = 40000;
     internal static volatile string addonRelease = "";
-    private const string AddonRelease = "2.2.0";
-    internal const uint MadeForAddon = 40030;
+    private const string AddonRelease = "2.2.1";
+    internal const uint MadeForAddon = 40048;
     internal const uint GiFilter2Addon = 30801;
     internal const uint GiFastClampAddon = 30803;
     internal const uint FogClothAddon = PublicBuild ? 30808u : 30830u;
@@ -5380,6 +5386,7 @@ public sealed partial class Plugin : IDalamudPlugin
         UnloadStep("the lamp bake's reading and writing", () => lampBake.Stop());
         UnloadStep("the fog's settings", () => atmos.Dispose());
         UnloadStep("the frame update", () => { Framework.Update -= Update; });
+        UnloadStep("what holds the frames back", CardLimitEnd);
         UnloadStep("the call at the end of Dalamud's picture", () =>
         {
             if (Framework.IsFrameworkUnloading || Framework.IsInFrameworkUpdateThread) MadeOverlay.Remove();
@@ -5401,6 +5408,8 @@ public sealed partial class Plugin : IDalamudPlugin
         UnloadStep("Export EXR's shared memory", () => { exr?.Dispose(); exr = null; });
         UnloadStep("the path tracing tab's start file", () => rtGuard?.End());
         UnloadStep("frame generation's start file", () => madeGuard?.End());
+        UnloadStep("the next frame prepared ahead", AheadEnd);
+        UnloadStep("people's joints' memory", JointsEnd);
         UnloadStep("the sun's far shadow maps' turns", SunTurnsEnd);
         UnloadStep("the sun's shadow maps' hook", SunLeftEnd);
         UnloadStep("the path tracing tab's shared memory", () => rt.Dispose());
@@ -12546,6 +12555,10 @@ public sealed partial class Plugin : IDalamudPlugin
                 ImGui.Unindent();
             }
             changed |= DrawSunTurns(p, c);
+            changed |= DrawAhead(p, c);
+            changed |= DrawIdleResources(p, c);
+            changed |= DrawJoints(p, c);
+            changed |= DrawCardLimit(p, c);
             return changed;
         }
 
