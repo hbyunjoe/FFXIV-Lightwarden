@@ -44,6 +44,7 @@ public sealed partial class Plugin
                     foreach (var m in plan.Machine) m.Tick = m.Kind == PresetFields.Kind.Perf || Card.Rtx && m.Name.StartsWith("Dlss", StringComparison.Ordinal);
                     plan.ZonesTick = plan.HasZones;
                     zones = plan.ZonesTick ? plan.ZoneEntries : 0;
+                    if (plan.ZonesTick) c.LightsLookTaken = LightsLook;
                     look = plan.LookChanges; machine = plan.Machine.Count(m => m.Tick);
                     notes.AddRange(PresetCore.Apply(plan, c, Defaults));
                     PresetAfter(c);

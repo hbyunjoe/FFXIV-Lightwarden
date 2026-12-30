@@ -36,7 +36,7 @@ public sealed partial class Plugin
         if (changed) { c.CloudsShapesNubis = shapes == 1; c.CloudsShapesReal = shapes == 2; }
         if (ImGui.IsItemHovered())
             Ui.Tip("Classic is the original look; Nubis builds rounder, taller clouds. Realistic grows whole clouds for each weather: heaps that swell and fade, layers, "
-                + "thunder towers with their anvils. They grow in over a few seconds.\nCost: Classic and Nubis about the same. Realistic about 1 ms on an RTX 4090, and about 250 MB of "
+                + "thunder towers with their anvils. They grow in over a few seconds.\nCost: about the same for all three, some 0.7 ms on an RTX 4090. Realistic takes about 250 MB more of "
                 + "graphics memory.");
         if (c.CloudsShapesReal && p.AddonMinorNow < CloudsRealAddon)
             ImGui.TextDisabled("(Realistic needs Lightwarden's newest files: " + NewFilesHow + ")");

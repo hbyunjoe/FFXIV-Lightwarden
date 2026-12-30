@@ -302,11 +302,11 @@ public sealed class CostSweep
     private double madeFor;
 
     /// <summary>One frame: its time in ms (the plugin's own clock between two frame updates).</summary>
-    public void Tick(double frameMs)
+    public void Tick(double frameMs, int of = 1)
     {
         if (!Running) return;
         if (!(frameMs > 0) || double.IsInfinity(frameMs)) return;
-        clock += frameMs;
+        clock += frameMs * of;
         if (!CheckView()) return;
         if (clock >= nextCheck)
         {
@@ -319,7 +319,7 @@ public sealed class CostSweep
         {
             if (w.Row < 0 && StillMade != null && madeFor < Timing.MadeMs && StillMade())
             {
-                madeFor += frameMs;
+                madeFor += frameMs * of;
                 windowStart = lastBlockEnd = clock;
                 block.Clear(); blockMedians.Clear(); blockFrames.Clear();
                 return;

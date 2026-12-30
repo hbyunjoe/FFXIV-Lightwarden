@@ -36,9 +36,11 @@ public sealed partial class Plugin
     internal bool CharaBudgetAsked => LwOn && AddonMinorNow >= CharaBudgetAddonMinor
         && (config.CharaBudget > 0 || (config.CharaBudgetThick > 0 && CharaBudgetLimits) || CharaBudgetRays > 0
             || CharaBudgetForYou
+            || CharaBudgetForMaps
             || CharaBudgetBySizeOn);
     internal int CharaBudgetRays => CharaBudgetLimits && RtWantsWorld && rtChara ? Math.Clamp(RtCharaNumber, 0, CharaBudget.Max) : 0;
     internal bool CharaBudgetForYou => CharaBudgetLimits && RtWantsWorld && rtChara && (rtCharaYou || rtCharaCol);
+    internal bool CharaBudgetForMaps => CharaBudgetLimits && config.GiLamps && config.GiLampsCharaMaps && AddonMinorNow >= 40029;
     internal int CharaBudgetListForYou => rtCharaNear || rtCharaCol ? CharaBudget.Max : 6;
     internal bool CharaBudgetSuspended => (state == "Cutscene" || state == "GPose") && !config.CharaBudgetScenes;
 
@@ -65,7 +67,7 @@ public sealed partial class Plugin
             try
             {
                 GatherCharaBudget(charaBudgetCands, limits);
-                n = charaBudget.Choose(charaBudgetCands, Math.Max(Math.Max(Math.Max(limGear, limThick), limRays), CharaBudgetForYou ? CharaBudgetListForYou : 0), dt);
+                n = charaBudget.Choose(charaBudgetCands, Math.Max(Math.Max(Math.Max(limGear, limThick), limRays), CharaBudgetForMaps ? CharaBudget.Max : CharaBudgetForYou ? CharaBudgetListForYou : 0), dt);
                 for (var i = 0; i < n; i++)
                 {
                     var pk = charaBudget.Picked[i];
@@ -80,7 +82,7 @@ public sealed partial class Plugin
             }
         }
         else charaBudget.Reset();
-        var forYouOnly = asked && CharaBudgetSuspended && CharaBudgetForYou;
+        var forYouOnly = asked && CharaBudgetSuspended && (CharaBudgetForYou || CharaBudgetForMaps);
         if (forYouOnly) { limGear = 0; limThick = 0; limRays = 0; }
         var sizeFar = asked && CharaBudgetBySizeOn && !CharaBudgetSuspended ? CharaBudgetSizeFar(config.CharaBudgetMinSize) : 0f;
         charaBudgetFarSent = sizeFar;

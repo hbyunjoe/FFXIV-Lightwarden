@@ -59,7 +59,10 @@ public sealed partial class Plugin
             return;
         }
         if (!SweepRunning) return;
-        try { sweep!.Tick(ms); }
+        try
+        {
+            sweep!.Tick(ms);
+        }
         catch (Exception ex)
         {
             Log.Error(ex, "Lightwarden: the cost sweep failed; every setting put back.");
@@ -268,7 +271,7 @@ public sealed partial class Plugin
         sb.AppendLine($"Rows: {rowsWords}. Timing: each window waits for the frame time to settle (at least "
             + $"{sweep!.Timing.SettleFloorMs / 1000.0:0.0} s, at most {sweep.Timing.SettleCeilMs / 1000.0:0} s), then takes the median of {sweep.Timing.MeasureMs / 1000.0:0.0} s.");
         sb.AppendLine("Frame time: the plugin's own clock between two frame updates (the whole frame: the game's passes, Lightwarden's and ReShade's).");
-        if ((only == SweepRt || AddonMinorNow >= MadeFramesAddon) && rtMade) sb.AppendLine("Frame generation rests while the rows are measured (but for its own): in play each of the game's frames takes "
+        if ((only == SweepRt || AddonMinorNow >= MadeFramesAddon && only != 3) && rtMade) sb.AppendLine("Frame generation rests while the rows are measured (but for its own): in play each of the game's frames takes "
             + "longer than here by what that row says, and twice as many are shown.");
         sb.AppendLine("Settings after the sweep: " + (same ? "the same as before it, field for field (checked)." : "NOT the same as before; the last section is them now."));
         sb.AppendLine();

@@ -1600,7 +1600,7 @@ internal sealed unsafe class AtmosBridge : IDisposable
         *(ulong*)(ptr + AtmosLayout.Mirror.PluginTick) = (ulong)Environment.TickCount64;
         *(uint*)(ptr + AtmosLayout.Mirror.Flags) = flags & 127u;
         *(uint*)(ptr + AtmosLayout.Mirror.Zone) = zone;
-        *(uint*)(ptr + AtmosLayout.Mirror.WaterFlags) = waterFlags & 0xFFFFFF3Fu;
+        *(uint*)(ptr + AtmosLayout.Mirror.WaterFlags) = waterFlags;
         Thread.MemoryBarrier();
         Volatile.Write(ref *seqPtr, seq + 2);
     }
