@@ -12,7 +12,7 @@ public sealed partial class Plugin
 
     private const string PatchWatchCost = "Cost: nothing in the frame. The add-on checks each shader as the game makes it (a table lookup; about 5 "
         + "microseconds for one it doesn't know, under a tenth of a second spread over the game's start) and writes this report once every "
-        + "2 seconds (the CPU parts: \"what a patch broke\").";
+        + "2 seconds (the CPU parts: \"what a patch broke\"). After a patch, once: some seconds of a thread of its own.";
 
     private static string AddonVersionOf(uint minor) => minor >= 100 ? $"1.{minor - 100}" : minor > 0 ? $"0.{minor}" : "none";
 

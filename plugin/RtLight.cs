@@ -57,6 +57,11 @@ internal sealed unsafe class RtLightBlock : IDisposable
     public const uint Floors = 1u << 0, NoGround = 1u << 1;
     public const uint Singly = 1u << 2;
     public const uint SunAll = 1u << 3;
+    public const uint Regen = 1u << 4, RegenRefl = 1u << 5, RegenDry = 1u << 6;
+    public const uint Drawn = 1u << 7;
+    public const uint RoomNeed = 1u << 8;
+    public const uint Air = 1u << 9;
+    public const uint FarWater = 1u << 10;
     public const uint CanBlur = 1u, CanSight = 2u, CanGi = 4u, CanPaths = 8u;
 
     /// <summary>The numbers beside the switches, as the add-on reads them.</summary>
@@ -226,6 +231,8 @@ public sealed partial class Plugin
     internal int rtPathBounces = 1, rtPathsAPixel = 1;
     internal float rtPathClamp = 16f;
     internal bool rtRr = true;
+    internal bool rtRegen = false, rtRegenRefl = true;
+    internal bool rtRegenDry = false;
     internal float rtRrPlain = 4f;
     internal int rtRrRays = 0;
     internal bool rtRrKept = false;
@@ -238,6 +245,8 @@ public sealed partial class Plugin
     internal bool rtMadeAlone = true;
     internal bool rtMadePace;
     internal int rtMadeCopies;
+    internal int rtMadeShown;
+    internal static readonly string[] MadeShown = ["Whichever is better", "By the game's own window", "In a layer over it"];
     internal bool rtSettle = true;
     internal const int RtSettleAddon = 30921;
     internal bool rtLearn = true;
@@ -270,6 +279,10 @@ public sealed partial class Plugin
     internal bool rtSkyWay = true, rtFogSeen = true;
     internal const int RtWayAddon = 30919;
     internal bool rtFloors = true;
+    internal bool rtAirPeople = true;
+    internal const int RtAirPeopleAddon = 40100;
+    internal bool rtFarWater;
+    internal const int RtFarWaterAddon = 40104;
     internal const int RtFloorsAddon = 30943;
     internal bool RtFloorsAsked => rtFloors && RtWantsWorld && rtZone && config.Fog && config.FogPools && AddonMinorNow >= RtFloorsAddon;
     internal const int RtMadeLayerAddon = 30918;
@@ -303,6 +316,8 @@ public sealed partial class Plugin
     internal const int RtLeanAddon = 30902;
     internal bool rtPlaces = true, rtFarHalf = false, rtNoSearch = false, rtNoContact = false;
     internal bool rtPeopleGo = true;
+    internal bool rtMoved = true;
+    internal bool rtRoomNeed;
     internal bool rtSunFirst = true;
     internal const int RtPlacesAddon = 30903;
     internal bool rtSorted = false;
@@ -376,7 +391,7 @@ public sealed partial class Plugin
     {
         "Nothing (the picture as it is)", "The bounced light alone", "Its shade alone", "The cells, a colour each",
         "The bounced light a cell remembers", "B: the far light", "B: what near things block of it", "B: what near things add",
-        "The cells' links (red no cell, blue none yet)",
+        "The cells' links (red no cell, blue none yet)", "AMD's Ray Regeneration: what it is given",
     };
 
     /// <summary>The bounced light wants the rays' world (and with it the game's lamps for its hits).</summary>
@@ -411,7 +426,7 @@ public sealed partial class Plugin
                 ? RtLightBlock.Gi | (rtGiCompare ? RtLightBlock.GiCompare : 0u) | (rtGiFilter ? RtLightBlock.GiFilter : 0u)
                   | (rtGiStill ? RtLightBlock.GiStill : 0u) | (rtGiGlow ? RtLightBlock.GiGlow : 0u) | (rtPaths ? RtLightBlock.Paths : 0u)
                   | (rtGiHits ? RtLightBlock.GiHits : 0u) | (rtGiShine ? RtLightBlock.GiShine : 0u) | (rtGiPass ? RtLightBlock.GiPass : 0u)
-                  | (rtRr ? RtLightBlock.Rr | (rtRrKept ? RtLightBlock.RrKept : 0u) | (rtRrRaw ? RtLightBlock.RrRaw : 0u) : 0u)
+                  | (rtRr && !RtRegenOn ? RtLightBlock.Rr | (rtRrKept ? RtLightBlock.RrKept : 0u) | (rtRrRaw ? RtLightBlock.RrRaw : 0u) : 0u)
                   | (rtGiGlow && rtGiAim ? RtLightBlock.GiAim : 0u) | (rtOneLight ? RtLightBlock.OneLight : 0u)
                   | (rtNoSunMaps && rtSun ? RtLightBlock.NoSunMaps : 0u) | (rtHaze && rtHazeCells ? RtLightBlock.AirCells : 0u)
                 : 0u)
@@ -454,9 +469,14 @@ public sealed partial class Plugin
             LampEdge = 1f + (float.IsFinite(rtLampEdge) ? Math.Clamp(rtLampEdge, 0f, 3f) : 1f),
             RrCalm = float.IsFinite(rtRrCalm) ? Math.Clamp(rtRrCalm, 0f, 1f) : 0f,
             Flags4 = (rtFloors && config.Fog && config.FogPools ? RtLightBlock.Floors : 0u)
+                | (RtWantsGi && rtAirPeople && config.Fog ? RtLightBlock.Air : 0u)
                 | (rtGround ? 0u : RtLightBlock.NoGround)
                 | (rtPeopleGo ? 0u : RtLightBlock.Singly)
-                | (rtSunFirst ? 0u : RtLightBlock.SunAll),
+                | (rtMoved ? 0u : RtLightBlock.Drawn)
+                | (rtRoomNeed ? RtLightBlock.RoomNeed : 0u)
+                | (rtFarWater ? RtLightBlock.FarWater : 0u)
+                | (rtSunFirst ? 0u : RtLightBlock.SunAll)
+                | (RtWantsGi && RtRegenOn ? RtLightBlock.Regen | (rtRegenRefl ? RtLightBlock.RegenRefl : 0u) | (rtRegenDry ? RtLightBlock.RegenDry : 0u) : 0u),
             Flags2 = !world ? 0u : (rtShared ? RtLightBlock.Shared : 0u) | (rtDirect ? RtLightBlock.Direct : 0u) | (rtRest ? RtLightBlock.Rest : 0u)
                 | (rtOwnBase ? RtLightBlock.OwnBase : 0u) | (rtRough ? RtLightBlock.Rough : 0u) | (rtJoin ? RtLightBlock.Join : 0u)
                 | (rtWaterWaves ? RtLightBlock.Waves : 0u) | (rtMirrorPaths ? RtLightBlock.MirrorPaths : 0u)

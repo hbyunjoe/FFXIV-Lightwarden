@@ -21,11 +21,14 @@ public sealed partial class Plugin
         public bool Places, FarHalf, NoSearch, NoContact; public float Fine;
         public bool PeopleGo;
         public bool SunFirst;
+        public bool Moved;
         public bool Leaves;
         public bool RoomBig, FewLooks, PathPick; public float KeptPlain;
         public bool Mirrors, Semi, NoLook, Compute;
         public bool SkyWay, FogSeen;
         public bool Floors;
+        public bool AirPeople;
+        public bool FarWater;
         public bool OnePath, OneGo, Quarter;
         public bool ShineAim;
         public bool Faint, LeafCells, Calm, Learn;
@@ -39,6 +42,7 @@ public sealed partial class Plugin
         public bool Tells, AoAlone, Blades, BladesGi;
         public bool Ground;
         public bool Behind;
+        public bool Regen, RegenRefl;
         public int How, RaysFor, Bounces;
         public int Level = -1;
         public bool Once => Shared || Direct || Rest || Own || Rough || Join || AoRest;
@@ -48,7 +52,7 @@ public sealed partial class Plugin
         {
             Master = p.rtMaster, Sun = p.rtSun, Lamps = p.rtLamps, Reg = p.rtReg, Chara = p.rtChara, Refl = p.rtRefl, Full = p.rtReflFull,
             Water = p.rtReflWater, M2 = p.rtM2, Gi = p.rtGi, Pass = p.rtGiPass, Shine = p.rtGiShine, Paths = p.rtPaths, HitGame = p.rtHitGame,
-            Bounces = p.rtPathBounces,
+            Bounces = p.rtPathBounces, Regen = p.rtRegen, RegenRefl = p.rtRegenRefl,
             How = p.rtGiHow, RaysFor = p.rtGiRaysFor, Tex = p.rtReflTex, Glass = p.rtGlass, Glow = p.rtGiGlow, Rr = p.rtRr,
             RrKept = p.rtRrKept, RrRaw = p.rtRrRaw, Aim = p.rtGiAim, One = p.rtOneLight, Maps = p.rtNoSunMaps,
             Late = p.rtLate, Shared = p.rtShared, Direct = p.rtDirect, Rest = p.rtRest, Own = p.rtOwnBase, Rough = p.rtRough, Join = p.rtJoin,
@@ -56,6 +60,8 @@ public sealed partial class Plugin
             Compute = p.rtCompute, Lean = p.rtLean, Known = p.rtKnown, Room = p.rtRoom,
             SkyWay = p.rtSkyWay, FogSeen = p.rtFogSeen,
             Floors = p.rtFloors,
+            AirPeople = p.rtAirPeople,
+            FarWater = p.rtFarWater,
             OnePath = p.rtOnePath, OneGo = p.rtOneGo, Quarter = p.rtQuarter,
             ShineAim = p.rtShineAim,
             Faint = p.rtFaintTurns, LeafCells = p.rtLeafCells, Calm = p.rtCalmTurns, Learn = p.rtLearn,
@@ -68,7 +74,7 @@ public sealed partial class Plugin
             Ground = p.rtGround,
             Behind = p.rtBehind,
             Leaves = p.rtLeaves, RoomBig = p.rtRoomBig, FewLooks = p.rtFewLooks, PathPick = p.rtPathPick, KeptPlain = p.rtRrKeptPlain,
-            AimList = p.rtAimList, LeftList = p.rtLeftList, Packed = p.rtPacked, Sorted = p.rtSorted, HalfRays = p.rtHalfRays, CellTurns = p.rtCellTurns, Places = p.rtPlaces, PeopleGo = p.rtPeopleGo, SunFirst = p.rtSunFirst, FarHalf = p.rtFarHalf, NoSearch = p.rtNoSearch, NoContact = p.rtNoContact, Fine = p.rtGiFine,
+            AimList = p.rtAimList, LeftList = p.rtLeftList, Packed = p.rtPacked, Sorted = p.rtSorted, HalfRays = p.rtHalfRays, CellTurns = p.rtCellTurns, Places = p.rtPlaces, PeopleGo = p.rtPeopleGo, Moved = p.rtMoved, SunFirst = p.rtSunFirst, FarHalf = p.rtFarHalf, NoSearch = p.rtNoSearch, NoContact = p.rtNoContact, Fine = p.rtGiFine,
         };
         public void Into(Plugin p)
         {
@@ -76,7 +82,7 @@ public sealed partial class Plugin
             if (Level >= 0) { p.rtMaster = Master; p.rtMadeTried = MadeTried; return; }
             p.rtMaster = Master; p.rtSun = Sun; p.rtLamps = Lamps; p.rtReg = Reg; p.rtChara = Chara; p.rtRefl = Refl; p.rtReflFull = Full;
             p.rtReflWater = Water; p.rtM2 = M2; p.rtGi = Gi; p.rtGiPass = Pass; p.rtGiShine = Shine; p.rtPaths = Paths; p.rtHitGame = HitGame;
-            p.rtPathBounces = Bounces;
+            p.rtPathBounces = Bounces; p.rtRegen = Regen; p.rtRegenRefl = RegenRefl;
             p.rtGiHow = How; p.rtGiRaysFor = RaysFor; p.rtReflTex = Tex; p.rtGlass = Glass; p.rtGiGlow = Glow; p.rtRr = Rr;
             p.rtRrKept = RrKept; p.rtRrRaw = RrRaw; p.rtGiAim = Aim; p.rtOneLight = One; p.rtNoSunMaps = Maps;
             p.rtLate = Late; p.rtShared = Shared; p.rtDirect = Direct; p.rtRest = Rest; p.rtOwnBase = Own; p.rtRough = Rough; p.rtJoin = Join;
@@ -84,6 +90,8 @@ public sealed partial class Plugin
             p.rtCompute = Compute; p.rtLean = Lean; p.rtKnown = Known; p.rtRoom = Room;
             p.rtSkyWay = SkyWay; p.rtFogSeen = FogSeen;
             p.rtFloors = Floors;
+            p.rtAirPeople = AirPeople;
+            p.rtFarWater = FarWater;
             p.rtOnePath = OnePath; p.rtOneGo = OneGo; p.rtQuarter = Quarter;
             p.rtShineAim = ShineAim;
             p.rtFaintTurns = Faint; p.rtLeafCells = LeafCells; p.rtCalmTurns = Calm; p.rtLearn = Learn;
@@ -96,7 +104,7 @@ public sealed partial class Plugin
             p.rtGround = Ground;
             p.rtBehind = Behind;
             p.rtLeaves = Leaves; p.rtRoomBig = RoomBig; p.rtFewLooks = FewLooks; p.rtPathPick = PathPick; p.rtRrKeptPlain = KeptPlain;
-            p.rtAimList = AimList; p.rtLeftList = LeftList; p.rtPacked = Packed; p.rtSorted = Sorted; p.rtHalfRays = HalfRays; p.rtCellTurns = CellTurns; p.rtPlaces = Places; p.rtPeopleGo = PeopleGo; p.rtSunFirst = SunFirst; p.rtFarHalf = FarHalf; p.rtNoSearch = NoSearch; p.rtNoContact = NoContact; p.rtGiFine = Fine;
+            p.rtAimList = AimList; p.rtLeftList = LeftList; p.rtPacked = Packed; p.rtSorted = Sorted; p.rtHalfRays = HalfRays; p.rtCellTurns = CellTurns; p.rtPlaces = Places; p.rtPeopleGo = PeopleGo; p.rtMoved = Moved; p.rtSunFirst = SunFirst; p.rtFarHalf = FarHalf; p.rtNoSearch = NoSearch; p.rtNoContact = NoContact; p.rtGiFine = Fine;
         }
     }
     private RtTries? rtTries;
@@ -170,7 +178,7 @@ public sealed partial class Plugin
     {
         var t = rtTries!;
         const string tab = "Path tracing";
-        bool on = t.Master && rtWorld, gi = on && t.Gi, refl = on && t.Refl, rr = gi && t.Rr;
+        bool on = t.Master && rtWorld, gi = on && t.Gi, refl = on && t.Refl, rr = gi && t.Rr && !RtRegenOn, regen = gi && t.Regen && Card.Rx9000;
         var levels = new List<SweepRow>();
         for (var l = RtLevels.Ultra; l >= RtLevels.Low; l--)
         {
@@ -187,6 +195,8 @@ public sealed partial class Plugin
                 new("Water", tab, () => refl && t.Water, () => t.Water = false),
                 new("Shadows", tab, () => on && (t.Sun || t.Lamps || t.Reg), () => t.Sun = t.Lamps = t.Reg = false),
                 new("Ray Reconstruction (off: Lightwarden's own filters, and DLSS)", tab, () => rr, () => t.Rr = false),
+                new("Ray Regeneration (off: Lightwarden's own filters)", tab, () => regen, () => t.Regen = false),
+                new("Ray Regeneration for the reflections", tab, () => regen && refl && t.RegenRefl, () => t.RegenRefl = false, () => "Lightwarden's own filters"),
                 new("Frame generation", tab, () => rtMade && AddonMinorNow >= RtMadeAddon, () => t.MadeTried = true, () => "off -> on", cheaper: true),
             });
             return levels;
@@ -205,6 +215,8 @@ public sealed partial class Plugin
             new("The lamps' rays (both kinds)", tab, () => on && (t.Lamps || t.Reg), () => t.Lamps = t.Reg = false),
             new("People in the rays", tab, () => on && t.Chara, () => t.Chara = false),
             new("Ray reconstruction (off: REBLUR and DLSS)", tab, () => rr, () => t.Rr = false),
+            new("AMD's Ray Regeneration (off: REBLUR)", tab, () => regen, () => t.Regen = false),
+            new("... for the reflections", tab, () => regen && refl && t.RegenRefl, () => t.RegenRefl = false, () => "REBLUR"),
             new("... its rays kept and shuffled", tab, () => rr && t.RrKept, () => t.RrKept = false),
             new("... of those, the second look at a quarter of the kept light", tab, () => rr && t.RrKept && t.Own, () => t.NoLook = true),
             new("... the shadows to it as the rays have them", tab, () => rr && t.RrRaw, () => t.RrRaw = false),
@@ -223,6 +235,8 @@ public sealed partial class Plugin
                 () => t.RoomBig ? "on -> off" : "off -> on", cheaper: true),
             new("People are moved, not built anew", tab, () => on && t.Chara && t.Places, () => t.Places = false, () => "on -> off", cheaper: true),
             new("People's triangles in one go", tab, () => on && t.Chara && t.PeopleGo && AddonMinorNow >= 40034, () => t.PeopleGo = false, () => "on -> off", cheaper: true),
+            new("People moved by their joints alone", tab, () => on && t.Chara && t.Places && t.FarHalf && AddonMinorNow >= 40087, () => t.Moved = !t.Moved,
+                () => t.Moved ? "on -> off" : "off -> on", cheaper: true),
             new("The small sun maps asked before rays are sent", tab, () => on && t.Sun && t.Maps && rr && AddonMinorNow >= 40061, () => t.SunFirst = !t.SunFirst,
                 () => t.SunFirst ? "on -> off" : "off -> on", cheaper: true),
             new("People who stand still are left as they are", tab, () => on && t.Chara && t.Places, () => t.FarHalf = !t.FarHalf,
@@ -324,6 +338,10 @@ public sealed partial class Plugin
                 () => t.SkyWay = !t.SkyWay, () => t.SkyWay ? "on -> off" : "off -> on", cheaper: true),
             new("Fog only as far as anything is seen", tab, () => on && config.Fog && AddonMinorNow >= RtWayAddon, () => t.FogSeen = !t.FogSeen,
                 () => t.FogSeen ? "on -> off" : "off -> on", cheaper: true),
+            new("People and lamps in the haze by rays", tab, () => on && RtWantsGi && config.Fog && AddonMinorNow >= RtAirPeopleAddon, () => t.AirPeople = !t.AirPeople,
+                () => t.AirPeople ? "on -> off" : "off -> on"),
+            new("Far water's mirror: a ray for every second pixel", tab, () => on && rtRefl && rtReflWater && rtWaterFull && AddonMinorNow >= RtFarWaterAddon, () => t.FarWater = !t.FarWater,
+                () => t.FarWater ? "on -> off" : "off -> on", cheaper: true),
             new("Ground mist on the real ground", tab, () => on && config.Fog && config.FogPools && AddonMinorNow >= RtFloorsAddon, () => t.Floors = !t.Floors,
                 () => t.Floors ? "on -> off" : "off -> on"),
             new("The still scenery put together", tab, () => on && t.Still, () => t.Still = false, () => "on -> off", cheaper: true),

@@ -311,7 +311,7 @@ public sealed partial class Plugin
         var changed = false;
         Ui.Heading("Weather effects##wx");
         Help("Lightwarden's own effects over the game's in nine weathers, wherever there is an open sky. Each has its own switch. They are drawn with "
-            + "\"Light shafts in the fog\" (the front and the ribbons also need \"The weather's fog, ground mist and drifting fog\"), the lightning in "
+            + "Lightwarden's fog, the first box on the Fog tab (the front and the ribbons also need \"The weather's fog, ground mist and drifting fog\"), the lightning in "
             + "\"Volumetric clouds\".");
         if (p.AddonMinorNow < WeatherSkiesAddon) { ImGui.TextDisabled(p.NeedsAddon); }
         changed |= Ui.Checkbox("Lightning inside the clouds (Thunder, Thunderstorms)##wx", ref c.WxThunder);
@@ -433,7 +433,7 @@ public sealed partial class Plugin
         var w = weatherFx;
         var n = w.Mix.X > 0f ? w.Snow > 0.5f ? "a blizzard" : "dust" : w.Mix.Y > 0f ? "umbral wind" : w.Mix.Z > 0f ? "gloom" : w.Mix.W > 0f ? "umbral static"
             : w.Time.X > 0f ? "an astromagnetic storm" : w.Moon > 0f ? "moon dust" : "lightning";
-        if (!config.Fog && (w.Mix != default || w.Time.X > 0f || w.Moon > 0f)) return "Now: " + n + ". \"Light shafts in the fog\" is off: it isn't drawn.";
+        if (!config.Fog && (w.Mix != default || w.Time.X > 0f || w.Moon > 0f)) return "Now: " + n + ". Lightwarden's fog (the first box on the Fog tab) is off: it isn't drawn.";
         if (!config.FogWeather && w.Mix.X + w.Mix.Y > 0f)
             return "Now: " + n + ". \"The weather's fog, ground mist and drifting fog\" is off: only the particles show.";
         return "Now: " + n + (frames == 0u ? "; the add-on doesn't answer yet." : (st & 2u) != 0u ? "; the add-on couldn't make a part of it (ReShade.log)."

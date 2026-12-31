@@ -28,7 +28,7 @@ internal static class RtLevels
         "rtGiHits", "rtGiShine", "rtGiPass", "rtGiFilter", "rtAoAlone", "rtAoRest",
         "rtRrKept", "rtRrRaw", "rtLeaves", "rtSettle",
         "rtShared", "rtJoin", "rtLightFirst", "rtBehind", "rtDirect", "rtRest", "rtOwnBase", "rtRough", "rtLean", "rtKnown", "rtTells",
-        "rtLeafCells", "rtPlaces", "rtPeopleGo", "rtSunFirst", "rtFarHalf", "rtUnreadRests", "rtSunLeft", "rtPacked", "rtLeftList", "rtAimList", "rtByWorth", "rtCalmTurns", "rtCellTurns", "rtNoSearch",
+        "rtLeafCells", "rtPlaces", "rtPeopleGo", "rtMoved", "rtSunFirst", "rtFarHalf", "rtUnreadRests", "rtSunLeft", "rtPacked", "rtLeftList", "rtAimList", "rtByWorth", "rtCalmTurns", "rtCellTurns", "rtNoSearch",
         "rtNoContact", "rtSkyWay", "rtFogSeen", "rtLeafHoles", "rtFaintTurns", "rtBlurryTurns", "rtOnePath", "rtOneGo", "rtPathAll", "rtPathPick", "rtSorted",
         "rtHalfRays", "rtQuarter", "rtQueueHigh",
     };
@@ -65,6 +65,9 @@ internal static class RtLevels
         ("rtRoom", 0, 1, 1, 1),
         ("rtLearn", 0, 1, 1, 1),
         ("rtGiRays", 256, 384, 512, 512),
+        ("rtAirPeople", 0, 0, 1, 1),
+        ("rtRoomNeed", 1, 1, 1, 0),
+        ("rtFarWater", 1, 1, 1, 0),
     };
 
     private static readonly Dictionary<string, FieldInfo> found = new(StringComparer.Ordinal);

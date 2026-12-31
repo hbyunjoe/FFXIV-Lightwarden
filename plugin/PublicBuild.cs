@@ -79,9 +79,10 @@ public sealed partial class Plugin
                 c.PatchWatch = on;
                 changed = true;
                 p.patchWatch.SetOff(!on);
+                if (on) p.PlacesStart(); else PlacesForget();
             }
-            if (ImGui.IsItemHovered()) Ui.Tip("On by default. The add-on notes each game shader a feature needs as the game makes it. Off: it "
-                + "stops looking at new shaders (on again from the next game start). " + PatchWatchCost);
+            if (ImGui.IsItemHovered()) Ui.Tip("On by default. After a patch, Lightwarden looks up each of the game's shaders that it needs by where the game uses it, and goes by the new one from the "
+                    + "next start on; what it can't find again is listed here and stays off. Off: from the next start on, only the shaders it knows. " + PatchWatchCost);
 
             ImGui.Separator();
             if (p.bridge == null) WarnText($"The ReShade add-on can't be reached: {p.bridgeError}");

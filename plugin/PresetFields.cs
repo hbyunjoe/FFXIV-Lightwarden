@@ -39,7 +39,7 @@ internal static class PresetFields
         Add(Kind.Hdr,
             "HdrPaperNits", "HdrPeakNits", "HdrUiBrightness", "HdrUiPaper");
         Add(Kind.Screen,
-            "DepthFollowMargin", "DepthFollowPicture", "DepthNoJitter", "DepthNoJitterAmount", "DlssControls", "DlssJitterMatch", "DlssPreset", "DlssSize", "DlssSizeCustom", "DlssSizeLive", "FollowSceneSize", "FsrOn", "FsrSharpness", "HdrDeepBackBuffer", "HdrFinerDark", "HdrOutput", "HdrOwn", "LongerHistory", "LongerHistoryStrength", "PostBeforeUi",
+            "DepthFollowMargin", "DepthFollowPicture", "DepthNoJitter", "DepthNoJitterAmount", "DlssControls", "DlssJitterMatch", "DlssPreset", "DlssSize", "DlssSizeCustom", "DlssSizeLive", "FollowSceneSize", "FsrFell", "FsrKind", "FsrOn", "FsrSharpness", "HdrDeepBackBuffer", "HdrFinerDark", "HdrOutput", "HdrOwn", "LongerHistory", "LongerHistoryStrength", "PostBeforeUi",
             "PostHandOff", "PostKeepAlpha", "PostMotion", "PostScene", "FxGlowsRest", "SteadyLights", "SteadyLightsFrom", "SteadyLightsStrength");
         Add(Kind.Debug,
             "BetterNoiseByHand", "BetterNoiseCompare", "BetterNoisePasses", "CapsuleOnly", "CapsuleShow",
@@ -82,7 +82,7 @@ internal static class PresetFields
             "WheelStep4",
             "RunInCutscenes", "RunInDuties", "RunInGpose", "RunInWorld",
             "ShowCompareSwitches", "ShowExperimental", "Version",
-            "PicSize", "PicFrames", "PicFormat", "PicFormatHdr", "PicQuality", "PicHdr", "PicHotkey", "GposeKeepSize", "PicClean", "PicCleanHow", "GposePeak", "GposePeakColour", "GposePeakSense",
+            "PicSize", "PicFrames", "PicFormat", "PicFormatHdr", "PicQuality", "PicHdr", "PicHotkey", "GposeKeepSize", "PicClean", "PicCleanHow", "GposePeak", "GposePeakColour", "GposePeakSense", "Upright", "UprightSize", "UprightThirds",
             "ExrFolder", "ExrLayers",
             "ShowAllSettings", "QualityPicked", "QualityLook", "PictureStyle", "PictureStyleOwn",
             "ActivityQuality", "ActivityHome", "ActivityNoFx",
@@ -97,7 +97,7 @@ internal static class PresetFields
         Add(Kind.Debug, "DlssOnLight", "LightAfter");
         Add(Kind.Input, "MateKeyOn", "MateKeyOnMods", "MateKeyWhen", "MateKeyWhenMods");
         Add(Kind.State, "WxSound", "WxSoundLoud");
-        Add(Kind.Perf, "FrameAhead", "FrameAheadPass", "FrameAheadLit", "IdleResourcesOff", "JointsKeepMemory", "JointsTogether", "PassesBeside", "CopiesRead", "HelpersFaster", "DrawListFaster", "FramesEven", "PeopleSimpler", "PeopleSimplerFrom");
+        Add(Kind.Perf, "FrameAhead", "FrameAheadPass", "FrameAheadLit", "IdleResourcesOff", "JointsKeepMemory", "JointsTogether", "PassesBeside", "CopiesRead", "HelpersFaster", "DrawListFaster", "LastFlushOut", "OneAhead", "LateBegin", "DotnetCalm", "LowModeFaster", "FramesEven", "PeopleSimpler", "PeopleSimplerFrom");
         return m;
     }
 

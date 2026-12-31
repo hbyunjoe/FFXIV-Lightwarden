@@ -83,7 +83,7 @@ public sealed partial class Plugin
     {
         if (!c.SnowFall) return "";
         if (!c.Enabled) return "Lightwarden is off.";
-        if (!c.Fog) return "Needs Lightwarden's fog on (\"Light shafts in the fog\"): the flakes are moved at its pass. The game's own snow shows.";
+        if (!c.Fog) return "Needs Lightwarden's fog (the first box on the Fog tab): the flakes are moved at its pass. The game's own snow shows.";
         if (p.AddonMinorNow < SnowFallAddonMinor) return "Needs the ReShade add-on 1.141. The game's own snow shows.";
         if (p.snowBroken) return "It failed in the plugin (the log says why): off for this session. The game's own snow shows.";
         if (p.IndoorKeep(0) <= 0f) return "Left out here by the indoor rule (an inn room or a zone set to leave the weather out).";

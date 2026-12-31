@@ -70,18 +70,23 @@ public sealed partial class Plugin
     }
 
     /// <summary>The card's own network for the rays' light.</summary>
-    internal static (string Name, string Why) RtNetwork() =>
-        Card.Vendor == 0u || Card.Rtx ? ("Ray Reconstruction", "")
-        : Card.Rx9000 ? ("Ray Regeneration", "AMD's Ray Regeneration isn't in Lightwarden yet: our own filters do its work.")
+    internal (string Name, string Why) RtNetwork() =>
+        Card.Vendor == 0u || NvidiaNetworks ? ("Ray Reconstruction", "")
         : ("Ray Reconstruction", Card.Nvidia ? "It needs an RTX card. Our own filters do its work." : "It's NVIDIA's, for RTX cards. Our own filters do its work.");
 
-    /// <summary>What ray reconstruction is at, as the add-on says it ("" nothing to say).</summary>
-    internal string RtNetworkSays()
+    /// <summary>NVIDIA's networks run here.</summary>
+    internal bool NvidiaNetworks => Card.Rtx;
+
+    /// <summary>(Package 315) AMD's Ray Regeneration in place of NVIDIA's Ray Reconstruction (RX 9000 cards; the dry run on any).</summary>
+    internal bool RtRegenOn => rtRegen && Card.Rx9000 || rtRegenDry;
+
+    /// <summary>What ray reconstruction (or AMD's) is at, as the add-on says it ("" nothing to say).</summary>
+    internal string RtNetworkSays(string whose = "Ray reconstruction")
     {
         foreach (var l in RtLightLines())
         {
             var t = l.Trim();
-            if (!t.StartsWith("Ray reconstruction", StringComparison.OrdinalIgnoreCase)) continue;
+            if (!t.StartsWith(whose, StringComparison.OrdinalIgnoreCase)) continue;
             var i = t.IndexOf(": ", StringComparison.Ordinal);
             return i > 0 ? t[(i + 2)..] : t;
         }
@@ -120,19 +125,45 @@ public sealed partial class Plugin
         /// <summary>NVIDIA's or AMD's network in one box, by the card's own name for it.</summary>
         internal static void DrawRtNetwork(Plugin p, string id)
         {
-            var (name, why) = RtNetwork();
+            if (Card.Rx9000) { DrawRegen(p, id); return; }
+            var (name, why) = p.RtNetwork();
             ImGui.BeginDisabled(!p.rtMaster || why.Length > 0);
             var on = p.rtRr && why.Length == 0;
             if (Ui.Checkbox(name + id, ref on)) { p.rtRr = on; if (on) p.DlssAgain(); }
             ImGui.EndDisabled();
             if (ImGui.IsItemHovered(RtGreyedToo)) Ui.Tip("NVIDIA's trained network takes the noise out of the rays' light and brings the picture to your screen's size in one go, in DLSS's place. "
                 + "It needs NVIDIA DLSS as the upscaler, here and in the game's settings.\nCost: about as much as our own filters and DLSS together.");
-            if (why.Length > 0) { if (p.rtMaster) { ImGui.PushTextWrapPos(0f); ImGui.TextDisabled(why); ImGui.PopTextWrapPos(); } return; }
-            if (!on || !p.rtMaster) return;
+            if (why.Length > 0 && p.rtMaster) { ImGui.PushTextWrapPos(0f); ImGui.TextDisabled(why); ImGui.PopTextWrapPos(); }
+            if (why.Length > 0 || !on || !p.rtMaster) return;
             if (!DrawExtra(p, ExtraSet.Rr, id)) { ImGui.TextDisabled("Until then Lightwarden's own filters do its work."); return; }
             if (!p.LwOn) return;
             var says = p.RtNetworkSays();
             if (says.StartsWith("waiting", StringComparison.Ordinal) || says.StartsWith("stopped", StringComparison.Ordinal)) NoteText(name + ": " + says);
+        }
+
+        private const int RtRegenView = 9;
+        private static void DrawRegen(Plugin p, string id)
+        {
+            var says = p.rtMaster && p.rtRegen && p.LwOn ? p.RtNetworkSays("Ray Regeneration") : "";
+            ImGui.BeginDisabled(!p.rtMaster);
+            if (Ui.Checkbox("Ray Regeneration" + id, ref p.rtRegen) && !p.rtRegen && p.rtGiView == RtRegenView) p.rtGiView = 0;
+            ImGui.EndDisabled();
+            if (ImGui.IsItemHovered(RtGreyedToo)) Ui.Tip("AMD's trained network takes the noise out of the rays' light; your upscaler comes after it as ever. For RX 9000 cards with Windows 11. "
+                + "It is new here and was made without such a card: tell us how it looks.\nCost: by AMD's own numbers about 2 ms for the bounced light and 2 for the reflections (RX 9070 XT, 1440p, "
+                + "upscaler on Quality)." + (says.Length > 0 ? "\nNow: " + says + "." : ""));
+            if (!p.rtMaster || !p.rtRegen) return;
+            if (id == "##rt2")
+            {
+                ImGui.Indent();
+                Ui.Checkbox("Reflections too" + id, ref p.rtRegenRefl);
+                if (ImGui.IsItemHovered()) Ui.Tip("Off: Lightwarden's own filters steady the reflections, and it has the bounced light alone.\nCost: about half of it.");
+                var show = p.rtGiView == RtRegenView;
+                if (Ui.Checkbox("Show what it is given (test)##rtregenshow", ref show)) p.rtGiView = show ? RtRegenView : 0;
+                if (ImGui.IsItemHovered()) Ui.Tip("AMD's own picture of all it gets from Lightwarden, in place of the game's. A screenshot of it says what is wrong if the light flickers or smears.");
+                ImGui.Unindent();
+            }
+            if (!DrawExtra(p, ExtraSet.Regen, id)) { ImGui.TextDisabled("Until then Lightwarden's own filters do its work."); return; }
+            if (says.StartsWith("waiting", StringComparison.Ordinal) || says.StartsWith("stopped", StringComparison.Ordinal)) NoteText("Ray Regeneration: " + says + ".");
         }
 
         private static bool DrawRtPage(Plugin p, Configuration c)
@@ -229,6 +260,7 @@ public sealed partial class Plugin
                 + "settings, and who makes the frames, are under Tools > Upscaling.\nCost: on an RTX 4090 at 3440 x 1440 about 3 ms for each made frame.");
             if (old) { if (p.AddonMinorNow != 0) ImGui.TextDisabled(p.NeedsAddon); return; }
             if (p.madeHeldBack && !p.rtMade) WarnText("It starts off this time: the last game with it on ended badly, before it had run for a minute. Tick it to go on.");
+            MadeRoomNote(p);
             if (!p.rtMade) return;
             if (!DrawExtra(p, p.MadeFiles, id)) return;
             DrawMadeTrial(p, id);

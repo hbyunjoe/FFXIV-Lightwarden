@@ -37,6 +37,7 @@ internal static class UiFine
         "Softer from a larger lamp##gilampscharamapown",
         "How much##gilampscharamapownshare",
         "At most##gilampscharamapownmost",
+        "Show what it is given (test)##rtregenshow",
         "Test: skin and hair show only the light coming through##trans",
         "Reach (mm)##trans",
         "Lights at most##translights",
@@ -266,6 +267,7 @@ internal static class UiFine
         "What shows through the UI's windows moves too##rtmadethrough",
         "Falling snow, blown sand and the weathers' grains move by themselves##rtmovers",
         "The UI in a layer of its own (test)##rtmadelayer",
+        "How the frames are shown##rtmadeshown",
         "The game's next frame waits for them##rtmadealone",
         "A lighter mix##rtmadelite",
         "Far sun shadow maps in turns##sunturns",
@@ -281,5 +283,10 @@ internal static class UiFine
         "Make only the copies that something reads##copies",
         "The game's helpers start sooner##helpers",
         "The game's draw list sorted faster##drawlist",
+        "No waiting for the driver after the last draw##lastflush",
+        "NVIDIA's low latency mode where it's quicker##lowmode",
+        "Less delay: the game never more than a frame ahead##oneahead",
+        "... and each frame begun only as early as the card needs it##latebegin",
+        "Shorter pauses of .NET##dotnetcalm",
     };
 }

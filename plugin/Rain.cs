@@ -37,7 +37,7 @@ public sealed partial class Plugin
     {
         if (!c.RainFall) return "";
         if (!c.Enabled) return "Lightwarden is off.";
-        if (!c.Fog) return "Needs Lightwarden's fog on (\"Light shafts in the fog\"): the drops are placed at its pass. The game's own rain shows.";
+        if (!c.Fog) return "Needs Lightwarden's fog (the first box on the Fog tab): the drops are placed at its pass. The game's own rain shows.";
         if (p.AddonMinorNow < RainFallAddonMinor) return "Needs the ReShade add-on 1.144. The game's own rain shows.";
         if (p.rainBroken) return "It failed in the plugin (the log says why): off for this session. The game's own rain shows.";
         if (p.IndoorKeep(0) <= 0f) return "Left out here by the indoor rule (an inn room or a zone set to leave the weather out).";

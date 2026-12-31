@@ -219,6 +219,7 @@ public sealed partial class Plugin
             {
                 c.DlssControls = up == 1;
                 if (up == 1) p.DlssAgain();
+                if (up == 2) p.FsrPicked();
                 c.FsrOn = up == 2;
                 if (up != 0) c.FollowSceneSize = true;
                 changed = true;
@@ -246,7 +247,8 @@ public sealed partial class Plugin
                     Ui.Tip("How large the game draws the scene before AMD FSR scales it to your screen. The biggest single lever on frame "
                         + "rate.\nCost: smaller is faster but softer.");
                 if (p.GposeSizeNote() is { Length: > 0 } gp) NoteText(gp);
-                if (DrawExtra(p, ExtraSet.Fsr, "simple")) { ImGui.PushTextWrapPos(0f); ImGui.TextDisabled("FSR now: " + FsrText(p) + "."); ImGui.PopTextWrapPos(); }
+                if (FsrFromAmd(c)) DrawExtra(p, ExtraSet.Fsr, "simple");
+                ImGui.PushTextWrapPos(0f); ImGui.TextDisabled("FSR now: " + FsrText(p) + "."); ImGui.PopTextWrapPos();
                 return changed;
             }
             var old = p.AddonMinorNow < DlssCtlAddonMinor;

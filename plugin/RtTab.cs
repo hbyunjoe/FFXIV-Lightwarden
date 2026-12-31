@@ -174,10 +174,10 @@ public sealed partial class Plugin
     private System.Numerics.Vector4 rtCamNow;
     /// <summary>(package 120) The water's mirror switched off for the rays on water (Plugin's mirror flags read it).</summary>
     internal bool RtMirrorOff => RtWantsWorld && rtRefl && rtReflWater && rtWaterNoMirror && rtCapsReflWater && rtWaterReady &&
-                                 rtWaterLiveAt != 0 && Environment.TickCount64 - rtWaterLiveAt < 10000;
+                                 rtWaterLiveAt != 0 && (rtWaterGoneAt == 0 || rtWaterMissedAt - rtWaterGoneAt < 10000);
     private bool rtWaterReady;
-    private uint rtWaterFramesSeen;
-    private long rtWaterLiveAt;
+    private uint rtWaterFramesSeen, rtWaterMissedSeen;
+    private long rtWaterLiveAt, rtWaterGoneAt, rtWaterMissedAt;
     private bool rtCapsReflWater;
     internal bool rtReflLight;
     internal int rtReflLightHow;
@@ -251,6 +251,8 @@ public sealed partial class Plugin
         PartTimes.At("HelpersFrame");
         HelpersFrame();
         DrawListFrame();
+        DrivingFrame();
+        StarsFrame();
         PartTimes.At("PeopleDetailFrame");
         PeopleDetailFrame();
         PartTimes.At("rt.Publish");
@@ -328,7 +330,15 @@ public sealed partial class Plugin
                     if (rtWaterReady && caps.WaterFrames != rtWaterFramesSeen)
                     {
                         rtWaterFramesSeen = caps.WaterFrames;
+                        rtWaterMissedSeen = caps.WaterMissed;
                         rtWaterLiveAt = Environment.TickCount64;
+                        rtWaterGoneAt = 0;
+                    }
+                    else if (caps.WaterMissed != rtWaterMissedSeen)
+                    {
+                        rtWaterMissedSeen = caps.WaterMissed;
+                        rtWaterMissedAt = Environment.TickCount64;
+                        if (rtWaterGoneAt == 0) rtWaterGoneAt = rtWaterMissedAt;
                     }
                     rtCapsZone = (caps.Caps & RtBridge.CapsZone) != 0u;
                     rtCapsZoneLamps = (caps.Caps & RtBridge.CapsZoneLamps) != 0u;
@@ -802,7 +812,7 @@ public sealed partial class Plugin
             + $"{config.GiLamps}); the game's lamps {rtReg} (compare "
             + $"{rtRegCompare}; baked lamp shadows {config.LampBake}); "
             + $"full-size textures {rtReflFull}, water: the rays first {rtWaterFirst}, lit by them alone {!rtWaterSeen}, the game's lamps {rtHitGame}, grass {rtGrass}, "
-            + $"water full {rtWaterFull}, in the mirror's place {rtWaterNoMirror}, queue high {rtQueueHigh}, compute {rtCompute}, lean reflections {rtLean}, lamps from cells {rtKnown}, more cells {rtRoom}, people keep their places {rtPlaces} (far ones half {rtFarHalf}), no search {rtNoSearch}, no contact {rtNoContact}, packed {rtPacked}, sharp ones listed {rtLeftList}, aimed ones too {rtAimList}, made frames {rtMade} (low latency {rtMadeLow}), sorted {rtSorted}, half the new rays {rtHalfRays}, cells by turns {rtCellTurns}; moving scenery {rtDynamic}; leaves sway {rtSway}; characters {rtChara} (the lamps see them {rtLampChara}; nearest {rtCharaNearest}, 0 everyone (in its place now: {rtCharaAuto}, 0 none); hair {rtCharaHair}; own colours {rtCharaCol}; close-up map from the rays {rtCloseup})");
+            + $"water full {rtWaterFull} (far by halves {rtFarWater}), in the mirror's place {rtWaterNoMirror}, queue high {rtQueueHigh}, compute {rtCompute}, lean reflections {rtLean}, lamps from cells {rtKnown}, more cells {rtRoom}, people keep their places {rtPlaces} (far ones half {rtFarHalf}), no search {rtNoSearch}, no contact {rtNoContact}, packed {rtPacked}, sharp ones listed {rtLeftList}, aimed ones too {rtAimList}, made frames {rtMade} (low latency {rtMadeLow}), sorted {rtSorted}, half the new rays {rtHalfRays}, cells by turns {rtCellTurns}; moving scenery {rtDynamic}; leaves sway {rtSway}; characters {rtChara} (the lamps see them {rtLampChara}; nearest {rtCharaNearest}, 0 everyone (in its place now: {rtCharaAuto}, 0 none); hair {rtCharaHair}; own colours {rtCharaCol}; close-up map from the rays {rtCloseup})");
         if (rt.Error.Length > 0) sb.AppendLine($"The shared memory couldn't be made: {rt.Error}");
         sb.AppendLine(answering ? $"The add-on: answering ({RtN(r.Presents)} presents)" : RtNotAnswering);
         sb.AppendLine($"Stage 0, the hand-off test (status 0x{r.BridgeStatus:X8})");
@@ -813,9 +823,9 @@ public sealed partial class Plugin
             + $"{rtM2First}, people's metal {rtM2Metal}, parts for sight {rtM2Sight}, glass panes {rtGlass}); bounced light {rtGi} ({RtGiHows[Math.Clamp(rtGiHow, 0, 1)]}; "
             + $"{RtGiRaysFors[Math.Clamp(rtGiRaysFor, 0, 2)]}; strength {F(rtGiStrength)}, the sky {F(rtGiSky)}, the game's own {F(rtGiKeep)}, compare {rtGiCompare}, rough shine {rtGiShine}, passed on {rtGiPass}, links "
             + $"{(rtGiLinks == 1 ? 64 : 36)}, short ray {F(rtGiReach)} m, at most {rtGiRays} thousand links, glow {rtGiGlow}, filter {rtGiFilter}, reference "
-            + $"{rtGiStill}, view {rtGiView}); paths {rtPaths} ({rtPathBounces} bounces, {rtPathsAPixel} a pixel, at most {F(rtPathClamp)}); ray reconstruction {rtRr} (rays {rtRrRays}, {F(rtRrPlain)}; "
+            + $"{rtGiStill}, view {rtGiView}); paths {rtPaths} ({rtPathBounces} bounces, {rtPathsAPixel} a pixel, at most {F(rtPathClamp)}); AMD's Ray Regeneration {RtRegenOn} (the reflections {rtRegenRefl}, dry {rtRegenDry}); ray reconstruction {rtRr} (rays {rtRrRays}, {F(rtRrPlain)}; "
             + $"kept {rtRrKept}, {F(rtRrKeptPlain)}, a find at most {F(rtRrMost)}; leaves share {rtLeaves}; people and small things steady {rtSettle}; learning {rtLearn}; shadows raw {rtRrRaw}; calmer where it is dim {F(rtRrCalm)}); "
-            + $"made frames {rtMade} (low latency {rtMadeLow}, through the UI {rtMadeThrough}, its own layer {rtMadeLayer}, beside the game's drawing {rtMadeBeside}, the lighter mix {rtMadeLite}, the next frame waits {rtMadeAlone}, held by Lightwarden {rtMadePace}, the copies to the screen {rtMadeCopies}, flakes and grains by themselves {rtMovers}, "
+            + $"made frames {rtMade} (low latency {rtMadeLow}, through the UI {rtMadeThrough}, its own layer {rtMadeLayer}, beside the game's drawing {rtMadeBeside}, the lighter mix {rtMadeLite}, the next frame waits {rtMadeAlone}, held by Lightwarden {rtMadePace}, the copies to the screen {rtMadeCopies}, shown {MadeShown[Math.Clamp(rtMadeShown, 0, 2)]}, flakes and grains by themselves {rtMovers}, "
             + $"held to the screen's rate {rtMadeHeld}); the ground's own grass {rtGround}; "
             + $"cells: twice as many always {rtRoomBig}, four looks {rtFewLooks}, further bounces by chance {rtPathPick}; "
             + $"all rays in one pass {rtOnePath} (in one go {rtOneGo}, mirrors look for what glows {rtShineAim}), a new ray for every fourth pixel {rtQuarter}; "

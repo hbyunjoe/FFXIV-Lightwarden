@@ -11,17 +11,34 @@ public sealed partial class Plugin
     private bool fsrJmHeld;
     private float fsrJmGame;
     /// <summary>Camera word 624.</summary>
+    private uint fsrPicks;
+    private long fsrCameSeen;
+    private long fsrPickedAt;
+    internal void FsrPicked() { fsrPicks = fsrPicks % 63u + 1u; fsrPickedAt = Environment.TickCount64; }
+    /// <summary>(Package 330, his "as a safety net for AMD FSR users") FSR 3.1 is what everybody begins with, FSR 4 a choice.</summary>
+    private void FsrBack()
+    {
+        if (config.FsrKind != 0 || !config.FsrOn || !Card.Amd || Environment.TickCount64 - fsrPickedAt < 3000 || !atmos.TryReadCamera(out var rd) || (rd.FsrStatus & 128u) == 0) return;
+        config.FsrKind = 1; config.FsrFell = true;
+        SaveConfigNow();
+        Log.Information("Lightwarden: FSR 4 closed the game or broke down as it started: back to FSR 3.1 (Tools > Upscaling, \"FSR version\").");
+    }
+    /// <summary>(Package 323) AMD's own file is meant.</summary>
+    internal static bool FsrFromAmd(Configuration c) => c.FsrKind == 0 && Card.Amd
+        ;
     internal uint FsrCtlWord()
     {
         var c = config;
+        if (extras is { } e && e.Came(ExtraSet.Fsr) is var cameNow && cameNow != fsrCameSeen) { fsrCameSeen = cameNow; FsrPicked(); }
         var inFrame = c.Enabled && c.FsrOn && AddonMinorNow >= FsrAddon
-            && !(extras is { } x && Environment.TickCount64 - x.Came < 700);
+            && !(extras is { } x && Environment.TickCount64 - x.Came(ExtraSet.Fsr) < 700);
         var sharp = (uint)Math.Clamp(MathF.Round((float.IsFinite(c.FsrSharpness) ? c.FsrSharpness : 0.2f) * 255f), 0f, 255f) << 16
-                    | FsrKBits() << 8;
+                    | FsrKBits() << 8 | fsrPicks << 24 | (c.FsrKind == 1 ? 1u << 31 : 0u);
         return inFrame ? 1u | 2u | sharp : 0u;
     }
     private unsafe void FsrJitterTick()
     {
+        FsrBack();
         var gc = FFXIVClientStructs.FFXIV.Client.Graphics.Render.GraphicsConfig.Instance();
         var st = atmos.TryReadCamera(out var rd) ? rd.FsrStatus : 0u;
         var on = (FsrCtlWord() & 2u) != 0 && gc != null && (st & (3u << 16)) != 0;
@@ -145,7 +162,7 @@ public sealed partial class Plugin
     }
 
     internal const int SizeHeldAt = 67;
-    internal bool SizeHeld => config.Enabled && (rtMaster && rtWorld && RtCanBe || rtMade) && !config.FsrOn && !SizePicked && Card.Rtx && gameOnDlss && AddonMinorNow >= CountedFrom;
+    internal bool SizeHeld => config.Enabled && (rtMaster && rtWorld && RtCanBe || rtMade) && !config.FsrOn && !SizePicked && NvidiaNetworks && gameOnDlss && AddonMinorNow >= CountedFrom;
     private bool gameOnDlss = true;
     private bool SizePicked => config.DlssControls && config.DlssSize is >= 33 and <= 100;
     /// <summary>The render size asked of the add-on.</summary>
@@ -178,6 +195,7 @@ public sealed partial class Plugin
         {
             c.DlssControls = up == 1;
             if (up == 1) p.DlssAgain();
+            if (up == 2) p.FsrPicked();
             c.FsrOn = up == 2;
             if (up != 0) c.FollowSceneSize = true;
             changed = true;
@@ -189,7 +207,7 @@ public sealed partial class Plugin
         if (need.Length > 0) NoteText(need);
         BridgeWindow.DrawSizeNote(p);
         if (up == 1) changed |= DrawDlssControls(p, c);
-        else if (up == 2) { BridgeWindow.DrawExtra(p, ExtraSet.Fsr, "ups"); changed |= DrawFsrControls(p, c); }
+        else if (up == 2) { if (FsrFromAmd(c)) BridgeWindow.DrawExtra(p, ExtraSet.Fsr, "ups"); changed |= DrawFsrControls(p, c); }
         changed |= Ui.Checkbox("GPose keeps your render size##gposesize", ref c.GposeKeepSize);
         if (ImGui.IsItemHovered()) Ui.Tip("GPose goes on at the render size you play at, with its upscaler. \"Take picture\" and \"Export EXR\" (Camera page) go to full size by themselves; "
             + "a screenshot by any other program gets what the screen shows.\nCost: none; without it GPose draws every pixel, and is as much slower.");
@@ -269,6 +287,11 @@ public sealed partial class Plugin
     private static readonly uint[] FsrSizeValues = { 99u, 67u, 59u, 50u };
     private static float fsrMsShown = -1f;
 
+    private static readonly string[] FsrKindNames =
+    {
+        "FSR 3.1 (built in)", "FSR 4 (RX 6000 and newer)",
+    };
+    private static readonly int[] FsrKinds = [1, 0, 2];
     private static bool DrawFsrControls(Plugin p, Configuration c)
     {
         var changed = false;
@@ -276,6 +299,15 @@ public sealed partial class Plugin
         {
             ImGui.TextDisabled($"Needs the ReShade add-on 1.208.0 (this one is {AddonVer(p.AddonMinorNow)}).");
             return false;
+        }
+        if (Card.Amd)
+        {
+            var kind = Math.Clamp(Array.IndexOf(FsrKinds, c.FsrKind), 0, FsrKindNames.Length - 1);
+            ImGui.SetNextItemWidth(220f);
+            if (Ui.Combo("FSR version##fsr", ref kind, FsrKindNames, FsrKindNames.Length)) { c.FsrKind = FsrKinds[kind]; c.FsrFell = false; p.FsrPicked(); p.SaveConfigNow(); changed = true; }
+            if (ImGui.IsItemHovered())
+                Ui.Tip("FSR 3.1 is built in and runs on every card. FSR 4 uses AMD's own files and starts right away. "
+                    + "If the game closes on it, the next start is back on FSR 3.1.\nCost: FSR 4 costs more than 3.1.");
         }
         var (_, scale) = p.GameUpscaling();
         var at = Array.IndexOf(FsrSizeValues, scale);
@@ -303,16 +335,20 @@ public sealed partial class Plugin
     {
         if (!p.atmos.TryReadCamera(out var rd)) return "the add-on isn't answering yet";
         var fs = rd.FsrStatus;
-        if ((fs & 64u) != 0) return "AMD's files aren't there yet";
-        if ((fs & 32u) != 0) return "it couldn't start (ReShade.log says why, under \"FSR\")";
         if ((fs & (1u << 18)) != 0) return "a frame failed, so the game's own FSR runs (ReShade.log says why, under \"FSR:\")";
         var ver = (fs >> 8) & 0xFFu;
-        var name = ver != 0 ? $"FSR {ver / 10}.{ver % 10}" : "FSR";
-        if ((fs & (1u << 16)) == 0) { fsrMsShown = -1f; return (fs & 16u) != 0 ? name + " ready, waiting for the game's AMD FSR" : "starting"; }
+        if (ver == 1u) return "the game's own. FSR 3.1 is left alone: the game closed while it was being set up. To try it again, pick \"The game's own\" above, then \"AMD FSR\"";
+        var own = ver == 31u && ((fs & (32u | 64u | 128u)) != 0 || (fs & 2u) == 0);
+        var why = !FsrFromAmd(p.config) ? p.config.FsrFell ? ". FSR 4 closed the game or broke down as it started, so FSR 3.1 is back. To try it again, pick it under Tools > Upscaling, \"FSR version\"" : ""
+            : (fs & 128u) != 0 ? ". AMD's own files are left alone: the game closed, or they broke down, while they were being set up"
+            : (fs & 64u) != 0 ? ". AMD's newest needs AMD's files (the button above)"
+            : (fs & 32u) != 0 ? ". AMD's own files couldn't start (ReShade.log says why, under \"FSR\")" : "";
+        var name = ver != 0 ? $"FSR {ver / 10}.{ver % 10}" + (own ? " (built in)" : "") : "FSR";
+        if ((fs & (1u << 16)) == 0) { fsrMsShown = -1f; return ((fs & 16u) != 0 ? name + " ready, waiting for the game's AMD FSR" : "starting") + why; }
         var ms = ((fs >> 21) & 0x7FFu) / 100f;
         fsrMsShown = fsrMsShown < 0f ? ms : fsrMsShown + (ms - fsrMsShown) * 0.05f;
         return name + " running, " + fsrMsShown.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
-            + " ms a frame (the game's TSCMAA and FSR 1 are skipped in its place)";
+            + " ms a frame (the game's TSCMAA and FSR 1 are skipped in its place)" + why;
     }
     private static readonly string[] DlssPresetNames =
     {

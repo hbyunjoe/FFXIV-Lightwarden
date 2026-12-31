@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Text.Json;
 
@@ -33,6 +34,7 @@ public sealed partial class Plugin
         "rtGiHits", "rtGiFine", "rtAllOn",
         "rtGiBumps", "rtGiShine", "rtGiPass", "rtRr", "rtGlass",
         "rtRrPlain", "rtRrRays",
+        "rtRegen", "rtRegenRefl",
         "rtRrKept", "rtRrKeptPlain", "rtRrRaw",
         "rtRrMost", "rtLeaves", "rtMadeThrough",
         "rtSettle",
@@ -56,12 +58,17 @@ public sealed partial class Plugin
         "rtRrCalm",
         "rtMadeLayer",
         "rtMadeBeside", "rtPeopleGo",
+        "rtMoved",
+        "rtRoomNeed",
+        "rtFarWater",
         "rtSunFirst",
         "rtMadeLite", "rtMadeAlone",
         "rtMadePace",
         "rtMadeCopies",
+        "rtMadeShown",
         "rtSkyWay", "rtFogSeen",
         "rtFloors",
+        "rtAirPeople",
         "rtMadeHeld", "rtGround",
         "rtRoomBig", "rtFewLooks", "rtPathPick",
         "rtRender", "rtRenderClosed",
@@ -82,6 +89,22 @@ public sealed partial class Plugin
     private long rtSaveCheckTs;
 
     private string RtSavePath() => Path.Combine(PluginInterface.GetPluginConfigDirectory(), "raytracing.json");
+
+    private FieldInfo[]? rtSavedInfos;
+    private object?[]? rtSavedWere;
+    private bool RtSavedMoved()
+    {
+        rtSavedInfos ??= RtSavedFields.Select(n => typeof(Plugin).GetField(n, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)).OfType<FieldInfo>().ToArray();
+        var moved = rtSavedWere == null;
+        rtSavedWere ??= new object?[rtSavedInfos.Length];
+        for (var i = 0; i < rtSavedInfos.Length; i++)
+        {
+            var v = rtSavedInfos[i].GetValue(this);
+            if (Equals(v, rtSavedWere[i])) continue;
+            rtSavedWere[i] = v; moved = true;
+        }
+        return moved;
+    }
 
     /// <summary>The switches as a JSON object (field name to value).</summary>
     private string RtSaveText()
@@ -123,7 +146,7 @@ public sealed partial class Plugin
             var now = Environment.TickCount64;
             if (now - rtSaveCheckTs < 1000) return;
             rtSaveCheckTs = now;
-            var text = RtSaveText();
+            var text = RtSavedMoved() ? RtSaveText() : rtSaveLast;
             if (rtMaster) rtHeldBack = false;
             MadeGuardTick(now);
             try { rtGuard?.Tick(rtMaster && LwOn && !RtRests, text != rtSaveLast, RtRunning(), now); }
@@ -219,10 +242,10 @@ public sealed partial class Plugin
     internal void RtAllBack()
     {
         rtAllOn = false;
-        var own = (rtActivityOff, rtMovers, rtMade, rtMadeLow, rtMadeThrough, rtMadeLayer, rtMadeKind, rtMadeHeld, rtMadeKept, rtMadeBeside, rtMadeLite, rtMadeAlone, rtMadePace, rtMadeCopies);
+        var own = (rtActivityOff, rtMovers, rtMade, rtMadeLow, rtMadeThrough, rtMadeLayer, rtMadeKind, rtMadeHeld, rtMadeKept, rtMadeBeside, rtMadeLite, rtMadeAlone, rtMadePace, rtMadeCopies, rtMadeShown);
         try { if (File.Exists(RtMinePath())) RtSaveTake(File.ReadAllText(RtMinePath())); }
         catch (Exception ex) { Log.Warning(ex, "Lightwarden: the Path tracing tab's own switches couldn't be read (raytracing-mine.json)."); }
-        (rtActivityOff, rtMovers, rtMade, rtMadeLow, rtMadeThrough, rtMadeLayer, rtMadeKind, rtMadeHeld, rtMadeKept, rtMadeBeside, rtMadeLite, rtMadeAlone, rtMadePace, rtMadeCopies) = own;
+        (rtActivityOff, rtMovers, rtMade, rtMadeLow, rtMadeThrough, rtMadeLayer, rtMadeKind, rtMadeHeld, rtMadeKept, rtMadeBeside, rtMadeLite, rtMadeAlone, rtMadePace, rtMadeCopies, rtMadeShown) = own;
         rtAllOn = false;
     }
 }

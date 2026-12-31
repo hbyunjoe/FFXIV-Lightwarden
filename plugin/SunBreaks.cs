@@ -143,7 +143,7 @@ public sealed partial class Plugin
         if (config.GodRays)
         {
             if (AddonMinorNow < GodRaysAddonMinor) parts.Append("God rays: need the ReShade add-on 1.152. ");
-            else if (!config.Fog) parts.Append("God rays: need Lightwarden's fog (\"Light shafts in the fog\"). ");
+            else if (!config.Fog) parts.Append("God rays: need Lightwarden's fog (the first box on the Fog tab). ");
             else if (raysBreakNow <= 0f) parts.Append("God rays: this weather has no cloud layer to break. ");
             else parts.Append("God rays: the fog's sunlight " + GodRaysNowText() + ". ");
         }

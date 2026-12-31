@@ -85,6 +85,8 @@ public sealed unsafe partial class Plugin
 
     /// <summary>A picture's frames are being added up, or its sum is held for it (the stack goes by it: Plugin.cs).</summary>
     private bool PicSums => picSum && picStep is PicStep.Sum or PicStep.Save;
+    /// <summary>(Package 324) Such a picture is larger than the screen.</summary>
+    private bool PicFiner => picScale > 1 && picSum && picStep is PicStep.Sum or PicStep.Save;
     private uint PicFlags(bool plain) => (plain ? 8u : 0u) | 16u | (picNear ? 32u : 0u) | (picClean ? 64u : 0u) | (uint)picScale << 8;
     internal bool PicBusy => picStep != PicStep.None || picMoving;
 
@@ -325,8 +327,9 @@ public sealed unsafe partial class Plugin
             ImGui.EndCombo();
         }
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-            Ui.Tip("Over 1x, in GPose, many frames are added up on a finer grid, each with the camera a part of a pixel further. The window keeps its size, so ReShade has nothing to compile."
-                + "\nCost: a few seconds a picture. On a 3440 x 1440 screen the sum takes 0.3 GB of video memory at 2x and 1.3 GB at 4x; twice that for an EXR with depth and normals.");
+            Ui.Tip("Over 1x, in GPose, many frames are added up on a finer grid, each with the camera a part of a pixel further. The game's textures are read as finely, so what is on the surfaces "
+                + "gets as sharp as the edges. The window keeps its size, so ReShade has nothing to compile."
+                + "\nCost: a few seconds a picture. On a 3440 x 1440 screen the sum takes 0.4 GB of video memory at 2x and 1.6 GB at 4x; nearly twice that for an EXR with depth and normals.");
         ImGui.SetNextItemWidth(260);
         var n = Math.Clamp(c.PicFrames, 0, PicCounts.Length - 1);
         var size = Math.Clamp(c.PicSize, 1, 4);

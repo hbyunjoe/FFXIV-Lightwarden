@@ -9,7 +9,7 @@ internal static class ShippedPresets
 {
   "lightwardenPreset": 1,
   "name": "Default",
-  "description": "The author's own look, 2026-12-27, with his light edits in the places he tuned. Made on an RTX 4090, targeting 30 fps at native 3440x1440, HDR. On a lighter card, or for a higher frame rate, lower Overall quality or the render size on the simple page.",
+  "description": "The default look.",
   "performance": false,
   "pictureOnly": false,
   "writtenBy": "Lightwarden 2.0.0",

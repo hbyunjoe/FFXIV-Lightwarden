@@ -173,6 +173,7 @@ public sealed class Configuration : IPluginConfiguration
     public bool WorldGiLamps = false;
     public bool AoTemporal = false;
     public bool Fog = true;
+    public float FogAmount = 1f;
     public float FogShadow = 0.75f;
     public float FogHaze = 0.5f;
     public float FogHazeBright = 1f;
@@ -400,6 +401,9 @@ public sealed class Configuration : IPluginConfiguration
     public bool GposePeak = false;
     public int GposePeakColour = 0;
     public float GposePeakSense = 0.5f;
+    public bool Upright = false;
+    public float UprightSize = 0.5f;
+    public bool UprightThirds = false;
     public bool GposeFocusHotkey = true;
     public bool GposeWheelFocus = true;
     public float GposeWheelStep = 4f;
@@ -664,6 +668,8 @@ public sealed class Configuration : IPluginConfiguration
     public float WxCometWay = 0f, WxCometUp = 28f, WxMeteors = 2f;
     public bool SkyAir = true;
     public float SkyAirAmount = 1f, SkyAirHaze = 1f;
+    public float CloudsGlow = 1f;
+    public float Stars = 1f;
     public Dictionary<string, bool> SkyAirNot = new();
     public bool Mate = false, MateScenes = false, MatePeople = true, MateScenery = true, MateBody = true, MateRing = true, MateRobe = true;
     public int MateWhen = 0, MateKeyOn = 0, MateKeyOnMods = 0, MateKeyWhen = 0, MateKeyWhenMods = 0;
@@ -813,6 +819,8 @@ public sealed class Configuration : IPluginConfiguration
     public bool LightAfter = true;
     public bool FsrOn = false;
     public float FsrSharpness = 0.2f;
+    public int FsrKind = 1;
+    public bool FsrFell = false;
     public bool HdrFinerDark = true;
     public bool OvercastRoofs = false;
     public float OvercastRoofsStrength = 1f;
@@ -966,6 +974,10 @@ public sealed class Configuration : IPluginConfiguration
     public bool JointsTogether = true;
     public bool HelpersFaster = true;
     public bool DrawListFaster = true;
+    public bool LastFlushOut = true, LowModeFaster = true;
+    public bool OneAhead = true;
+    public bool LateBegin = true;
+    public bool DotnetCalm = true;
     public bool PeopleSimpler = false;
     public float PeopleSimplerFrom = 8f;
     public bool IdleResourcesOff = true;
@@ -1630,8 +1642,8 @@ public sealed partial class Plugin : IDalamudPlugin
         : minor >= 200 ? $"1.{minor - 100}" : minor >= 100 ? $"{minor / 100}.{minor % 100}" : $"0.{minor}";
     internal const uint FullVersionFrom = 10000, CountedFrom = 40000;
     internal static volatile string addonRelease = "";
-    private const string AddonRelease = "2.2.3";
-    internal const uint MadeForAddon = 40082;
+    private const string AddonRelease = "2.2.4";
+    internal const uint MadeForAddon = 40109;
     internal const uint GiFilter2Addon = 30801;
     internal const uint GiFastClampAddon = 30803;
     internal const uint FogClothAddon = PublicBuild ? 30808u : 30830u;
@@ -1786,6 +1798,7 @@ public sealed partial class Plugin : IDalamudPlugin
         PluginInterface.UiBuilder.Draw += DrawLampBakeOverlay;
         PluginInterface.UiBuilder.Draw += DrawLightPickOverlay;
         PluginInterface.UiBuilder.Draw += DrawGposeFocusOverlay;
+        PluginInterface.UiBuilder.Draw += DrawUpright;
         PluginInterface.UiBuilder.OpenMainUi += Open;
         PluginInterface.UiBuilder.OpenConfigUi += Open;
         Commands.AddHandler(Command, new CommandInfo(OnCommand) { HelpMessage = "Lightwarden: open settings. '/lightwarden on' or 'off' turns everything on or off, '/lightwarden toggle' switches between the two, '/lightwarden pt' switches path tracing on and off, '/lightwarden fg' frame generation." });
@@ -1796,6 +1809,8 @@ public sealed partial class Plugin : IDalamudPlugin
         }
         catch (Exception ex) { commandShortAdded = false; Log.Warning($"Lightwarden: couldn't add /lw ({ex.Message}): use /lightwarden."); }
         Log.Information($"Lightwarden: reader: {reader.Status} hider: {hider.Status}");
+        WarmStart();
+        PlacesStart();
     }
 
     private volatile bool loaded;
@@ -2908,6 +2923,8 @@ public sealed partial class Plugin : IDalamudPlugin
             bridge.ShineScale = ShineNow();
             bridge.EyeEmissive = EyeEmissiveNow();
         }
+        PartTimes.At("sceneLights.FadeList");
+        var fading = sceneLightsBroken ? 0 : sceneLights.FadeList(lampFades);
         PartTimes.At("bridge.PublishShadows");
         bridge?.PublishShadows(enabled: LwOn && config.SoftShadows, softness: ovShadow != 1f ? Math.Clamp(config.SoftShadowSize * ovShadow, 0f, 10f) : config.SoftShadowSize, sharpest: config.SoftShadowSharpest,
             maxCaster: config.SoftShadowMaxDistance, pcfTaps: pcf, searchTaps: search,
@@ -2929,14 +2946,14 @@ public sealed partial class Plugin : IDalamudPlugin
             waterSharp: config.WaterSharp, waterRipple: config.WaterRipple,
             skin: LwOn && config.Skin, skinQuality: config.SkinQuality, skinSoftness: config.SkinSoftness, skinCompare: config.SkinCompare,
             worldAmbient: WorldAmbientSent(), giEffects: config.GiEffects,
-            giGlow: config.GiGlow, giFalloff: config.GiFalloff, waterHaze: config.WaterHaze,
+            giGlow: config.GiGlow, giFalloff: config.GiFalloff, waterHaze: config.WaterHaze * FogAll,
             sceneDebug: LwOn ? (uint)(sceneView == 5 && AddonMinorNow < AoSmoothAddonMinor ? 0 : Math.Clamp(sceneView, 0, 5)) : 0u,
             giGlowShadows: config.GiGlowShadows, giGlowSoft: config.GiGlowShadowSoft, giGlowThick: config.GiGlowShadowThick, giGlowMinHeight: config.GiGlowShadowMinHeight,
             waterSky: config.WaterSky ? config.WaterSkyBrightness : 0f,
             fakeSpec: FakeSpecularNow(), lampMode: LampDrawMode(),
             lampSize: config.SoftLampShadows ? Math.Clamp(config.LampSize, 0f, 0.5f) : 0f, lampQuality: Math.Clamp(config.LampQuality, 0, 3),
             lampTemporal: config.SoftShadowTemporal,
-            lampWidest: 10f, lampFades: lampFades, lampFadeCount: sceneLightsBroken ? 0 : sceneLights.FadeList(lampFades),
+            lampWidest: 10f, lampFades: lampFades, lampFadeCount: fading,
             lampSharp: config.SoftLampShadows ? Math.Clamp(config.LampSharpest, 0f, 4f) : 0f, lampMirror: Math.Clamp(config.LampSharperMaps, 0, 4),
             lampContact: config.LampContact, lampContactLength: config.LampContactLength, lampContactStrength: config.LampContactStrength,
             lampContactThickness: config.LampContactThickness,
@@ -3059,7 +3076,9 @@ public sealed partial class Plugin : IDalamudPlugin
                 | (((uint)(travelMetres * 10.0) & 0xFFFFu) << 16),
             afFlags: (afPub.Valid ? 1u : 0u) | (director.CutNow ? 2u : 0u), afFocus: afPub.Focus, afFNumber: afPub.F,
             afU: afPub.Uv.X, afV: afPub.Uv.Y, afShot: afPub.Shot);
+        PartTimes.At("FogWeatherNow");
         var fogExtra = FogWeatherNow(out var fogHazeMul);
+        PartTimes.At("the fog's settings");
         fogExtra.Glows = config.FogGlows; fogExtra.GlowBright = config.FogGlowBright;
         float keepS = IndoorKeep(4), keepG = IndoorKeep(1), keepWx = IndoorKeep(0);
         var spellsOk = AddonSpells;
@@ -3207,9 +3226,9 @@ public sealed partial class Plugin : IDalamudPlugin
             atmos.HdrDeep = config.HdrDeepBackBuffer && AddonMinorNow >= HdrBbAddonMinor;
             atmos.HdrOwn = config.HdrOwn && AddonMinorNow >= HdrOwnAddonMinor && !GameFullScreen();
             Card.Look();
-            if ((rtMaster && rtRr || rtMade && MadeKindNow == 0) && Card.Rtx && !config.DlssHook) { config.DlssHook = true; MarkConfigChanged(); }
+            if ((rtMaster && rtRr || rtMade && MadeKindNow == 0) && NvidiaNetworks && !config.DlssHook) { config.DlssHook = true; MarkConfigChanged(); }
             if (Environment.TickCount64 < dlssAgainUntil) atmos.DlssCtl = 0u;
-            else atmos.DlssCtl = DlssCtlWord(config, AddonMinorNow, config.DlssHook && !config.FsrOn && Card.Rtx && AddonMinorNow >= CountedFrom, SizeHeld);
+            else atmos.DlssCtl = DlssCtlWord(config, AddonMinorNow, config.DlssHook && !config.FsrOn && NvidiaNetworks && AddonMinorNow >= CountedFrom, SizeHeld);
             atmos.FsrCtl = FsrCtlWord();
             atmos.FxCeil = FxCeilWord(config, LwOn);
             atmos.FocusPeak = FocusPeakWord(config, FocusPeakNow);
@@ -3637,6 +3656,10 @@ public sealed partial class Plugin : IDalamudPlugin
         ImGui.SetNextItemWidth(220);
         changed |= Ui.SliderFloat("Skylight on them x##clouds", ref c.CloudsSky, 0f, 4f, "%.2f");
         ImGui.SetNextItemWidth(220);
+        changed |= Ui.SliderFloat("Their glow round the sun##clouds", ref c.CloudsGlow, 0f, 1f, "%.2f", ImGuiSliderFlags.AlwaysClamp);
+        if (ImGui.IsItemHovered()) Ui.Tip("Thin clouds right in front of the sun light up many times brighter than the sky, as real ones do. Lower it where that is too much, or where the sun seems to "
+            + "flare up and fade as clouds pass it.\nCost: none.");
+        ImGui.SetNextItemWidth(220);
         changed |= Ui.SliderFloat("Fade into the sky (km)##clouds", ref c.CloudsFadeKm, 5f, 100f, "%.0f");
         if (ImGui.IsItemHovered()) Ui.Tip("Far clouds take on the sky's own colour: the distance to fade to about a third.");
         ImGui.SetNextItemWidth(220);
@@ -3656,7 +3679,7 @@ public sealed partial class Plugin : IDalamudPlugin
             c.CloudsHideGame = Defaults.CloudsHideGame; c.CloudsCoverOffset = Defaults.CloudsCoverOffset; c.CloudsHeight = Defaults.CloudsHeight;
             c.CloudsMirror = Defaults.CloudsMirror;
             c.CloudsThickness = Defaults.CloudsThickness; c.CloudsSpeed = Defaults.CloudsSpeed; c.CloudsWindDeg = Defaults.CloudsWindDeg;
-            c.CloudsDensity = Defaults.CloudsDensity; c.CloudsSun = Defaults.CloudsSun; c.CloudsSky = Defaults.CloudsSky; c.CloudsFadeKm = Defaults.CloudsFadeKm;
+            c.CloudsDensity = Defaults.CloudsDensity; c.CloudsSun = Defaults.CloudsSun; c.CloudsSky = Defaults.CloudsSky; c.CloudsGlow = Defaults.CloudsGlow; c.CloudsFadeKm = Defaults.CloudsFadeKm;
             c.CloudsSteps = Defaults.CloudsSteps; c.CloudsEvery = Defaults.CloudsEvery;
             c.CloudsReadGame = Defaults.CloudsReadGame;
             c.CloudsTypes = Defaults.CloudsTypes; c.CloudsTowersHeight = Defaults.CloudsTowersHeight; c.CloudsRaggedness = Defaults.CloudsRaggedness;
@@ -4604,6 +4627,7 @@ public sealed partial class Plugin : IDalamudPlugin
         var night = sun.Valid ? Clouds.NightWeight(sun.SkySun.Y) : 1f;
         var sv = new AtmosBridge.CloudsS(sOk && config.CloudsMoon, sOk && config.CloudsShadows, config.CloudsMoonStrength, night, config.CloudsShadowStrength,
             SunBreaksWord(), GodRaysWord() | CloudsHnWord());
+        atmos.CloudsGlow = config.CloudsGlow;
         atmos.PublishClouds(cloudsOn, config.CloudsHideGame, config.CloudsEvery, cloudsDebug, cover, types ? shape.BaseM : config.CloudsHeight,
             types ? shape.ThickM : config.CloudsThickness, types ? shape.Wind : config.CloudsSpeed, config.CloudsWindDeg, density, config.CloudsSun,
             config.CloudsSky, config.CloudsFadeKm * 1000f, config.CloudsSteps,
@@ -4993,8 +5017,11 @@ public sealed partial class Plugin : IDalamudPlugin
                 lampBake.GameIntensityOf ??= sceneLights.GameIntensityHeld;
                 lampBake.GamePlaceOf ??= sceneLights.GamePlace;
                 sceneLights.TrulyOff = config.LightsTrulyOff;
+                PartTimes.At("sceneLights.Update");
                 sceneLights.Update(inWorld && Gm(GameFeature.SceneLights), lightZone, sceneLightsShown, (lightZoneHasSettings || nightDimActive) && LwOn, cam, player);
+                PartTimes.At("sceneLights.Apply");
                 sceneLights.Apply(LwOn, false);
+                PartTimes.At("lampBake.Frame");
             }
             catch (Exception ex) { sceneLightsBroken = true; Log.Error(ex, "Lightwarden: light controls failed; turned off."); }
             if (!lampBakeBroken)
@@ -5373,6 +5400,8 @@ public sealed partial class Plugin : IDalamudPlugin
     public void Dispose()
     {
         loaded = false;
+        WarmEnd();
+        PlacesEnd();
         try { hexPicker.Dispose(); } catch { }
         UnloadStep("the window", () =>
         {
@@ -5385,6 +5414,7 @@ public sealed partial class Plugin : IDalamudPlugin
             PluginInterface.UiBuilder.Draw -= DrawLampBakeOverlay;
             PluginInterface.UiBuilder.Draw -= DrawLightPickOverlay;
             PluginInterface.UiBuilder.Draw -= DrawGposeFocusOverlay;
+            PluginInterface.UiBuilder.Draw -= DrawUpright; UprightEnd();
             PluginInterface.UiBuilder.OpenMainUi -= Open;
             PluginInterface.UiBuilder.OpenConfigUi -= Open;
         });
@@ -5427,6 +5457,8 @@ public sealed partial class Plugin : IDalamudPlugin
         UnloadStep("people's joints' memory", JointsEnd);
         UnloadStep("the game's helpers", HelpersEnd);
         UnloadStep("the game's draw list", DrawListEnd);
+        UnloadStep("how the driver is driven", DrivingEnd);
+        UnloadStep("the stars", StarsEnd);
         UnloadStep("people's simpler models", PeopleDetailEnd);
         UnloadStep("the sun's far shadow maps' turns", SunTurnsEnd);
         UnloadStep("the sun's shadow maps' hook", SunLeftEnd);
@@ -9427,6 +9459,9 @@ public sealed partial class Plugin : IDalamudPlugin
         }
     }
 
+    /// <summary>(package 340) "How much fog there is" while Lightwarden draws the fog, else 1.</summary>
+    private float FogAll => LwOn && config.Fog && !IndoorFogOff && float.IsFinite(config.FogAmount) ? Math.Clamp(config.FogAmount, 0f, 2f) : 1f;
+
     private unsafe AtmosBridge.FogExtra FogWeatherNow(out float hazeMul)
     {
         var c = config;
@@ -9438,9 +9473,15 @@ public sealed partial class Plugin : IDalamudPlugin
             DensMul = 1f, MistHeight = 3f, NoiseSize = 30f, Drift = 1f, GameShafts = float.IsFinite(c.FogGameShafts) ? Math.Clamp(c.FogGameShafts, 0f, 1f) : 1f,
             MistGround = float.NaN,
         };
-        hazeMul = 1f;
+        var all = FogAll;
+        hazeMul = all;
         var keepW = IndoorKeep(0);
-        if (!(c.Enabled && c.Fog && c.FogWeather) || keepW <= 0f) { fogW3Have = false; fogW3Dens = 1f; fogW3Haze = 1f; fogW3Mist = 0f; fogMistFade = 0f; return x; }
+        if (!(c.Enabled && c.Fog && c.FogWeather) || keepW <= 0f)
+        {
+            fogW3Have = false; fogW3Dens = 1f; fogW3Haze = 1f; fogW3Mist = 0f; fogMistFade = 0f;
+            if (all != 1f) { x.Stage3 = true; x.DensMul = all; x.MistLevel = 0f; }
+            return x;
+        }
         var id = -1;
         var hour = -1f;
         var env = Gm(GameFeature.EnvTime) && state != "Not logged in" && state != "Loading"
@@ -9534,9 +9575,9 @@ public sealed partial class Plugin : IDalamudPlugin
         var mistOut = aloft || retake || !float.IsFinite(fogMistBase);
         fogMistFade += ((mistOut ? 0f : 1f) - fogMistFade) * (1f - MathF.Exp(-dt / (mistOut ? outTau : 1.5f)));
         x.Stage3 = true;
-        x.DensMul = 1f + (fogW3Dens - 1f) * keepW;
-        hazeMul = 1f + (fogW3Haze - 1f) * keepW;
-        x.Mist = float.IsFinite(fogMistBase) ? fogW3Mist * Math.Clamp(fogMistFade, 0f, 1f) * keepW : 0f;
+        x.DensMul = (1f + (fogW3Dens - 1f) * keepW) * all;
+        hazeMul = (1f + (fogW3Haze - 1f) * keepW) * all;
+        x.Mist = float.IsFinite(fogMistBase) ? fogW3Mist * Math.Clamp(fogMistFade, 0f, 1f) * keepW * all : 0f;
         x.MistLevel = (float.IsFinite(fogMistBase) ? fogMistBase : 0f) + (float.IsFinite(c.FogMistLevel) ? Math.Clamp(c.FogMistLevel, -50f, 50f) : 0f);
         x.MistGround = float.IsFinite(fogMistBase) ? (float.IsFinite(feet) ? Math.Min(fogMistBase, feet) : fogMistBase) : float.NaN;
         x.MistHeight = float.IsFinite(c.FogMistHeight) ? Math.Clamp(c.FogMistHeight, 0.2f, 100f) : 3f;
@@ -11273,6 +11314,7 @@ public sealed partial class Plugin : IDalamudPlugin
                         + "Small for fine focus wide open, bigger to travel quickly.");
             }
             changed |= DrawFocusPeak(p, c);
+            changed |= DrawUprightBox(p, c);
             if (mode == 0) return changed;
             ImGui.Indent();
             if (mode == 1)
@@ -11451,11 +11493,19 @@ public sealed partial class Plugin : IDalamudPlugin
                     + "game's, set by the zone, the time and the weather.");
                 ImGui.Separator();
                 if (Ui.CollapsingHeader("Indoors##indoor")) { changed |= DrawIndoors(p, c); ImGui.Separator(); }
-                changed |= Ui.Checkbox("Light shafts in the fog##fog", ref c.Fog);
-                if (ImGui.IsItemHovered()) Ui.Tip("Lightwarden's fog: shafts of light where the sun breaks through, and a lit haze where it reaches."
+                changed |= Ui.Checkbox("Lightwarden's fog: haze, mist and light shafts##fog", ref c.Fog);
+                if (ImGui.IsItemHovered()) Ui.Tip("All of it: shafts of light where the sun breaks through, lit haze, ground mist, and Lightwarden's rain and snow. Off: the game's own fog, rain and snow."
                     + "\nCost: Medium; varies with the weather.");
+                if (c.Fog)
+                {
+                    ImGui.SetNextItemWidth(220);
+                    changed |= Ui.SliderFloat("How much fog there is##fogamount", ref c.FogAmount, 0f, 2f, "%.2f");
+                    if (ImGui.IsItemHovered()) Ui.Tip("The game's own fog, the haze and the ground mist together. 0: a clear view, with none of them. 1: as the settings below and the weather have it.\nCost: none.");
+                    ImGui.SameLine();
+                    if (ImGui.SmallButton("Reset##fogamount")) { c.FogAmount = Defaults.FogAmount; changed = true; }
+                }
             }
-            if (!c.Fog && !Ui.Pg("fog")) ImGui.TextDisabled("Needs \"Light shafts in the fog\" (the Fog page).");
+            if (!c.Fog && !Ui.Pg("fog")) ImGui.TextDisabled("Needs \"Lightwarden's fog: haze, mist and light shafts\" (the Fog page).");
             if (c.Fog)
             {
                 ImGui.Indent();
@@ -11846,7 +11896,7 @@ public sealed partial class Plugin : IDalamudPlugin
             var changed = false;
             if (Ui.Pg("weather")) { Ui.Heading("Weather changes##sky"); changed |= DrawWeatherRamp(p, c); }
             if (Ui.Pg("weather")) { changed |= DrawOvercast(p, c); }
-            if (Ui.Pg("sky")) { changed |= DrawSkyAir(p, c); }
+            if (Ui.Pg("sky")) { changed |= DrawSkyAir(p, c) | DrawStars(p, c); }
             if (Ui.Pg("sky")) { Ui.Heading("Clouds##sky"); changed |= DrawSunMoonGaps(p, c) | DrawClouds(p, c); }
             if (Ui.Pg("weather")) { changed |= DrawWeatherFx(p, c); }
             if (Ui.Pg("weather")) { changed |= DrawWeatherLayers(p, c); }
@@ -12588,6 +12638,7 @@ public sealed partial class Plugin : IDalamudPlugin
             changed |= DrawJoints(p, c);
             changed |= DrawHelpers(p, c);
             changed |= DrawDrawList(p, c);
+            changed |= DrawDriving(p, c);
             changed |= DrawCardLimit(p, c);
             changed |= DrawGameCopies(p, c);
             return changed;
