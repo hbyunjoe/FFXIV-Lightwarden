@@ -13,7 +13,7 @@ public sealed partial class Plugin
     {
         private static readonly (string Name, ExtraSet[] Sets)[] Makers =
         {
-            ("NVIDIA", new[] { ExtraSet.Rr, ExtraSet.Fg }), ("AMD", new[] { ExtraSet.Fsr, ExtraSet.FsrFg }), ("Intel", new[] { ExtraSet.Oidn }),
+            ("NVIDIA", new[] { ExtraSet.Rr, ExtraSet.Fg }), ("AMD", new[] { ExtraSet.Fsr, ExtraSet.FsrFg, ExtraSet.Regen }), ("Intel", new[] { ExtraSet.Oidn }),
         };
         private static List<(string Name, ExtraSet[] Sets)>? getPages;
         private static int getAt;
@@ -26,7 +26,7 @@ public sealed partial class Plugin
         {
             if (Environment.TickCount - missingAt < 1000 && missingAt != 0) return missing;
             missingAt = Environment.TickCount | 1;
-            bool Fits(ExtraSet s) => Card.Vendor == 0u || (s == ExtraSet.Rr ? Card.Rtx : s != ExtraSet.Fg || Card.MakesFrames);
+            bool Fits(ExtraSet s) => s == ExtraSet.Regen ? Card.Rx9000 : Card.Vendor == 0u || (s == ExtraSet.Rr ? Card.Rtx : s == ExtraSet.Fsr ? Card.Amd : s != ExtraSet.Fg || Card.MakesFrames);
             return missing = Makers.Select(m => (m.Name, m.Sets.Where(s => Fits(s) && (!p.ExtraFiles.Have(s) || p.ExtraFiles.Older(s).Length > 0)).ToArray())).Where(m => m.Item2.Length > 0).ToList();
         }
         private static string Named(IEnumerable<ExtraSet> sets) { var w = sets.Select(s => s.What).ToArray(); return w.Length < 2 ? string.Concat(w) : string.Join(", ", w[..^1]) + " and " + w[^1]; }

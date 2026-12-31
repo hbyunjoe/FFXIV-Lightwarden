@@ -455,6 +455,7 @@ public sealed partial class Plugin
     private bool HomeTop(uint addonNow)
     {
         var old = ReShadeLink.TooOld;
+        if (placesNote.Length > 0) NoteText(placesNote);
         if (old) WarnText($"Your ReShade ({ReShadeLink.VersionText}) is too old for Lightwarden: it needs 6.7.0 or newer with full add-on support (reshade.me). Until then things can look wrong or freeze.");
         if (homeFailed || homeStore == null) return false;
         var c = config;

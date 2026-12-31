@@ -39,7 +39,7 @@ internal sealed class ExtraSet
     };
     public static readonly ExtraSet Fsr = new()
     {
-        Key = "fsr", Maker = "AMD", What = "FSR", Folder = "amd", From = Ffx + "Kits/FidelityFX/signedbin/", Licence = Ffx + "Kits/FidelityFX/docs/license.md",
+        Key = "fsr", Maker = "AMD", What = "FSR 4", Folder = "amd", From = Ffx + "Kits/FidelityFX/signedbin/", Licence = Ffx + "Kits/FidelityFX/docs/license.md",
         LicenceName = "LICENSE-AMD-FSR.md", LicencePage = "https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/blob/v2.4.0/Kits/FidelityFX/docs/license.md", BesideGame = "Lightwarden-FSR",
         Files = new[] { AmdLoader, new Item("amd_fidelityfx_upscaler_dx12.dll", 57664272, "aad4fccccb29084a655f9a4f9f613bd22c8c03fb4a0f8840148cc6543b4ccace") },
         Current = new Version(4, 1, 2),
@@ -50,6 +50,13 @@ internal sealed class ExtraSet
         BesideGame = "Lightwarden-FSR",
         Files = new[] { AmdLoader, new Item("amd_fidelityfx_framegeneration_dx12.dll", 29679376, "e6843252f58b0341a0d80f6a20bc0d840643ee95bc48c22cac08745344577bb6") },
         Current = new Version(4, 0, 2),
+    };
+    public static readonly ExtraSet Regen = new()
+    {
+        Key = "regen", Maker = "AMD", What = "FSR Ray Regeneration", Folder = "amd", From = Fsr.From, Licence = Fsr.Licence, LicenceName = Fsr.LicenceName, LicencePage = Fsr.LicencePage,
+        BesideGame = "Lightwarden-FSR",
+        Files = new[] { AmdLoader, new Item("amd_fidelityfx_denoiser_dx12.dll", 8993552, "4ca5182d5c8a855441e0c82673716e4776f9afcfadfdb4225d2fc6113b0f853c") },
+        Current = new Version(1, 2, 1),
     };
     public static readonly ExtraSet Oidn = new()
     {
@@ -83,7 +90,9 @@ internal sealed class Extras : IDisposable
     /// <summary>What runs now ("" nothing), how far it is (0 to 1), and how the last one of a set ended ("" well).</summary>
     public volatile string Now = "";
     public volatile float Far;
-    public long Came;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, long> came = new();
+    /// <summary>When the files of this set last came in this game (0: not).</summary>
+    public long Came(ExtraSet s) => came.TryGetValue(s.Key, out var t) ? t : 0L;
     public readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> Ended = new();
     /// <summary>The licences' texts, once fetched (by their address).</summary>
     public readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> Texts = new();
@@ -186,7 +195,7 @@ internal sealed class Extras : IDisposable
                 catch (HttpRequestException e) { why = "GitHub couldn't be reached (" + e.Message + ")"; }
                 catch (Exception e) { why = e.Message; }
                 Ended[s.Key] = why;
-                if (why.Length == 0) Came = Environment.TickCount64;
+                if (why.Length == 0) came[s.Key] = Environment.TickCount64;
                 lock (seen) seen.Clear();
             }
             Now = "";

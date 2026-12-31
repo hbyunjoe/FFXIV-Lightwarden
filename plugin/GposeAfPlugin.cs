@@ -33,7 +33,7 @@ public sealed partial class Plugin
     /// <summary>Once a frame on the game's thread.</summary>
     private void UiHideFrame(bool alsoOut)
     {
-        var gpOut = config.Enabled && config.GposeFocus == 3 && state == "GPose" && !gposeAfBroken;
+        var gpOut = config.Enabled && state == "GPose" && (config.GposeFocus == 3 && !gposeAfBroken || config.Upright && !uprightBroken);
         if (gpOut != gposeAfUiOptOut)
         {
             gposeAfUiOptOut = gpOut;

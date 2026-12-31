@@ -62,7 +62,7 @@ internal static class SweepOptions
             Off("Full step count at low angles (parallax)", "Lighting", c, x => x.PomFullSteps, x => x.PomFullSteps = false),
             Off("Hex tiling on the textures I pick", "Lighting", c, x => x.HexTiling, x => x.HexTiling = false),
 
-            Off("Light shafts in the fog (the fog)", "Atmosphere", c, x => x.Fog, x => x.Fog = false),
+            Off("Lightwarden's fog", "Atmosphere", c, x => x.Fog, x => x.Fog = false),
             Part("Fog: lamps light the fog", "Atmosphere", c, x => x.Fog && x.FogLamps, x => x.FogLamps = false),
             Part("Fog: lamps' shadows in the fog", "Atmosphere", c, x => x.Fog && x.FogLamps && x.FogLampShadows, x => x.FogLampShadows = false),
             Part("Fog: glows light the fog too", "Atmosphere", c, x => x.Fog && x.FogGlows, x => x.FogGlows = false),

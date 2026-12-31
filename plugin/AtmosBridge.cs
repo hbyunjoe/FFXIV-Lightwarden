@@ -1079,6 +1079,7 @@ internal sealed unsafe class AtmosBridge : IDisposable
     /// <summary>"Massive clouds in the sky zones".</summary>
     public readonly record struct TowersSky(float Amount, float HeightM, float BaseM);
 
+    public float CloudsGlow = 1f;
     public void PublishClouds(bool on, bool hide, bool every, bool debug, float cover, float baseM, float thicknessM, float speed, float windDeg,
         float density, float sun, float sky, float fadeM, int steps, bool measure = false, CloudsK k = default, CloudsS s = default, bool mirror = false,
         bool cirrusReal = false, bool cirrusCompare = false, TowersSky? towers = null, bool towersCompare = false, CloudsMid? mid = null,
@@ -1118,7 +1119,7 @@ internal sealed unsafe class AtmosBridge : IDisposable
         *(float*)(ptr + AtmosLayout.Clouds.Reach) = 60000f;
         *(float*)(ptr + AtmosLayout.Clouds.Fade) = F(fadeM, 1000f, 200000f, 30000f);
         *(float*)(ptr + AtmosLayout.Clouds.Size) = 3500f;
-        *(float*)(ptr + AtmosLayout.Clouds.Glow) = 0.6f;
+        *(float*)(ptr + AtmosLayout.Clouds.Glow) = 0.6f * (float.IsFinite(CloudsGlow) ? Math.Clamp(CloudsGlow, 0f, 1f) : 1f);
         var tw = towers ?? default;
         var twBits = towers == null ? 0u : ((uint)Math.Clamp(MathF.Round(F(tw.Amount, 0f, 1f, 0.5f) * 255f), 0f, 255f) << 8)
             | ((uint)Math.Clamp(MathF.Round(F(tw.HeightM, 2000f, 12750f, 11000f) / 50f), 0f, 255f) << 16)

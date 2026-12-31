@@ -22,6 +22,8 @@ internal sealed unsafe class MadeFramesLink : IDisposable
     internal const uint Alone = 1024u;
     internal const uint Pace = 2048u;
     internal const uint CopyBehind = 4096u;
+    internal const uint Over = 16384u;
+    internal const uint ByRays = 32768u;
 
     private MemoryMappedFile? file;
     private MemoryMappedViewAccessor? view;
@@ -192,7 +194,7 @@ public sealed partial class Plugin
     private void MadeGuardTick(long now)
     {
         if (rtMade) madeHeldBack = false;
-        var set = (rtMade ? 1 : 0) | (MadeKindNow == 1 ? 2 : 0) | (rtMadeLayer ? 4 : 0) | (rtMadeBeside ? 8 : 0) | (rtMadeLite ? 16 : 0) | (rtMadeAlone ? 32 : 0) | (rtMadePace ? 64 : 0) | (rtMadeCopies << 7);
+        var set = (rtMade ? 1 : 0) | (MadeKindNow == 1 ? 2 : 0) | (rtMadeLayer ? 4 : 0) | (rtMadeBeside ? 8 : 0) | (rtMadeLite ? 16 : 0) | (rtMadeAlone ? 32 : 0) | (rtMadePace ? 64 : 0) | (rtMadeCopies << 7) | (rtMadeShown << 10);
         MadeText(out var state);
         try { madeGuard?.Tick(rtMade && LwOn, set != madeGuardSet, (state & 1u) != 0u && Environment.TickCount64 - madeLiveAt < 2000, now); }
         catch (Exception ex)
@@ -205,13 +207,15 @@ public sealed partial class Plugin
 
     private void MadeFrame()
     {
-        var on = rtMade && LwOn && AddonMinorNow >= MadeFramesAddon && (!SweepRunning || rtMadeTried) && !(extras is { } x && Environment.TickCount64 - x.Came < 700);
+        if (rtMadeShown is < 0 or > 2) rtMadeShown = 0;
+        var on = rtMade && LwOn && AddonMinorNow >= MadeFramesAddon && (!SweepRunning || rtMadeTried) && !(extras is { } x && Environment.TickCount64 - x.Came(MadeFiles) < 700);
         MadeOverlay.FrameBegins(on);
         if (!on && !madeLink.There) return;
         madeLink.Publish((on ? MadeFramesLink.On : 0u) | (rtMadeLow ? MadeFramesLink.Low : 0u) | (rtMadeThrough ? MadeFramesLink.Through : 0u)
             | (rtMadeThrough && rtMadeLayer ? MadeFramesLink.Layer : 0u) | (rtMovers ? MadeFramesLink.Movers : 0u) | (rtMadeHeld && !rtMadeTried ? 0u : MadeFramesLink.Free)
             | (rtMadeKept ? MadeFramesLink.Kept : 0u) | (Environment.TickCount64 - madeTryAt < 3000 ? MadeFramesLink.Try : 0u)
             | (rtMadeLite ? MadeFramesLink.Lite : 0u) | (rtMadeAlone && MadeKindNow != 1 ? MadeFramesLink.Alone : 0u)
+            | (rtMadeShown == 2 ? MadeFramesLink.Over : rtMadeShown == 0 ? MadeFramesLink.ByRays : 0u)
             ,
             MadeKindNow == 1 ? 1u : 0u);
     }
@@ -234,13 +238,14 @@ public sealed partial class Plugin
             var old = p.AddonMinorNow < MadeFramesAddon;
             ImGui.BeginDisabled(p.AddonMinorNow < RtMadeAddon);
             if (Ui.Checkbox("Frame Generation##made", ref p.rtMade) && p.rtMade) p.DlssAgain();
-            if (ImGui.IsItemHovered(RtGreyedToo)) Ui.Tip("One more frame is made between each two of the game's, and Lightwarden shows both evenly on a layer over the game's "
-                + "window. It looks smoother, but the game answers no faster, and what you see is about half a frame older. It needs Borderless Windowed; \"/lw fg\" in the chat "
+            if (ImGui.IsItemHovered(RtGreyedToo)) Ui.Tip("One more frame is made between each two of the game's, and both are shown evenly. "
+                + "It looks smoother, but the game answers no faster, and what you see is about half a frame older. It needs Borderless Windowed; \"/lw fg\" in the chat "
                 + "switches it on and off as well.\nCost: "
-                + "NVIDIA's on an RTX 4090 at 3440 x 1440 about 2 to 4 ms of each of the game's own frames, and 0.7 GB of video memory. "
+                + "NVIDIA's on an RTX 4090 at 3440 x 1440 about 2 to 4 ms of each of the game's own frames, and about 0.5 GB of video memory. "
                 + "AMD's isn't measured yet.");
             if (p.madeHeldBack && !p.rtMade) WarnText("It starts off this time: the last game with it on ended badly, before it had run for a minute, or lost the "
                 + "graphics card. Tick it to go on; the other switches are as they were.");
+            if (!old) MadeRoomNote(p);
             if (p.rtMade)
             {
                 if (!old) DrawMadeTrial(p, "##made");
@@ -271,10 +276,18 @@ public sealed partial class Plugin
                     + "flakes and grains, so it moved them along with whatever is behind them. Now it gets the way each one takes. Rain stays as it was: its "
                     + "streaks are too see-through.\nCost: at a guess 0.05 to 0.2 ms while there are any, and 18 MB of video memory.");
                 if (p.rtMovers && p.AddonMinorNow < RtBehindAddon) ImGui.TextDisabled("(needs add-on 218)");
-                ImGui.BeginDisabled(p.MadeKindNow == 1 || p.AddonMinorNow < 40041);
+                ImGui.BeginDisabled(p.AddonMinorNow < 40088);
+                ImGui.SetNextItemWidth(320f);
+                Ui.Combo("How the frames are shown##rtmadeshown", ref p.rtMadeShown, MadeShown, MadeShown.Length);
+                if (ImGui.IsItemHovered(RtGreyedToo)) Ui.Tip("With path tracing the game's own window shows them, which saves about 1 ms of each of the game's frames on an RTX 4090. Without it a layer over the "
+                    + "window does, because the frames come evenly that way and shorter too. If the picture flickers or stutters, try the other way.\nCost: none.");
+                ImGui.EndDisabled();
+                ImGui.BeginDisabled(p.MadeKindNow == 1 || p.AddonMinorNow < 40041 || p.rtMadeShown == 1 && p.AddonMinorNow >= 40088);
                 Ui.Checkbox("The game's next frame waits for them##rtmadealone", ref p.rtMadeAlone);
                 if (ImGui.IsItemHovered(RtGreyedToo)) Ui.Tip("Off, the card turns back and forth between making a frame and drawing the game's next one, and both take longer. On: it makes the frame first "
                     + "and draws on after that. The picture is the same.\nCost: none; on an RTX 4090 it saves about 0.7 ms a frame.");
+                ImGui.EndDisabled();
+                ImGui.BeginDisabled(p.MadeKindNow == 1 || p.AddonMinorNow < 40041);
                 Ui.Checkbox("A lighter mix##rtmadelite", ref p.rtMadeLite);
                 if (ImGui.IsItemHovered(RtGreyedToo)) Ui.Tip("NVIDIA's part has a lighter way of putting the made frame together. Fast things may look a little rougher in "
                     + "the made frames; the game's own stay as they are.\nCost: none; on an RTX 4090 it saves about half a millisecond a frame.");
@@ -293,6 +306,18 @@ public sealed partial class Plugin
             if (p.madeLink.Error.Length > 0) WarnText("The memory shared with the add-on couldn't be made: " + p.madeLink.Error);
             var text = p.MadeText(out _);
             if (p.rtMade && text.Length > 0) ImGui.TextWrapped("Now: " + text);
+        }
+
+        /// <summary>(Package 324) Too little free on the card for frame generation, said before it starts.</summary>
+        internal static void MadeRoomNote(Plugin p)
+        {
+            p.MadeText(out var state);
+            if ((state & 1u) != 0u || !p.atmos.TryReadVram(out var v) || !v.Fresh || v.BudgetMb == 0u) return;
+            var px = ImGui.GetMainViewport().Size;
+            float need = px.X * px.Y * 105f / 1048576f, free = Math.Max(0f, (float)v.BudgetMb - v.UsageMb);
+            if (free >= need) return;
+            NoteText(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Your card's memory is nearly full: this needs about {need / 1024f:0.0} GB, and {free / 1024f:0.0} GB is free. It can stutter badly then. ")
+                + "A smaller render size, path tracing off, or smaller maps at Light & Shadow > Sun shadows make room.");
         }
 
         private static void DrawMadeTrial(Plugin p, string id)

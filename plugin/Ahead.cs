@@ -284,7 +284,8 @@ public sealed partial class Plugin
             }
             catch (Exception ex) { Log.Debug(ex, "Lightwarden: its mark couldn't be kept."); }
         }
-        ahead.Frame(want && aheadMark != null && !aheadHeld, config.FrameAheadPass, config.FrameAheadLit, Interop, Scanner);
+        var pass = config.FrameAheadPass && !PicFiner;
+        ahead.Frame(want && aheadMark != null && !aheadHeld, pass, config.FrameAheadLit, Interop, Scanner);
         if (aheadLeft > 0.0 && ahead.Problem.Length > 0) AheadUnmark();
         var now = Environment.TickCount64;
         if (aheadLeft > 0.0 && ahead.Running && Client.IsLoggedIn && (aheadLeft -= Math.Min(now - aheadTick, 100) * 0.001) <= 0.0) AheadUnmark();

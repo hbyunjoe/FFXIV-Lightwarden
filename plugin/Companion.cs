@@ -318,7 +318,7 @@ public sealed partial class Plugin
             + "shadows\" (Lamp shadows page).\nCost: none with path tracing; without it 0.3 to 1 ms in a crowded place while it moves (a guess).");
         Ui.Heading("Its body##mate");
         changed |= Ui.Checkbox("Its body is seen##mate", ref c.MateBody);
-        if (ImGui.IsItemHovered()) Ui.Tip("Off: its light alone. Its body is drawn with \"Light shafts in the fog\" (Fog tab): with that off, only its light is "
+        if (ImGui.IsItemHovered()) Ui.Tip("Off: its light alone. Its body is drawn with \"Lightwarden's fog: haze, mist and light shafts\" (Fog tab): with that off, only its light is "
             + "there.");
         if (c.MateBody)
         {

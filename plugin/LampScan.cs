@@ -23,6 +23,9 @@ namespace Lightwarden;
 internal sealed unsafe partial class LampBake
 {
     internal const double ScanBudgetMs = 0.6;
+    internal const double ScanBudgetLeastMs = 0.15;
+    internal const int ScanSpread = 40;
+    private double ScanShareMs => ScanMs > 0f ? Math.Clamp(ScanMs / ScanSpread, ScanBudgetLeastMs, ScanBudgetMs) : ScanBudgetMs;
     internal const double ScanBudgetFirstMs = 2.0;
     internal const double ScanBudgetZoneMs = 4.0;
     private double ScanFirstMs => ZoneOn ? ScanBudgetZoneMs : ScanBudgetFirstMs;
@@ -39,7 +42,7 @@ internal sealed unsafe partial class LampBake
     {
         if (LayoutNow() != scanLayout) { ScanDrop(); lastScan = 0; return; }
         var t0 = Stopwatch.GetTimestamp();
-        var until = t0 + (long)((scansDone > 0 ? ScanBudgetMs : ScanFirstMs) * 0.001 * Stopwatch.Frequency);
+        var until = t0 + (long)((scansDone > 0 ? ScanShareMs : ScanFirstMs) * 0.001 * Stopwatch.Frequency);
         var more = false;
         try { while ((more = scan!.MoveNext()) && Stopwatch.GetTimestamp() < until) { } }
         catch (Exception ex) { more = false; Status = "Scan failed: " + ex.Message; Plugin.Log.Error(ex, "Lightwarden: the lamp bake's scan failed."); }
