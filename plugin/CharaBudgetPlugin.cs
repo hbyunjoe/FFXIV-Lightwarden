@@ -113,8 +113,10 @@ public sealed partial class Plugin
                                             && o->DrawObject->Object.GetObjectType() == SceneObjectType.CharacterBase;
         var you = 0;
         if (state == "GPose" && objects.Length > GposeActorIndex && !Drawn(objects[0].Value) && Drawn(objects[GposeActorIndex].Value)) you = GposeActorIndex;
-        for (var i = 0; i < objects.Length; i++)
+        var places = Bodies.Places(objects);
+        foreach (var i in places)
         {
+            if (i >= objects.Length) break;
             var go = objects[i].Value;
             if (go == null) continue;
             var draw = go->DrawObject;
@@ -135,8 +137,9 @@ public sealed partial class Plugin
                 Size = owned ? CharaBudgetSizeOf(go->HitboxRadius) : 0f });
         }
         if (!owned) return;
-        for (var i = 0; i < objects.Length; i++)
+        foreach (var i in places)
         {
+            if (i >= objects.Length) break;
             var go = objects[i].Value;
             if (go == null) continue;
             var k = go->ObjectKind;
@@ -247,6 +250,7 @@ public sealed partial class Plugin
         changed |= Ui.Checkbox("Leave the others out of the water's mirror too##cbud", ref c.CharaBudgetMirror);
         if (ImGui.IsItemHovered()) Ui.Tip("On: anyone without gear reflections (beyond the number, or too small on screen) isn't drawn again in still "
             + "water's mirror either. Saves a millisecond or two by the water in a crowd.");
+        if (Ui.ShowExp || c.PeopleSimpler) changed |= DrawPeopleDetail(p, c);
         ImGui.Separator();
         return changed;
     }

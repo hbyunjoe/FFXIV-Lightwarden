@@ -31,7 +31,7 @@ internal sealed unsafe class MadeFramesLink : IDisposable
     public bool There => ptr != null;
 
     /// <summary>Once a frame while it is on, and after it was on once.</summary>
-    public void Publish(uint flags, uint maker)
+    public void Publish(uint flags, uint maker, uint count = 1u, uint others = 0u)
     {
         if (failed) return;
         if (ptr == null)
@@ -53,6 +53,7 @@ internal sealed unsafe class MadeFramesLink : IDisposable
         Thread.MemoryBarrier();
         *(uint*)ptr = Magic; *(uint*)(ptr + 4) = Version; *(uint*)(ptr + 12) = flags;
         *(ulong*)(ptr + 16) = (ulong)Environment.TickCount64; *(uint*)(ptr + 24) = maker;
+        *(uint*)(ptr + 28) = count; *(uint*)(ptr + 32) = others;
         Thread.MemoryBarrier();
         Volatile.Write(ref *seqPtr, seq + 2);
     }
@@ -208,7 +209,7 @@ public sealed partial class Plugin
         MadeOverlay.FrameBegins(on);
         if (!on && !madeLink.There) return;
         madeLink.Publish((on ? MadeFramesLink.On : 0u) | (rtMadeLow ? MadeFramesLink.Low : 0u) | (rtMadeThrough ? MadeFramesLink.Through : 0u)
-            | (rtMadeThrough && rtMadeLayer ? MadeFramesLink.Layer : 0u) | (rtMovers ? MadeFramesLink.Movers : 0u) | (rtMadeHeld ? 0u : MadeFramesLink.Free)
+            | (rtMadeThrough && rtMadeLayer ? MadeFramesLink.Layer : 0u) | (rtMovers ? MadeFramesLink.Movers : 0u) | (rtMadeHeld && !rtMadeTried ? 0u : MadeFramesLink.Free)
             | (rtMadeKept ? MadeFramesLink.Kept : 0u) | (Environment.TickCount64 - madeTryAt < 3000 ? MadeFramesLink.Try : 0u)
             | (rtMadeLite ? MadeFramesLink.Lite : 0u) | (rtMadeAlone && MadeKindNow != 1 ? MadeFramesLink.Alone : 0u)
             ,

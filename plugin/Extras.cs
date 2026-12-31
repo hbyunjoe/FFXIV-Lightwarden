@@ -77,6 +77,9 @@ internal sealed class Extras : IDisposable
     private int busy;
     public Extras(string root, Func<string> game, Func<HttpClient> http) { this.root = root; this.game = game; this.http = http; }
 
+    /// <summary>(package 300) The sets that are fetched in one go, and which of them is on ("Get them all", GetAll.cs).</summary>
+    public volatile IReadOnlyList<ExtraSet> All = Array.Empty<ExtraSet>();
+    public volatile int AllAt;
     /// <summary>What runs now ("" nothing), how far it is (0 to 1), and how the last one of a set ended ("" well).</summary>
     public volatile string Now = "";
     public volatile float Far;
@@ -153,24 +156,39 @@ internal sealed class Extras : IDisposable
     }
 
     /// <summary>Its files, those that aren't there yet.</summary>
-    public void Get(ExtraSet s)
+    public void Get(ExtraSet s) => Get(new[] { s });
+    /// <summary>(package 300).</summary>
+    public void Get(IReadOnlyList<ExtraSet> sets)
     {
-        if (!Texts.TryGetValue(s.Licence, out var licence) || Interlocked.Exchange(ref busy, 1) != 0) return;
-        Now = s.Key;
+        if (sets.Count == 0 || sets.Any(s => !Texts.ContainsKey(s.Licence)) || Interlocked.Exchange(ref busy, 1) != 0) return;
+        Now = sets[0].Key;
         Far = 0f;
+        AllAt = 0;
+        All = sets;
+        foreach (var s in sets) Ended.TryRemove(s.Key, out _);
         Task.Run(async () =>
         {
-            var why = "";
-            var older = Older(s).Length > 0;
-            try { why = await Fetch(s, licence).ConfigureAwait(false); }
-            catch (OperationCanceledException) { why = stop.IsCancellationRequested ? "stopped" : "GitHub doesn't answer"; }
-            catch (UnauthorizedAccessException e) { why = "Windows won't let it be written (" + e.Message + ")"; }
-            catch (HttpRequestException e) { why = "GitHub couldn't be reached (" + e.Message + ")"; }
-            catch (Exception e) { why = e.Message; }
-            Ended[s.Key] = why;
-            if (why.Length == 0 && older) Renewed[s.Key] = true;
-            if (why.Length == 0) Came = Environment.TickCount64;
-            lock (seen) seen.Clear();
+            for (var i = 0; i < sets.Count && !stop.IsCancellationRequested; i++)
+            {
+                var s = sets[i];
+                Far = 0f;
+                AllAt = i;
+                Now = s.Key;
+                var why = "";
+                try
+                {
+                    var older = Older(s).Length > 0;
+                    why = await Fetch(s, Texts[s.Licence]).ConfigureAwait(false);
+                    if (why.Length == 0 && older) Renewed[s.Key] = true;
+                }
+                catch (OperationCanceledException) { why = stop.IsCancellationRequested ? "stopped" : "GitHub doesn't answer"; }
+                catch (UnauthorizedAccessException e) { why = "Windows won't let it be written (" + e.Message + ")"; }
+                catch (HttpRequestException e) { why = "GitHub couldn't be reached (" + e.Message + ")"; }
+                catch (Exception e) { why = e.Message; }
+                Ended[s.Key] = why;
+                if (why.Length == 0) Came = Environment.TickCount64;
+                lock (seen) seen.Clear();
+            }
             Now = "";
             Volatile.Write(ref busy, 0);
         });

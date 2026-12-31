@@ -21,6 +21,8 @@ internal static unsafe class ReShadeLink
     public static Version? Version { get; private set; }
     /// <summary>It can load an add-on from any folder as it starts (its list for that: 6.7.0 or newer).</summary>
     public static bool CanLoad => get != null && set != null && Version is { } v && v >= new Version(6, 7);
+    /// <summary>(package 299) Older than what Lightwarden is made for.</summary>
+    public static bool TooOld => Version is { Major: > 0 } v && v < new Version(6, 7);
     public static string VersionText => Version == null ? "?" : $"{Version.Major}.{Version.Minor}.{Math.Max(Version.Build, 0)}";
 
     private static delegate* unmanaged<nint, nint, byte*, byte*, byte*, nuint*, byte> get;
@@ -452,6 +454,8 @@ public sealed partial class Plugin
     /// <summary>At the window's top, where it matters.</summary>
     private bool HomeTop(uint addonNow)
     {
+        var old = ReShadeLink.TooOld;
+        if (old) WarnText($"Your ReShade ({ReShadeLink.VersionText}) is too old for Lightwarden: it needs 6.7.0 or newer with full add-on support (reshade.me). Until then things can look wrong or freeze.");
         if (homeFailed || homeStore == null) return false;
         var c = config;
         var s = Volatile.Read(ref homeLook);
@@ -472,7 +476,7 @@ public sealed partial class Plugin
             if (addonNow == 0 && s.Beside) return false;
             if (!ReShadeLink.CanLoad)
             {
-                NoteText($"Lightwarden could get its ReShade files by itself, but that takes ReShade 6.7.0 or newer with full add-on support (reshade.me); yours is {ReShadeLink.VersionText}.");
+                if (!old) NoteText($"Lightwarden could get its ReShade files by itself, but that takes ReShade 6.7.0 or newer with full add-on support (reshade.me); yours is {ReShadeLink.VersionText}.");
                 return false;
             }
             WarnText(addonNow == 0 ? "Lightwarden's ReShade files aren't installed yet." : "Lightwarden's ReShade files are older than this plugin, so nothing new shows.");
@@ -483,7 +487,7 @@ public sealed partial class Plugin
         if (homeLookAt != 0 && s.Running.Length == 0 && ReShadeLink.File.Length == 0) return false;
         if (ReShadeLink.File.Length > 0 && !ReShadeLink.CanLoad)
         {
-            WarnText($"ReShade {ReShadeLink.VersionText} can't load Lightwarden's files from their own folder: that takes 6.7.0 or newer with full add-on support (reshade.me).");
+            if (!old) WarnText($"ReShade {ReShadeLink.VersionText} can't load Lightwarden's files from their own folder: that takes 6.7.0 or newer with full add-on support (reshade.me).");
             return true;
         }
         if (s.List is not { } l) { if (addonNow == 0 && s.ListWhy.Length > 0) WarnText($"Lightwarden's own files: {s.ListWhy}. Install the plugin again."); return false; }

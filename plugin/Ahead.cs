@@ -342,10 +342,10 @@ public sealed partial class Plugin
         if (!config.FrameAhead || !config.FrameAheadPass || !config.FrameAheadLit) return "off";
         var v = stackalloc uint[8];
         if (ahead == null || !ahead.ReadLit(v, out var what)) return "in a moment";
-        if (v[3] == 0u) return "nothing yet";
+        if (v[3] == 0u) return what.Length > 0 ? "not used here: " + what : "nothing yet";
         return $"{v[0]:N0} of that pass's {v[0] + v[1]:N0} draws prepared ahead, in {v[2]:N0} lists; its threads take {v[6] * 0.001:0.0} ms"
-            + (v[4] > 0u ? $"; {v[4]:N0} of {v[3]:N0} pieces not ready in time" : "") + ((v[7] & 2u) != 0u ? "; not used this frame, for something of Lightwarden's had just changed" : "")
-            + (v[1] > 0u && what.Length > 0 ? $". Most of the others: {what}" : "");
+            + (v[4] > 0u ? $"; {v[4]:N0} of {v[3]:N0} pieces not ready in time" : "") + ((v[7] & 2u) != 0u ? "; not used this frame, for this had just changed: " + what : "")
+            + ((v[7] & 2u) == 0u && v[1] > 0u && what.Length > 0 ? $". Most of the others: {what}" : "");
     }
     private static readonly string[] AheadWays = ["recorded, one by one", "recorded, one by one, told they are free", "as recorded copies", "as recorded copies, told they are free", "as copies at once", "one by one at once"];
 

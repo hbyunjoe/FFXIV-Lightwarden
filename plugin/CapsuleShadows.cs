@@ -129,7 +129,8 @@ internal sealed unsafe class CapsuleShadows : IDisposable
     {
         public readonly CharacterBase* Chara;
         public readonly float Distance;
-        public Candidate(CharacterBase* c, float d) { Chara = c; Distance = d; }
+        public readonly bool Simple;
+        public Candidate(CharacterBase* c, float d, bool simple = false) { Chara = c; Distance = d; Simple = simple; }
     }
     private readonly List<Candidate> candidates = new();
     private readonly float[] charData = new float[MaxCharacters * 8];
@@ -149,7 +150,10 @@ internal sealed unsafe class CapsuleShadows : IDisposable
     }
 
     /// <summary>Right before the world-scene render (main thread; or from the frame update when that isn't running).</summary>
-    public void Publish(bool on, bool fromScene, float sizeScale, bool keepOverlay)
+    public enum For { All, Water, FarWater, Nobody }
+    private const float WaterNear = 20f, WaterFar = 47f;
+
+    public void Publish(bool on, bool fromScene, float sizeScale, bool keepOverlay, For who = For.All)
     {
         Frames++;
         var st = statsNext;
@@ -184,8 +188,18 @@ internal sealed unsafe class CapsuleShadows : IDisposable
                 st.HavePlayer = float.IsFinite(player.X) && float.IsFinite(player.Y) && float.IsFinite(player.Z);
             }
             playerAt = player;
-            for (var i = 0; i < objects.Length; i++)
+            if (who == For.Nobody)
             {
+                Write(0, 0, st.HavePlayer, playerAt, true);
+                Characters = Capsules = Unusable = 0;
+                statsNext = Last;
+                Last = st;
+                lock (overlayLock) overlay.Clear();
+                return;
+            }
+            foreach (var i in Bodies.Places(objects))
+            {
+                if (i >= objects.Length) break;
                 var go = objects[i].Value;
                 if (go == null) continue;
                 st.Objects++;
@@ -203,7 +217,16 @@ internal sealed unsafe class CapsuleShadows : IDisposable
                 if (st.HavePlayer) d = MathF.Min(d, Vector3.Distance(at, player));
                 if (!st.HaveCamera && !st.HavePlayer) d = 0f;
                 if (!(d < MaxDistance)) { st.TooFar++; continue; }
-                candidates.Add(new Candidate(chara, d));
+                var simple = false;
+                if (who != For.All && st.HavePlayer)
+                {
+                    var away = Vector3.Distance(at, player);
+                    if (!(away < WaterFar)) { st.TooFar++; continue; }
+                    simple = away > WaterNear;
+                    if (!simple && who == For.FarWater) continue;
+                    if (simple && chara->GetModelType() != CharacterBase.ModelType.Human) continue;
+                }
+                candidates.Add(new Candidate(chara, d, simple));
             }
         }
         st.Candidates = candidates.Count;
@@ -215,6 +238,12 @@ internal sealed unsafe class CapsuleShadows : IDisposable
             foreach (var c in candidates)
             {
                 if (nChars >= MaxCharacters || nCaps + Shapes.Length > MaxCapsules) { st.NoRoom++; continue; }
+                if (c.Simple)
+                {
+                    Upright(c.Chara, sizeScale, nChars, nCaps);
+                    nChars++; nCaps++;
+                    continue;
+                }
                 var fail = Build(c.Chara, sizeScale, nCaps, out var centre, out var radius, out var missing);
                 switch (fail)
                 {
@@ -261,6 +290,21 @@ internal sealed unsafe class CapsuleShadows : IDisposable
     {
         into.Clear();
         lock (overlayLock) into.AddRange(overlay);
+    }
+
+    private void Upright(CharacterBase* chara, float sizeScale, int nChar, int nCap)
+    {
+        var obj = &chara->DrawObject.Object;
+        Vector3 at = obj->Position;
+        var s = (float)obj->Scale.Y * *(float*)((nint)chara + 0x2A0) * *(float*)((nint)chara + 0x2A4);
+        if (!float.IsFinite(s) || s < 0.3f || s > 3f) s = 1f;
+        var r = 0.13f * s * sizeScale;
+        var q = nCap * 8;
+        capData[q] = at.X; capData[q + 1] = at.Y + 0.15f * s; capData[q + 2] = at.Z; capData[q + 3] = r;
+        capData[q + 4] = at.X; capData[q + 5] = at.Y + 1.4f * s; capData[q + 6] = at.Z; capData[q + 7] = 0f;
+        var o = nChar * 8;
+        charData[o] = at.X; charData[o + 1] = at.Y + 0.8f * s; charData[o + 2] = at.Z; charData[o + 3] = 0.65f * s + r;
+        charData[o + 4] = nCap; charData[o + 5] = 1f; charData[o + 6] = 0f; charData[o + 7] = 0f;
     }
 
     private Fail Build(CharacterBase* chara, float sizeScale, int first, out Vector3 centre, out float radius, out string missing)
@@ -502,7 +546,7 @@ internal sealed unsafe class CapsuleShadows : IDisposable
 
     private Vector3 playerAt;
 
-    private void Write(int nChars, int nCaps, bool havePlayer = false, Vector3 player = default)
+    private void Write(int nChars, int nCaps, bool havePlayer = false, Vector3 player = default, bool leftOut = false)
     {
         sequence += 1;
         Volatile.Write(ref *(uint*)(basePtr + 8), sequence);
@@ -512,7 +556,7 @@ internal sealed unsafe class CapsuleShadows : IDisposable
         *(uint*)(basePtr + 12) = (uint)nChars;
         *(uint*)(basePtr + 16) = (uint)nCaps;
         *(uint*)(basePtr + 20) = ++frame;
-        *(uint*)(basePtr + 24) = havePlayer ? 1u : 0u;
+        *(uint*)(basePtr + 24) = (havePlayer ? 1u : 0u) | (leftOut ? 2u : 0u);
         *(float*)(basePtr + 28) = havePlayer ? player.X : 0f;
         *(float*)(basePtr + 32) = havePlayer ? player.Y : 0f;
         *(float*)(basePtr + 36) = havePlayer ? player.Z : 0f;
@@ -544,8 +588,10 @@ internal sealed unsafe class CapsuleShadows : IDisposable
             {
                 Vector3 camera = sceneCameras->CurrentCamera->Object.Position;
                 var objects = mgr->Objects.IndexSorted;
-                for (var i = 0; i < objects.Length && float.IsFinite(camera.X + camera.Y + camera.Z); i++)
+                var finite = float.IsFinite(camera.X + camera.Y + camera.Z);
+                foreach (var i in Bodies.Places(objects))
                 {
+                    if (!finite || i >= objects.Length) break;
                     var go = objects[i].Value;
                     if (go == null) continue;
                     var draw = go->DrawObject;

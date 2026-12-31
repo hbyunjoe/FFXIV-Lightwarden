@@ -154,7 +154,8 @@ internal sealed unsafe partial class FootIk : IDisposable
         public readonly Vector3[] FootW = new Vector3[2];
         public readonly float[] FootSpeed = { float.NaN, float.NaN };
         public long FootWFrame = -10;
-        public GroundCache.Region Region;
+        public GroundCache.Region Region, PlannedWay;
+        public long PlannedAt;
         public bool WantsQueries;
         public bool Wrote;
         public nint WrotePose;
@@ -639,16 +640,27 @@ internal sealed unsafe partial class FootIk : IDisposable
         for (var i = 0; i < count; i++) cache.Answer(batch.Keys[i], abuf[i * 2], abuf[i * 2 + 1], (int)frame);
     }
 
+    private void PlanWay(Chara c, int budget)
+    {
+        ref readonly var r = ref c.Region;
+        ref readonly var w = ref c.PlannedWay;
+        var since = unchecked((int)(frame - c.PlannedAt));
+        var stands = Vector2.DistanceSquared(r.C, w.C) < 1e-4f && Vector2.Dot(r.F, w.F) > 0.9995f && MathF.Abs(r.Back - w.Back) < 0.01f && MathF.Abs(r.Ahead - w.Ahead) < 0.01f
+                     && MathF.Abs(r.Half - w.Half) < 0.01f && MathF.Abs(r.G0 - w.G0) < 0.01f && MathF.Abs(r.Slope - w.Slope) < 0.01f;
+        if (c.PlannedAt != 0 && since > 0 && since < (stands ? 6 + (c.Index & 3) : 2)) return;
+        var added = cache.Plan(r, (int)frame, queries, budget, FeetBridge.MaxQueries);
+        c.PlannedAt = added >= budget || queries.Count >= FeetBridge.MaxQueries ? 0 : frame;
+        c.PlannedWay = r;
+    }
+
     private void SendQueries()
     {
         queries.Clear();
         cache.BeginPlan();
-        if (player != null && chars.TryGetValue((nint)player, out var me) && me.WantsQueries)
-            cache.Plan(me.Region, (int)frame, queries, 700, FeetBridge.MaxQueries);
+        if (player != null && chars.TryGetValue((nint)player, out var me) && me.WantsQueries) PlanWay(me, 700);
         if (others)
             for (var i = 0; i < pick.Count && i < MaxOthers && queries.Count < FeetBridge.MaxQueries; i++)
-                if (chars.TryGetValue(pick[i].Key, out var c) && c.WantsQueries)
-                    cache.Plan(c.Region, (int)frame, queries, 160, FeetBridge.MaxQueries);
+                if (chars.TryGetValue(pick[i].Key, out var c) && c.WantsQueries) PlanWay(c, 160);
         if (player != null) cache.Evict(new Vector2(player->Position.X, player->Position.Z), (int)frame);
         QueriesLastFrame = queries.Count;
         if (queries.Count == 0) { bridge.Write(true, 0, default); return; }
