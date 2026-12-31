@@ -56,6 +56,7 @@ internal sealed unsafe class RtLightBlock : IDisposable
     public const uint SkyWay = 1u << 6, FogSeen = 1u << 7;
     public const uint Floors = 1u << 0, NoGround = 1u << 1;
     public const uint Singly = 1u << 2;
+    public const uint SunAll = 1u << 3;
     public const uint CanBlur = 1u, CanSight = 2u, CanGi = 4u, CanPaths = 8u;
 
     /// <summary>The numbers beside the switches, as the add-on reads them.</summary>
@@ -302,6 +303,7 @@ public sealed partial class Plugin
     internal const int RtLeanAddon = 30902;
     internal bool rtPlaces = true, rtFarHalf = false, rtNoSearch = false, rtNoContact = false;
     internal bool rtPeopleGo = true;
+    internal bool rtSunFirst = true;
     internal const int RtPlacesAddon = 30903;
     internal bool rtSorted = false;
     internal const int RtSortedAddon = 30904;
@@ -453,7 +455,8 @@ public sealed partial class Plugin
             RrCalm = float.IsFinite(rtRrCalm) ? Math.Clamp(rtRrCalm, 0f, 1f) : 0f,
             Flags4 = (rtFloors && config.Fog && config.FogPools ? RtLightBlock.Floors : 0u)
                 | (rtGround ? 0u : RtLightBlock.NoGround)
-                | (rtPeopleGo ? 0u : RtLightBlock.Singly),
+                | (rtPeopleGo ? 0u : RtLightBlock.Singly)
+                | (rtSunFirst ? 0u : RtLightBlock.SunAll),
             Flags2 = !world ? 0u : (rtShared ? RtLightBlock.Shared : 0u) | (rtDirect ? RtLightBlock.Direct : 0u) | (rtRest ? RtLightBlock.Rest : 0u)
                 | (rtOwnBase ? RtLightBlock.OwnBase : 0u) | (rtRough ? RtLightBlock.Rough : 0u) | (rtJoin ? RtLightBlock.Join : 0u)
                 | (rtWaterWaves ? RtLightBlock.Waves : 0u) | (rtMirrorPaths ? RtLightBlock.MirrorPaths : 0u)

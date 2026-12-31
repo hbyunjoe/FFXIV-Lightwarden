@@ -56,6 +56,7 @@ public sealed partial class Plugin
         "rtRrCalm",
         "rtMadeLayer",
         "rtMadeBeside", "rtPeopleGo",
+        "rtSunFirst",
         "rtMadeLite", "rtMadeAlone",
         "rtMadePace",
         "rtMadeCopies",

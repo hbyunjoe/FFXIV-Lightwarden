@@ -10,7 +10,7 @@ internal sealed unsafe class OneWater : IDisposable
     private const string MappingName = @"Local\Lightwarden.Water.v1";
     private const int Size = 4096, OutAt = 128;
     private const uint Magic = 0x4157574Cu;
-    internal const uint On = 1u, Moves = 2u, Ripples = 4u, OwnWind = 8u, Tells = 16u, Round = 32u, Bends = 64u;
+    internal const uint On = 1u, Moves = 2u, Ripples = 4u, OwnWind = 8u, Tells = 16u, Round = 32u, Bends = 64u, Straight = 128u;
     internal const uint Knows = 1u, Drawn = 4u, Failed = 8u, Made = 16u, Surface = 32u, Light = 64u, Ice = 128u, NoSea = 256u, Rays = 512u, Flows = 1024u, Bent = 2048u;
 
     private MemoryMappedFile? file;
@@ -71,6 +71,7 @@ public sealed partial class Plugin
 {
     internal const uint OneWaterAddon = 30946;
     internal const uint WaterRoundAddon = 40017;
+    internal const uint WaterStraightAddon = 40079;
     internal readonly OneWater oneWater = new();
     private bool oneWaterBroken;
     /// <summary>The new water is asked for, and there is an add-on that has it.</summary>
@@ -87,7 +88,7 @@ public sealed partial class Plugin
             var c = config;
             if (c.Waves200 && OneWaterOn) WavesOf200(c);
             var flags = !OneWaterOn ? 0u : OneWater.On | (c.WaterOneMoves ? OneWater.Moves : 0u) | (c.WaterOneRipples ? OneWater.Ripples : 0u) | (c.FogOwnWind ? OneWater.OwnWind : 0u)
-                | OneWater.Tells | (c.WaterOneRound ? OneWater.Round : 0u) | (c.WaterOneBend ? OneWater.Bends : 0u);
+                | OneWater.Tells | (c.WaterOneRound ? OneWater.Round : 0u) | (c.WaterOneBend ? OneWater.Bends : 0u) | (c.WaterOneRefract ? 0u : OneWater.Straight);
             Span<float> v = stackalloc float[24];
             v[0] = waterWaves.Level; v[1] = Lim(c.WaterWavesHeight, 0f, 3f); v[2] = Lim(c.WaterWavesChop, 0f, 1f); v[3] = Lim(c.FogWindDir, -720f, 720f);
             v[4] = Lim(c.WaterOneFoam, 0f, 3f); v[5] = Lim(c.WaterOneFoamAmount, 0f, 1f); v[6] = Lim(c.WaterOneShore, 0f, 3f); v[7] = Lim(c.WaterOneCrest, 0f, 3f);
@@ -166,9 +167,17 @@ public sealed partial class Plugin
         Slider("Light on the floor##one", ref c.WaterOneLight, 0f, 3f, "The moving pattern of sunlight on the floor under water. It comes from the waves you see. 0: none.");
         Slider("The sun's glitter##one", ref c.WaterOneGlitter, 0f, 4f, "How bright the sun's and the moon's path on the water is.");
         Slider("Light through crests##one", ref c.WaterOneCrest, 0f, 3f, "Toward a low sun, high waves glow with the water's colour. 0: off.");
+        if (AddonMinorNow >= WaterStraightAddon)
+        {
+            changed |= Ui.Checkbox("Refraction##one", ref c.WaterOneRefract);
+            if (ImGui.IsItemHovered()) Ui.Tip("Water bends what you see through it: the floor looks shallower than it is, and wavers with the waves. Off: you look straight down, as through clear "
+                + "glass.\nCost: Almost free.");
+        }
         if (AddonMinorNow >= WaterRoundAddon)
         {
+            ImGui.BeginDisabled(!c.WaterOneRefract && AddonMinorNow >= WaterStraightAddon);
             changed |= Ui.Checkbox("Rays for what lies under it##one", ref c.WaterOneBend);
+            ImGui.EndDisabled();
             if (ImGui.IsItemHovered()) Ui.Tip("With path tracing on: at the picture's edge and behind rocks, where the screen doesn't show what lies under the water, a ray finds it. Off: what the screen has "
                 + "is stretched over those places.\nCost: Almost free, a ray only where one is needed.");
         }
@@ -183,6 +192,7 @@ public sealed partial class Plugin
             c.WaterOneMoves = d.WaterOneMoves; c.WaterOneRipples = d.WaterOneRipples; c.WaterOneFoam = d.WaterOneFoam; c.WaterOneFoamAmount = d.WaterOneFoamAmount;
             c.WaterOneShore = d.WaterOneShore; c.WaterOneCrest = d.WaterOneCrest; c.WaterOneClear = d.WaterOneClear; c.WaterOneRich = d.WaterOneRich;
             c.WaterOneLight = d.WaterOneLight; c.WaterOneGlitter = d.WaterOneGlitter; c.WaterOneFlow = d.WaterOneFlow; c.WaterOneRiverFoam = d.WaterOneRiverFoam;
+            c.WaterOneRefract = d.WaterOneRefract;
             c.WaterOneRound = d.WaterOneRound; c.WaterOneBend = d.WaterOneBend; c.WaterOnePeople = d.WaterOnePeople; c.WaterOneWaves = d.WaterOneWaves; c.WaterOneLasts = d.WaterOneLasts;
             changed = true;
         }

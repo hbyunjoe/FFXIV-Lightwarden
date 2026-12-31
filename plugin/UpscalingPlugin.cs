@@ -169,6 +169,7 @@ public sealed partial class Plugin
     private static bool DrawUpscaling(Plugin p, Configuration c)
     {
         var changed = false;
+        BridgeWindow.DrawGetAll(p, false);
         Help("The game draws a smaller picture and the upscaler makes the full one from it. Pick the upscaler here, and the same one "
             + "in the game (System Configuration > Graphics Settings > Graphics Upscaling).");
         var up = c.FsrOn ? 2 : c.DlssControls ? 1 : 0;

@@ -278,5 +278,8 @@ internal static class UiFine
         "People's joints in one place##jointsplace",
         "Run the game's small compute passes side by side##beside",
         "Frames begin evenly (test)##even",
+        "Make only the copies that something reads##copies",
+        "The game's helpers start sooner##helpers",
+        "The game's draw list sorted faster##drawlist",
     };
 }

@@ -247,8 +247,12 @@ public sealed partial class Plugin
         PartTimes.At("JointsFrame, CardLimitFrame");
         JointsFrame();
         CardLimitFrame();
+        GameCopiesFrame();
         PartTimes.At("HelpersFrame");
         HelpersFrame();
+        DrawListFrame();
+        PartTimes.At("PeopleDetailFrame");
+        PeopleDetailFrame();
         PartTimes.At("rt.Publish");
         try
         {

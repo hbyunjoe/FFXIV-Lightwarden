@@ -257,6 +257,7 @@ internal sealed unsafe class SceneLights
                     if (gone != null) foreach (var k in gone) { shapeLeft.Remove(k); switched.TryRemove(k, out _); }
                 }
                 byLight.Clear(); all.Clear(); forgotten.Clear();
+                busy.Clear(); untilAll = 0;
                 foreach (var k in heldGame.Keys) if (!shapeLeft.ContainsKey(k)) heldGame.TryRemove(k, out _);
                 foreach (var k in movedNow.Keys) if (!shapeLeft.ContainsKey(k)) movedNow.TryRemove(k, out _);
                 fixtures.Clear();
@@ -268,17 +269,25 @@ internal sealed unsafe class SceneLights
                 AutoLayoutKnown = false;
                 layoutLights.Clear();
                 zone = inWorld ? territory : uint.MaxValue;
-                lastScan = 0;
+                lastScan = 0; zoneSince = 0;
                 if (!inWorld) return;
             }
             if (!RaysWant)
             if (!listShown && !zoneHasSettings && !AllOffTest && !SpecOffTest && !AutoOn && !AnyWritten()) return;
             var now = Environment.TickCount64;
-            if (lastScan != 0 && now - lastScan < (listShown || AllOffTest || SpecOffTest ? 500 : AutoOn ? 1000 : 2000)) return;
-            lastScan = now;
+            var stands = zoneSince != 0 && now - zoneSince > 30000 && Vector3.DistanceSquared(camera, walkedCam) < 1f && Vector3.DistanceSquared(player, walkedAt) < 1f;
+            if (lastScan != 0 && now - lastScan < (listShown || AllOffTest || SpecOffTest ? 500 : stands ? 3000 : AutoOn ? 1000 : 2000)) return;
+            lastScan = now; walkedCam = camera; walkedAt = player;
+            if (zoneSince == 0) zoneSince = now;
             Scan(camera, player);
+            busy.Clear(); untilAll = 0;
         }
     }
+
+    private Vector3 walkedCam, walkedAt;
+    private long zoneSince;
+    /// <summary>What is saved for the lights has changed.</summary>
+    public void ScanSoon() { lock (sync) lastScan = 0; }
 
     private bool AnyWritten()
     {
@@ -589,6 +598,11 @@ internal sealed unsafe class SceneLights
         return Vector3.DistanceSquared(pos, e.Position) <= 1e-4f;
     }
 
+    private readonly List<Entry> busy = new();
+    private int untilAll;
+    private (bool, bool, bool, LightFlags, float, bool, bool, bool) askedLast;
+    private const int AllEach = 8;
+
     /// <summary>Every frame: the strengths, or the game's values back.</summary>
     public void Apply(bool enabled, bool beforeScene)
     {
@@ -606,9 +620,13 @@ internal sealed unsafe class SceneLights
             lastApply = now;
             var step = dt / FadeSeconds;
             var dimStep = dt / DimSeconds;
-            for (var i = all.Count - 1; i >= 0; i--)
+            var asked = (enabled, allOff, specOff, autoBits, clearance, measure, TrulyOff, FixtureClearSmall);
+            var whole = !beforeScene && (--untilAll <= 0 || asked != askedLast);
+            if (whole) { untilAll = AllEach; askedLast = asked; busy.Clear(); }
+            var list = whole ? all : busy;
+            for (var i = list.Count - 1; i >= 0; i--)
             {
-                var e = all[i];
+                var e = list[i];
                 if (!enabled || e.Moving) e.Dim = 1f;
                 else if (e.Dim != e.DimTarget) e.Dim = e.Dim < e.DimTarget ? MathF.Min(e.DimTarget, e.Dim + dimStep) : MathF.Max(e.DimTarget, e.Dim - dimStep);
                 var s = !enabled || e.Moving ? 1f : allOff ? 0f : e.Strength * e.Dim;
@@ -662,9 +680,11 @@ internal sealed unsafe class SceneLights
                 var tintOn = enabled && !e.Moving && e.HasTint;
                 var rangeOn = enabled && !e.Moving && e.RangeScale < 1f;
                 var moveOn = enabled && !e.Moving && !e.MoveRefused && e.Move != Vector3.Zero;
-                if (s == 1f && float.IsNaN(e.Written) && shadow == 0 && !e.ShadowApplied && !spec && !e.SpecApplied && !e.DarkApplied
+                var rests = s == 1f && float.IsNaN(e.Written) && shadow == 0 && !e.ShadowApplied && !spec && !e.SpecApplied && !e.DarkApplied
                     && !asPoint && !e.ShapeWritten && !tintOn && !e.ColorWritten && !rangeOn && float.IsNaN(e.WrittenRange)
-                    && !moveOn && !e.MoveWritten && e.MoveBack == 0) continue;
+                    && !moveOn && !e.MoveWritten && e.MoveBack == 0;
+                if (whole && (!rests || e.Auto || e.Fade > 0f || e.Dim != e.DimTarget)) busy.Add(e);
+                if (rests) continue;
                 if (e.Missed > 0) continue;
                 if (e.MoveWritten && *(nint*)e.Light == e.VTable) SeePutBack(e, ((SceneObject*)e.Light)->Position);
                 if (!Valid(e))
@@ -672,7 +692,8 @@ internal sealed unsafe class SceneLights
                     ShapeBackIfSame(e);
                     heldGame.TryRemove(e.Light, out _);
                     byLight.Remove(e.Light);
-                    all.RemoveAt(i);
+                    if (whole) { all.RemoveAt(i); busy.RemoveAt(busy.Count - 1); }
+                    else { all.Remove(e); busy.RemoveAt(i); }
                     continue;
                 }
                 var r = (RenderLight*)e.Render;
@@ -826,7 +847,7 @@ internal sealed unsafe class SceneLights
         lock (sync)
         {
             var n = 0;
-            foreach (var e in all)
+            foreach (var e in busy)
             {
                 if (n >= dst.Length) break;
                 if (e.Missed > 0 || e.ShadowTest || e.UserShadows || e.Moving) continue;
@@ -924,7 +945,7 @@ internal sealed unsafe class SceneLights
                 e.Written = float.NaN;
             }
             heldGame.Clear(); movedNow.Clear();
-            byLight.Clear(); all.Clear(); forgotten.Clear(); shapeLeft.Clear(); switched.Clear();
+            byLight.Clear(); all.Clear(); busy.Clear(); untilAll = 0; forgotten.Clear(); shapeLeft.Clear(); switched.Clear();
             NearList = Array.Empty<Entry>();
             FoundList = Array.Empty<Entry>();
         }

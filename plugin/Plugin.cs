@@ -674,6 +674,7 @@ public sealed class Configuration : IPluginConfiguration
     public float WaterOneFoam = 0.81f, WaterOneFoamAmount = 0.35f, WaterOneShore = 1f, WaterOneCrest = 0.62f, WaterOneClear = 0.69f, WaterOneRich = 0.33f;
     public float WaterOneLight = 1f, WaterOneGlitter = 1.25f, WaterOneFlow = 1f, WaterOneRiverFoam = 0.69f;
     public bool WaterOneRound = true, WaterOneBend = true;
+    public bool WaterOneRefract = true;
     public float WaterOnePeople = 1f, WaterOneWaves = 1f, WaterOneLasts = 1f;
     public bool WeatherOneRamp = true;
     public int CharaBudget = 0;
@@ -703,6 +704,7 @@ public sealed class Configuration : IPluginConfiguration
     public bool HomeOn;
     public bool HomeAuto = true;
     public string HomeSkip = "";
+    public bool MakersNotNow;
     public bool HomeOldLeft;
     public string HomeSaid = "";
     public long HomeSetAt;
@@ -959,9 +961,13 @@ public sealed class Configuration : IPluginConfiguration
     public bool FrameAheadPass = true;
     public bool FrameAheadLit = true;
     public bool PassesBeside = true;
+    public bool CopiesRead = true;
     public bool JointsKeepMemory = true;
     public bool JointsTogether = true;
     public bool HelpersFaster = true;
+    public bool DrawListFaster = true;
+    public bool PeopleSimpler = false;
+    public float PeopleSimplerFrom = 8f;
     public bool IdleResourcesOff = true;
     public bool FramesEven = false;
     public float ShadowCascadeReach = 1f;
@@ -1624,8 +1630,8 @@ public sealed partial class Plugin : IDalamudPlugin
         : minor >= 200 ? $"1.{minor - 100}" : minor >= 100 ? $"{minor / 100}.{minor % 100}" : $"0.{minor}";
     internal const uint FullVersionFrom = 10000, CountedFrom = 40000;
     internal static volatile string addonRelease = "";
-    private const string AddonRelease = "2.2.2";
-    internal const uint MadeForAddon = 40054;
+    private const string AddonRelease = "2.2.3";
+    internal const uint MadeForAddon = 40082;
     internal const uint GiFilter2Addon = 30801;
     internal const uint GiFastClampAddon = 30803;
     internal const uint FogClothAddon = PublicBuild ? 30808u : 30830u;
@@ -1852,7 +1858,10 @@ public sealed partial class Plugin : IDalamudPlugin
         try
         {
             var inWorld = state != "Not logged in" && state != "Loading";
-            capsules.Publish((CapsulesOn || RipplesOn || WaterRoundOn) && inWorld, fromScene, Math.Clamp(config.CapsuleSize, 0.5f, 2f), config.CapsuleShow);
+            var st = bridge?.RippleStatus ?? 0u;
+            var who = CapsulesOn || config.CapsuleShow || (st & (1u << 14)) == 0 ? CapsuleShadows.For.All
+                : (st & (1u << 15)) == 0 ? CapsuleShadows.For.Nobody : (st & (1u << 24)) == 0 ? CapsuleShadows.For.FarWater : CapsuleShadows.For.Water;
+            capsules.Publish((CapsulesOn || RipplesOn || WaterRoundOn) && inWorld, fromScene, Math.Clamp(config.CapsuleSize, 0.5f, 2f), config.CapsuleShow, who);
             capsules.PublishOwners(inWorld && LwOn && config.Fog && config.FogEffects && (config.SceneryFxLit || config.FogSmokeLit));
         }
         catch (Exception ex) { capsulesBroken = true; Log.Error(ex, "Lightwarden: capsule shadows failed; turned off."); }
@@ -2552,6 +2561,7 @@ public sealed partial class Plugin : IDalamudPlugin
 
     private void Update(IFramework framework)
     {
+        Bodies.Frame();
         try { UpdateFrame(framework); }
         finally
         {
@@ -4944,6 +4954,7 @@ public sealed partial class Plugin : IDalamudPlugin
             var settingsZone = SettingsZoneNow();
             if (lightZone != lightZoneCached || settingsZone != lightSettingsZoneCached || lightSettingsDirty)
             {
+                if (lightSettingsDirty && !sceneLightsShown) sceneLights.ScanSoon();
                 lightSettingsDirty = false;
                 lightZoneCached = lightZone;
                 lightSettingsZoneCached = settingsZone;
@@ -5389,6 +5400,7 @@ public sealed partial class Plugin : IDalamudPlugin
         UnloadStep("the lamp bake's reading and writing", () => lampBake.Stop());
         UnloadStep("the fog's settings", () => atmos.Dispose());
         UnloadStep("the frame update", () => { Framework.Update -= Update; });
+        UnloadStep("the game's copies", GameCopiesEnd);
         UnloadStep("what holds the frames back", CardLimitEnd);
         UnloadStep("the call at the end of Dalamud's picture", () =>
         {
@@ -5414,6 +5426,8 @@ public sealed partial class Plugin : IDalamudPlugin
         UnloadStep("the next frame prepared ahead", AheadEnd);
         UnloadStep("people's joints' memory", JointsEnd);
         UnloadStep("the game's helpers", HelpersEnd);
+        UnloadStep("the game's draw list", DrawListEnd);
+        UnloadStep("people's simpler models", PeopleDetailEnd);
         UnloadStep("the sun's far shadow maps' turns", SunTurnsEnd);
         UnloadStep("the sun's shadow maps' hook", SunLeftEnd);
         UnloadStep("the path tracing tab's shared memory", () => rt.Dispose());
@@ -5992,8 +6006,13 @@ public sealed partial class Plugin : IDalamudPlugin
         return changed;
     }
 
+    private static bool GiLampsRest(Plugin p, Configuration c)
+        => c.Enabled && c.GiLamps && c.GiLampsNight && !c.GiLampsView && !c.GiLampsBounce && p.nightDimHere && p.sunAngle.NightAmount <= 0f;
+    private const string LampsByDay = "Off by day here, like the lamps' light.";
+
     private static string GiLampsStatusText(Plugin p, Configuration c)
     {
+        if (GiLampsRest(p, c)) return "Off by day here until dusk (\"Outdoors, only at night\"). It costs nothing until then.";
         var t = GiLampsStatusCore(p, c);
         if (c.Enabled && c.GiLamps && c.GiLampsNight && p.nightDimHere && p.sunAngle.NightAmount < 0.02f)
             t = "Off by day here until dusk (\"Outdoors, only at night\"). " + t;
@@ -6029,6 +6048,7 @@ public sealed partial class Plugin : IDalamudPlugin
     private static string GiSpecStatusText(Plugin p, Configuration c)
     {
         if (!c.Enabled || !c.GiLamps || !c.GiLampsHighlights) return "Off.";
+        if (GiLampsRest(p, c)) return LampsByDay;
         if (!p.atmos.TryReadGiLamps(out var a) || (a.Status & 32u) == 0) return "The add-on hasn't answered yet.";
         if ((a.HStatus & 32u) == 0) return "The add-on doesn't know them (it's older than 1.16).";
         if ((a.HStatus & 4u) != 0) return "The add-on couldn't compile their shader (see ReShade.log).";
@@ -6209,6 +6229,7 @@ public sealed partial class Plugin : IDalamudPlugin
     private static string CharaMapsStatusText(Plugin p, Configuration c)
     {
         if (!c.Enabled || !c.GiLamps || !c.GiLampsChara || !c.GiLampsCharaMaps) return "Off.";
+        if (GiLampsRest(p, c)) return LampsByDay;
         if (p.AddonMinorNow < LampMapAddonMinor) return $"Needs the ReShade add-on 1.48 (this one is 1.{p.AddonMinorNow % 100:00}): the shadows are as before.";
         if (!p.atmos.TryReadGiLamps(out var a) || (a.Status & 32u) == 0) return "The add-on hasn't answered yet.";
         if ((a.LmStatus & 1u) == 0) return "Waiting for the add-on to take it up.";
@@ -6265,6 +6286,7 @@ public sealed partial class Plugin : IDalamudPlugin
     private static string GiSemiStatusText(Plugin p, Configuration c)
     {
         if (!c.Enabled || !c.GiLamps || !c.GiLampsSemi) return "Off.";
+        if (GiLampsRest(p, c)) return LampsByDay;
         if (!p.atmos.TryReadGiLamps(out var a) || (a.Status & 32u) == 0) return "The add-on hasn't answered yet.";
         if ((a.SStatus & 32u) == 0) return "Needs the ReShade add-on 1.18.";
         var pixels = (a.SStatus & 128u) != 0 ? $" ({a.SPixels:N0} pixels of them on screen)" : "";
@@ -6314,6 +6336,7 @@ public sealed partial class Plugin : IDalamudPlugin
     private static string GiCharaStatusText(Plugin p, Configuration c)
     {
         if (!c.Enabled || !c.GiLamps || !c.GiLampsChara) return "Off.";
+        if (GiLampsRest(p, c)) return LampsByDay;
         if (p.AddonMinorNow < LampBake.BounceAddonMinor) return "Needs the ReShade add-on 1.14.";
         if (!p.atmos.TryReadGiLamps(out var a) || (a.Status & 32u) == 0) return "The add-on hasn't answered yet.";
         if ((a.CStatus & 8u) != 0) return "The add-on couldn't compile its shader (see ReShade.log).";
@@ -6374,7 +6397,7 @@ public sealed partial class Plugin : IDalamudPlugin
         changed |= DrawGlowLampList(p, c);
         changed |= Ui.Checkbox("Outdoors, only at night##gilamps", ref c.GiLampsNight);
         if (ImGui.IsItemHovered()) Ui.Tip("In towns, the open world and housing wards the lamps' light follows the night (the game lights "
-            + "most outdoor lamps only at night). Inns, houses' insides and dungeons: always.");
+            + "most outdoor lamps only at night) and costs nothing by day. Inns, houses' insides and dungeons: always.");
         changed |= Ui.Checkbox("The glow light above leaves the scenery to it##gilamps", ref c.GiLampsScreenGlow);
         if (ImGui.IsItemHovered()) Ui.Tip("While this is on, \"Light from glowing surfaces\" above lights only from characters' and mounts' "
             + "glowing parts, so the scenery's lamps aren't counted twice. Off: both.");
@@ -10463,6 +10486,7 @@ public sealed partial class Plugin : IDalamudPlugin
             changed |= DrawGameOwn(p, c);
             var minor = p.bridge?.AddonMinor ?? 0;
             p.homeSpoke = p.HomeTop(p.AddonMinorNow);
+            DrawGetAll(p, true);
             if (p.homeSpoke) { }
             else if (addon != 0 && minor < RequiredAddonMinor)
                 WarnText((minor > 0 ? $"The ReShade add-on is {AddonVer(minor)}" : "The ReShade add-on is older than 0.38")
@@ -11484,7 +11508,7 @@ public sealed partial class Plugin : IDalamudPlugin
                     if (ImGui.IsItemHovered()) Ui.Tip("The share of the haze's light that comes from the sky, everywhere, rather than from the sun, only in its shafts.");
                     changed |= Ui.SliderFloat("Reach (m)##fog", ref c.FogReach, 30f, 400f, "%.0f");
                     if (ImGui.IsItemHovered()) Ui.Tip("How far the volume goes. Further spreads its cells thinner; beyond it the fog is the game's.");
-                    string[] q = { "Low (160 x 64 x 64)", "Medium (240 x 96 x 96)", "High (240 x 96 x 128)", "Ultra (320 x 128 x 160)" };
+                    string[] q = { "Low (160 x 64 x 56)", "Medium (240 x 96 x 84)", "High (240 x 96 x 112)", "Ultra (320 x 128 x 140)" };
                     var qi = Math.Clamp(c.FogQuality, 0, 3);
                     if (Ui.BeginCombo("Quality##fog", q[qi]))
                     {
@@ -12563,7 +12587,9 @@ public sealed partial class Plugin : IDalamudPlugin
             changed |= DrawIdleResources(p, c);
             changed |= DrawJoints(p, c);
             changed |= DrawHelpers(p, c);
+            changed |= DrawDrawList(p, c);
             changed |= DrawCardLimit(p, c);
+            changed |= DrawGameCopies(p, c);
             return changed;
         }
 

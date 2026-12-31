@@ -77,6 +77,7 @@ internal static class PresetFields
             "Look220",
             "LightsFollow", "LightsLookTaken", "LightsNews",
             "WaterOneRound", "WaterOneBend", "WaterOnePeople", "WaterOneWaves", "WaterOneLasts",
+            "WaterOneRefract",
             "SmokeLitOff12088",
             "WheelStep4",
             "RunInCutscenes", "RunInDuties", "RunInGpose", "RunInWorld",
@@ -92,11 +93,11 @@ internal static class PresetFields
             "LensDirtNudgeOwed",
             "EffectOrderOwed",
             "WaterCardNoteHidden",
-            "HomeOn", "HomeAuto", "HomeSkip", "HomeOldLeft", "HomeSaid", "HomeSetAt", "DlssHook", "DlssRanWith");
+            "HomeOn", "HomeAuto", "HomeSkip", "HomeOldLeft", "HomeSaid", "HomeSetAt", "DlssHook", "DlssRanWith", "MakersNotNow");
         Add(Kind.Debug, "DlssOnLight", "LightAfter");
         Add(Kind.Input, "MateKeyOn", "MateKeyOnMods", "MateKeyWhen", "MateKeyWhenMods");
         Add(Kind.State, "WxSound", "WxSoundLoud");
-        Add(Kind.Perf, "FrameAhead", "FrameAheadPass", "FrameAheadLit", "IdleResourcesOff", "JointsKeepMemory", "JointsTogether", "PassesBeside", "HelpersFaster", "FramesEven");
+        Add(Kind.Perf, "FrameAhead", "FrameAheadPass", "FrameAheadLit", "IdleResourcesOff", "JointsKeepMemory", "JointsTogether", "PassesBeside", "CopiesRead", "HelpersFaster", "DrawListFaster", "FramesEven", "PeopleSimpler", "PeopleSimplerFrom");
         return m;
     }
 
