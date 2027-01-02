@@ -483,6 +483,8 @@ internal sealed unsafe partial class LampBake
             ZoneFixtureMark(scanParts, l.Fix1);
         }
     }
+    private static bool MaybeBeside(PartRec p) => !p.Lampish && (p.Glows == null || p.Glows.Count == 0);
+    internal const float HolderReach = 0.25f, HolderShare = 0.08f;
     private void ZoneFixtureMark(List<PartRec> scanParts, List<int> fix)
     {
         foreach (var pi in fix)
@@ -490,6 +492,7 @@ internal sealed unsafe partial class LampBake
             if (pi < 0 || pi >= scanParts.Count) continue;
             var ptr = scanParts[pi].Ptr;
             if (ptr == 0 || !zoneParts.TryGetValue(ptr, out var z) || z.Fixture) continue;
+            if (MaybeBeside(scanParts[pi])) continue;
             z.Fixture = true;
             if (z.Counted) z.FixNo = ++zoneChangeNo;
         }
@@ -1282,6 +1285,13 @@ internal sealed unsafe partial class LampBake
             };
             if (l.Override == 2 || !(l.Override == 1 || byKind)) continue;
             if (l.Override == 1 && !byKind) { l.Kind = Kind.NoLamp; l.Origins = 1; l.O0 = l.Pos; l.Fix0.Clear(); l.Clear = 0.15f; }
+            if (l.Kind == Kind.AtLamp)
+                l.Fix0.RemoveAll(pi =>
+                {
+                    if (!MaybeBeside(parts[pi]) || models[pi].Emits) return false;
+                    near.Clear(); near.Add(pi); excl.Clear();
+                    return ZoneBlocked(parts, mats, models, near, excl, l.O0, 0.01f, bounds, HolderReach, true) < HolderShare;
+                });
             var fix = new float[2];
             var shut = false;
             for (var o = 0; o < l.Origins && o < 2; o++)
@@ -1315,25 +1325,25 @@ internal sealed unsafe partial class LampBake
     /// <summary>The share of ClosedDirs blocked within (clear, ClosedReach) from org, as Blocked has it for a bake's file.</summary>
     internal static float ZoneBlocked(List<PartRec> parts, List<Matrix4x4> mats, List<ModelData> models, List<int> near,
                                       HashSet<int> excl, Vector3 org, float clear,
-                                      Dictionary<MeshData, (Vector3 Lo, Vector3 Hi)> bounds)
+                                      Dictionary<MeshData, (Vector3 Lo, Vector3 Hi)> bounds, float reach = ClosedReach, bool cutToo = false)
     {
         var hit = new bool[ClosedDirs.Length];
         var dirs = new Vector3[ClosedDirs.Length];
         foreach (var pi in near)
         {
             var p = parts[pi];
-            if (excl.Contains(pi) || Vector3.DistanceSquared(p.Center, org) > Sq(p.Radius + ClosedReach)) continue;
+            if (excl.Contains(pi) || Vector3.DistanceSquared(p.Center, org) > Sq(p.Radius + reach)) continue;
             if (!Matrix4x4.Invert(mats[pi], out var inv)) continue;
             var o = Vector3.Transform(org, inv);
             for (var di = 0; di < dirs.Length; di++) dirs[di] = Vector3.TransformNormal(ClosedDirs[di], inv);
-            var ext = ClosedReach * new Vector3(
+            var ext = reach * new Vector3(
                 MathF.Sqrt(inv.M11 * inv.M11 + inv.M21 * inv.M21 + inv.M31 * inv.M31),
                 MathF.Sqrt(inv.M12 * inv.M12 + inv.M22 * inv.M22 + inv.M32 * inv.M32),
                 MathF.Sqrt(inv.M13 * inv.M13 + inv.M23 * inv.M23 + inv.M33 * inv.M33));
             var lo = o - ext; var hi = o + ext;
             foreach (var mesh in models[pi].Meshes)
             {
-                if (mesh.Mask != null) continue;
+                if (mesh.Mask != null && !cutToo) continue;
                 var pp = mesh.Pos; var idx = mesh.Idx;
                 if (!bounds.TryGetValue(mesh, out var mb))
                 {
@@ -1359,7 +1369,7 @@ internal sealed unsafe partial class LampBake
                         continue;
                     var e1 = bb - a; var e2 = cc - a; var s0 = o - a;
                     for (var di = 0; di < dirs.Length; di++)
-                        if (!hit[di] && RayTri(s0, dirs[di], e1, e2, clear, ClosedReach)) hit[di] = true;
+                        if (!hit[di] && RayTri(s0, dirs[di], e1, e2, clear, reach)) hit[di] = true;
                 }
             }
         }

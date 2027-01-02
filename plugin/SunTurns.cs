@@ -467,7 +467,7 @@ public sealed partial class Plugin
             + "two nearest maps where they don't matter to them, and scenery as well while the water's mirror isn't drawn.\nSaves processor and graphics card time, most of all in crowds.");
         if (!c.SunMapsInTurns && !c.SunMapsReach || !Ui.ShowExp) return changed;
         var s = p.sunTurns;
-        ImGui.TextDisabled("Now: " + (p.RtWantsWorld ? "not with ray tracing" : s == null ? "in a moment" : s.Problem.Length > 0 ? "not with this version of the game: " + s.Problem
+        Ui.TextDisabled("Now: " + (p.RtWantsWorld ? "not with ray tracing" : s == null ? "in a moment" : s.Problem.Length > 0 ? "not with this version of the game: " + s.Problem
             : !s.Running ? "in a moment" : $"{s.DrawnOf5:0.0} of 5 maps drawn a frame, {s.EarlyLast} early in the last second; left out a frame: {s.PeopleLeft:0} people, "
             + $"{s.SceneryLeft:0} pieces of scenery") + ".");
         return changed;

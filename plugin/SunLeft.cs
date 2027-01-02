@@ -216,7 +216,7 @@ public sealed partial class Plugin
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Rays make them, so the game leaves its thousands of pieces of scenery for them out before it prepares them, and "
             + "sends each person once, not once a map. The picture stays the same.\nCost: none; it saves processor time, most of all in towns.");
         if (!p.rtSunLeft) return;
-        if (p.AddonMinorNow < SunLeftAddon) ImGui.TextDisabled(p.NeedsAddon);
-        else { ImGui.PushTextWrapPos(0f); ImGui.TextDisabled("Now: " + p.SunLeftText() + "."); ImGui.PopTextWrapPos(); }
+        if (p.AddonMinorNow < SunLeftAddon) Ui.TextDisabled(p.NeedsAddon);
+        else { ImGui.PushTextWrapPos(0f); Ui.TextDisabled("Now: " + p.SunLeftText() + "."); ImGui.PopTextWrapPos(); }
     }
 }

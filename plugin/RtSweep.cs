@@ -29,6 +29,12 @@ public sealed partial class Plugin
         public bool Floors;
         public bool AirPeople;
         public bool FarWater;
+        public bool HairSkin;
+        public bool Worn;
+        public bool CalmGi;
+        public bool RrWater;
+        public bool FineShine;
+        public int Clean;
         public bool OnePath, OneGo, Quarter;
         public bool ShineAim;
         public bool Faint, LeafCells, Calm, Learn;
@@ -62,6 +68,11 @@ public sealed partial class Plugin
             Floors = p.rtFloors,
             AirPeople = p.rtAirPeople,
             FarWater = p.rtFarWater,
+            HairSkin = p.rtHairSkin,
+            Worn = p.rtWorn,
+            CalmGi = p.rtCalmGi, Clean = p.rtRrClean,
+            RrWater = p.rtRrWater,
+            FineShine = p.rtFineShine,
             OnePath = p.rtOnePath, OneGo = p.rtOneGo, Quarter = p.rtQuarter,
             ShineAim = p.rtShineAim,
             Faint = p.rtFaintTurns, LeafCells = p.rtLeafCells, Calm = p.rtCalmTurns, Learn = p.rtLearn,
@@ -92,6 +103,11 @@ public sealed partial class Plugin
             p.rtFloors = Floors;
             p.rtAirPeople = AirPeople;
             p.rtFarWater = FarWater;
+            p.rtHairSkin = HairSkin;
+            p.rtWorn = Worn;
+            p.rtCalmGi = CalmGi; p.rtRrClean = Clean;
+            p.rtRrWater = RrWater;
+            p.rtFineShine = FineShine;
             p.rtOnePath = OnePath; p.rtOneGo = OneGo; p.rtQuarter = Quarter;
             p.rtShineAim = ShineAim;
             p.rtFaintTurns = Faint; p.rtLeafCells = LeafCells; p.rtCalmTurns = Calm; p.rtLearn = Learn;
@@ -342,6 +358,18 @@ public sealed partial class Plugin
                 () => t.AirPeople ? "on -> off" : "off -> on"),
             new("Far water's mirror: a ray for every second pixel", tab, () => on && rtRefl && rtReflWater && rtWaterFull && AddonMinorNow >= RtFarWaterAddon, () => t.FarWater = !t.FarWater,
                 () => t.FarWater ? "on -> off" : "off -> on", cheaper: true),
+            new("Hair's shadow right on the skin", tab, () => on && rtChara && rtCharaHair && AddonMinorNow >= RtHairSkinAddon, () => t.HairSkin = !t.HairSkin,
+                () => t.HairSkin ? "on -> off" : "off -> on"),
+            new("Clothes' shadow right at their edge", tab, () => on && rtChara && AddonMinorNow >= RtWornAddon, () => t.Worn = !t.Worn,
+                () => t.Worn ? "on -> off" : "off -> on"),
+            new("Steadier highlights on fine metalwork", tab, () => on && rtRr && AddonMinorNow >= RtFineShineAddon, () => t.FineShine = !t.FineShine,
+                () => t.FineShine ? "on -> off" : "off -> on"),
+            new("Water shown to ray reconstruction as water", tab, () => on && rtRr && AddonMinorNow >= RtRrWaterAddon, () => t.RrWater = !t.RrWater,
+                () => t.RrWater ? "on -> off" : "off -> on"),
+            new("No drifting patches in bounced light", tab, () => on && RtWantsGi && rtRr && rtRrKept && rtLearn && AddonMinorNow >= RtCleanAddon, () => t.CalmGi = !t.CalmGi,
+                () => t.CalmGi ? "on -> off" : "off -> on"),
+            new("REBLUR beside ray reconstruction", tab, () => on && RtWantsGi && rtRr && rtRrKept && AddonMinorNow >= RtCleanAddon, () => t.Clean = t.Clean == 0 ? 2 : 0,
+                () => t.Clean == 0 ? "as it is -> nothing" : "less of it -> as before", cheaper: true),
             new("Ground mist on the real ground", tab, () => on && config.Fog && config.FogPools && AddonMinorNow >= RtFloorsAddon, () => t.Floors = !t.Floors,
                 () => t.Floors ? "on -> off" : "off -> on"),
             new("The still scenery put together", tab, () => on && t.Still, () => t.Still = false, () => "on -> off", cheaper: true),

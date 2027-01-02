@@ -90,11 +90,11 @@ public sealed unsafe partial class Plugin
             ImGui.SetNextItemWidth(220);
             changed |= Ui.SliderFloat("Size##gpup", ref c.UprightSize, 0.2f, 0.95f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("Its height, as a share of the screen's.");
-            ImGui.SameLine();
+            Ui.SameLine();
             changed |= Ui.Checkbox("Thirds##gpup", ref c.UprightThirds);
             if (ImGui.IsItemHovered()) Ui.Tip("Lines at a third and two thirds, for the composition.");
             if (p.uprightBroken) NoteText("It couldn't be shown (see the Dalamud log); it stays off until the next start.");
-            else if (p.state != "GPose") ImGui.TextDisabled("(it shows in GPose, once the camera is turned)");
+            else if (p.state != "GPose") Ui.TextDisabled("(it shows in GPose, once the camera is turned)");
             ImGui.Unindent();
             return changed;
         }

@@ -296,6 +296,16 @@ internal static class Quality
         return Custom;
     }
 
+    /// <summary>(package 341) Each row at a level of its own (one it doesn't have: the next one up), and then the settings of rows that stood at none ( ).</summary>
+    public static void PickEach(IReadOnlyDictionary<string, int> levels, IReadOnlyDictionary<string, double> own, object cfg, IDictionary<string, int> picked, IDictionary<string, double> look)
+    {
+        foreach (var r in Rows)
+        {
+            if (levels.TryGetValue(r.Key, out var l) && l is >= Off and <= Ultra) Pick(r, r.Has(l) ? l : ForOverall(r, l), cfg, picked, look);
+            foreach (var f in r.Fields) if (own.TryGetValue(f, out var v)) TrySet(cfg, f, v);
+        }
+    }
+
     public static void PickOverall(int level, object cfg, IDictionary<string, int> picked, IDictionary<string, double> look)
     {
         foreach (var r in Rows) Pick(r, ForOverall(r, level), cfg, picked, look);

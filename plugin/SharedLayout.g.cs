@@ -1101,7 +1101,8 @@ internal static class AtmosLayout
         public const int Reach = 3596;
         public const int CellPx = 3600;
         public const int CloudsX = 3604;
-        public const int ReservedP = 3608;
+        public const int CloudsY = 3608;
+        public const int ReservedP = 3612;
         public const int ASeq = 3648;
         public const int Status = 3652;
         public const int Active = 3656;
@@ -1117,7 +1118,8 @@ internal static class AtmosLayout
         public const int Inside = 3696;
         public const int Frames = 3700;
         public const int Mb = 3704;
-        public const int ReservedA = 3708;
+        public const int CloudsSays = 3708;
+        public const int ReservedA = 3712;
     }
     /// <summary>Clouds.hpp Region.</summary>
     internal static class Clouds

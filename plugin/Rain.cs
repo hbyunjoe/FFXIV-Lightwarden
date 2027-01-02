@@ -102,13 +102,13 @@ public sealed partial class Plugin
         if (!c.RainFall) return changed;
         ImGui.Indent();
         var st = RainFallStatusText(p, c);
-        if (st.Length > 0) ImGui.TextWrapped(st);
+        if (st.Length > 0) Ui.TextWrapped(st);
         changed |= Ui.SliderFloat("Amount##rainfall", ref c.RainFallAmount, 0.25f, 16f, "%.2f", ImGuiSliderFlags.Logarithmic);
         if (ImGui.IsItemHovered()) Ui.Tip("Times the game's own drops per cubic metre; 2 to start. Never more than \"Most drops\".");
         changed |= Ui.SliderFloat("Visibility##rainfall", ref c.RainFallVisibility, 0.25f, 4f, "%.2f", ImGuiSliderFlags.Logarithmic);
         if (ImGui.IsItemHovered()) Ui.Tip("How opaque each drop is. 1 = as the game's own rain, which is faint: a streak is about a pixel wide and a few "
             + "percent brighter than what is behind it. 2 to 3 makes rain plain to see; 4 is the most.\nCost: none.");
-        if (p.AddonMinorNow < FallVisAddonMinor) { ImGui.SameLine(); ImGui.TextDisabled($"(needs the ReShade add-on 1.168; this one is {AddonVer(p.AddonMinorNow)})"); }
+        if (p.AddonMinorNow < FallVisAddonMinor) { Ui.SameLine(); Ui.TextDisabled($"(needs the ReShade add-on 1.168; this one is {AddonVer(p.AddonMinorNow)})"); }
         var shutter = p.cameraRig.ShutterSeconds > 0f;
         if (shutter) ImGui.BeginDisabled();
         changed |= Ui.SliderFloat("Streak length (ms)##rainfall", ref c.RainFallStreakMs, 4f, 80f, "%.0f", ImGuiSliderFlags.Logarithmic);
@@ -162,7 +162,7 @@ public sealed partial class Plugin
             + "game's rain draws again while on.");
         changed |= Ui.Checkbox("Test view: the shelter##rainfall", ref c.RainFallTest);
         if (ImGui.IsItemHovered()) Ui.Tip("Test view: drops in green in the open, red under the roof map, blue past it.");
-        if (ImGui.SmallButton("Reset##rainfall"))
+        if (Ui.SmallButton("Reset##rainfall"))
         {
             c.RainFallAmount = Defaults.RainFallAmount; c.RainFallStreakMs = Defaults.RainFallStreakMs; c.RainFallThickMm = Defaults.RainFallThickMm;
             c.RainFallSpeed = Defaults.RainFallSpeed; c.RainFallCarry = Defaults.RainFallCarry; c.RainFallBright = Defaults.RainFallBright;

@@ -37,7 +37,7 @@ public sealed unsafe partial class Plugin
         var changed = Ui.SliderFloat("Stars' brightness##stars", ref c.Stars, 0f, 2f, "%.2f", ImGuiSliderFlags.AlwaysClamp);
         if (ImGui.IsItemHovered()) Ui.Tip("1: as the game draws them. Lower it where a night made brighter turns them into lanterns: only the stars change, on the sky, in the glow round them and in the "
             + "water.\nCost: none to measure.");
-        if (p.AddonMinorNow < StarsAddon) { ImGui.SameLine(); ImGui.TextDisabled("(" + p.NeedsAddon + ")"); }
+        if (p.AddonMinorNow < StarsAddon) { Ui.SameLine(); Ui.TextDisabled("(" + p.NeedsAddon + ")"); }
         return changed;
     }
 }

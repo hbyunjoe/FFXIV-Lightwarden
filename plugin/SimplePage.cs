@@ -116,7 +116,8 @@ public sealed partial class Plugin
                 WarnText("Your Lightwarden_Tonemap.fx is older than 1.16 (SDR screens' darks): " + NewFilesHow + ".");
             changed |= DrawSimpleHdr(p, c);
 
-            changed |= DrawPatchStatus(p, c);
+            if (Ui.Seek is { Top: "Simple" } sk && (sk.Label.EndsWith("##selftest", StringComparison.Ordinal) || sk.Label.Contains("patch"))) patchSought = true;
+            if (patchSought || Ui.Indexing || PatchTrouble(p, c)) changed |= DrawPatchStatus(p, c);
             ImGui.Separator();
             var shipped = p.presetList.FirstOrDefault(e => e.Shipped && !e.PictureOnly && e.Error.Length == 0 && e.Name == "Default");
             ImGui.BeginDisabled(shipped == null);

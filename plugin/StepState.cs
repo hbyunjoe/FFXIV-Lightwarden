@@ -22,6 +22,7 @@ internal sealed class StepState
     public double StepTime = -100;
     public bool StepCounted;
     public double Interval = 1.0;
+    public float Sink, SinkTo, SinkIn;
     public float IkDrop;
     public float GameMoved;
     public long GameMovedFrame = -100;
@@ -132,14 +133,23 @@ internal sealed class StepState
     /// <summary>What DrawOffset.Y should be now, or null to leave it alone.</summary>
     public float? ToWrite()
     {
-        var t = X + IkDrop;
+        var t = X + IkDrop + Sink;
         if (t == 0f && !Have) return null;
         var w = t == 0f ? Base : Base + t + Sig;
         Written = w;
         Have = t != 0f;
+        SinkIn = Have ? Sink : 0f;
         return w;
     }
 
     /// <summary>What of ours is in DrawOffset.Y now (the smoothing's offset and the foot IK's drop, as last written).</summary>
-    public float Applied => Have ? Written - Base - Sig : 0f;
+    public float Applied => Have ? Written - Base - Sig - SinkIn : 0f;
+
+    /// <summary>(package 347) Once a frame.</summary>
+    public void EaseSink(float dt)
+    {
+        if (Sink == SinkTo) return;
+        Sink += (SinkTo - Sink) * (1f - MathF.Exp(-dt / 0.07f));
+        if (!float.IsFinite(Sink) || MathF.Abs(Sink - SinkTo) < 2e-4f) Sink = SinkTo;
+    }
 }

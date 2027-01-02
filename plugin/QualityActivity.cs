@@ -5,6 +5,7 @@ namespace Lightwarden;
 
 internal static class ActivityQuality
 {
+    public const int FromPreset = 100;
     public const int None = -1, City = 0, Open = 1, Duty = 2, Pvp = 3, Cutscene = 4, GPose = 5, Count = 6;
     public static readonly string[] Names = { "Cities, inns and houses", "The open world", "Duties", "PvP", "Cutscenes", "GPose" };
     public static readonly int[] Usual = { Quality.High, Quality.High, Quality.Medium, Quality.Low, Quality.Ultra, Quality.Ultra };
@@ -19,18 +20,20 @@ internal static class ActivityQuality
         public Dictionary<string, double> Values = new();
         public Dictionary<string, double> Set = new();
         public List<string> Kept = new();
+        public string Mark = "";
+        public Dictionary<string, double> Rays = new(), RaysSet = new();
     }
 
     private static bool Near(double a, double b) => Math.Abs(a - b) <= 1e-4 * Math.Max(1.0, Math.Max(Math.Abs(a), Math.Abs(b)));
 
-    /// <summary>The overall quality put on for an activity.</summary>
-    public static Home Enter(int activity, int level, object cfg, IDictionary<string, int> picked, IDictionary<string, double> look)
+    /// <summary>The overall quality put on for an activity (or what puts on).</summary>
+    public static Home Enter(int activity, int level, object cfg, IDictionary<string, int> picked, IDictionary<string, double> look, Action? put = null)
     {
         var h = new Home { Activity = activity, Level = level, Picked = new Dictionary<string, int>(picked), Look = new Dictionary<string, double>(look) };
         foreach (var r in Quality.Rows)
             foreach (var f in r.Fields)
                 if (Quality.TryGet(cfg, f, out var v)) h.Values[f] = v;
-        Quality.PickOverall(level, cfg, picked, look);
+        if (put != null) put(); else Quality.PickOverall(level, cfg, picked, look);
         foreach (var r in Quality.Rows)
         {
             h.SetPicked[r.Key] = picked.TryGetValue(r.Key, out var l) ? l : Quality.Ultra;

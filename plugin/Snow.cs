@@ -47,13 +47,13 @@ public sealed partial class Plugin
         if (c.GameSnow)
         {
             ImGui.Indent();
-            ImGui.TextDisabled(GameSnowStatusText(p, c));
+            Ui.TextDisabled(GameSnowStatusText(p, c));
             changed |= Ui.SliderFloat("The game's snowflakes: size##gamesnow", ref c.GameSnowSize, 0.2f, 1.5f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("Flake size, 1 the game's. It moves in whole-pixel steps.\nCost: none.");
             changed |= Ui.SliderFloat("The game's snowflakes: amount##gamesnow", ref c.GameSnowAmount, 1f, 3f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("Above 1, the game's snow is drawn again for more flakes.\nCost: Almost free a step (an estimate). Not tried in "
                 + "game yet.");
-            if (ImGui.SmallButton("Reset##gamesnow")) { c.GameSnowSize = Defaults.GameSnowSize; c.GameSnowAmount = Defaults.GameSnowAmount; changed = true; }
+            if (Ui.SmallButton("Reset##gamesnow")) { c.GameSnowSize = Defaults.GameSnowSize; c.GameSnowAmount = Defaults.GameSnowAmount; changed = true; }
             ImGui.Unindent();
         }
         return changed;
@@ -129,13 +129,13 @@ public sealed partial class Plugin
         if (!c.SnowFall) return changed;
         ImGui.Indent();
         var st = SnowFallStatusText(p, c);
-        if (st.Length > 0) ImGui.TextWrapped(st);
+        if (st.Length > 0) Ui.TextWrapped(st);
         changed |= Ui.SliderFloat("Amount##snowfall", ref c.SnowFallAmount, 0.25f, 16f, "%.2f", ImGuiSliderFlags.Logarithmic);
         if (ImGui.IsItemHovered()) Ui.Tip("Times the game's own flakes per cubic metre; 2 to start. Never more than \"Most flakes\".");
         changed |= Ui.SliderFloat("Visibility##snowfall", ref c.SnowFallVisibility, 0.25f, 4f, "%.2f", ImGuiSliderFlags.Logarithmic);
         if (ImGui.IsItemHovered()) Ui.Tip("How opaque each flake is. 1 is the game's faint snow; 2 to 3 is plain to see. Needs \"Rain and snow lit by the "
             + "fog's light\".\nCost: none.");
-        if (p.AddonMinorNow < FallVisAddonMinor) { ImGui.SameLine(); ImGui.TextDisabled($"(needs the ReShade add-on 1.168; this one is {AddonVer(p.AddonMinorNow)})"); }
+        if (p.AddonMinorNow < FallVisAddonMinor) { Ui.SameLine(); Ui.TextDisabled($"(needs the ReShade add-on 1.168; this one is {AddonVer(p.AddonMinorNow)})"); }
         changed |= Ui.SliderFloat("Size (cm)##snowfall", ref c.SnowFallSizeCm, 0.4f, 8f, "%.1f", ImGuiSliderFlags.Logarithmic);
         if (ImGui.IsItemHovered()) Ui.Tip("A flake's size in the world (cm). Near flakes stop growing at about 11 pixels.\nCost: none.");
         changed |= Ui.SliderFloat("Speed##snowfall", ref c.SnowFallSpeed, 0.3f, 3f, "%.2f");
@@ -172,7 +172,7 @@ public sealed partial class Plugin
             + "isn't applied there), Lightwarden's in the right half. Costs the game's snow draws again while on.");
         changed |= Ui.Checkbox("Test view: the shelter##snowfall", ref c.SnowFallTest);
         if (ImGui.IsItemHovered()) Ui.Tip("Test view: flakes in green in the open, red under the roof map, blue past it.");
-        if (ImGui.SmallButton("Reset##snowfall"))
+        if (Ui.SmallButton("Reset##snowfall"))
         {
             c.SnowFallAmount = Defaults.SnowFallAmount; c.SnowFallSizeCm = Defaults.SnowFallSizeCm; c.SnowFallSpeed = Defaults.SnowFallSpeed;
             c.SnowFallVisibility = Defaults.SnowFallVisibility;

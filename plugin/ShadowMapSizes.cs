@@ -50,6 +50,7 @@ internal sealed unsafe class ShadowMapSizes : IDisposable
     private Plan plan = new();
     private volatile bool resetWanted;
     private nint lastSm;
+    private float gameBlending = float.NaN, ourBlending;
     private bool replacedAny;
     private bool? lastStrongest;
 
@@ -378,17 +379,29 @@ internal sealed unsafe class ShadowMapSizes : IDisposable
         var rtm = (byte*)RenderTargetManager.Instance();
         if (on && p.Cascades == 1 && rtm != null) zoom /= ZoomDivisor(RuleDims(rtm, p.Size, strongest).W);
         hookCascade!.Original(sm, zoom);
-        if (!on || sm == 0 || rtm == null) { LastRatio = 0f; return; }
+        if (!on || sm == 0 || rtm == null) { LastRatio = 0f; BlendingBack(sm); return; }
         try
         {
             var (gw, gh) = RuleDims(rtm, p.Size, strongest);
             var k = CascadeFactor(gw, gh, p.Cascades, p.Reach, out var blending);
-            if (float.IsFinite(blending)) *(float*)(sm + Blending) = blending;
+            if (float.IsFinite(blending))
+            {
+                if (float.IsNaN(gameBlending)) gameBlending = *(float*)(sm + Blending);
+                *(float*)(sm + Blending) = ourBlending = blending;
+            }
+            else BlendingBack(sm);
             if (k != 1f)
                 for (var i = 0; i < 5; i++) *(float*)(sm + CascadeDistances + 4 * i) *= k;
             LastRatio = k;
         }
         catch (Exception ex) { Error = "cascades: " + ex.Message; }
+    }
+
+    private void BlendingBack(nint sm)
+    {
+        if (sm == 0 || float.IsNaN(gameBlending)) return;
+        if (*(float*)(sm + Blending) == ourBlending) *(float*)(sm + Blending) = gameBlending;
+        gameBlending = float.NaN;
     }
 
     private byte InitGlobal(nint rtm, int* size)
@@ -451,7 +464,9 @@ internal sealed unsafe class ShadowMapSizes : IDisposable
         {
             try { *(byte*)(sm + ResetFlag) = 1; } catch {   }
         }
-        hookCascade?.Disable(); hookGlobal?.Disable(); hookNearFar?.Disable();
+        hookCascade?.Disable();
+        try { BlendingBack(sm); } catch {   }
+        hookGlobal?.Disable(); hookNearFar?.Disable();
         hookCascade?.Dispose(); hookGlobal?.Dispose(); hookNearFar?.Dispose();
     }
 }

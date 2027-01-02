@@ -111,10 +111,10 @@ public sealed partial class Plugin
         c.Waves200 = false;
         lock (settingsLock)
         {
-            var same = !string.IsNullOrEmpty(c.PresetLoadedHash) && PresetCore.LookHash(c, c.QualityLook) == c.PresetLoadedHash;
+            var same = LookAsLoaded(c);
             if (MathF.Abs(c.WaterWavesHeight - 1.04f) < 0.001f) c.WaterWavesHeight = 0.63f;
             if (MathF.Abs(c.WaterWavesChop - 0.05f) < 0.001f) c.WaterWavesChop = 0.06f;
-            if (same) c.PresetLoadedHash = PresetCore.LookHash(c, c.QualityLook);
+            if (same) LookMarkAgain(c);
         }
         MarkConfigChanged();
     }
@@ -129,8 +129,8 @@ public sealed partial class Plugin
         if (ImGui.IsItemHovered()) Ui.Tip("All water is drawn by one shader of Lightwarden's, and none of the game's own water pictures is left in it. Waterfalls and frozen rivers stay the "
             + "game's.\nCost: Low to Medium, only with water in view.");
         if (!c.WaterOwn) return changed;
-        if (AddonMinorNow < OneWaterAddon) ImGui.TextDisabled(NeedsAddon + " Until then the water is as it was.");
-        ImGui.TextDisabled(OneWaterText());
+        if (AddonMinorNow < OneWaterAddon) Ui.TextDisabled(NeedsAddon + " Until then the water is as it was.");
+        Ui.TextDisabled(OneWaterText());
         void Slider(string label, ref float v, float lo, float hi, string tip, string form = "%.2f")
         {
             ImGui.SetNextItemWidth(220);
@@ -186,7 +186,7 @@ public sealed partial class Plugin
         Slider("Foam behind rocks##one", ref c.WaterOneRiverFoam, 0f, 2f, "The foam a river stirs up where something stands in it, and carries along.");
         Slider("Size of their waves##one", ref c.WaterRiverSize, 0.25f, 2f, "Lower: smaller, busier waves." + same);
         changed |= DrawWavesPerWeather(this, c);
-        if (ImGui.SmallButton(PublicBuild ? "Reset the water##one" : "Reset the new water##one"))
+        if (Ui.SmallButton(PublicBuild ? "Reset the water##one" : "Reset the new water##one"))
         {
             var d = Defaults;
             c.WaterOneMoves = d.WaterOneMoves; c.WaterOneRipples = d.WaterOneRipples; c.WaterOneFoam = d.WaterOneFoam; c.WaterOneFoamAmount = d.WaterOneFoamAmount;
@@ -204,7 +204,7 @@ public sealed partial class Plugin
     {
         var changed = false;
         Ui.Heading("Under water##uwpage");
-        if (!c.WaterOwn) ImGui.TextDisabled("(needs \"Lightwarden's water\" on, on the Water page)");
+        if (!c.WaterOwn) Ui.TextDisabled("(needs \"Lightwarden's water\" on, on the Water page)");
         ImGui.BeginDisabled(!c.WaterOwn);
         changed |= Ui.Checkbox("Caustics from the real waves##wown", ref c.WaterOwnDiveCaustics);
         if (ImGui.IsItemHovered()) Ui.Tip("The pattern of light on everything down there comes from the real waves, and follows the sun.\nCost: Almost free, only under water.");

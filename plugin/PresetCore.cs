@@ -37,6 +37,7 @@ internal sealed class Preset
     public JObject Machine = new();
     public JObject? Zones;
     public JObject? Reshade;
+    public JObject? Quality;
     public List<PresetPicture> Pictures = new();
 }
 
@@ -59,6 +60,7 @@ internal sealed class PresetPlan
     public bool HasZones;
     public int ZoneEntries, ZonePlaces, ZoneNew, ZoneOther;
     public bool ZonesTick;
+    public bool QualityTick;
     public readonly List<string> Notes = new();
 }
 
@@ -169,6 +171,7 @@ internal static class PresetCore
         };
         if (p.Zones != null) o["zoneEdits"] = p.Zones;
         if (p.Reshade != null) o["reshade"] = p.Reshade;
+        if (p.Quality != null) o["quality"] = p.Quality;
         var pics = new JArray();
         foreach (var x in p.Pictures)
             pics.Add(new JObject { ["name"] = x.Name, ["where"] = x.Where, ["bytes"] = x.Bytes, ["sha256"] = x.Sha256 });
@@ -207,6 +210,7 @@ internal static class PresetCore
         p.Machine = Obj(o, "thisMachine", false) ?? new JObject();
         p.Zones = Obj(o, "zoneEdits", false);
         p.Reshade = Obj(o, "reshade", false);
+        p.Quality = Obj(o, "quality", false);
         if (o["pictures"] is JArray a)
         {
             if (a.Count > MaxPictures) throw new PresetException("The preset names too many pictures (" + a.Count + ").");
@@ -532,6 +536,26 @@ internal static class PresetCore
             o[f.Name] = ToToken(v);
         }
         return Sha256Of(Encoding.UTF8.GetBytes(o.ToString(Formatting.None)))[..16];
+    }
+
+    /// <summary>(package 341) A short mark of a text.</summary>
+    public static string TextMark(string s) => Sha256Of(Encoding.UTF8.GetBytes(s))[..16];
+
+    /// <summary>(package 341) As LookHash, of what differs from the defaults alone.</summary>
+    public static string LookMark(object cfg, object defaults, IReadOnlyDictionary<string, double>? instead)
+    {
+        var o = new JObject();
+        foreach (var f in Fields(cfg).OrderBy(x => x.Name, StringComparer.Ordinal))
+        {
+            if (PresetFields.Of(f.Name) != PresetFields.Kind.Look) continue;
+            var v = f.GetValue(cfg);
+            if (instead != null && instead.TryGetValue(f.Name, out var d) && double.IsFinite(d))
+                v = f.FieldType == typeof(bool) ? (object)(d >= 0.5) : f.FieldType == typeof(int) ? (object)(int)Math.Round(d)
+                    : f.FieldType == typeof(float) ? (object)(float)d : v;
+            var t = ToToken(v);
+            if (!Same(t, ToToken(f.GetValue(defaults)))) o[f.Name] = t;
+        }
+        return "2:" + TextMark(o.ToString(Formatting.None));
     }
 
     /// <summary>Everything a load, a reset or an undo can change, as it is now (state left out), for the undo file.</summary>

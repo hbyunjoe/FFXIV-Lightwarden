@@ -230,7 +230,7 @@ public sealed partial class Plugin
                             + "start: more can wash the distance out.\nCost: none.");
                         var grCmp = p.godRaysFogCompare;
                         if (CompareBox("Compare (left half as before)##godraysfog", ref grCmp)) p.godRaysFogCompare = grCmp;
-                        if (p.AddonMinorNow < LookStackAddonMinor) ImGui.TextDisabled($"(needs the ReShade add-on 1.186; this one is {AddonVer(p.AddonMinorNow)})");
+                        if (p.AddonMinorNow < LookStackAddonMinor) Ui.TextDisabled($"(needs the ReShade add-on 1.186; this one is {AddonVer(p.AddonMinorNow)})");
                         ImGui.Unindent();
                     }
                 }
@@ -246,7 +246,7 @@ public sealed partial class Plugin
                 + "sharper edge (the map is coarse: an edge is never sharper than a few metres).\nCost: none.");
             changed |= CompareBox("Compare: the left of the view as before##sunbreaks", ref c.SunBreaksCompare);
             ImGui.PushTextWrapPos(0f);
-            ImGui.TextDisabled(p.SunBreaksStatusText());
+            Ui.TextDisabled(p.SunBreaksStatusText());
             ImGui.PopTextWrapPos();
             ImGui.Unindent();
         }

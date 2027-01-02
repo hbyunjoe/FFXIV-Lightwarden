@@ -72,7 +72,7 @@ public sealed partial class Plugin
             + "clouds and water take the new colours too.\nCost: about 0.01 ms (a guess).");
         if (!c.SkyAir) return changed;
         ImGui.Indent();
-        if (p.AddonMinorNow < SkyAirAddon) ImGui.TextDisabled(p.NeedsAddon);
+        if (p.AddonMinorNow < SkyAirAddon) Ui.TextDisabled(p.NeedsAddon);
         changed |= Ui.SliderFloat("How much##skyair", ref c.SkyAirAmount, 0f, 1f, "%.2f");
         if (ImGui.IsItemHovered()) Ui.Tip("0: the game's own sky. The weather has a say too: a storm keeps more of the game's.\nCost: none.");
         changed |= Ui.SliderFloat("Haze##skyair", ref c.SkyAirHaze, 0f, 4f, "%.2f");
@@ -86,7 +86,7 @@ public sealed partial class Plugin
                 + "Solution Nine, Heritage Found and Living Memory, whose skies aren't the earth's.\nCost: none.");
             if (here != was) { c.SkyAirNot[p.ovPlaceZone.ToString(System.Globalization.CultureInfo.InvariantCulture)] = !here; changed = true; }
         }
-        ImGui.TextDisabled(p.SkyAirText());
+        Ui.TextDisabled(p.SkyAirText());
         ImGui.Unindent();
         return changed;
     }

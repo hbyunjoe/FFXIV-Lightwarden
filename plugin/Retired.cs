@@ -76,6 +76,7 @@ public sealed partial class Plugin
     {
         if (!c.Look200 && c.LeavesAmount == 0.33f && float.IsFinite(c.LeavesStrength) && MathF.Abs(c.LeavesStrength - LeavesFull) > 0.005f && MathF.Abs(c.LeavesStrength - 0.48f) > 0.005f)
             c.LeavesAmount = Math.Clamp(c.LeavesStrength / LeavesFull, 0f, 3f);
+        if (!c.ShortPagesSeen) { c.ShortPagesSeen = true; c.ShowExperimental = false; }
         if (!c.Retired1105)
         {
             c.AfClipFixes = true; c.AfHintFixes = true; c.AfCalm = true; c.MapZoneInReplays = true; c.SkyInCopies = true;
@@ -211,6 +212,24 @@ public sealed partial class Plugin
             }
         }
         if (!c.ShowCompareSwitches) CompareOff(c, null);
+        if (c.PresetLoadedHash.Length > 0 && !c.PresetLoadedHash.StartsWith("2:", StringComparison.Ordinal))
+            try
+            {
+                string[] in224 = { "CloudsGlow", "FogAmount", "Stars", "LightEditsOn", "Footprints", "FootprintDepth", "FootprintMinutes", "FootprintsSettled" }, in210 = { "CloudsGlow", "FogAmount", "Stars", "LightEditsOn", "CloudsShapesReal", "Footprints", "FootprintDepth", "FootprintMinutes", "FootprintsSettled" };
+                if (LookAsLoaded(c) || PresetCore.LookHash(c, c.QualityLook, in224) == c.PresetLoadedHash || PresetCore.LookHash(c, c.QualityLook, in210) == c.PresetLoadedHash)
+                    c.PresetLoadedHash = PresetCore.LookMark(c, Defaults, c.QualityLook);
+            }
+            catch {   }
+    }
+
+    /// <summary>(package 341) The loaded look is as it was loaded, by either form of its mark.</summary>
+    private static bool LookAsLoaded(Configuration c) => c.PresetLoadedHash.Length > 0 && (c.PresetLoadedHash.StartsWith("2:", StringComparison.Ordinal)
+        ? c.PresetLoadedHash.Split('+')[0] == PresetCore.LookMark(c, Defaults, c.QualityLook) : PresetCore.LookHash(c, c.QualityLook) == c.PresetLoadedHash);
+    /// <summary>... and that mark taken again, after an update has changed a setting of it.</summary>
+    private static void LookMarkAgain(Configuration c)
+    {
+        var i = c.PresetLoadedHash.IndexOf('+');
+        c.PresetLoadedHash = PresetCore.LookMark(c, Defaults, c.QualityLook) + (i >= 0 ? c.PresetLoadedHash[i..] : "");
     }
 
     /// <summary>Diagnostics: one box for all the compare switches.</summary>

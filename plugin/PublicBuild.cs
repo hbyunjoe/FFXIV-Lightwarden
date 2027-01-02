@@ -38,6 +38,16 @@ public sealed partial class Plugin
             return changed;
         }
 
+        /// <summary>(package 346) Whether there is anything in the part below that a player has to know.</summary>
+        private static bool patchSought;
+        private static bool PatchTrouble(Plugin p, Configuration c)
+        {
+            var t = p.selfTest;
+            if (p.bridge == null || p.bridge.AddonStatus == 0 || t.Error.Length > 0 || !c.SelfTestUnverified || !c.PatchWatch) return true;
+            if (GameProbeTable.Features.Any(f => !PublicHides(f.Feature) && !t.Ok(f.Feature))) return true;
+            return p.AddonMinorNow >= PatchWatch.AddonMinor && p.patchWatch.Read() is { } s && !s.Off && s.Feats[PatchWatch.FBroken] > 0;
+        }
+
         /// <summary>What a game patch turned off, and the add-on's state.</summary>
         private static bool DrawPatchStatus(Plugin p, Configuration c)
         {

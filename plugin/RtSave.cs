@@ -34,7 +34,7 @@ public sealed partial class Plugin
         "rtGiHits", "rtGiFine", "rtAllOn",
         "rtGiBumps", "rtGiShine", "rtGiPass", "rtRr", "rtGlass",
         "rtRrPlain", "rtRrRays",
-        "rtRegen", "rtRegenRefl",
+        "rtRegen", "rtRegenRefl", "rtRegenOne",
         "rtRrKept", "rtRrKeptPlain", "rtRrRaw",
         "rtRrMost", "rtLeaves", "rtMadeThrough",
         "rtSettle",
@@ -62,6 +62,11 @@ public sealed partial class Plugin
         "rtRoomNeed",
         "rtFarWater",
         "rtSunFirst",
+        "rtHairSkin",
+        "rtWorn",
+        "rtRrClean", "rtCalmGi",
+        "rtRrWater",
+        "rtFineShine",
         "rtMadeLite", "rtMadeAlone",
         "rtMadePace",
         "rtMadeCopies",
@@ -129,8 +134,10 @@ public sealed partial class Plugin
                 rtSaveLoaded = true;
                 var path = RtSavePath();
                 if (File.Exists(path)) RtSaveTake(File.ReadAllText(path));
+                var owed = activityRaysOwed is { Rays.Count: > 0 };
+                ActivityRaysStart();
                 RtLevelStart();
-                rtSaveLast = RtSaveText();
+                rtSaveLast = owed ? "" : RtSaveText();
                 MadeGuardStart();
                 rtGuard = new RtGuard(Path.Combine(PluginInterface.GetPluginConfigDirectory(), "raytracing-start.txt"), LwData.Reports);
                 if (rtMaster && rtGuard.EndedBadly())

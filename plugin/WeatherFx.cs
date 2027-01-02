@@ -313,7 +313,7 @@ public sealed partial class Plugin
         Help("Lightwarden's own effects over the game's in nine weathers, wherever there is an open sky. Each has its own switch. They are drawn with "
             + "Lightwarden's fog, the first box on the Fog tab (the front and the ribbons also need \"The weather's fog, ground mist and drifting fog\"), the lightning in "
             + "\"Volumetric clouds\".");
-        if (p.AddonMinorNow < WeatherSkiesAddon) { ImGui.TextDisabled(p.NeedsAddon); }
+        if (p.AddonMinorNow < WeatherSkiesAddon) { Ui.TextDisabled(p.NeedsAddon); }
         changed |= Ui.Checkbox("Lightning inside the clouds (Thunder, Thunderstorms)##wx", ref c.WxThunder);
         if (ImGui.IsItemHovered()) Ui.Tip("Now and then a part of Lightwarden's clouds lights up from inside, two to four kilometres off. The game's own lightning "
             + "stays.\n"
@@ -340,7 +340,7 @@ public sealed partial class Plugin
         changed |= Ui.Checkbox("Blizzards you can hardly see through (Blizzards)##wx", ref c.WxBlizzard);
         if (ImGui.IsItemHovered()) Ui.Tip("The air fills with snow over half a minute, until you see about as far as in a dust storm. It comes in gusts, with thousands of "
             + "flakes driven past you by the wind.\nCost: about as much as a dust storm (a guess).");
-        if (p.AddonMinorNow < BlizzardAddon && c.WxBlizzard) { ImGui.Indent(); ImGui.TextDisabled(p.NeedsAddon); ImGui.Unindent(); }
+        if (p.AddonMinorNow < BlizzardAddon && c.WxBlizzard) { ImGui.Indent(); Ui.TextDisabled(p.NeedsAddon); ImGui.Unindent(); }
         changed |= Ui.Checkbox("Smoke that falls from the sky, ribbons and motes (Umbral Wind)##wx", ref c.WxWind);
         if (ImGui.IsItemHovered()) Ui.Tip("Smoke pours down from high up all over the sky, with wide green ribbons and small motes near you. The game's own green "
             + "sphere can be left out under \"The weather's layers round you\".\nCost: about 0.3 ms (a guess), and 70 MB of memory.");
@@ -395,7 +395,7 @@ public sealed partial class Plugin
         if (c.WxComet || p.weatherFxTry == 148)
         {
             ImGui.Indent();
-            if (!newer) ImGui.TextDisabled(p.NeedsAddon);
+            if (!newer) Ui.TextDisabled(p.NeedsAddon);
             changed |= Ui.SliderFloat("Meteors##wx", ref c.WxMeteors, 0f, 2f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("How bright they are. About one every fifteen seconds is in view. 0: none.");
             changed |= Ui.SliderFloat("The comet's side##wx", ref c.WxCometWay, 0f, 360f, "%.0f degrees");
@@ -420,7 +420,7 @@ public sealed partial class Plugin
         if (Ui.Combo("Try one now##wx", ref at, WeatherFxNames)) p.weatherFxTry = at <= 0 ? 0 : WeatherFx.Weathers[at - 1];
         if (ImGui.IsItemHovered()) Ui.Tip("Shows one weather's effects here and now, whatever the weather is and whichever switch is on. Not kept: the next start "
             + "is back to the weather's own.");
-        ImGui.TextDisabled(p.WeatherFxText());
+        Ui.TextDisabled(p.WeatherFxText());
         return changed;
     }
 

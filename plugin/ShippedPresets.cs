@@ -2,7 +2,17 @@ namespace Lightwarden;
 
 internal static class ShippedPresets
 {
-    public static readonly (string name, string json)[] All = { ("Default", DefaultJson()) };
+    /// <summary>A look and its file's text.</summary>
+    internal sealed class Look
+    {
+        private Func<string>? make;
+        private string text = "";
+        public readonly string name;
+        public Look(string n, Func<string> t) { name = n; make = t; }
+        public string json { get { lock (this) { if (make != null) { text = make(); make = null; } return text; } } }
+        public void Deconstruct(out string n, out string j) { n = name; j = json; }
+    }
+    public static readonly Look[] All = { new("Default", DefaultJson), new(PresetNothing.Name, () => PresetNothing.Json(All![0].json)) };
 
     private static string DefaultJson() =>
 """

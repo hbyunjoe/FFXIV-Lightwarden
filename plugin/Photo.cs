@@ -300,18 +300,18 @@ public sealed unsafe partial class Plugin
         var hdr = !old && pic != null && pic.Live().Hdr;
         var busy = PicBusy || exrWaiting != 0 || exrMoving;
         ImGui.BeginDisabled(busy || old);
-        if (ImGui.Button("Take picture##pic")) PicAsk(PictureBridge.Picture);
+        if (Ui.Button("Take picture##pic")) PicAsk(PictureBridge.Picture);
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
             Ui.Tip("Saves the finished picture as you see it, without the game's UI or any window.\nCost: none until pressed.");
-        ImGui.SameLine();
+        Ui.SameLine();
         ImGui.BeginDisabled(busy);
-        if (ImGui.Button("Export EXR##exr")) PicAsk(PictureBridge.Exr);
+        if (Ui.Button("Export EXR##exr")) PicAsk(PictureBridge.Exr);
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
             Ui.Tip("Saves the light before Lightwarden's tonemap as a 16-bit float EXR, nothing clipped, for grading elsewhere. The bloom, diffusion and halation are in it; "
                 + "the tonemap, lens and grade aren't. The depth of field is in it with \"The effects on the light after it\" on, and whenever frames are added up.\nCost: none until pressed.");
-        if (picStep != PicStep.None && !picWriting) { ImGui.SameLine(); if (ImGui.Button("Give up##pic")) PicCancel(); }
+        if (picStep != PicStep.None && !picWriting) { Ui.SameLine(); if (Ui.Button("Give up##pic")) PicCancel(); }
         var (sw, sh) = ScreenSize();
         ImGui.BeginDisabled(old);
         ImGui.SetNextItemWidth(260);
@@ -349,7 +349,7 @@ public sealed unsafe partial class Plugin
             Ui.Tip("In GPose: more frames give smoother edges and less grain. With path tracing on they are its full render (every ray new, more bounces, no filters). "
                 + "Over 1x they are shared out: at 4x each pixel gets a sixteenth of them.");
         if (state == "GPose" && (c.PicSize > 1 || n > 0) && PicSumWhy() is { Length: > 0 } why) NoteText("Frames can't be added up here: " + why + ".");
-        else if (state != "GPose" && (c.PicSize > 1 || n > 0)) ImGui.TextDisabled("(outside GPose: one frame, at the screen's size)");
+        else if (state != "GPose" && (c.PicSize > 1 || n > 0)) Ui.TextDisabled("(outside GPose: one frame, at the screen's size)");
         var rays = RtWantsWorld && rtGi;
         ImGui.BeginDisabled(!rays || AddonMinorNow < CleanAddon);
         changed |= Ui.Checkbox("Denoise##picclean", ref c.PicClean);
@@ -357,7 +357,7 @@ public sealed unsafe partial class Plugin
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
             Ui.Tip("With path tracing on: once all frames are added up, Intel's Open Image Denoise takes out the grain that is left. Fine textures stay, since only what the frames themselves "
                 + "show to be grain goes.\nCost: some seconds a picture. At 4x it takes about 5 GB of memory while it works, and the sum a quarter more video memory.");
-        if (rays && !old && AddonMinorNow < CleanAddon) ImGui.TextDisabled(NeedsAddon);
+        if (rays && !old && AddonMinorNow < CleanAddon) Ui.TextDisabled(NeedsAddon);
         if (c.PicClean && rays && AddonMinorNow >= CleanAddon)
         {
             ImGui.Indent();
@@ -366,7 +366,7 @@ public sealed unsafe partial class Plugin
                 ImGui.SetNextItemWidth(220);
                 changed |= Ui.SliderFloat("Strength##picclean", ref c.PicCleanHow, 0f, 1f, "%.2f");
                 if (ImGui.IsItemHovered()) Ui.Tip("1: all of the grain. Less leaves some of it, like film.");
-                if (size == 1 && n == 0) ImGui.TextDisabled("(one frame, as it is on the screen: there is nothing to denoise)");
+                if (size == 1 && n == 0) Ui.TextDisabled("(one frame, as it is on the screen: there is nothing to denoise)");
             }
             ImGui.Unindent();
         }
@@ -388,8 +388,8 @@ public sealed unsafe partial class Plugin
             changed |= Ui.SliderInt((c.PicFormat == 3 ? "WebP" : "JPG") + " quality##pic", ref c.PicQuality, 50, 100);
             if (c.PicFormat == 3 && ImGui.IsItemHovered()) Ui.Tip("100: nothing is lost, and the file is usually smaller than a PNG.\nCost: some seconds and about 2 GB of memory for a 4x picture at 100.");
         }
-        if (!asHdr && c.PicFormat == 3 && AddonMinorNow < WebpAddon) ImGui.TextDisabled(NeedsAddon + " Until then it is a PNG.");
-        else if (!asHdr && c.PicFormat == 3 && !PicWebpFits(state == "GPose" ? size : 1)) ImGui.TextDisabled($"(WebP ends at {WebpMost} pixels a side: at this size it will be a PNG)");
+        if (!asHdr && c.PicFormat == 3 && AddonMinorNow < WebpAddon) Ui.TextDisabled(NeedsAddon + " Until then it is a PNG.");
+        else if (!asHdr && c.PicFormat == 3 && !PicWebpFits(state == "GPose" ? size : 1)) Ui.TextDisabled($"(WebP ends at {WebpMost} pixels a side: at this size it will be a PNG)");
         changed |= Ui.Checkbox("Ctrl+Shift+F8 takes a picture##pic", ref c.PicHotkey);
         ImGui.EndDisabled();
         changed |= Ui.Checkbox("Depth and normals in the EXR too##exr", ref c.ExrLayers);
@@ -418,7 +418,7 @@ public sealed unsafe partial class Plugin
             if (ImGui.SmallButton("Default##exr")) { c.ExrFolder = ""; changed = true; }
             if (ImGui.IsItemHovered()) Ui.Tip("Back to " + ExrDefaultFolder());
         }
-        ImGui.TextDisabled("To: " + ExrFolderNow());
+        Ui.TextDisabled("To: " + ExrFolderNow());
         if (old) NoteText(AddonMinorNow == 0 ? "The ReShade add-on isn't running." : NeedsAddon);
         foreach (var note in new[] { picNote, exrNote })
             if (note.Text.Length > 0)

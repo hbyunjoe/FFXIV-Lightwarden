@@ -62,6 +62,14 @@ internal sealed unsafe class RtLightBlock : IDisposable
     public const uint RoomNeed = 1u << 8;
     public const uint Air = 1u << 9;
     public const uint FarWater = 1u << 10;
+    public const uint NoHairSkin = 1u << 11;
+    public const uint NoWorn = 1u << 13;
+    public const uint CleanShade = 1u << 17, CleanNone = 1u << 18;
+    public const uint NoCalm = 1u << 19;
+    public const uint NoFineShine = 1u << 21;
+    public const uint NoWaterOwn = 1u << 20;
+    public const uint Scene = 1u << 14, CutAnew = 1u << 15, CutTurns = 1u << 16;
+    public const uint RegenApart = 1u << 12;
     public const uint CanBlur = 1u, CanSight = 2u, CanGi = 4u, CanPaths = 8u;
 
     /// <summary>The numbers beside the switches, as the add-on reads them.</summary>
@@ -231,7 +239,18 @@ public sealed partial class Plugin
     internal int rtPathBounces = 1, rtPathsAPixel = 1;
     internal float rtPathClamp = 16f;
     internal bool rtRr = true;
+    internal int rtCutWay = 1;
+    internal const int RtCutsAddon = 40120;
+    internal int rtRrClean = 0;
+    internal static readonly string[] RtRrCleans = { "Bright finds, people and the shade", "The shade alone", "Nothing" };
+    internal bool rtFineShine = true;
+    internal bool rtRrWater = true;
+    internal bool rtCalmGi = true;
+    internal const int RtCleanAddon = 40126;
+    internal const int RtRrWaterAddon = 40128;
+    internal const int RtFineShineAddon = 40130;
     internal bool rtRegen = false, rtRegenRefl = true;
+    internal bool rtRegenOne = true;
     internal bool rtRegenDry = false;
     internal float rtRrPlain = 4f;
     internal int rtRrRays = 0;
@@ -283,6 +302,10 @@ public sealed partial class Plugin
     internal const int RtAirPeopleAddon = 40100;
     internal bool rtFarWater;
     internal const int RtFarWaterAddon = 40104;
+    internal bool rtHairSkin = true;
+    internal const int RtHairSkinAddon = 40114;
+    internal bool rtWorn = true;
+    internal const int RtWornAddon = 40118;
     internal const int RtFloorsAddon = 30943;
     internal bool RtFloorsAsked => rtFloors && RtWantsWorld && rtZone && config.Fog && config.FogPools && AddonMinorNow >= RtFloorsAddon;
     internal const int RtMadeLayerAddon = 30918;
@@ -476,7 +499,13 @@ public sealed partial class Plugin
                 | (rtRoomNeed ? RtLightBlock.RoomNeed : 0u)
                 | (rtFarWater ? RtLightBlock.FarWater : 0u)
                 | (rtSunFirst ? 0u : RtLightBlock.SunAll)
-                | (RtWantsGi && RtRegenOn ? RtLightBlock.Regen | (rtRegenRefl ? RtLightBlock.RegenRefl : 0u) | (rtRegenDry ? RtLightBlock.RegenDry : 0u) : 0u),
+                | (rtHairSkin ? 0u : RtLightBlock.NoHairSkin)
+                | (rtWorn ? 0u : RtLightBlock.NoWorn)
+                | (state == "Cutscene" ? RtLightBlock.Scene : 0u) | (rtCutWay == 1 ? RtLightBlock.CutAnew : rtCutWay == 2 ? RtLightBlock.CutTurns : 0u)
+                | (rtRrClean == 1 ? RtLightBlock.CleanShade : rtRrClean == 2 ? RtLightBlock.CleanNone : 0u) | (rtCalmGi ? 0u : RtLightBlock.NoCalm)
+                | (rtRrWater ? 0u : RtLightBlock.NoWaterOwn)
+                | (rtFineShine ? 0u : RtLightBlock.NoFineShine)
+                | (RtWantsGi && RtRegenOn ? RtLightBlock.Regen | (rtRegenRefl ? RtLightBlock.RegenRefl : 0u) | (rtRegenDry ? RtLightBlock.RegenDry : 0u) | (rtRegenOne ? 0u : RtLightBlock.RegenApart) : 0u),
             Flags2 = !world ? 0u : (rtShared ? RtLightBlock.Shared : 0u) | (rtDirect ? RtLightBlock.Direct : 0u) | (rtRest ? RtLightBlock.Rest : 0u)
                 | (rtOwnBase ? RtLightBlock.OwnBase : 0u) | (rtRough ? RtLightBlock.Rough : 0u) | (rtJoin ? RtLightBlock.Join : 0u)
                 | (rtWaterWaves ? RtLightBlock.Waves : 0u) | (rtMirrorPaths ? RtLightBlock.MirrorPaths : 0u)

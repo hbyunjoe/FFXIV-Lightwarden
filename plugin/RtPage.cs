@@ -107,7 +107,7 @@ public sealed partial class Plugin
             {
                 for (var i = 0; i < RtLevelChoices.Length; i++)
                 {
-                    if (ImGui.Selectable(RtLevelChoices[i] + "##rtlevel" + i + id, i == at)) { if (i == 0) p.rtMaster = false; else p.RtLevelPick(i - 1); }
+                    if (ImGui.Selectable(RtLevelChoices[i] + "##rtlevel" + i + id, i == at)) { if (i == 0) p.rtMaster = false; else { p.RtLevelPick(i - 1); p.ActivityRaysMine(); } }
                     if (ImGui.IsItemHovered()) Ui.Tip(i == 0 ? "The picture as Lightwarden draws it without rays." : RtLevels.What[i - 1]);
                 }
                 ImGui.EndCombo();
@@ -149,14 +149,19 @@ public sealed partial class Plugin
             if (Ui.Checkbox("Ray Regeneration" + id, ref p.rtRegen) && !p.rtRegen && p.rtGiView == RtRegenView) p.rtGiView = 0;
             ImGui.EndDisabled();
             if (ImGui.IsItemHovered(RtGreyedToo)) Ui.Tip("AMD's trained network takes the noise out of the rays' light; your upscaler comes after it as ever. For RX 9000 cards with Windows 11. "
-                + "It is new here and was made without such a card: tell us how it looks.\nCost: by AMD's own numbers about 2 ms for the bounced light and 2 for the reflections (RX 9070 XT, 1440p, "
-                + "upscaler on Quality)." + (says.Length > 0 ? "\nNow: " + says + "." : ""));
+                + "It was made without such a card: tell us how it looks.\nCost: by AMD's own numbers about 2.5 ms (RX 9070 XT, 1440p, upscaler on Quality)." + (says.Length > 0 ? "\nNow: " + says + "." : ""));
             if (!p.rtMaster || !p.rtRegen) return;
             if (id == "##rt2")
             {
                 ImGui.Indent();
                 Ui.Checkbox("Reflections too" + id, ref p.rtRegenRefl);
-                if (ImGui.IsItemHovered()) Ui.Tip("Off: Lightwarden's own filters steady the reflections, and it has the bounced light alone.\nCost: about half of it.");
+                if (ImGui.IsItemHovered()) Ui.Tip("Off: Lightwarden's own filters steady the reflections, and it has the bounced light alone.\nCost: about a fifth of it.");
+                if (p.rtRegenRefl)
+                {
+                    Ui.Checkbox("Both in one go##rtregenone", ref p.rtRegenOne);
+                    if (ImGui.IsItemHovered()) Ui.Tip("AMD's network runs once for the bounced light and the reflections together, not once for each. The bounced light then shows a frame later, moved along with what it lies on. "
+                        + "Untick it if that light flickers or smears.\nCost: saves about 1.5 ms (RX 9070 XT, 1440p, upscaler on Quality), three times as much at 4K.");
+                }
                 var show = p.rtGiView == RtRegenView;
                 if (Ui.Checkbox("Show what it is given (test)##rtregenshow", ref show)) p.rtGiView = show ? RtRegenView : 0;
                 if (ImGui.IsItemHovered()) Ui.Tip("AMD's own picture of all it gets from Lightwarden, in place of the game's. A screenshot of it says what is wrong if the light flickers or smears.");
@@ -193,6 +198,13 @@ public sealed partial class Plugin
             Ui.SliderFloat("Calmer where it is dim##rt2", ref p.rtRrCalm, 0f, 1f, p.rtRrCalm > 0f ? "%.2f" : "off", kept);
             ImGui.EndDisabled();
             if (ImGui.IsItemHovered(RtGreyedToo)) Ui.Tip("For grain that crawls in dark rooms and at night. Higher is calmer, and leaves more of a trail behind what moves in the dark.\nCost: none to measure.");
+            ImGui.BeginDisabled(!p.rtRr || !p.rtRrKept || p.AddonMinorNow < RtCleanAddon);
+            ImGui.SetNextItemWidth(w);
+            p.rtRrClean = Math.Clamp(p.rtRrClean, 0, RtRrCleans.Length - 1);
+            Ui.Combo("Filtered before ray reconstruction##rt2", ref p.rtRrClean, RtRrCleans, RtRrCleans.Length);
+            ImGui.EndDisabled();
+            if (ImGui.IsItemHovered(RtGreyedToo)) Ui.Tip("What NVIDIA's older filter, REBLUR, still smooths in the bounced light first. NVIDIA advises nothing: quicker, and nothing is smoothed twice, but the light "
+                + "goes in grainier.\nCost: none; up to 0.5 ms less with nothing.");
             ImGui.EndDisabled();
             DrawMadeRow(p, "##rt2", w);
             ImGui.BeginDisabled(!p.rtMaster);

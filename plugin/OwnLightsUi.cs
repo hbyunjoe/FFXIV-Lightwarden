@@ -23,7 +23,7 @@ public sealed partial class Plugin
                 || Conditions[ConditionFlag.LoggingOut] || lastState == "Loading" || lastState == "Not logged in";
             var want = LwOn && !sceneLightsBroken && Gm(GameFeature.SceneLights);
             ownMine.Clear();
-            if (want && !leaving)
+            if (want && !leaving && config.LightEditsOn)
             {
                 var prefix = SceneLights.ZoneKey(SettingsZoneNow(), "own:");
                 lock (settingsLock)

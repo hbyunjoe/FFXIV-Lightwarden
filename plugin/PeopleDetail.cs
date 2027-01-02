@@ -180,7 +180,7 @@ public sealed partial class Plugin
         changed |= Ui.SliderFloat("From##pdet", ref c.PeopleSimplerFrom, 4f, 14f, "%.0f m", ImGuiSliderFlags.AlwaysClamp);
         if (ImGui.IsItemHovered()) Ui.Tip("From here on someone has the model with about half of the triangles, and from three times as far the simplest one. Nearer saves more; farther changes less of the picture.");
         ImGui.PushTextWrapPos(0f);
-        ImGui.TextDisabled("Now: " + p.PeopleDetailText() + ".");
+        Ui.TextDisabled("Now: " + p.PeopleDetailText() + ".");
         ImGui.PopTextWrapPos();
         ImGui.Unindent();
         return changed;

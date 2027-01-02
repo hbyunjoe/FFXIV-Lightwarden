@@ -221,7 +221,7 @@ public sealed partial class Plugin
         {
             p.atmos.TryReadPom(out var pr);
             if (p.AddonMinorNow >= SparkleAddonMinor) p.hexPicker.Draw(pr.HexSheetSerial, false, true);
-            else ImGui.TextDisabled("Needs the ReShade add-on 1.82 (not seen yet).");
+            else Ui.TextDisabled("Needs the ReShade add-on 1.82 (not seen yet).");
             Ui.TreePop();
         }
         if (ShowRefinements && c.SparkleOnPicked)
@@ -230,17 +230,17 @@ public sealed partial class Plugin
             if (ImGui.IsItemHovered()) Ui.Tip("Marks the ground as the game draws it, instead of drawing it again. A few surfaces (grass-like ones) can lose "
                 + "their sparkle.\nCost: none; saves a little time.");
             if (c.SparkleTag && p.AddonMinorNow != 0 && p.AddonMinorNow < SparkleTagAddonMinor)
-                ImGui.TextDisabled($"Needs the ReShade add-on 1.191 (installed: {AddonVer(p.AddonMinorNow)}): the marks are drawn the older way.");
+                Ui.TextDisabled($"Needs the ReShade add-on 1.191 (installed: {AddonVer(p.AddonMinorNow)}): the marks are drawn the older way.");
         }
         Ui.Checkbox("Show where it can sparkle (not saved)##spark", ref p.sparkleView);
         if (ImGui.IsItemHovered()) Ui.Tip("A test view: where a glint can appear is tinted blue (in the light there), the glints drawn as usual.");
-        if (ImGui.SmallButton("Reset##spark"))
+        if (Ui.SmallButton("Reset##spark"))
         {
             c.SparkleStrength = Defaults.SparkleStrength; c.SparkleDensity = Defaults.SparkleDensity; c.SparkleSize = Defaults.SparkleSize;
             c.SparkleOnSnow = Defaults.SparkleOnSnow; c.SparkleOnPicked = Defaults.SparkleOnPicked; c.SparkleTag = Defaults.SparkleTag; changed = true;
         }
         ImGui.PushTextWrapPos(0f);
-        ImGui.TextDisabled(p.SparkleStatusText());
+        Ui.TextDisabled(p.SparkleStatusText());
         ImGui.PopTextWrapPos();
         ImGui.Unindent();
         return changed;
@@ -309,7 +309,7 @@ public sealed partial class Plugin
         {
             ImGui.Indent();
             ImGui.PushTextWrapPos(0f);
-            ImGui.TextDisabled(p.StepRipplesStatusText());
+            Ui.TextDisabled(p.StepRipplesStatusText());
             ImGui.PopTextWrapPos();
             changed |= Ui.Checkbox("Splash in puddles##wet", ref c.StepSplash);
             if (ImGui.IsItemHovered()) Ui.Tip("Your own steps in puddles play the game's shallow-water sound.\nCost: none.");
@@ -320,7 +320,7 @@ public sealed partial class Plugin
                 changed |= Ui.SliderFloat("Splash volume##wet", ref c.StepSplashVolume, 0.05f, 1f, "%.2f");
                 if (ImGui.IsItemHovered()) Ui.Tip("1 = as loud as the game plays its own steps in water. Default 0.8.");
                 ImGui.PushTextWrapPos(0f);
-                ImGui.TextDisabled(p.StepSplashStatusText());
+                Ui.TextDisabled(p.StepSplashStatusText());
                 ImGui.PopTextWrapPos();
                 ImGui.Unindent();
             }

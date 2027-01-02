@@ -7,6 +7,7 @@ internal static class UiFine
 {
     public static readonly HashSet<string> Labels = new(StringComparer.Ordinal)
     {
+        "No light left behind by people##gipeople",
         "Fade lamps in and out##gilamps",
         "Follow each object's glow##gilamps",
         "Leave a lamp to its own placed light##gilamps",
@@ -178,8 +179,12 @@ internal static class UiFine
         "Fade into the sky (km)##clouds",
         "Steps##clouds",
         "Every pixel each frame##clouds",
+        "... for a picture of the scene's whole size##cloudswhole",
         "Test: cover by hand (not saved)##clouds",
         "Test: the cover alone, grey (not saved)##clouds",
+        "Kind of sky##cloudskind",
+        "Each cloud sharp, from its own shape##cloudsown",
+        "Both in one go##rtregenone",
         "Fade them out in clear and overcast skies##cloudsk",
         "How far in##cloudsbe",
         "Towers far off x##cloudsk",

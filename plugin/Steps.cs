@@ -180,7 +180,7 @@ internal sealed unsafe class StepSmoother : IDisposable
     }
 
     /// <summary>Once a frame, on the game's thread (the plugin's frame update).</summary>
-    public void Frame(IGameInteropProvider interop, bool on, bool smoothOn, bool smoothOthersToo, bool othersToo, float settle, float largest, float dt, bool aloft)
+    public void Frame(IGameInteropProvider interop, bool on, bool smoothOn, bool smoothOthersToo, bool othersToo, float settle, float largest, float dt, bool aloft, bool sinkOn = false)
     {
         frame++;
         frameThread = Environment.CurrentManagedThreadId;
@@ -224,7 +224,9 @@ internal sealed unsafe class StepSmoother : IDisposable
                 s.TakeBase(o->DrawOffset.Y, frame);
                 if (s.X != 0f && !(smooth && (smoothOthers || o == player))) s.Drop();
                 if (s.Advance(o->Position.Y, clock, frame, dt, omega, maxStep)) JumpsLetGo++;
-                if (s.X != 0f || s.IkDrop != 0f || s.Have)
+                if (!sinkOn) s.SinkTo = 0f;
+                s.EaseSink(dt);
+                if (s.X != 0f || s.IkDrop != 0f || s.Sink != 0f || s.Have)
                 {
                     Put(o, s);
                     if (s.X != 0f) n++;
@@ -236,6 +238,9 @@ internal sealed unsafe class StepSmoother : IDisposable
         }
         catch (Exception ex) { iterating = false; Fail(ex); ReleaseAll(); }
     }
+
+    /// <summary>(package 347) The ground under a character gives by so much (m, <= 0) from now on; eased in.</summary>
+    public void Sink(GameObject* o, float to) { var s = Ensure(o); if (s != null) s.SinkTo = to; }
 
     /// <summary>Every offset back to the game's own, and forgotten (off, cutscenes, GPose, loading, unloading).</summary>
     public void ReleaseAll()

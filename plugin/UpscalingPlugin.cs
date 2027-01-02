@@ -212,14 +212,14 @@ public sealed partial class Plugin
         if (ImGui.IsItemHovered()) Ui.Tip("GPose goes on at the render size you play at, with its upscaler. \"Take picture\" and \"Export EXR\" (Camera page) go to full size by themselves; "
             + "a screenshot by any other program gets what the screen shows.\nCost: none; without it GPose draws every pixel, and is as much slower.");
         BridgeWindow.DrawMadeFrames(p);
-        ImGui.Separator();
+        Ui.Separator();
         ImGui.BeginDisabled(p.AddonMinorNow < SceneSizeAddonMinor);
         changed |= Ui.Checkbox("Follow the game's render size##upscaling", ref c.FollowSceneSize);
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
             Ui.Tip("Lightwarden's passes work at the size the game renders at, so they line up with the picture. Keep it on with any "
                 + "upscaler below 100 %.\nCost: none (less at a smaller size).");
-        ImGui.TextWrapped("Now: " + SceneSizeText(p) + ".");
+        Ui.TextWrapped("Now: " + SceneSizeText(p) + ".");
         ImGui.BeginDisabled(p.AddonMinorNow < 236);
         changed |= Ui.Checkbox("Steady small lights in the distance##upscaling", ref c.SteadyLights);
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
@@ -248,7 +248,7 @@ public sealed partial class Plugin
             changed |= Ui.SliderFloat("Strength##longerhistory", ref c.LongerHistoryStrength, 0f, 1f, "%.2f");
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
                 Ui.Tip("How much longer.\nCost: none.");
-            ImGui.TextWrapped("Now: " + LongerHistoryText(p) + ".");
+            Ui.TextWrapped("Now: " + LongerHistoryText(p) + ".");
         }
         ImGui.EndDisabled();
         changed |= DrawDepthNoJitter(p, c);
@@ -297,7 +297,7 @@ public sealed partial class Plugin
         var changed = false;
         if (p.AddonMinorNow < FsrAddon)
         {
-            ImGui.TextDisabled($"Needs the ReShade add-on 1.208.0 (this one is {AddonVer(p.AddonMinorNow)}).");
+            Ui.TextDisabled($"Needs the ReShade add-on 1.208.0 (this one is {AddonVer(p.AddonMinorNow)}).");
             return false;
         }
         if (Card.Amd)
@@ -326,7 +326,7 @@ public sealed partial class Plugin
         ImGui.SetNextItemWidth(220f);
         changed |= Ui.SliderFloat("Sharpness##fsr", ref c.FsrSharpness, 0f, 1f, "%.2f");
         if (ImGui.IsItemHovered()) Ui.Tip("FSR's own sharpening. 0 is none.\nCost: none you'd see.");
-        ImGui.TextWrapped("Now: " + FsrText(p) + ".");
+        Ui.TextWrapped("Now: " + FsrText(p) + ".");
         return changed;
     }
 
@@ -344,7 +344,7 @@ public sealed partial class Plugin
             : (fs & 64u) != 0 ? ". AMD's newest needs AMD's files (the button above)"
             : (fs & 32u) != 0 ? ". AMD's own files couldn't start (ReShade.log says why, under \"FSR\")" : "";
         var name = ver != 0 ? $"FSR {ver / 10}.{ver % 10}" + (own ? " (built in)" : "") : "FSR";
-        if ((fs & (1u << 16)) == 0) { fsrMsShown = -1f; return ((fs & 16u) != 0 ? name + " ready, waiting for the game's AMD FSR" : "starting") + why; }
+        if ((fs & (1u << 16)) == 0) { fsrMsShown = -1f; return ((fs & 16u) != 0 ? name + " ready. It starts once the game's Graphics Upscaling is AMD FSR" : "starting") + why; }
         var ms = ((fs >> 21) & 0x7FFu) / 100f;
         fsrMsShown = fsrMsShown < 0f ? ms : fsrMsShown + (ms - fsrMsShown) * 0.05f;
         return name + " running, " + fsrMsShown.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
@@ -399,7 +399,7 @@ public sealed partial class Plugin
         var changed = false;
         if (p.AddonMinorNow < DlssCtlAddonMinor)
         {
-            ImGui.TextDisabled($"Needs the ReShade add-on 1.163 (this one is {AddonVer(p.AddonMinorNow)}).");
+            Ui.TextDisabled($"Needs the ReShade add-on 1.163 (this one is {AddonVer(p.AddonMinorNow)}).");
             return false;
         }
         if (c.DlssControls)
@@ -444,7 +444,7 @@ public sealed partial class Plugin
         if (ImGui.IsItemHovered())
             Ui.Tip("Test: makes the camera's jitter match what DLSS is told below 100 %. Look for a sharper, steadier picture, or "
                 + "shimmer.\nCost: none.");
-        ImGui.TextWrapped("Jitter now: " + p.DlssJitterText() + ".");
+        Ui.TextWrapped("Jitter now: " + p.DlssJitterText() + ".");
         }
         if (c.DlssControls)
         {
@@ -453,16 +453,16 @@ public sealed partial class Plugin
                 Ui.Tip("DLSS works on the scene's light, and Lightwarden's tonemap comes after it instead of before, at any render size: steadier bright edges and lamps. "
                     + "It needs Lightwarden's tonemap on. The game's colour filter is left out while it's on.\nCost: about the GPU time of DLSS "
                     + "now, more GPU memory, and a short hitch when ticked.");
-            if (c.DlssOnLight) ImGui.TextWrapped("DLSS on the light: " + DlssOnLightText(p) + ".");
+            if (c.DlssOnLight) Ui.TextWrapped("DLSS on the light: " + DlssOnLightText(p) + ".");
             changed |= Ui.Checkbox("The effects on the light after it##dlssctl", ref c.LightAfter);
             if (ImGui.IsItemHovered())
                 Ui.Tip("Depth of field, motion blur and the glows are drawn on the light once DLSS or ray reconstruction has made the picture, "
                     + "before the tonemap. A lamp keeps its whole brightness in its bokeh, its trail and its glow. It works with the box above, or "
                     + "with ray reconstruction (the Path tracing page).\nCost: the glows at the screen's size, not the render's; the rest as before.");
             if (c.LightAfter && !c.DlssOnLight && !(p.rtRr && p.RtWantsWorld))
-                ImGui.TextDisabled("(waiting for \"DLSS on the scene's light\" or Ray Reconstruction)");
+                Ui.TextDisabled("(waiting for \"DLSS on the scene's light\" or Ray Reconstruction)");
         }
-        ImGui.TextWrapped("Now: " + DlssControlsText(p) + ".");
+        Ui.TextWrapped("Now: " + DlssControlsText(p) + ".");
         if (c.DlssControls && p.atmos.TryReadCamera(out var rd2) && (rd2.DlssStatus & 1u) != 0)
         {
             var st2 = rd2.DlssStatus;
@@ -563,13 +563,13 @@ public sealed partial class Plugin
                 c.DepthFollowMargin = float.IsFinite(c.DepthFollowMargin) ? Math.Clamp(c.DepthFollowMargin, 0.02f, 0.5f) : 0.15f;
             }
             ImGui.EndDisabled();
-            if (oldFollow && !old) ImGui.TextDisabled($"Needs the ReShade add-on 1.173 (this one is {AddonVer(p.AddonMinorNow)}).");
+            if (oldFollow && !old) Ui.TextDisabled($"Needs the ReShade add-on 1.173 (this one is {AddonVer(p.AddonMinorNow)}).");
             var cmp = p.depthNoJitterCompare;
             if (CompareBox("Compare (left half as before)##depthnojitter", ref cmp)) p.depthNoJitterCompare = cmp;
         }
         ImGui.EndDisabled();
-        if (old) ImGui.TextDisabled($"Needs the ReShade add-on 1.172 (this one is {AddonVer(p.AddonMinorNow)}).");
-        ImGui.Separator();
+        if (old) Ui.TextDisabled($"Needs the ReShade add-on 1.172 (this one is {AddonVer(p.AddonMinorNow)}).");
+        Ui.Separator();
         return changed;
     }
 }
