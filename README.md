@@ -4,7 +4,7 @@
 
 <p align="center"><a href="https://discord.gg/BFNKgfMNM"><img src="images/discord-white-icon.webp" alt="FFXIV Lightwarden Discord" width="150"></a></p>
 
-<p align="center"><strong>Status: 2.3.0 released with a library of new clouds, footprints in snow and sand, calmer path tracing, and a much shorter window. Largely feature complete. </strong> Tested for FFXIV 7.58hf1. ReShade 6.9.1 works fine but I'll still build with 6.8.0 in mind for now since 6.9.1 is so new. Any bugs and crashes and please provide as much information as possible such as your Reshade log, screenshots, etc.</p>
+<p align="center"><strong>Status: 2.3.0 released with calmer path tracing, new realistic clouds, footprints in snow and sand, and more. Largely feature complete. </strong> Tested for FFXIV 7.58hf1. ReShade 6.9.1 works fine but I'll still build with 6.8.0 in mind for now since 6.9.1 is so new. Any bugs and crashes and please provide as much information as possible such as your Reshade log, screenshots, etc.</p>
 
 ## Quick start
 
