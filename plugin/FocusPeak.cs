@@ -37,18 +37,18 @@ public sealed partial class Plugin
                 + "Cost: about 0.1 ms while it shows.");
             if (c.GposePeak)
             {
-                ImGui.SameLine();
+                Ui.SameLine();
                 ImGui.SetNextItemWidth(90);
                 var k = Math.Clamp(c.GposePeakColour, 0, PeakColours.Length - 1);
                 if (Ui.Combo("##gppeakcolour", ref k, PeakColours, PeakColours.Length)) { c.GposePeakColour = k; changed = true; }
                 if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Its colour: pick one the scene has little of.");
-                ImGui.SameLine();
+                Ui.SameLine();
                 ImGui.SetNextItemWidth(140);
                 changed |= Ui.SliderFloat("Sensitivity##gppeak", ref c.GposePeakSense, 0f, 1f, "%.2f");
                 if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Higher: fainter edges are drawn too.");
             }
             ImGui.EndDisabled();
-            if (old) ImGui.TextDisabled(p.NeedsAddon);
+            if (old) Ui.TextDisabled(p.NeedsAddon);
             else if (c.GposePeak && p.state == "GPose" && p.FocusPeakWhy() is { Length: > 0 } why) NoteText(why + ".");
             return changed;
         }

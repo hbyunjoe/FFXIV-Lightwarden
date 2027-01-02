@@ -67,13 +67,13 @@ public sealed partial class Plugin
         {
             ImGui.Indent();
             var st = TreeSwayStatusText(p, c);
-            if (st.Length > 0) ImGui.TextDisabled(st);
+            if (st.Length > 0) Ui.TextDisabled(st);
             changed |= Ui.SliderFloat("Amount##sway", ref c.TreeSwayAmount, 0.25f, 4f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("Times the game's own sway. 1: the game's. For scale: the game's Wind weather sways about twice as "
                 + "much as Clear Skies does.");
             changed |= Ui.SliderFloat("Gusts##sway", ref c.TreeSwayGusts, 0f, 1f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("The sway swells and dies down over 5 to 20 seconds. 0 is steady. In GPose the gusts hold still.");
-            if (ImGui.SmallButton("Reset##sway")) { c.TreeSwayAmount = Defaults.TreeSwayAmount; c.TreeSwayGusts = Defaults.TreeSwayGusts; changed = true; }
+            if (Ui.SmallButton("Reset##sway")) { c.TreeSwayAmount = Defaults.TreeSwayAmount; c.TreeSwayGusts = Defaults.TreeSwayGusts; changed = true; }
             ImGui.Unindent();
         }
         changed |= Ui.Checkbox("Falling snow and rain lean more with the wind##air", ref c.FallLean);
@@ -82,7 +82,7 @@ public sealed partial class Plugin
         if (c.FallLean)
         {
             ImGui.Indent();
-            ImGui.TextDisabled(LeanStatusText(p, c, false));
+            Ui.TextDisabled(LeanStatusText(p, c, false));
             changed |= Ui.SliderFloat("Amount##fall", ref c.FallLeanAmount, 1f, 6f, "%.1f");
             if (ImGui.IsItemHovered()) Ui.Tip("Times the slope of the game's own lean. 1: the game's. At most 75 degrees from vertical.");
             ImGui.Unindent();
@@ -92,7 +92,7 @@ public sealed partial class Plugin
         if (c.GrassSway)
         {
             ImGui.Indent();
-            ImGui.TextDisabled(LeanStatusText(p, c, true));
+            Ui.TextDisabled(LeanStatusText(p, c, true));
             changed |= Ui.SliderFloat("Amount##grass", ref c.GrassSwayAmount, 0.25f, 4f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("Times the game's own grass sway. 1: the game's.");
             ImGui.Unindent();
@@ -115,7 +115,7 @@ public sealed partial class Plugin
         {
             var st = p.atmos.DustStatus;
             ImGui.Indent();
-            ImGui.TextDisabled((st & 4u) == 0 ? "Not running now." : (st & 8192u) != 0 ? "The game's wind seen last frame."
+            Ui.TextDisabled((st & 4u) == 0 ? "Not running now." : (st & 8192u) != 0 ? "The game's wind seen last frame."
                 : "The game's wind not seen last frame: the last one seen is kept (none yet: the fog's own direction).");
             ImGui.Unindent();
         }
@@ -126,14 +126,14 @@ public sealed partial class Plugin
         {
             ImGui.Indent();
             var st = MotesStatusText(p, c);
-            if (st.Length > 0) ImGui.TextDisabled(st);
+            if (st.Length > 0) Ui.TextDisabled(st);
             changed |= Ui.SliderFloat("Amount##motes", ref c.MotesAmount, 0f, 1f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("How many: 500 at 0 to 10,000 at 1, spread through what the camera sees out to 12 m.");
             changed |= Ui.SliderFloat("Size (mm)##motes", ref c.MotesSizeMm, 1f, 20f, "%.1f", ImGuiSliderFlags.Logarithmic);
             if (ImGui.IsItemHovered()) Ui.Tip("A mote's size. Far off it is never drawn finer than a pixel: it thins out instead.");
             changed |= Ui.SliderFloat("Brightness##motes", ref c.MotesBright, 0.1f, 4f, "%.2f", ImGuiSliderFlags.Logarithmic);
             if (ImGui.IsItemHovered()) Ui.Tip("Times the light they catch. 1: in full sun a little brighter and paler than sunlit ground.");
-            if (ImGui.SmallButton("Reset##motes")) { c.MotesAmount = Defaults.MotesAmount; c.MotesSizeMm = Defaults.MotesSizeMm; c.MotesBright = Defaults.MotesBright; changed = true; }
+            if (Ui.SmallButton("Reset##motes")) { c.MotesAmount = Defaults.MotesAmount; c.MotesSizeMm = Defaults.MotesSizeMm; c.MotesBright = Defaults.MotesBright; changed = true; }
             ImGui.Unindent();
         }
         return changed;

@@ -86,7 +86,7 @@ public sealed partial class Plugin
         {
             ImGui.Indent();
             var st = DustStatusText(p, c);
-            if (st.Length > 0) ImGui.TextDisabled(st);
+            if (st.Length > 0) Ui.TextDisabled(st);
             changed |= Ui.SliderFloat("Amount##dust", ref c.DustAmount, 0f, 1f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("How many particles are in use: 5,000 at 0 to 50,000 at 1. The weather decides what share of them are out.");
             changed |= Ui.SliderFloat("Size (m)##dust", ref c.DustSize, 0.005f, 0.4f, "%.3f", ImGuiSliderFlags.Logarithmic);
@@ -118,7 +118,7 @@ public sealed partial class Plugin
             changed |= Ui.Checkbox("Write their motion for DLAA and frame generation##dust", ref c.DustMotion);
             if (ImGui.IsItemHovered()) Ui.Tip("Writes the dust's own motion into the game's motion buffer, so DLAA and frame generation don't smear it. Untick it if "
                 + "you see ghosting round the dust.");
-            if (ImGui.SmallButton("Reset##dust"))
+            if (Ui.SmallButton("Reset##dust"))
             {
                 c.DustAmount = Defaults.DustAmount; c.DustSize = Defaults.DustSize; c.DustOpacity = Defaults.DustOpacity; c.DustTint = Defaults.DustTint;
                 c.DustWhen = Defaults.DustWhen; c.DustPowder = Defaults.DustPowder; c.DustPowderWhen = Defaults.DustPowderWhen; c.DustMotion = Defaults.DustMotion;

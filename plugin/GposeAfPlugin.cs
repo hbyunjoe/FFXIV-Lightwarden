@@ -16,6 +16,7 @@ public sealed partial class Plugin
     private readonly List<PickInput.Gesture> gposeAfTaken = new();
     private GposeAfMarks gposeAfMarks;
     private bool uiHideOptOut, gposeAfUiOptOut;
+    private bool gposeWindowHeld;
     private static readonly PickProject PickProjectFn = FocusScene.ToScreen;
 
     private struct GposeAfMarks
@@ -34,10 +35,11 @@ public sealed partial class Plugin
     private void UiHideFrame(bool alsoOut)
     {
         var gpOut = config.Enabled && state == "GPose" && (config.GposeFocus == 3 && !gposeAfBroken || config.Upright && !uprightBroken);
-        if (gpOut != gposeAfUiOptOut)
+        gposeWindowHeld = state == "GPose" && (gposeWindowHeld || gpOut);
+        if (gposeWindowHeld != gposeAfUiOptOut)
         {
-            gposeAfUiOptOut = gpOut;
-            try { PluginInterface.UiBuilder.DisableGposeUiHide = gpOut; }
+            gposeAfUiOptOut = gposeWindowHeld;
+            try { PluginInterface.UiBuilder.DisableGposeUiHide = gposeWindowHeld; }
             catch (Exception ex) { Log.Warning($"Lightwarden: the GPose autofocus couldn't keep the drawing up in GPose: {ex.Message}"); }
         }
         var optOut = alsoOut || gpOut;
@@ -178,7 +180,7 @@ public sealed partial class Plugin
         {
             var changed = false;
             ImGui.PushTextWrapPos(0f);
-            ImGui.TextDisabled("Auto picks the best face. Middle-click a face, a hand or anything else to lock it; double middle-click for auto again.");
+            Ui.TextDisabled("Auto picks the best face. Middle-click a face, a hand or anything else to lock it; double middle-click for auto again.");
             ImGui.PopTextWrapPos();
             var r = float.IsFinite(c.GposeAfRack) ? Math.Clamp(c.GposeAfRack, 0.05f, 2f) : 0.35f;
             ImGui.SetNextItemWidth(260);

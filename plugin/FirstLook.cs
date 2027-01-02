@@ -49,7 +49,7 @@ public sealed partial class Plugin
                     notes.AddRange(PresetCore.Apply(plan, c, Defaults));
                     PresetAfter(c);
                     c.PresetLoaded = "Default"; c.PresetLoadedShipped = true;
-                    c.PresetLoadedHash = PresetCore.LookHash(c, c.QualityLook);
+                    c.PresetLoadedHash = PresetCore.LookMark(c, Defaults, c.QualityLook);
                     c.FirstLook = p.Reshade != null ? 2 : 0;
                 }
                 presetHash = "";

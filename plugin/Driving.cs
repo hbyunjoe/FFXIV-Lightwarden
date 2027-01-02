@@ -107,11 +107,11 @@ public sealed unsafe partial class Plugin
         var changed = Ui.Checkbox("No waiting for the driver after the last draw##lastflush", ref c.LastFlushOut);
         if (ImGui.IsItemHovered()) Ui.Tip("After its last draw the game waits until the graphics driver has caught up with all of the frame, though nothing needs it to. On: that wait is left out. Both ways are "
             + "compared in your game, and the quicker one stays.\nCost: none; at a guess it saves up to 1 ms a frame in a crowd.");
-        if (c.LastFlushOut && Ui.ShowExp) ImGui.TextDisabled("Now: " + p.DrivingText(0, "waits", "left out") + ".");
+        if (c.LastFlushOut && Ui.ShowExp) Ui.TextDisabled("Now: " + p.DrivingText(0, "waits", "left out") + ".");
         changed |= Ui.Checkbox("NVIDIA's low latency mode where it's quicker##lowmode", ref c.LowModeFaster);
         if (ImGui.IsItemHovered()) Ui.Tip("When the graphics card is the limit, NVIDIA's driver does more work of its own for every draw, and with path tracing in a crowd the frames wait for that. In its low latency "
             + "mode it doesn't. Both are compared in your game, with and without path tracing each for itself, and the quicker one stays.\nCost: none; NVIDIA cards only.");
-        if (c.LowModeFaster && Ui.ShowExp) ImGui.TextDisabled("Now: " + p.DrivingText(4, "as the driver is set", "low latency mode") + ".");
+        if (c.LowModeFaster && Ui.ShowExp) Ui.TextDisabled("Now: " + p.DrivingText(4, "as the driver is set", "low latency mode") + ".");
         changed |= Ui.Checkbox("Less delay: the game never more than a frame ahead##oneahead", ref c.OneAhead);
         if (ImGui.IsItemHovered()) Ui.Tip("Where the graphics card is the limit, the game runs up to three frames ahead of it, and what you do shows that much later. On: the game waits until the card is through "
             + "with the frame before. With path tracing that takes up to 40 ms off, and you feel it when you turn the camera.\nCost: none that could be measured.");
@@ -123,7 +123,7 @@ public sealed unsafe partial class Plugin
                 + "that is some 13 ms less delay on top.\nCost: none that could be measured. If frames come less evenly with it, leave it off.");
             ImGui.Unindent();
         }
-        if (Ui.ShowExp) ImGui.TextDisabled("Now: " + p.LessDelayText() + ".");
+        if (Ui.ShowExp) Ui.TextDisabled("Now: " + p.LessDelayText() + ".");
         changed |= DrawDotnet(p, c);
         return changed;
     }

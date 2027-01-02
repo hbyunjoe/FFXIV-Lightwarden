@@ -217,7 +217,7 @@ public sealed partial class Plugin
             + "several ms in a crowd.\nUntil the add-on has found your character in the draws, everyone is drawn in full; the "
             + "line below says why.");
         ImGui.PushTextWrapPos(0f);
-        ImGui.TextDisabled(p.CharaBudgetStatusText());
+        Ui.TextDisabled(p.CharaBudgetStatusText());
         ImGui.PopTextWrapPos();
         static string Label(int v) => v == 0 ? "All" : v == 1 ? "1 (just you)" : $"{v} (you and the {v - 1} nearest)";
         var v = Math.Clamp(c.CharaBudget, 0, CharaBudget.Max);
@@ -241,7 +241,7 @@ public sealed partial class Plugin
         if (c.CharaBudget > 0 && c.CharaBudgetThick > 0 && p.CharaBudgetLimits)
         {
             ImGui.PushTextWrapPos(0f);
-            ImGui.TextDisabled("Twelve entries in all: your own minion, pet or chocobo always takes one, the others' take what is left.");
+            Ui.TextDisabled("Twelve entries in all: your own minion, pet or chocobo always takes one, the others' take what is left.");
             ImGui.PopTextWrapPos();
         }
         changed |= DrawCharaBudgetBySize(p, c);
@@ -250,8 +250,8 @@ public sealed partial class Plugin
         changed |= Ui.Checkbox("Leave the others out of the water's mirror too##cbud", ref c.CharaBudgetMirror);
         if (ImGui.IsItemHovered()) Ui.Tip("On: anyone without gear reflections (beyond the number, or too small on screen) isn't drawn again in still "
             + "water's mirror either. Saves a millisecond or two by the water in a crowd.");
-        if (Ui.ShowExp || c.PeopleSimpler) changed |= DrawPeopleDetail(p, c);
-        ImGui.Separator();
+        changed |= DrawPeopleDetail(p, c);
+        Ui.Separator();
         return changed;
     }
 
@@ -266,7 +266,7 @@ public sealed partial class Plugin
         if (!p.CharaBudgetSizeKnown)
         {
             ImGui.PushTextWrapPos(0f);
-            ImGui.TextDisabled("Needs a newer ReShade add-on (this one doesn't know the size rule): nobody is left out for their size.");
+            Ui.TextDisabled("Needs a newer ReShade add-on (this one doesn't know the size rule): nobody is left out for their size.");
             ImGui.PopTextWrapPos();
         }
         var v = Math.Clamp(c.CharaBudgetMinSize, CharaBudgetMinSizeLo, CharaBudgetMinSizeHi);

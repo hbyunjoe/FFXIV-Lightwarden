@@ -142,7 +142,7 @@ public sealed partial class Plugin
         var changed = Ui.Checkbox("Skip resources with nothing to do##idle", ref c.IdleResourcesOff);
         if (ImGui.IsItemHovered()) Ui.Tip("Between two frames the game goes through every buffer and texture it holds, twice, tens of thousands of them in towns, though nearly all have nothing to do then. "
             + "On: those are taken off that list. The picture stays the same.\nSaves 1 to 4 ms a frame of the time between two frames, most where the processor is the limit.");
-        if (c.IdleResourcesOff && Ui.ShowExp) ImGui.TextDisabled("Now: " + p.IdleResourcesText() + ".");
+        if (c.IdleResourcesOff && Ui.ShowExp) Ui.TextDisabled("Now: " + p.IdleResourcesText() + ".");
         return changed;
     }
 }

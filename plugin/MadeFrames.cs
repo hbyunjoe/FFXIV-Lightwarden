@@ -234,7 +234,7 @@ public sealed partial class Plugin
         /// <summary>The Upscaling page's part, under the upscaler's own settings.</summary>
         internal static void DrawMadeFrames(Plugin p)
         {
-            ImGui.Separator();
+            Ui.Separator();
             var old = p.AddonMinorNow < MadeFramesAddon;
             ImGui.BeginDisabled(p.AddonMinorNow < RtMadeAddon);
             if (Ui.Checkbox("Frame Generation##made", ref p.rtMade) && p.rtMade) p.DlssAgain();
@@ -266,7 +266,7 @@ public sealed partial class Plugin
                 if (ImGui.IsItemHovered(RtGreyedToo)) Ui.Tip("Holds the game to a little under half of your screen's refresh rate while frames are made: 79 a "
                     + "second for a 165 Hz screen, so 157 shown. What goes over that tears or gets lost, and the rest comes unevenly.\nCost: none; where "
                     + "the game could run faster than that, it doesn't.");
-                if (p.rtMadeHeld && p.AddonMinorNow < RtGroundAddon) ImGui.TextDisabled("(needs add-on 225)");
+                if (p.rtMadeHeld && p.AddonMinorNow < RtGroundAddon) Ui.TextDisabled("(needs add-on 225)");
                 Ui.Checkbox("What shows through the UI's windows moves too##rtmadethrough", ref p.rtMadeThrough);
                 if (ImGui.IsItemHovered(RtGreyedToo)) Ui.Tip("The game shows through the chat box and other see-through windows. In the made frames that part "
                     + "moves with the game, while the text and the frame stay still. Off: every pixel of the UI stays as it was one frame before.\nCost: 59 MB of "
@@ -275,7 +275,7 @@ public sealed partial class Plugin
                 if (ImGui.IsItemHovered(RtGreyedToo)) Ui.Tip("Whoever makes the frame is told how the scenery and people move, but knew nothing of Lightwarden's own "
                     + "flakes and grains, so it moved them along with whatever is behind them. Now it gets the way each one takes. Rain stays as it was: its "
                     + "streaks are too see-through.\nCost: at a guess 0.05 to 0.2 ms while there are any, and 18 MB of video memory.");
-                if (p.rtMovers && p.AddonMinorNow < RtBehindAddon) ImGui.TextDisabled("(needs add-on 218)");
+                if (p.rtMovers && p.AddonMinorNow < RtBehindAddon) Ui.TextDisabled("(needs add-on 218)");
                 ImGui.BeginDisabled(p.AddonMinorNow < 40088);
                 ImGui.SetNextItemWidth(320f);
                 Ui.Combo("How the frames are shown##rtmadeshown", ref p.rtMadeShown, MadeShown, MadeShown.Length);
@@ -295,17 +295,17 @@ public sealed partial class Plugin
                 ImGui.Unindent();
             }
             ImGui.EndDisabled();
-            if (p.AddonMinorNow < RtMadeAddon) { ImGui.TextDisabled(p.NeedsAddon); return; }
+            if (p.AddonMinorNow < RtMadeAddon) { Ui.TextDisabled(p.NeedsAddon); return; }
             if (old)
             {
-                if (p.rtMade && (!p.rtWorld || !p.rtMaster)) ImGui.TextDisabled("(with this add-on it needs path tracing on; from package 221 on it doesn't)");
+                if (p.rtMade && (!p.rtWorld || !p.rtMaster)) Ui.TextDisabled("(with this add-on it needs path tracing on; from package 221 on it doesn't)");
                 foreach (var l in p.RtLightLines())
-                    if (l.StartsWith("Frame generation:", StringComparison.Ordinal)) ImGui.TextWrapped(l);
+                    if (l.StartsWith("Frame generation:", StringComparison.Ordinal)) Ui.TextWrapped(l);
                 return;
             }
             if (p.madeLink.Error.Length > 0) WarnText("The memory shared with the add-on couldn't be made: " + p.madeLink.Error);
             var text = p.MadeText(out _);
-            if (p.rtMade && text.Length > 0) ImGui.TextWrapped("Now: " + text);
+            if (p.rtMade && text.Length > 0) Ui.TextWrapped("Now: " + text);
         }
 
         /// <summary>(Package 324) Too little free on the card for frame generation, said before it starts.</summary>
@@ -326,13 +326,13 @@ public sealed partial class Plugin
             if ((state & 16u) != 0u && !p.rtMadeKept)
             {
                 WarnText($"Does the game move as it should? Then keep it. If not, it goes off by itself in {state >> 8 & 255u} seconds.");
-                if (ImGui.Button("Keep it" + id)) p.rtMadeKept = true;
+                if (Ui.Button("Keep it" + id)) p.rtMadeKept = true;
             }
             else if ((state & 8u) != 0u && !p.rtMadeKept)
             {
                 WarnText("On Linux and the Steam Deck the frames are shown in another way than on Windows, and hardly anybody has tried it yet. If the picture goes "
                     + "black or stands still, wait: it goes off by itself after 15 seconds unless you keep it.");
-                if (ImGui.Button("Try it for 15 seconds" + id)) p.madeTryAt = Environment.TickCount64;
+                if (Ui.Button("Try it for 15 seconds" + id)) p.madeTryAt = Environment.TickCount64;
             }
         }
     }

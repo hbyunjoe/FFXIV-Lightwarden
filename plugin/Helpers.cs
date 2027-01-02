@@ -147,7 +147,7 @@ public sealed partial class Plugin
         if (ImGui.IsItemHovered()) Ui.Tip("The game's main thread wakes a dozen helper threads one by one, some fifteen times a frame, and lies down at once wherever it has to wait for them. On: a thread of "
             + "Lightwarden's wakes them, and the main thread looks for a moment before it lies down. Both ways are compared in your game, and the quicker one stays.\nSaves about 1 ms a frame of the "
             + "game's main thread in a crowd; costs a little of another processor core.");
-        if (c.HelpersFaster && Ui.ShowExp) ImGui.TextDisabled("Now: " + p.HelpersText() + ".");
+        if (c.HelpersFaster && Ui.ShowExp) Ui.TextDisabled("Now: " + p.HelpersText() + ".");
         return changed;
     }
 }

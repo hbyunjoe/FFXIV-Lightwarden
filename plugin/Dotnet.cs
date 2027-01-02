@@ -66,7 +66,7 @@ public sealed unsafe partial class Plugin
         var changed = Ui.Checkbox("Shorter pauses of .NET##dotnetcalm", ref c.DotnetCalm);
         if (ImGui.IsItemHovered()) Ui.Tip("All your plugins run in .NET, which stops the game for a moment whenever it clears up their memory. With a very large processor cache (AMD's X3D) it lets much more pile up "
             + "first, and each stop takes longer. On: there it clears up sooner, from the game's next start on; other processors stay as they are.\nCost: none.");
-        if (Ui.ShowExp) ImGui.TextDisabled("Now: " + p.DotnetText() + ".");
+        if (Ui.ShowExp) Ui.TextDisabled("Now: " + p.DotnetText() + ".");
         return changed;
     }
 }

@@ -65,7 +65,7 @@ public sealed partial class Plugin
     /// <summary>The zone's own choice, drawn in the Indoors box and under "This area".</summary>
     private static bool DrawOutdoorAirChoice(Plugin p, Configuration c, string id)
     {
-        if (p.state == "Not logged in") { ImGui.TextDisabled("Outdoor air effects in this zone: not in the world right now."); return false; }
+        if (p.state == "Not logged in") { Ui.TextDisabled("Outdoor air effects in this zone: not in the world right now."); return false; }
         var zone = p.SettingsZoneNow();
         var cur = p.OutdoorAirChoice(zone);
         var v = cur;
@@ -88,7 +88,7 @@ public sealed partial class Plugin
             + "it, not by a list; and by the zone whose map is loaded, so a cutscene replayed from the inn's journal keeps its own zone's "
             + "air. Effects ease out and in over about a second (at once behind a loading screen). An effect that is left out is "
             + "switched off entirely: it costs nothing.");
-        ImGui.TextUnformatted("In inn rooms, leave out:");
+        Ui.TextUnformatted("In inn rooms, leave out:");
         ImGui.Indent();
         changed |= Ui.Checkbox("The weather's fog, mist and drift##indoor", ref c.IndoorOutWeather);
         if (ImGui.IsItemHovered()) Ui.Tip("With it go the rolling mist and the mist that moves round you. The game's own fog for the "
@@ -122,13 +122,13 @@ public sealed partial class Plugin
         {
             ImGui.Indent();
             ImGui.PushTextWrapPos(0f);
-            ImGui.TextDisabled(p.HallsStatusText());
+            Ui.TextDisabled(p.HallsStatusText());
             ImGui.PopTextWrapPos();
             ImGui.Unindent();
         }
         changed |= DrawOutdoorAirChoice(p, c, "indoorbox");
         ImGui.PushTextWrapPos(0f);
-        ImGui.TextDisabled(IndoorStatusText(p, c));
+        Ui.TextDisabled(IndoorStatusText(p, c));
         ImGui.PopTextWrapPos();
         return changed;
     }

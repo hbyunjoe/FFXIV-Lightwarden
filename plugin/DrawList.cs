@@ -150,7 +150,7 @@ public sealed partial class Plugin
         var changed = Ui.Checkbox("The game's draw list sorted faster##drawlist", ref c.DrawListFaster);
         if (ImGui.IsItemHovered()) Ui.Tip("At the end of each frame the game's main thread puts everything it draws in order. On: Lightwarden does that in a faster way, and the list comes out exactly the "
             + "same. Both ways are compared in your game, and the quicker one stays.\nSaves up to 0.3 ms a frame of the game's main thread in a crowd.");
-        if (c.DrawListFaster && Ui.ShowExp) ImGui.TextDisabled("Now: " + p.DrawListText() + ".");
+        if (c.DrawListFaster && Ui.ShowExp) Ui.TextDisabled("Now: " + p.DrawListText() + ".");
         return changed;
     }
 }

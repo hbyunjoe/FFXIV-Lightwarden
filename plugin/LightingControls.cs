@@ -14,7 +14,8 @@ internal sealed unsafe class LightingControls
     private const int FillIndex = (FillColour - LightingStart) / 4;
 
     public bool BuildVerified;
-    public bool Enabled;
+    private bool enabled;
+    public bool Enabled { get => enabled; set { if (value != enabled) haveSmoothed = false; enabled = value; } }
     public float AmbientStrengthScale = 1f;
     public float ShadowCoolness = 1f;
     public float MoonlightScale = 1f;

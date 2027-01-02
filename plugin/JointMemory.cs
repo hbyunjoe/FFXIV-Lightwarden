@@ -226,11 +226,11 @@ public sealed partial class Plugin
         var changed = Ui.Checkbox("People's joints keep their memory##joints", ref c.JointsKeepMemory);
         if (ImGui.IsItemHovered()) Ui.Tip("In a crowd a dozen of the game's threads work out people's joints, and for each part of each person they give a piece of memory back and ask for another one like it, "
             + "one thread at a time: mostly they wait for one another. On: a piece that nobody drew from is used again. The picture stays the same.\nSaves up to 3 ms a frame of the game's main thread in a crowd; costs nothing.");
-        if (c.JointsKeepMemory && Ui.ShowExp) ImGui.TextDisabled("Now: " + p.JointsText() + ".");
+        if (c.JointsKeepMemory && Ui.ShowExp) Ui.TextDisabled("Now: " + p.JointsText() + ".");
         changed |= Ui.Checkbox("People's joints in one place##jointsplace", ref c.JointsTogether);
         if (ImGui.IsItemHovered()) Ui.Tip("The game sends the joints of each part of each person to the card by itself, more than a thousand times a frame in a crowd. On: all of them go in one piece, and one small step "
             + "on the card lays them at their places. The picture stays the same.\nSaves up to 3 ms a frame of the drawing thread in a crowd, or 4 ms of the card; costs nothing (some 30 MB of its memory).");
-        if (c.JointsTogether && Ui.ShowExp) ImGui.TextDisabled("Now: " + p.JointsTogetherText() + ".");
+        if (c.JointsTogether && Ui.ShowExp) Ui.TextDisabled("Now: " + p.JointsTogetherText() + ".");
         return changed;
     }
 }

@@ -35,7 +35,7 @@ public sealed partial class Plugin
         if (config.LightsLookTaken == LightsLook) return;
         try
         {
-            var json = ShippedPresets.All.FirstOrDefault(x => x.name == "Default").json;
+            var json = ShippedPresets.All.FirstOrDefault(x => x.name == "Default")?.json;
             if (json == null || PresetCore.FromJson(json).Zones is not { } now) return;
             LightsMerge m;
             lock (settingsLock)

@@ -107,18 +107,18 @@ internal sealed class HexPicker : IDisposable
     internal void Draw(uint serial, bool automatic, bool sparkle = false)
     {
         if (serial != loadedSerial) Load(serial);
-        if (ImGui.Button("Refresh the list##hexpick") || (sheet == null && !asked && error.Length == 0)) Request();
-        ImGui.SameLine();
-        ImGui.TextDisabled(asked ? "asking the add-on..." : $"{entries.Length} scenery textures drawn around you in the last seconds");
-        if (error.Length > 0) ImGui.TextDisabled(error);
+        if (Ui.Button("Refresh the list##hexpick") || (sheet == null && !asked && error.Length == 0)) Request();
+        Ui.SameLine();
+        Ui.TextDisabled(asked ? "asking the add-on..." : $"{entries.Length} scenery textures drawn around you in the last seconds");
+        if (error.Length > 0) Ui.TextDisabled(error);
         if (sheet == null || entries.Length == 0) return;
         ImGui.PushTextWrapPos(0f);
         if (sparkle)
-            ImGui.TextDisabled("Click a texture to make it sparkle in sunlight wherever it is used (gold border); click again to stop. Marked "
+            Ui.TextDisabled("Click a texture to make it sparkle in sunlight wherever it is used (gold border); click again to stop. Marked "
                 + "and hex-tiled ones are listed first. A texture that is blended with another in the same ground sparkles on both, less "
                 + "where the other is darker.");
         else
-        ImGui.TextDisabled("Click a texture to hex-tile it wherever it is used (green border); click again to stop."
+        Ui.TextDisabled("Click a texture to hex-tile it wherever it is used (green border); click again to stop."
             + (automatic ? " Right-click: never tile it, whatever the judge says (red). Yellow: tiled by the judge." : "")
             + " Picked ones are listed first, then the ones the judge takes for natural ground.");
         ImGui.PopTextWrapPos();
@@ -132,7 +132,7 @@ internal sealed class HexPicker : IDisposable
             var cx = i % cols; var cy = i / cols;
             var uv0 = new Vector2(cx * cell / (float)sheetW, cy * cell / (float)sheetH);
             var uv1 = new Vector2((cx + 1) * cell / (float)sheetW, (cy + 1) * cell / (float)sheetH);
-            if (i % perRow != 0) ImGui.SameLine();
+            if (i % perRow != 0) Ui.SameLine();
             ImGui.Image(sheet.Handle, new Vector2(size, size), uv0, uv1);
             var min = ImGui.GetItemRectMin(); var max = ImGui.GetItemRectMax();
             var col = e.Pick == 1 ? 0xFF40D040u : e.Pick == 2 ? 0xFF4040E0u : automatic && e.Natural ? 0xFF30D0E0u : 0u;
@@ -153,9 +153,9 @@ internal sealed class HexPicker : IDisposable
             {
                 ImGui.BeginTooltip();
                 ImGui.Image(sheet.Handle, new Vector2(256f, 256f), uv0, uv1);
-                ImGui.TextUnformatted($"{e.W} x {e.H}" + (e.Pick == 1 ? ": picked, hex-tiled" : e.Pick == 2 ? ": never tiled" : automatic && e.Natural ? ": tiled by the judge" : ": as the game lays it")
+                Ui.TextUnformatted($"{e.W} x {e.H}" + (e.Pick == 1 ? ": picked, hex-tiled" : e.Pick == 2 ? ": never tiled" : automatic && e.Natural ? ": tiled by the judge" : ": as the game lays it")
                     + (e.Sparkle ? "; sparkles" : ""));
-                ImGui.TextDisabled($"the judge: {(e.Natural ? "natural" : "not natural")} (cut {e.Cut:0.00}, uneven {e.Uneven:0.00}, lined {e.Lined:0.00}, repeat {e.Repeat:0.00})");
+                Ui.TextDisabled($"the judge: {(e.Natural ? "natural" : "not natural")} (cut {e.Cut:0.00}, uneven {e.Uneven:0.00}, lined {e.Lined:0.00}, repeat {e.Repeat:0.00})");
                 ImGui.EndTooltip();
             }
         }

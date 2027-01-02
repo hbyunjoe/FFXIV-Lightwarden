@@ -357,16 +357,16 @@ public sealed partial class Plugin
             + "other new data, and draws the sun's shadow maps, while the game still waits for the frame before. The picture stays the same.\nSaves several milliseconds of that thread in towns; "
             + "costs a second core's time.");
         if (!c.FrameAhead) return changed;
-        if (Ui.ShowExp) ImGui.TextDisabled("Now: " + p.AheadText() + ".");
+        if (Ui.ShowExp) Ui.TextDisabled("Now: " + p.AheadText() + ".");
         changed |= Ui.Checkbox("The main drawing pass too##aheadpass", ref c.FrameAheadPass);
         if (ImGui.IsItemHovered()) Ui.Tip("In a crowd the game draws people and the scenery with three thousand calls from that one thread. On: more threads record them before their turn comes. The picture stays the "
             + "same.\nSaves several milliseconds of that thread in crowds; costs two more cores' time. Now and then the frames with and without it are compared, and where they get longer it rests.");
         if (!c.FrameAheadPass) return changed;
-        if (Ui.ShowExp) ImGui.TextDisabled("Now: " + p.AheadPassText() + ".");
+        if (Ui.ShowExp) Ui.TextDisabled("Now: " + p.AheadPassText() + ".");
         changed |= Ui.Checkbox("And the pass that lights people##aheadlit", ref c.FrameAheadLit);
         if (ImGui.IsItemHovered()) Ui.Tip("After the lights the game draws every person a second time, one call after the other. On: the same threads record those before their turn comes as well. The picture stays "
             + "the same.\nSaves a few milliseconds of the game's drawing thread in crowds, and some of the graphics card's, which waits less for it.");
-        if (c.FrameAheadLit && Ui.ShowExp) ImGui.TextDisabled("Now: " + p.AheadLitText() + ".");
+        if (c.FrameAheadLit && Ui.ShowExp) Ui.TextDisabled("Now: " + p.AheadLitText() + ".");
         return changed;
     }
 }

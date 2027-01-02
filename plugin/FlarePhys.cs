@@ -195,15 +195,15 @@ public sealed partial class Plugin
     {
         var changed = false;
         var known = p.AddonMinorNow >= FlarePhys.AddonMinor;
-        ImGui.TextUnformatted("Lens flare:");
-        ImGui.SameLine();
+        Ui.TextUnformatted("Lens flare:");
+        Ui.SameLine();
         ImGui.BeginDisabled(!known);
-        if (ImGui.RadioButton("Physical##lensmode", c.LensFlareMode == 1)) { c.LensFlareMode = 1; changed = true; }
+        if (Ui.RadioButton("Physical##lensmode", c.LensFlareMode == 1)) { c.LensFlareMode = 1; changed = true; }
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
             Ui.Tip("A lens flare worked out from a real lens and the camera's aperture: ghosts and a starburst, from the sun.\n" + "Cost: Low." + (known ? "" : $"\nNeeds add-on 1.117 (this one is 1.{p.AddonMinorNow % 100:00})."));
         ImGui.EndDisabled();
-        ImGui.SameLine();
-        if (ImGui.RadioButton("Manual##lensmode", c.LensFlareMode != 1)) { c.LensFlareMode = 0; changed = true; }
+        Ui.SameLine();
+        if (Ui.RadioButton("Manual##lensmode", c.LensFlareMode != 1)) { c.LensFlareMode = 0; changed = true; }
         if (ImGui.IsItemHovered()) Ui.Tip("The flare as it has been: soft tinted copies of every bright light, with its own sliders (the default).");
         return changed;
     }
@@ -214,10 +214,10 @@ public sealed partial class Plugin
     private static bool DrawFlarePhysPanel(Plugin p, Configuration c)
     {
         var changed = false;
-        ImGui.Spacing();
+        Ui.Spacing();
         Ui.Heading("Physical flare");
         ImGui.PushTextWrapPos(0f);
-        ImGui.TextDisabled(FlarePhysStatusText(p, c));
+        Ui.TextDisabled(FlarePhysStatusText(p, c));
         ImGui.PopTextWrapPos();
         var lensMax = FlarePhys.LensesKnown(p.AddonMinorNow);
         var lens = FlarePhys.LensSent(c.FlarePhysLens, p.AddonMinorNow);
@@ -236,7 +236,7 @@ public sealed partial class Plugin
         if (ImGui.IsItemHovered()) Ui.Tip("x Strength outside cutscenes and GPose (in play), 0 to 4: below 1 it stays subtle there, above 1 stronger than in cutscenes.");
         changed |= Ui.Checkbox("Only in cutscenes and GPose##fphys", ref c.FlarePhysCineOnly);
         if (ImGui.IsItemHovered()) Ui.Tip("None in play at all (then it costs nothing in play either).");
-        ImGui.TextUnformatted("With the depth of field off:");
+        Ui.TextUnformatted("With the depth of field off:");
         changed |= Ui.SliderFloat("Camera f-number##fphys", ref c.FlarePhysFNumber, 1f, 22f, "f/%.1f", ImGuiSliderFlags.Logarithmic);
         if (ImGui.IsItemHovered()) Ui.Tip("The aperture when nothing else sets one. Wide open the ghosts are soft discs; stopped down they're sharp polygons with "
             + "a longer starburst.");
@@ -248,10 +248,10 @@ public sealed partial class Plugin
         Ui.Checkbox("Outline each ghost (debug view)##fphys", ref p.flarePhysOutlines);
         if (ImGui.IsItemHovered()) Ui.Tip("Outlines each ghost's aperture in magenta and rings the sun: green where the flare puts it, red at the plugin's "
             + "place (one green ring: they agree). Not saved.");
-        ImGui.SameLine();
+        Ui.SameLine();
         Ui.Checkbox("Compare##fphys", ref p.flarePhysCompare);
         if (ImGui.IsItemHovered()) Ui.Tip("The left half of the screen without the flare. Not saved.");
-        if (ImGui.SmallButton("Reset##fphys"))
+        if (Ui.SmallButton("Reset##fphys"))
         {
             c.FlarePhysLens = Defaults.FlarePhysLens; c.FlarePhysCoating = Defaults.FlarePhysCoating; c.FlarePhysStrength = Defaults.FlarePhysStrength;
             c.FlarePhysGameplay = Defaults.FlarePhysGameplay; c.FlarePhysCineOnly = Defaults.FlarePhysCineOnly;
@@ -276,12 +276,12 @@ public sealed partial class Plugin
         var known = p.AddonMinorNow >= FlarePhys.AddonMinor2;
         var needs = known ? "" : $"\nNeeds the ReShade add-on 1.118 (this one is 1.{p.AddonMinorNow % 100:00}).";
         ImGui.BeginDisabled(!known);
-        ImGui.TextUnformatted("Sources:");
-        ImGui.SameLine();
-        if (ImGui.RadioButton("Sun only##fphyssrc", c.FlarePhysSources != 1)) { c.FlarePhysSources = 0; changed = true; }
+        Ui.TextUnformatted("Sources:");
+        Ui.SameLine();
+        if (Ui.RadioButton("Sun only##fphyssrc", c.FlarePhysSources != 1)) { c.FlarePhysSources = 0; changed = true; }
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tip("Only the sun flares (the default)." + needs);
-        ImGui.SameLine();
-        if (ImGui.RadioButton("Sun and the brightest lamps##fphyssrc", c.FlarePhysSources == 1)) { c.FlarePhysSources = 1; changed = true; }
+        Ui.SameLine();
+        if (Ui.RadioButton("Sun and the brightest lamps##fphyssrc", c.FlarePhysSources == 1)) { c.FlarePhysSources = 1; changed = true; }
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
             Ui.Tip("The few lamps that send the most light into the camera flare too, hidden by what stands in front of them.\n" + "Cost: Low." + needs);
         if (c.FlarePhysSources == 1)

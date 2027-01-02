@@ -1589,6 +1589,16 @@ internal sealed unsafe class AtmosBridge : IDisposable
         *(uint*)(ptr + AtmosLayout.WorldGi.CloudsX) = word;
     }
 
+    /// <summary>(package 345) The clouds' second word (3608), plain too.</summary>
+    public void PublishCloudsY(uint word)
+    {
+        if (!Ensure()) return;
+        *(uint*)(ptr + AtmosLayout.WorldGi.CloudsY) = word;
+    }
+
+    /// <summary>(package 353) The clouds' library, as the add-on has it.</summary>
+    public uint CloudsSays() => ptr == null ? 0u : *(uint*)(ptr + AtmosLayout.WorldGi.CloudsSays);
+
     public void PublishMirror(uint flags, uint zone, uint waterFlags = 0)
     {
         if (!Ensure()) return;
@@ -1974,11 +1984,27 @@ internal sealed unsafe class AtmosBridge : IDisposable
     }
     public uint SparkleStatus => Read(AtmosLayout.LampChara.SsStatus);
 
+    private void Gone(int seqAt, int tickAt)
+    {
+        var s = (uint*)(ptr + seqAt);
+        var v = Volatile.Read(ref *s);
+        if ((v & 1u) != 0) v++;
+        Volatile.Write(ref *s, v + 1);
+        Thread.MemoryBarrier();
+        *(ulong*)(ptr + tickAt) = 0;
+        Thread.MemoryBarrier();
+        Volatile.Write(ref *s, v + 2);
+    }
+
     public void Dispose()
     {
         if (ptr != null)
         {
             *(uint*)(ptr + AtmosLayout.WorldGi.CloudsX) = 0u;
+            Gone(AtmosLayout.GiLamps.Seq, AtmosLayout.GiLamps.PluginTick);
+            Gone(AtmosLayout.Face.Seq, AtmosLayout.Face.PluginTick);
+            Gone(AtmosLayout.Clouds.Seq, AtmosLayout.Clouds.PluginTick);
+            Gone(AtmosLayout.WeatherLayers.Seq, AtmosLayout.WeatherLayers.PluginTick);
             var seqPtr = (uint*)(ptr + AtmosLayout.Fog.Seq);
             var seq = Volatile.Read(ref *seqPtr);
             if ((seq & 1u) != 0) seq++;

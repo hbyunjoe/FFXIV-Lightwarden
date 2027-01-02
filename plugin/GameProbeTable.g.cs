@@ -48,6 +48,8 @@ internal enum GameFeature : ulong
     WeatherDrawn = 1UL << 21,
     /// <summary>(plugin 1.171.2, by hand) Lighting through weather changes.</summary>
     LightingEase = 1UL << 23,
+    /// <summary>(package 347, by hand) Footprints in snow and sand.</summary>
+    Footsteps = 1UL << 24,
 }
 
 internal static partial class GameProbeTable
@@ -78,6 +80,7 @@ internal static partial class GameProbeTable
         new(GameFeature.Camera, "The camera (lens raindrops)", "the scene camera's direction and speed for the lens raindrops: ClientStructs only", true, new string[] {  }),
         new(GameFeature.WeatherDrawn, "The weather drawn (Weatherman)", "the instruction where the game loads the weather it draws, which Weatherman patches with its own (wet streets, snow and the weather's fog follow Weatherman's weather)", false, new string[] { "EnvTime" }),
         new(GameFeature.LightingEase, "Lighting through weather changes", "the hook on the game's ease of one environment state toward another, where the lighting controls keep their values out of what it eases (without it the light dropped to almost nothing while the weather changed at night; plugin 1.171.2)", false, new string[] { "Lighting" }),
+        new(GameFeature.Footsteps, "Footprints in snow and sand", "the hook on the game's own footsteps: who steps where, and on what ground", false, new string[] {  }),
     };
 
     public static ProbeTable Create() => new(new List<Probe>
@@ -614,5 +617,20 @@ internal static partial class GameProbeTable
                 "0F 84 ?? ?? ?? ?? 0F B6 87 23 0A 00 00 44 0F B6 8F 22 0A 00 00",
                 "38 87 22 0A 00 00 0F 85 ?? ?? ?? ?? 80 F9 01",
                 "80 BB 22 0A 00 00 04 75 0A 3D C8 00 00 00 77 03 83 C0 9C 44 0F B7 8B A0 0A 00 00" } },
+        new Probe { Id = "feet.step", Kind = ProbeKind.Code, Offset = 0,
+            What = "the game's footstep: its sound, its dust and its print (the footprints' hook)",
+            Features = (ulong)(GameFeature.Footsteps), VerifiedRva = 0x19FB800, VerifiedAt = new[] { 0x19FB800 },
+            Patterns = new[] {
+                "48 8B C4 53 55 56 57 41 55 41 56 41 57 48 81 EC 20 01 00 00 0F 29 70 B8 0F 29 78 A8 44 0F 29 A0 58 FF FF FF 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 84 24 A0 00 00 00 48 8B 01 4D 8B F9 8B B4 24 88 01 00 00 41 8B E8 44 8B EA 48 8B F9" } },
+        new Probe { Id = "feet.skip", Kind = ProbeKind.Witness, Offset = 0,
+            What = "its test of the argument that leaves the print out",
+            Features = (ulong)(GameFeature.Footsteps), VerifiedRva = 0x0, VerifiedAt = new[] { 0x19FBA67 },
+            Patterns = new[] {
+                "80 BC 24 98 01 00 00 00 0F 85 ?? ?? ?? ?? 49 8B 06 48 8D 54 24 60 45 8B C5 49 8B CE FF 90 88 00 00 00" } },
+        new Probe { Id = "feet.kind", Kind = ProbeKind.Witness, Offset = 0,
+            What = "its test of the grounds that take one (3 sand, 9 powder, 11 snow)",
+            Features = (ulong)(GameFeature.Footsteps), VerifiedRva = 0x0, VerifiedAt = new[] { 0x19FBA1F },
+            Patterns = new[] {
+                "83 FE 03 74 ?? 83 FE 09 74 ?? 83 FE 0B 75 ?? 40 B7 01" } },
     });
 }

@@ -34,7 +34,7 @@ public sealed partial class Plugin
             + "game draws it. Your character, everyone else and NPCs; the main view only (not the character window or portraits). "
             + "Closed eyes are left alone, and a glowing eye or a limbal ring isn't darkened.");
         var addonOk = p.AddonMinorNow >= FaceAddonMinor;
-        if (!addonOk) ImGui.TextDisabled($"Needs add-on 1.127 (the game has {AddonVer(p.AddonMinorNow)}).");
+        if (!addonOk) Ui.TextDisabled($"Needs add-on 1.127 (the game has {AddonVer(p.AddonMinorNow)}).");
         if (!addonOk) ImGui.BeginDisabled();
 
         changed |= Ui.Checkbox("Lid shadow##face", ref c.EyeLidShadow);
@@ -79,10 +79,10 @@ public sealed partial class Plugin
             ImGui.Unindent();
         }
 
-        ImGui.Spacing();
-        ImGui.TextDisabled("A new eye:");
+        Ui.Spacing();
+        Ui.TextDisabled("A new eye:");
         var newOk = p.AddonMinorNow >= EyesAddonMinor;
-        if (addonOk && !newOk) ImGui.TextDisabled($"Needs add-on 1.161 (the game has {AddonVer(p.AddonMinorNow)}).");
+        if (addonOk && !newOk) Ui.TextDisabled($"Needs add-on 1.161 (the game has {AddonVer(p.AddonMinorNow)}).");
         if (addonOk && !newOk) ImGui.BeginDisabled();
         changed |= Ui.Checkbox("Living pupils##face", ref c.EyePupils);
         if (ImGui.IsItemHovered()) Ui.Tip("The pupils widen in the dark and narrow in bright light, slowly, as real eyes adapt (narrowing in "
@@ -134,7 +134,7 @@ public sealed partial class Plugin
             ImGui.Unindent();
         }
         if (addonOk && !newOk) ImGui.EndDisabled();
-        ImGui.Spacing();
+        Ui.Spacing();
 
         ImGui.SetNextItemWidth(220);
         changed |= Ui.SliderFloat("Smallest eye##face", ref c.EyeSmallest, 1f, 16f, "%.0f px");
@@ -145,8 +145,8 @@ public sealed partial class Plugin
             + "on). Not saved.\nCost: as the lid shadow.");
         if (!addonOk) ImGui.EndDisabled();
         ImGui.PushTextWrapPos(0f);
-        ImGui.TextDisabled(FaceStatusText(p, c));
-        if (c.EyePupils || c.EyeCornea || c.EyeDepth || c.EyeGlow) ImGui.TextDisabled("A new eye: " + EyeNewStatusText(p, c));
+        Ui.TextDisabled(FaceStatusText(p, c));
+        if (c.EyePupils || c.EyeCornea || c.EyeDepth || c.EyeGlow) Ui.TextDisabled("A new eye: " + EyeNewStatusText(p, c));
         ImGui.PopTextWrapPos();
         return changed;
     }
@@ -208,7 +208,7 @@ public sealed partial class Plugin
             + "is keep that shine out of creases. The Characters tab's Compare (above) shows the left half as the game draws it. The main view "
             + "only (not the character window or portraits).");
         var addonOk = p.AddonMinorNow >= SkinShineAddonMinor;
-        if (!addonOk) ImGui.TextDisabled($"Needs add-on 1.129 (the game has {AddonVer(p.AddonMinorNow)}).");
+        if (!addonOk) Ui.TextDisabled($"Needs add-on 1.129 (the game has {AddonVer(p.AddonMinorNow)}).");
         if (!addonOk) ImGui.BeginDisabled();
 
         changed |= Ui.Checkbox("Sharper skin highlights##skinshine", ref c.SkinSharp);
@@ -239,7 +239,7 @@ public sealed partial class Plugin
             + "options.");
         if (!addonOk) ImGui.EndDisabled();
         ImGui.PushTextWrapPos(0f);
-        ImGui.TextDisabled(SkinShineStatusText(p, c));
+        Ui.TextDisabled(SkinShineStatusText(p, c));
         ImGui.PopTextWrapPos();
         return changed;
     }

@@ -188,7 +188,7 @@ public sealed partial class Plugin
             {
                 changed |= Ui.SliderFloat("Weapon drawn##lwMoveWeaponSize", ref s.WeaponSize, 0, 1, "%.2f x");
                 changed |= Ui.SliderFloat("In combat##lwMoveCombatSize", ref s.CombatSize, 0, 1, "%.2f x");
-                if (!p.SoundReadAllowed) ImGui.TextDisabled("Timeline checks unavailable on this game build.");
+                if (!p.SoundReadAllowed) Ui.TextDisabled("Timeline checks unavailable on this game build.");
             }
             Ui.TreePop();
         }
@@ -207,7 +207,7 @@ public sealed partial class Plugin
             if (s.WadeMotion || Ui.Indexing)
                 changed |= Ui.SliderFloat("Wading steps##lwMoveWaterSize", ref s.WadeSize, 0, 1.4f, "%.2f x");
             if ((s.SnowMotion || s.WadeMotion) && (!p.SoundReadAllowed || p.shuffleWatch.Failed))
-                ImGui.TextDisabled("Footstep matching is unavailable.");
+                Ui.TextDisabled("Footstep matching is unavailable.");
             Ui.TreePop();
         }
 
@@ -285,7 +285,7 @@ public sealed partial class Plugin
         }
         if (Ui.TreeNode("Stairs, slopes and landings##lwMoveGroupTerrain"))
         {
-            if (!c.FootIkWalk) ImGui.TextDisabled("Enable Walking too for foot placement and slope strides.");
+            if (!c.FootIkWalk) Ui.TextDisabled("Enable Walking too for foot placement and slope strides.");
             ImGui.BeginDisabled(!c.FootIkWalk && !Ui.Indexing);
             changed |= Ui.Checkbox("Plan landings on stairs##lwMovePredict", ref s.PredictStairs);
             if (ImGui.IsItemHovered()) Ui.Tip("Learn your stride and look ahead for a tread that fits your foot. Falls back to the usual lift on uncertain steps.");
@@ -296,7 +296,7 @@ public sealed partial class Plugin
             if (s.AdaptiveFeet || Ui.Indexing)
                 changed |= Ui.SliderFloat("Adaptive placement##lwMoveAdaptiveSize", ref s.AdaptiveSize, 0, 1, "%.2f x");
             if ((s.PredictStairs || s.AdaptiveFeet) && !c.FootIkWorld && !Ui.Indexing)
-                ImGui.TextWrapped("These landing options read nearby models for your character, using up to about 200 MB. The screen fills gaps when available.");
+                Ui.TextWrapped("These landing options read nearby models for your character, using up to about 200 MB. The screen fills gaps when available.");
             changed |= Ui.Checkbox("Lift knees on stairs##lwMoveStairSteps", ref s.StairSteps);
             if (ImGui.IsItemHovered()) Ui.Tip("Clear the next tread while shifting weight toward the supporting leg. Uses the steps Foot IK can see. A smooth ramp retains the slope treatment.");
             if (s.StairSteps || Ui.Indexing)
@@ -319,7 +319,7 @@ public sealed partial class Plugin
         {
             if ((!s.WeightedStops || !s.Shuffle) && !Ui.Indexing)
             {
-                ImGui.TextDisabled("Enable Weighted stops and Brake with a shuffle under Starts and stops.");
+                Ui.TextDisabled("Enable Weighted stops and Brake with a shuffle under Starts and stops.");
             }
             else
             {
@@ -339,8 +339,8 @@ public sealed partial class Plugin
                     if (ImGui.IsItemHovered()) Ui.Tip("Choose a fallback for unrecognized footsteps. Wet and dry sounds follow the weather.");
                     changed |= Ui.Checkbox(s.MatchShuffleSound ? "Boots for fallback##lwMoveShuffleBoots" : "Boots for shuffle##lwMoveShuffleBoots", ref s.ShuffleBoots);
                     ImGui.PushTextWrapPos(0f);
-                    if (s.MatchShuffleSound) ImGui.TextDisabled(p.SoundReadAllowed ? p.shuffleWatch.Status : "Match unavailable on this build. Using manual settings.");
-                    if (p.shufflePlayer.ShuffleDry != null || p.shufflePlayer.Broken) ImGui.TextDisabled(p.shufflePlayer.Status);
+                    if (s.MatchShuffleSound) Ui.TextDisabled(p.SoundReadAllowed ? p.shuffleWatch.Status : "Match unavailable on this build. Using manual settings.");
+                    if (p.shufflePlayer.ShuffleDry != null || p.shufflePlayer.Broken) Ui.TextDisabled(p.shufflePlayer.Status);
                     ImGui.PopTextWrapPos();
                 }
             }
@@ -351,13 +351,13 @@ public sealed partial class Plugin
             if (warning == null)
             {
                 ImGui.PushTextWrapPos(0f);
-                ImGui.TextDisabled(p.feet.MotionReport());
+                Ui.TextDisabled(p.feet.MotionReport());
                 ImGui.PopTextWrapPos();
             }
-            else ImGui.TextDisabled("Movement is paused.");
+            else Ui.TextDisabled("Movement is paused.");
             Ui.TreePop();
         }
-        if (ImGui.SmallButton("Reset movement##lwMoveReset"))
+        if (Ui.SmallButton("Reset movement##lwMoveReset"))
         {
             c.Locomotion = new();
             changed = true;

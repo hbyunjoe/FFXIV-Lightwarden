@@ -44,7 +44,7 @@ public sealed partial class Plugin
         if (ImGui.IsItemHovered()) Ui.Tip("The game copies whole pictures some ten times a frame: some of them twice, some for nobody, and the scene at the screen's size although DLSS or FSR draws it smaller.\n"
             + "On: only what something reads is copied, and of the scene only the part it fills. The picture stays the same.\nSaves the card some 0.2 ms a frame at 3440 x 1440.");
         var d = p.gameCopies.Did;
-        if (c.CopiesRead && Ui.ShowExp && p.gameCopies.Known) ImGui.TextDisabled($"Now: last frame {d[0] + d[2] + d[3]} left out, {d[1]} made smaller.");
+        if (c.CopiesRead && Ui.ShowExp && p.gameCopies.Known) Ui.TextDisabled($"Now: last frame {d[0] + d[2] + d[3]} left out, {d[1]} made smaller.");
         return changed;
     }
 }

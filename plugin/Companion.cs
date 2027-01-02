@@ -292,7 +292,7 @@ public sealed partial class Plugin
             + "about 0.05 ms for its body (a guess).");
         if (!c.Mate) return changed | DrawMateKeys(c);
         ImGui.Indent();
-        if (AddonMinorNow < CompanionAddon) ImGui.TextDisabled(NeedsAddon);
+        if (AddonMinorNow < CompanionAddon) Ui.TextDisabled(NeedsAddon);
         var when = Math.Clamp(c.MateWhen, 0, MateWhen.Length - 1);
         ImGui.SetNextItemWidth(220);
         if (Ui.Combo("When##mate", ref when, MateWhen)) { c.MateWhen = when; changed = true; }
@@ -327,7 +327,7 @@ public sealed partial class Plugin
             changed |= Ui.SliderFloat("Glow##mate", ref c.MateGlow, 0f, 2f, "%.2f");
             if (ImGui.IsItemHovered()) Ui.Tip("How bright its body is. Its light on the world has its own slider.");
             changed |= Ui.Checkbox("Its ring##mate", ref c.MateRing);
-            ImGui.SameLine();
+            Ui.SameLine();
             changed |= Ui.Checkbox("Its robe##mate", ref c.MateRobe);
         }
         Ui.Heading("Where it keeps to##mate");
@@ -336,7 +336,7 @@ public sealed partial class Plugin
         changed |= Ui.SliderFloat("Over your head##mate", ref c.MateOver, -1f, 2.5f, "%.2f m");
         changed |= Ui.SliderFloat("How much it wanders##mate", ref c.MateWander, 0f, 2f, "%.2f");
         if (ImGui.IsItemHovered()) Ui.Tip("0: it stays at its place. In GPose it hovers on the spot.");
-        ImGui.TextDisabled(MateText());
+        Ui.TextDisabled(MateText());
         ImGui.Unindent();
         return changed | DrawMateKeys(c);
     }
