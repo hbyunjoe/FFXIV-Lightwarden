@@ -184,10 +184,20 @@ If you'd rather copy the files yourself: download `Lightwarden-<version>.zip` fr
 
 Shouldst thou wish to return to the vanilla light of the crystal:
 
-1. In Lightwarden's window, on **Tools > Diagnostics**, press **Back to files beside the game**. Then remove the plugin in Dalamud's plugin installer.
+1. In Lightwarden's window, on **Tools > Diagnostics**, press **Back to files beside the game**. Then remove the plugin in Dalamud's plugin installer. (Removing only the plugin isn't enough: ReShade would go on loading Lightwarden's add-on.)
 2. With the game closed, delete the `%LOCALAPPDATA%\Lightwarden` folder.
 3. If you ever copied files by hand (every version before 2.0.0): delete everything in the game folder that starts with `Lightwarden`, the `Lightwarden_*.fx` files in `reshade-shaders\Shaders`, and `Lightwarden_LUT.png` and `Lightwarden_LensDirt.png` in `reshade-shaders\Textures`.
 4. Optionally, delete your settings and presets in `%AppData%\XIVLauncher\pluginConfigs\Lightwarden`.
+
+### If you can't get into the game
+
+1. Close the game and XIVLauncher.
+2. Press Win + R, paste `%LOCALAPPDATA%`, press Enter, and delete the `Lightwarden` folder there. ReShade then finds nothing of Lightwarden's and starts without it. (If Windows won't delete it, the game is still running: end `ffxiv_dx11.exe` in the Task Manager.)
+3. If there's a `Lightwarden.addon64` in the game folder, beside `ffxiv_dx11.exe`, delete that too.
+4. Start the game and remove the plugin in Dalamud's plugin installer. Still can't get in? Right-click XIVLauncher's login button, start without any plugins, and remove it from the title screen.
+5. To tidy up, open `ReShade.ini` in the game folder with Notepad and, under `[ADDON]`, delete the part of `LoadFromDllMain=` that names Lightwarden.
+
+If the game still doesn't start after that, it isn't Lightwarden. To leave out ReShade as well, rename `dxgi.dll` in the game folder to `dxgi.dll.off`.
 
 ## If something goes wrong (WHERE ARE THE HEALS!?)
 
