@@ -74,7 +74,7 @@ In System Configuration > Graphics Settings:
 **Want upscaling?** That's also what Ray Reconstruction needs.
 
 - **NVIDIA RTX cards:** set **Graphics Upscaling** to **NVIDIA DLSS**, with **Enable dynamic resolution** on (it might be greyed out, no problem) and the frame rate threshold at **Always**.
-- **Any other card:** set **Graphics Upscaling** to **AMD FSR**, with **Anti-aliasing** at **TSCMAA + Camera Jitter**. FSR 4 needs an RX 6000 or newer; FSR 3 runs on anything.
+- **Any other card:** set **Graphics Upscaling** to **AMD FSR**, with **Anti-aliasing** at **TSCMAA + Camera Jitter**. FSR 3.1 is built in and runs on anything; FSR 4 is for an RX 6000 or newer.
 
 The rest is set in Lightwarden's window.
 
@@ -95,9 +95,10 @@ https://raw.githubusercontent.com/hbyunjoe/FFXIV-Lightwarden/main/repo.json
 ## 6. Press "Install now"
 
 1. Type `/lw` in the chat box (or `/lightwarden`, if another plugin has taken `/lw`).
-2. At the top, press **Install now**. It fetches the ReShade add-on, its ready-made shaders and its effects from the release here on GitHub (about 22 MB), checks every file, and puts them in `%LOCALAPPDATA%\Lightwarden\versions`. Nothing is copied into your game folder.
+2. At the top, press **Install now**. It fetches the ReShade add-on, its ready-made shaders and its effects from the release here on GitHub (about 29 MB), checks every file, and puts them in `%LOCALAPPDATA%\Lightwarden\versions`. Nothing is copied into your game folder.
 3. When it says it's ready, **restart the game**.
 4. Open `/lw` again. If it says that ReShade reads the depth the wrong way round, press **Set it right**.
+5. If the top of the window offers **Get them all**, that's NVIDIA's, AMD's and Intel's own files, for your card only. They're optional: see [below](#get-nvidias-amds-and-intels-files-optional).
 
 <!-- Screenshot: Install now -->
 
@@ -130,11 +131,13 @@ Leave every other Lightwarden entry unticked. If one is in the list twice, the g
 The window opens on the **Simple** page:
 
 - **Overall quality:** Very Low to Ultra. Ultra is the look as I made it; each level down turns things off and runs faster. There's a row for each part (reflections, water, GI, shadows, fog, clouds and so on) if you'd rather choose what you pay for.
-- **Upscaler** and **render size:** NVIDIA DLSS, AMD FSR or the game's own. If the game's own setting doesn't match, a line there says what to change.
+- **Upscaler** and **render size:** NVIDIA DLSS, AMD FSR or the game's own. If the game's own setting doesn't match, a line there says what to change. On a Radeon, Tools > Upscaling has the *FSR version*: FSR 3.1 to begin with, FSR 4 if you pick it.
 - **Lightwarden in:** its own quality, or Off, for cities, the open world, duties, PvP, cutscenes and GPose, with a box each for path tracing and ReShade's effects.
 - **Choices:** picture style, motion blur, lens flare, foot IK and so on. **If flashing light is a problem for you, tick *Reduced flashes* before you play.**
 
-Want to dive deeper? The other tabs give almost every feature its own switch, and [FEATURES.md](FEATURES.md) goes through them. Want only the simple page? Untick **Show all settings**.
+Want to dive deeper? The other tabs give almost every feature its own switch, and [FEATURES.md](FEATURES.md) goes through them. Each page shows its main options; tick **Show every option** at its foot for the rest, or use the search. Want only the simple page? Untick **Show all settings**.
+
+Want to start from the game's own picture instead? Load the preset **Everything off** (Tools > Presets) and tick what you like on top.
 
 ### Path tracing, Ray Reconstruction and frame generation
 
@@ -142,25 +145,35 @@ All off until you switch them on, on the Simple page or the **Path tracing** tab
 
 - **Path tracing:** Low, Medium, High or Ultra. It needs a card with hardware ray tracing, and a strong one. The first time, its shaders are made for a few minutes while you play.
 - **Ray Reconstruction** (RTX cards) needs NVIDIA DLSS as the upscaler.
+- **Ray Regeneration** (RX 9000 cards, Windows 11) is AMD's counterpart. It works with any upscaler. I don't have such a card, so tell me how it looks.
 - **Frame generation:** NVIDIA's on RTX 40 and 50 cards, AMD's FSR on any card. It needs the game in Borderless Windowed, and NVIDIA's needs *Hardware-accelerated GPU scheduling* on in Windows.
 
 ### Get NVIDIA's, AMD's and Intel's files (optional)
 
-These don't come with Lightwarden. Each has a **Get** button that shows up once you tick its feature. It fetches the files from the maker's own page on GitHub, after showing you their licence, and puts them in `%LOCALAPPDATA%\Lightwarden`.
+These don't come with Lightwarden, but getting them takes one button:
 
-| For | Files from | Who can use it | Where the button is |
-|---|---|---|---|
-| Ray Reconstruction | NVIDIA | RTX cards, with DLSS as the upscaler | Path tracing tab: turn on path tracing, then tick *Ray Reconstruction* |
-| Frame generation | NVIDIA or AMD | NVIDIA's on RTX 40 and 50, AMD's on any card | Path tracing tab: tick *Frame Generation* |
-| AMD FSR upscaling | AMD | any card | Simple page, or Tools > Upscaling: pick *AMD FSR* as the upscaler |
-| Denoise, for path-traced pictures | Intel | any card | Camera tab, under Pictures: with path tracing on, tick *Denoise* |
+1. Press **Get them all** at the top of Lightwarden's window. It only offers what your card can use. (Pressed *Not now* before? The same button is at the top of **Tools > Upscaling**.)
+2. It shows each maker's terms, one after the other. Press **I accept**, or skip that maker.
+3. What you accepted is fetched from the makers' own pages on GitHub, checked, and put in `%LOCALAPPDATA%\Lightwarden`. Your game folder isn't touched.
+4. **Restart the game once** if NVIDIA's were among them.
 
-**Restart the game once** after getting NVIDIA's. You only need the ones you want, and only once.
+That only gets the files. The features stay off until you tick them. If you want just one, tick its feature and press the **Get** button beside it:
+
+| For | Files from | Size | Who can use it | Where to turn it on |
+|---|---|---|---|---|
+| Ray Reconstruction | NVIDIA | 46 MB | RTX cards, with DLSS as the upscaler | Path tracing tab: turn on path tracing, then tick *Ray Reconstruction* |
+| DLSS Frame Generation | NVIDIA | 7 MB | RTX 40 and 50 | Simple page or Path tracing tab: tick *Frame Generation* |
+| FSR Frame Generation | AMD | 28 MB | any card | the same box; Tools > Upscaling says who makes the frames |
+| FSR 4 | AMD | 55 MB | RX 6000 and newer | Tools > Upscaling: *AMD FSR* as the upscaler, then *FSR version* |
+| Ray Regeneration | AMD | 9 MB | RX 9000, Windows 11 | Path tracing tab: turn on path tracing, then tick *Ray Regeneration* |
+| Denoise, for path-traced pictures | Intel | 54 MB | any card | Camera tab, under Pictures: with path tracing on, tick *Denoise* |
+
+FSR 3.1 upscaling needs no download. If FSR 4 closes the game, the next start is back on FSR 3.1 by itself.
 
 ## Updating
 
 - **From 1.208 or older:** update the plugin in Dalamud, open `/lw`, press **Update now** and restart the game once. Your presets and settings stay. The old copies in your game folder aren't used any more; the window offers to move them into the Recycle Bin, or you can leave them, they do no harm. Then get [NVIDIA's, AMD's and Intel's files](#get-nvidias-amds-and-intels-files-optional) if you want them.
-- **From 2.0.0 on:** there's nothing to do. Dalamud updates the plugin, the plugin gets the files that go with it, and they're used from the next start of the game. If a new version breaks two starts in a row, it stays out and the last one that worked comes back.
+- **From 2.0.0 on:** there's next to nothing to do. Dalamud updates the plugin, the plugin gets the files that go with it, and they're used from the next start of the game. To have it right away, open `/lw`, press **Update now** if it's there, and restart. If a new version breaks two starts in a row, it stays out and the last one that worked comes back.
 - **ReShade older than 6.7.0?** Install a newer one over it first, as in step 2. It keeps your settings and presets.
 
 ### By hand
@@ -186,7 +199,8 @@ Shouldst thou wish to return to the vanilla light of the crystal:
 - **The depth of field blurs the wrong things:** press **Set it right** at the top of the window. By hand: in ReShade's Home tab (Performance Mode off), click **Edit global preprocessor definitions** and set `RESHADE_DEPTH_INPUT_IS_REVERSED` to `1`. Generic Depth has to be on.
 - **Lightwarden's effects aren't ticked** (after reinstalling ReShade, or with a new ReShade preset): press **Back to the shipped look** on the Simple page.
 - **Some effects are missing:** check the graphics settings in step 4.
-- **Path tracing, Ray Reconstruction or frame generation do nothing:** the line under each says why. The most common reason is the one restart they need.
+- **Path tracing, Ray Reconstruction or frame generation do nothing:** the line under each says why. The most common reasons are files that aren't there yet (**Get them all**) and the one restart they need.
+- **An option from a guide or from Discord isn't there:** tick **Show every option** at the foot of that page, or type its name into the search.
 - **Render size does nothing:** check the upscaling settings in step 4, and restart the game once.
 - **Dalamud's windows are blurred or tinted:** set its ReShade handling as in step 5.
 - **The game freezes when you open Lightwarden's window:** remove `ReshadeEffectShaderToggler.addon64` (REST) from the game folder.
