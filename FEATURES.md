@@ -10,7 +10,7 @@ This page goes through the plugin's window the way you'll meet it: tab by tab, p
 
 A few things hold across the whole window:
 
-- **Finer and experimental options** are hidden until you tick *Show every option* at the foot of a page (it says how many there are). The experimental ones are marked *(experimental)* below. The search finds all of them.
+- **Each page shows its main options.** The finer and the experimental ones are hidden until you tick *Show every option* at the foot of a page (it says how many there are). The experimental ones are marked *(experimental)* below. The search finds all of them.
 - **Compare switches** split the screen, with the option on one half and off on the other. They're hidden until you tick *Show compare switches* on the Diagnostics page.
 - **The preset bar** sits above the tabs on every page.
 - **Small refinements** (the switches that only fine-tune how a feature works, such as *even soft edges* under soft sun shadows) have no box of their own: they follow the loaded look, and the shipped *Default* sets them the way I use them.
@@ -29,7 +29,7 @@ The default page, which is akin to regular game settings menus.
 - **Screen:** HDR output.
 - **Back to the shipped look** loads *Default* again, and shows what will change first. The look and its light edits have a tick each, so you can take only the one.
 
-Your quality settings belong to your PC, not to a preset. Loading a different preset changes the look but leaves your quality settings as you set them.
+Your quality settings belong to your PC, not to a preset. Loading a different preset changes the look but leaves your quality settings as you set them, unless it was saved *With the quality*.
 
 ## Path tracing
 
@@ -161,6 +161,7 @@ A cutscene autofocus that works like a focus puller.
 ### Sky
 
 - **Volumetric clouds:** Lightwarden's own clouds in the game's cloud layer, with a cloud type for each weather, high thin cirrus, middle clouds, banks and gaps, massive clouds rising from below the islands in the sky zones, and moonlight on their edges at night. They also fill the skies where the game draws only a flat colour or no clouds of its own.
+- **Kinds of sky:** in clear and fair weather the clouds come out of a library of 96 shapes, some made by hand, most grown in a simulation of rising air. The kind of sky changes by itself every forty minutes or so; *Kind of sky* picks one, from small heaps to giants and wide sheets. Each cloud is drawn from its own shape and lit by it, so towers far away stay sharp and bright. On Ultra they are drawn at the scene's full size.
 - **Light inside the clouds:** adjusts how much light bounces inside the volumes.
 - **Nubis-style cloud shapes:** alternate cloud rendering style similar to Horizon Zero Dawn.
 - **Cloud shadows on the ground,** following the clouds as they drift.
@@ -259,6 +260,7 @@ New in 2.0.0: one water for all 420 kinds of it in the game, with none of the ga
 
 ### Materials
 
+- **Footprints in snow and sand:** everybody's feet press into the ground. Snow keeps a crumbled print with a small rim, sand only a vague hollow, and mounts leave trampled patches, no two alike. They last a few minutes.
 - **Sparkle on snow and sand:** pin-point glints on Lightwarden's snow and on the ground textures you mark (I've marked stuff like sand).
 - **Specular anti-aliasing:** combats shimmering on highlights that are smaller than a pixel.
 - **Relief:** the game's parallax on wood, cobbles and brick searched more finely, with less layers at low angles.
@@ -323,7 +325,7 @@ The ReShade effects' own settings, without opening ReShade's overlay.
 
 ### Presets
 
-- **Presets:** a preset is one small file with a complete look. Lightwarden ships with *Default*. For a higher frame rate, lower the quality on [the simple page](#the-simple-page) or tweak the individual settings deeper rather than changing preset.
+- **Presets:** a preset is one small file with a complete look. Lightwarden ships with *Default*, and with *Everything off*: the game's own picture, to build your own on. For a higher frame rate, lower the quality on [the simple page](#the-simple-page) or tweak the individual settings deeper rather than changing preset.
 - **Picture styles:** a style holds only how the finished picture is graded (colour, contrast, grain, bloom, diffusion and halation), so you can change the grade and keep everything else. Save one from *Save as* by ticking *A picture style*.
 - **Saving and sharing:** save your own, export them as files or as text to paste, and import other people's. A preset can hold the look and your light edits, and whoever loads it can take both or only one. Stuff like map sizes and budgets, HDR, hotkeys, folders come along only if you tick them.
 - **Undo** puts back what a load or a reset changed.
